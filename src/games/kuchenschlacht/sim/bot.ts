@@ -1,6 +1,6 @@
 import { hash2 } from '@kit/math';
 import { mid } from './board';
-import { COLS, GUESTS, ROWS, TOWERS, type TowerId } from './data';
+import { COLS, ROWS, type TowerId } from './data';
 import { World, type Tower } from './world';
 
 export interface Taste { /** How much it likes each thing, 0 leaves it out. */ mix: Partial<Record<TowerId, number>>; /** Towers it wants before it starts upgrading, plus this many per wave. */ first: number; more: number; path: number; seed: number }
@@ -69,5 +69,3 @@ export function play(w: World, taste: Taste = SENSIBLE, most = 1500, dt = 1 / 30
   }
   return w;
 }
-export const nameOf = (w: World) => [...new Set(w.guests.map((g) => GUESTS[g.kind].name))];
-export const kinds = Object.keys(TOWERS) as TowerId[];

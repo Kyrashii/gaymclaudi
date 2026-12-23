@@ -337,6 +337,7 @@ export class Ui {
     const news: Kid[] = [];
     if (r.fresh) news.push(el('p', 'ks-news', `${plural(r.fresh, 'neuer Stern', 'neue Sterne')} fürs Rezeptbuch!`));
     if (r.next && r.next.world !== w.map.world) news.push(el('p', 'ks-news', `Neue Gegend: ${WORLDS[r.next.world].name}`));
+    if (won && r.fresh && !r.next && w.map === MAPS.at(-1) && w.setup.mode === 'normal') news.push(el('p', 'ks-news', 'Alle 20 Karten geschafft! Wer noch Appetit hat: Heißhunger und Endlos warten überall.'));
     if (r.record && w.wave > 1) news.push(el('p', 'ks-news', 'Neuer Rekord!'));
     this.show(el('section', `ks-over${won ? ' won' : ''}`, el('div', 'ks-prize',
       el('h2', '', won ? (r.stars === 3 && w.setup.mode === 'normal' ? 'Kein Krümel fehlt!' : 'Torte gerettet!') : endless ? 'Alles aufgegessen' : 'Die Torte ist weg'),

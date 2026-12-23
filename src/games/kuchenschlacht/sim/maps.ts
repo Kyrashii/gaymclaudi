@@ -60,7 +60,7 @@ export const MAPS: MapDef[] = [
     routes: [{ at: [[-1, 1], [7, 1], [7, 10], [1, 10], [1, 4], [5, 4], [5, 7], [3, 7]] }],
     doilies: [[3, 5]], rocks: [[6, 3], [2, 8]],
     waves: ['a8', 'k4 a5', 's2 a8', 'm8', 's3 k4', 'a16 +s2', 'm8 k6', 's5 a12 m6'],
-    without: ['toaster', 'pfeffer'],
+    without: ['muffin', 'pfeffer'],
   },
   {
     id: 'w3', world: 'wiese', name: 'Zwei Gartentore', coins: 220, hunger: 1.05, gift: 'muffin',
@@ -178,7 +178,7 @@ export const MAPS: MapDef[] = [
     without: ['honig', 'pfeffer', 'nuss'],
   },
   {
-    id: 'p4', world: 'winter', name: 'Lange Rodelbahn', coins: 620, hunger: 2.7,
+    id: 'p4', world: 'winter', name: 'Lange Rodelbahn', coins: 620, hunger: 3.5,
     routes: [{ sky: [0, 13], at: [[9, 1], [1, 1], [1, 4], [4, 4], [4, 7], [1, 7], [1, 11], [7, 11], [7, 4]], ice: [0, 6] }],
     doilies: [[2, 9], [5, 5]], rocks: [[3, 3], [5, 9], [2, 5]],
     waves: ['p10', 'k14 a14', 'l14', 'e2 +m14', 'i14', 'p14 +w10', 'r18 +a20', 'b10', 'e3 +l10', 's16 +v6', 'm40 +p10', 'e4 +k14', 'i16 +b8', 'e5 p18 l14'],

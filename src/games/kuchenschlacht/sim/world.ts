@@ -111,7 +111,7 @@ export class World {
   get waves() { return this.endless ? Infinity : this.map.waves.length; }
   get factor() {
     const { mode } = this.setup, late = this.endless ? 1.13 ** Math.max(0, this.wave - 6) : 1;
-    return this.map.hunger * (1 + this.wave * 0.035) * (mode === 'hart' ? 1.35 : 1) * late;
+    return this.map.hunger * (1 + this.wave * 0.035) * (mode === 'hart' ? 1.28 : 1) * late;
   }
   /** Groups of a wave, 0 is the first. */
   plan(n: number): { kind: GuestId; n: number; route: number | null; join: boolean }[] {

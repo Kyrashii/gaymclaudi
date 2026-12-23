@@ -13,3 +13,7 @@
 - Funkelwacht keeps rules apart from drawing, so a bot can play whole nights in the tests.
 - A resumed night restarts the boss at full strength and clears the crowd. Saving both was not worth the size.
 - Tests run locally only, no GitHub Actions.
+- Kuchenschlacht is a tower defense where thieves have to carry the cake back out, so a lost slice can still be saved.
+- Kuchenschlacht slows time to a fifth while a menu is open instead of pausing: no hurry on a phone, and no free planning either.
+- Its maps are 9 by 13 tiles and lie down on wide screens, so tiles stay thumb-sized in both directions.
+- Stars buy recipes and can be handed back at any time, so no choice in the recipe book is ever wrong.
