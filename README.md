@@ -49,7 +49,7 @@ What the shell does for you: loading curtain, pause sheet with sound settings, p
 - **Coordinates** are game pixels. `view.short` is the least number of them on the short side (216 suits 30 px figures). `view: { pixel: false }` gives a full-resolution canvas instead.
 - **Menus and HUD** go into `ctx.ui` as HTML; scope your CSS with a class prefix. `.key` is the shared button. The top right 54 px belong to the pause button. Put the main buttons where a thumb reaches, at least 48 px high.
 - **Audio**: `ctx.audio.sfx({...})` and `ctx.audio.play(song)` synthesise everything, no files. See `funkelwacht/sound.ts`.
-- **Renderer** (optional): `Renderer` draws atlas sprites with live lights that use the normals from the pipeline. Canvas 2D or three.js are fine too.
+- **Renderer** (optional): `Renderer` draws atlas sprites with live lights that use the normals from the pipeline. `setImage` adds pictures of your own, such as painted terrain. Canvas 2D or three.js are fine too.
 - **Debugging**: open the page with `?debug` and use `__game` in the console.
 - **Saves**: only add fields to the defaults, old saves get them automatically. Anything else needs `version` and `migrate`.
 
