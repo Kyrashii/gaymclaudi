@@ -160,7 +160,7 @@ export class Scene {
     /* everything that stands, sorted by its feet */
     const list: { y: number; d: () => void }[] = [], put = (y: number, d: () => void) => list.push({ y, d });
     const hx = this.hero.x, hy = this.hero.y;
-    const seen: [number, number][] = [[hx, hy], ...this.cats.map((c): [number, number] => [c.x, c.y])]; if (goal >= 0) seen.push(this.xy(goal)); if (!s.star && l.star >= 0) seen.push(this.xy(l.star));
+    const seen: [number, number][] = [[hx, hy], ...this.cats.map((c): [number, number] => [c.x, c.y])]; if (goal >= 0) seen.push(this.xy(goal)); if (!s.star && l.star >= 0) seen.push(this.xy(l.star)); for (const c of l.runes) seen.push(this.xy(c));
     // Tall things turn see-through when they would hide something that matters.
     const hides = (x: number, y: number, h: number, [a, b]: [number, number]) => Math.abs(a - x) < 0.7 && y - b > 0.4 && y - b < (h * HIGH + 12) / CH;
     const veil = (x: number, y: number, h: number) => (h < 1.4 ? 1 : hides(x, y, h, seen[0]) ? 0.42 : seen.some((p) => hides(x, y, h, p)) ? 0.66 : 1);

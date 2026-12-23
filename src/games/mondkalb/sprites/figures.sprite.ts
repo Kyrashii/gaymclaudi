@@ -76,9 +76,11 @@ const churn = sheet({
 const gate = sheet({
   name: 'tor', scale: 28, canvas: 56, pitch: 52, centerY: 0.2, ...SOFT, clips: { shut: { frames: 1, fps: 1 }, sink: { frames: 6, fps: 18, loop: false }, open: { frames: 1, fps: 1 } },
   build(k) {
-    const stone = k.mat('#8f86b8'), top = k.mat('#cfc6ee'), glow = k.mat('#ffd76e', { glow: 0.7, weight: 1.6 }), base = k.mat('#6d6596'), root = k.group([0, 0, 0], k.sdf(S.box(0, -0.02, 0, 0.44, 0.05, 0.44, 0.04), base, [[-0.5, -0.12, -0.5], [0.5, 0.1, 0.5]]));
-    const pegs = [[-0.24, -0.24], [0.24, -0.24], [0, 0], [-0.24, 0.24], [0.24, 0.24]].map(([x, z]) => { const p = k.group([x, 0, z], k.sdf(S.limb([0, 0, 0], [0, 0.34, 0], 0.13, 0.1), (_x, y) => (y > 0.31 ? top : y > 0.17 && y < 0.24 ? glow : stone), [[-0.2, -0.2, -0.2], [0.2, 0.5, 0.2]], 0.03)); root.add(p); return p; });
-    return { root, pose({ clip, t }) { const u = clip === 'shut' ? 0 : clip === 'open' ? 1 : t; pegs.forEach((p, i) => { const q = Math.min(1, max(0, u * 1.5 - i * 0.1)); p.position.y = -q * 0.44; }); } };
+    const stone = k.mat('#8f86b8'), top = k.mat('#cfc6ee'), glow = k.mat('#ffd76e', { glow: 0.7, weight: 1.6 }), base = k.mat('#a89fd0'), rim = k.mat('#6d6596'), hole = k.mat('#5b5286');
+    const spots = [[-0.24, -0.24], [0.24, -0.24], [0, 0], [-0.24, 0.24], [0.24, 0.24]];
+    const root = k.group([0, 0, 0], k.sdf(S.box(0, -0.02, 0, 0.44, 0.05, 0.44, 0.04), (x, _y, z) => (max(Math.abs(x), Math.abs(z)) > 0.38 ? rim : spots.some(([a, b]) => Math.hypot(x - a, z - b) < 0.115) ? hole : base), [[-0.5, -0.12, -0.5], [0.5, 0.1, 0.5]]));
+    const pegs = spots.map(([x, z]) => { const p = k.group([x, 0, z], k.sdf(S.limb([0, 0, 0], [0, 0.34, 0], 0.13, 0.1), (_x, y) => (y > 0.31 ? top : y > 0.17 && y < 0.24 ? glow : stone), [[-0.2, -0.2, -0.2], [0.2, 0.5, 0.2]], 0.03)); root.add(p); return p; });
+    return { root, pose({ clip, t }) { const u = clip === 'shut' ? 0 : clip === 'open' ? 1 : t; pegs.forEach((p, i) => { const q = Math.min(1, max(0, u * 1.5 - i * 0.1)); p.visible = q < 0.97; p.scale.y = 1 - q; }); } };
   },
 });
 

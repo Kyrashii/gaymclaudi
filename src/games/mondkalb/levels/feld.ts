@@ -1,99 +1,78 @@
 import type { Sketch } from '../sim/parse';
 
 export default [
-  { name: '3-1', sun: 's', par: 5, map: `
-.3..f
-...f@
-.*..
-...xf
-..3..
-` },
-  { name: '3-2', sun: 'w', par: 5, map: `
-x.*..
-...3@
-3.f..
-...f2
-.f...
-` },
-  { name: '3-3', sun: 's', par: 7, map: `
-..*..
-....2
-..3.f
-.2.1.
-..2.@
-...x2
-` },
-  { name: '3-4', sun: 'e', par: 7, map: `
+  { name: 'Duck dich, Blume', sun: 'n', par: 1, tip: 'Im Licht steht die Sonnenblume hoch. Im Schatten duckt sie sich und du kannst drüberlaufen.', map: `
 .....
-f...f
-2.~.x
+.x2..
+.f.2*
+...@.
+` },
+  { name: 'Kopf runter', sun: 'e', par: 2, map: `
+.@.2.
+.2f..
+*.fx.
+` },
+  { name: 'Gelber Vorhang', sun: 'e', par: 3, map: `
+*2@f.
+..2..
+.x...
+` },
+  { name: 'Blütezeit', sun: 'e', par: 5, map: `
+..x..
+2....
+3f~.*
 ..3..
-.2@3
-..f.*
+.f.@2
 ` },
-  { name: '3-5', sun: 'w', par: 8, map: `
-.*....
-..1...
-.3.f@.
-....2.
-x.f.~.
-..f..3
+  { name: 'Durch die Blume', sun: 'w', par: 5, map: `
+2f*..
+...2.
+.2@.2
+x....
+2....
 ` },
-  { name: '3-6', sun: 'e', par: 8, map: `
-..x.f.
-....*.
-...3..
+  { name: 'Kerngeschäft', sun: 'e', par: 7, map: `
+x....
+2....
+2f..*
+..f..
+.a@.f
+..2..
+` },
+  { name: 'Blumige Worte', sun: 'e', par: 8, map: `
+....@f
+...~2.
+.2...f
+*f.f..
 ..2...
-f...@1
-.f..f.
+2x....
 ` },
-  { name: '3-7', sun: 'e', par: 9, map: `
-.3....
+  { name: 'Sonnenklar', sun: 'e', par: 7, map: `
+..2..
+2.@.f
+...2.
+x.a.f
+ *...
+.2...
+` },
+  { name: 'Blattgeflüster', sun: 'e', par: 8, map: `
+1x....
+..@.2.
+...f~2
+...af.
 ..f...
-.f3...
-.*....
-..2..x
-3..3@f
-.....f
+....2*
 ` },
-  { name: '3-8', sun: 's', par: 10, map: `
-.*....
-..x...
-.2....
-@.f...
-f.~.f.
-2..f..
-....f.
-` },
-  { name: '3-9', sun: 's', par: 12, map: `
-......*
-.f.....
-2.....3
-..@3.f.
-..1.1..
-...x.1.
-....f.f
-` },
-  { name: '3-10', sun: 'e', par: 12, map: `
-.*1....
-.f.f...
-..~2...
-f...2x.
-.f1....
-@f.....
+  { name: 'Feldversuch', sun: 's', par: 9, map: `
 .......
+.......
+....2.x
+.f.a.f.
+.2..@f.
+....1..
+...2*..
 ` },
-  { name: '3-11', sun: 'w', par: 12, map: `
-...*...
-..x.2..
-.....1.
-.f.3f..
-1@f....
-..1....
-.1.....
-f.f....
-` },
-  { name: '3-12', sun: 'w', par: 11, map: `
+  { name: 'Strohblumenstau', sun: 'w', par: 11, map: `
 .......
 .2f*...
 .....3.
@@ -102,5 +81,14 @@ f.f....
 .f..3..
 ..1.x..
 .....3.
+` },
+  { name: 'Das große Nicken', sun: 'e', par: 12, map: `
+.......
+.......
+..2....
+*.1a..x
+....@f.
+..f.f..
+...2.22
 ` },
 ] satisfies Sketch[];

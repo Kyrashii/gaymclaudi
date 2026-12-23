@@ -1,53 +1,48 @@
 import type { Sketch } from '../sim/parse';
 
 export default [
-  { name: '4-1', sun: 'n', par: 5, map: `
-m...3
-.=2*.
-.....
-...2.
-.x2@.
-` },
-  { name: '4-2', sun: 'w', par: 5, map: `
+  { name: 'Sesam', sun: 'e', par: 1, tip: 'Die Sonnenrune will Licht. Sind alle Runen zufrieden, geht das Tor auf.', map: `
+x=2..
+1@s.3
 ..*..
-.=..3
-..2..
-xm.2.
-2.1@.
-` },
-  { name: '4-3', sun: 's', par: 6, map: `
-..@3*
-..3..
-..m.=
-....3
 .3...
-....x
 ` },
-  { name: '4-4', sun: 's', par: 6, map: `
-..x.s
-@2...
+  { name: 'Mondschlüssel', sun: 'e', par: 2, tip: 'Die Mondrune will Schatten.', map: `
+*..3.
+.....
+.3m@2
+..3=x
+` },
+  { name: 'Licht aus, Tor auf', sun: 'w', par: 3, map: `
+.....
+.3x..
+2@=2s
 ..2..
-2...=
-*...2
-...3.
+.. *.
 ` },
-  { name: '4-5', sun: 'e', par: 8, map: `
-*3..3.
-x.2.s.
+  { name: 'Steinalt', sun: 'n', par: 4, map: `
+...3..
+x..=3.
+2.1@..
+..s2.*
+` },
+  { name: 'Tür und Tor', sun: 'e', par: 5, map: `
+.*2x.
+.....
+2=..3
+.@~3.
+s3...
+.....
+` },
+  { name: 'Runenrätsel', sun: 's', par: 6, map: `
+...x..
+..=.2.
+*~.3@.
+.3s.=.
+..3.2.
 ......
-..=3..
-..3...
-...@2.
 ` },
-  { name: '4-6', sun: 'n', par: 6, map: `
-..x...
-...2..
-..3=..
-....*.
-....3.
-.3m.@.
-` },
-  { name: '4-7', sun: 'n', par: 8, map: `
+  { name: 'Zwei Meinungen', sun: 'n', par: 8, map: `
 ...x..
 ....s2
 3.*1.3
@@ -56,34 +51,7 @@ x.2.s.
  .2...
 ......
 ` },
-  { name: '4-8', sun: 'n', par: 8, map: `
-......
-...2..
-*1.x..
-.@3..=
-....s.
-..2...
-3...3.
-` },
-  { name: '4-9', sun: 's', par: 9, map: `
-....2.@
-...2..3
-3....=.
-*......
-.x2s...
-...2..2
-.....2.
-` },
-  { name: '4-10', sun: 'e', par: 10, map: `
-..2@.2.
-...2...
-......2
-x.3...*
-.3..2..
-......=
-..s....
-` },
-  { name: '4-11', sun: 's', par: 7, map: `
+  { name: 'Wackelstein', sun: 's', par: 7, map: `
  @m.x
 .ba.*
 ...3=
@@ -91,12 +59,41 @@ x.3...*
 .a...
 .....
 ` },
-  { name: '4-12', sun: 'w', par: 7, map: `
-*. ..
-s3...
-..b..
-3...x
-..a@
-=..2.
+  { name: 'Torschlusspanik', sun: 'n', par: 9, map: `
+m2*2..
+2.....
+..2@..
+..=2..
+.1....
+..2.x.
+......
+` },
+  { name: 'Runde Sache', sun: 'e', par: 8, map: `
+......
+ ..2..
+..a..2
+.b.@3.
+.a...s
+.. ...
+..2x=*
+` },
+  { name: 'Schwellenangst', sun: 'w', par: 9, map: `
+1@..2..
+.13...*
+...2.3.
+..x2=.3
+....~..
+..2...2
+....3.s
+` },
+  { name: 'Der letzte Riegel', sun: 's', par: 13, map: `
+.......
+.b..a..
+*1...@.
+=.2a..2
+.x...3.
+...3.m.
+.......
+.......
 ` },
 ] satisfies Sketch[];

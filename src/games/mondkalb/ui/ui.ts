@@ -77,15 +77,15 @@ export class Ui {
   }
   /** Free space for the board in CSS pixels, relative to the canvas. */
   area() {
-    const s = this.root.getBoundingClientRect(), wide = s.width > s.height, top = this.hudEl?.querySelector('.mk-tip') ?? this.hudEl?.querySelector('.mk-top'), low = this.hudEl?.querySelector('.mk-controls');
+    const s = this.root.getBoundingClientRect(), top = this.hudEl?.querySelector('.mk-tip') ?? this.hudEl?.querySelector('.mk-top'), low = this.hudEl?.querySelector('.mk-controls');
     if (!top || !low) return { x: 0, y: s.height * 0.25, w: s.width, h: s.height * 0.4 };
-    const t = top.getBoundingClientRect(), c = low.getBoundingClientRect();
-    return wide ? { x: 0, y: t.bottom - s.top, w: c.left - s.left, h: s.bottom - t.bottom } : { x: 0, y: t.bottom - s.top, w: s.width, h: c.top - t.bottom };
+    const t = top.getBoundingClientRect(), c = low.getBoundingClientRect(), beside = c.left - s.left > s.width / 2;
+    return beside ? { x: 0, y: t.bottom - s.top, w: c.left - s.left, h: s.bottom - t.bottom } : { x: 0, y: t.bottom - s.top, w: s.width, h: c.top - t.bottom };
   }
   tick(o: { sunAt: number; low: boolean; turns: number; par: number; canUndo: boolean }) {
     if (!this.dial || !this.hudEl) return;
     this.dial.style.setProperty('--a', `${o.sunAt * 90}deg`); this.dial.classList.toggle('low', o.low);
-    const text = `Sonne bewegt: ${o.turns} von ${o.par}`; if (this.count!.textContent !== text) { this.count!.textContent = text; this.count!.classList.toggle('over', o.turns > o.par); }
+    const text = o.par || o.turns ? `Sonne bewegt: ${o.turns} von ${o.par}` : 'Geht ohne Sonnendrehen'; if (this.count!.textContent !== text) { this.count!.textContent = text; this.count!.classList.toggle('over', o.turns > o.par); }
     this.undoKey!.disabled = !o.canUndo;
     if (this.low && this.low.classList.contains('up') !== o.low) { this.low.classList.toggle('up', o.low); this.low.replaceChildren(icon(o.low ? 'hoch' : 'tief'), el('span', '', o.low ? 'Sonne heben' : 'Sonne senken')); }
   }

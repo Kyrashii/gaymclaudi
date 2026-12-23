@@ -1,102 +1,94 @@
 import type { Sketch } from '../sim/parse';
 
 export default [
-  { name: '6-1', sun: 'w', par: 6, map: `
-...a.
-3..a@
-*.1..
-...b.
-x...3
+  { name: 'Keimzelle', sun: 's', par: 1, tip: 'Bei jeder Bewegung der Sonne wächst eine Bohne im Licht. Ihr Schatten wächst mit.', map: `
+.o.@
+.x.3
+..2.
+.*..
 ` },
-  { name: '6-2', sun: 'n', par: 5, map: `
-..3*.
-...3.
-.ab..
-..@a.
-.x. .
+  { name: 'Nicht die Bohne', sun: 's', par: 2, map: `
+.@x..
+.....
+2.o..
+.3.*.
 ` },
-  { name: '6-3', sun: 's', par: 8, map: `
-...@3
-*....
-.aab2
-....2
-....2
-x..2.
+  { name: 'Bohnenstange', sun: 'w', par: 3, map: `
+....x
+...2@
+.*2.o
 ` },
-  { name: '6-4', sun: 'w', par: 7, map: `
-.*.x.
+  { name: 'Wachstumsschub', sun: 'w', par: 5, map: `
+..x..
+.2.@.
+3.o..
+.o..*
+..2..
+` },
+  { name: 'Grüner Daumen', sun: 'e', par: 6, map: `
+..*..
+.....
+.@13.
+.2o.x
 ..2..
 .....
-a.2a@
-...b.
-...2.
 ` },
-  { name: '6-5', sun: 's', par: 8, map: `
-.@*..1
-.ab...
-....a.
-x~....
-..3...
-...3..
-` },
-  { name: '6-6', sun: 'e', par: 8, map: `
-......
-..2*..
-@a...
-..ba2x
-......
-~.....
-` },
-  { name: '6-7', sun: 'e', par: 12, map: `
-.a....
- a.b..
-..3...
-....3.
-...@2.
-.~3...
-x....*
-` },
-  { name: '6-8', sun: 'n', par: 10, map: `
-..3...
-.a....
-..@b.3
-22.a..
-*..~ x
-......
-......
-` },
-  { name: '6-9', sun: 'e', par: 15, map: `
-...2..3
-@a.....
-*x..b..
-.. .a.3
-...1...
-...3~..
-.... ..
-` },
-  { name: '6-10', sun: 's', par: 12, map: `
-...3...
-@~b....
-....~2.
-3*..a.x
-.......
-.....3.
-.......
-` },
-  { name: '6-11', sun: 'e', par: 7, map: `
-@3~.x
-.*...
-2ab.~
-...2.
+  { name: 'Hochbeet', sun: 'n', par: 7, map: `
 .....
-.a...
-` },
-  { name: '6-12', sun: 'w', par: 7, map: `
-~*2..
-x...3
-3....
-..2ba
-...a@
+...2*
+..~2.
+..2@.
+x.ao2
 .....
+` },
+  { name: 'Blaue Bohnen', sun: 'e', par: 7, map: `
+*....
+.....
+..1.x
+3.o..
+.@o.3
+.3..2
+` },
+  { name: 'Rankenwerk', sun: 'e', par: 8, map: `
+1.....
+of....
+.@1...
+fo..x.
+......
+.*....
+` },
+  { name: 'Bohnenkaffee', sun: 'n', par: 8, map: `
+..x3.
+.....
+*1o@.
+.2.o.
+..3..
+.....
+` },
+  { name: 'Ungeduldige Bohnen', sun: 'w', par: 9, map: `
+.....x
+......
+2.2o..
+.....3
+....a@
+....*
+` },
+  { name: 'Gemüsetheater', sun: 'n', par: 10, map: `
+......
+2.....
+of....
+@f.~x.
+o.~2..
+....o.
+...*..
+` },
+  { name: 'Hans im Glück', sun: 'e', par: 12, map: `
+..x2...
+ ......
+2o.o..*
+.21@3..
+..o2.~.
+..1....
+.......
 ` },
 ] satisfies Sketch[];

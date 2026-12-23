@@ -13,3 +13,6 @@
 - Funkelwacht keeps rules apart from drawing, so a bot can play whole nights in the tests.
 - A resumed night restarts the boss at full strength and clears the crowd. Saving both was not worth the size.
 - Tests run locally only, no GitHub Actions.
+- Mondkalb has its own small WebGL2 renderer: its shadows are the rules, so they are ray marched per pixel and sweep smoothly while the sun moves.
+- Mondkalb levels come from a throwaway search for small boards on which every object matters, plus a few made by hand. Only the levels are committed; the tests prove each one solvable and its par exact.
+- The hint in Mondkalb runs the same solver from where the calf stands, so it is never wrong.
