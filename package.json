@@ -1,0 +1,30 @@
+{
+  "name": "gaymclaudi",
+  "private": true,
+  "type": "module",
+  "version": "0.1.0",
+  "scripts": {
+    "dev": "astro dev --host",
+    "build": "astro build",
+    "preview": "astro preview --host",
+    "sprites": "node tools/sprites/cli.mjs",
+    "types": "tsc --noEmit",
+    "test": "vitest run",
+    "e2e": "node tests/e2e/run.mjs",
+    "check": "npm run types && npm test && npm run build && npm run e2e"
+  },
+  "dependencies": {
+    "@fontsource-variable/pixelify-sans": "^5.3.1",
+    "@fontsource/jersey-15": "^5.3.1",
+    "astro": "^7.5.3"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@types/three": "^0.188.0",
+    "playwright": "1.63.0",
+    "pngjs": "^7.0.0",
+    "three": "^0.188.0",
+    "typescript": "^7.1.2",
+    "vitest": "^5.1.2"
+  }
+}
