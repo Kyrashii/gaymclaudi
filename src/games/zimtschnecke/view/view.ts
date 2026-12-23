@@ -235,7 +235,7 @@ export class View {
     }
     const { face } = day.seats[g.seat], clip = g.phase === 'eat' ? (g.t > 4.6 * SPECIES[g.kind].eat - 0.9 ? 'joy' : 'eat') : 'sit', cross = g.phase === 'wait' && g.left < g.max * 0.25;
     const look = this.f(`${name}-s`, clip, this.time + g.id * 0.37, face === 0 ? Math.PI / 2 : face > 0 ? 0 : Math.PI);
-    r.spriteAt(look.frame, q.x + (cross ? Math.round(Math.sin(this.time * 30)) : 0) + face * 1, q.y + 2 - (face === 0 ? 2 : 0), { flip: look.flip, tint: cross ? [1, 0.8, 0.78] : undefined });
+    r.spriteAt(look.frame, q.x + (cross ? Math.round(Math.sin(this.time * 30)) : 0) + face, q.y + 2 - (face === 0 ? 2 : 0), { flip: look.flip, tint: cross ? [1, 0.8, 0.78] : undefined });
   }
 
   private bubbles({ day, mode }: Scene) {
@@ -310,7 +310,7 @@ export class View {
       if (!p) { r.disc(m.x, y - 1, 10, 3, rgb('#94a2ba'), 0.8); return; }
       if (this.hidden.has(p.id)) return;
       const g = plan.get(i), on = g && same(p.tops, g.tops), z = this.bounce(`plate-${i}`), no = this.pops.get(`no-${i}`) ?? 0, hold = scene.hold?.plate === i ? clamp(scene.hold.t / 0.55) : 0;
-      if (on) { const q = Math.sin(this.time * 6) * 1; r.disc(m.x, y - 5, 16 + q, 11 + q, C.gold, 0.55); r.disc(m.x, y - 5, 13 + q, 8 + q, rgb('#fff6cf'), 0.8); }
+      if (on) { const q = Math.sin(this.time * 6); r.disc(m.x, y - 5, 16 + q, 11 + q, C.gold, 0.55); r.disc(m.x, y - 5, 13 + q, 8 + q, rgb('#fff6cf'), 0.8); }
       this.food(p.dish, p.tops, m.x + Math.sin(no * 30) * 2, y, { s: z * (1 - hold * 0.5), alpha: g || s.guests.every((q) => q.phase !== 'wait') ? 1 : 0.8 });
       if (p.q < 3) r.rectAt(Math.round(m.x) + 9, y - 2, 3, 3, p.q === 2 ? rgb('#cfd6e6') : rgb('#b98a68'));
       if (g && !on) g.tops.filter((t) => !p.tops.includes(t)).forEach((t, n, a) => { const cx = m.x + (n - (a.length - 1) / 2) * 12, cy = b.y - 1; this.pad(cx - 6, cy - 6, 12, 12, C.paper); this.put(`c-${t}`, cx, cy + 2, { alpha: 0.6 + Math.sin(this.time * 6) * 0.3 }); });
@@ -322,7 +322,12 @@ export class View {
     const { l, r } = this, { day } = scene, { s } = day, a = l.stations[st], b = a.box, m = mid(a.machine), suffix = a.small ? '-k' : '', z = a.small ? 0.71 : 1, base = this.base(b, a.small);
     const no = this.pops.get(`no-${st}`) ?? 0, sx = Math.sin(no * 30) * 2;
     this.pad(b.x, b.y, b.w, b.h, C.counter, C.counterLo, C.woodDark); r.rectAt(b.x + 1, b.y, b.w - 2, 1, C.counterHi);
-    if (!stationOpen(day.setup.up, st)) { this.put('schloss', b.x + b.w / 2, b.y + b.h / 2 - 4); r.text(st === 'eisen' ? 'Waffeleisen' : 'Schüssel', b.x + b.w / 2, b.y + b.h / 2 + 4, { color: C.cream, shadow: C.woodDark }); return; }
+    if (!stationOpen(day.setup.up, st)) {
+      // Not bought yet: its outline waits on the counter.
+      const x = b.x + b.w / 2, y = b.y + b.h / 2;
+      this.put(`${st === 'eisen' ? 'st-platte' : 'st-schuessel'}${suffix}`, x, y + (st === 'eisen' ? -2 : 7), { tint: C.woodDark, flash: 0.85, alpha: 0.35 });
+      this.put('schloss', x, y + 5); r.text(st === 'eisen' ? 'Waffeleisen' : 'Schüssel', x, b.y + b.h - 11, { color: C.cream, shadow: C.woodDark }); return;
+    }
     if (st === 'tasse') {
       this.put(`st-tasse${suffix}`, m.x + sx, base, {});
       const c = s.cup, gx = Math.round(m.x + 3 * z) - 11, gy = base - 25 - Math.round(3 * z);
@@ -366,7 +371,7 @@ export class View {
       const need = day.missing(id), down = scene.pressed === `chip-${id}`, busy = st === 'tasse' ? !!s.cup && s.cup.dish !== id : st === 'schuessel' ? !!s.bowl : !(st === 'ofen' ? s.oven : s.iron).includes(null), z2 = this.bounce(`chip-${id}`), dy = down ? 1 : 0;
       this.pad(box.x, box.y + dy, box.w, box.h - 2, busy ? rgb('#e3cdb6') : need ? rgb('#fff0b8') : C.chip, busy ? rgb('#c9a98c') : need ? C.gold : C.chipLo);
       this.food(id, [], box.x + box.w / 2 - 1, box.y + dy + Math.min(box.h - 5, box.h / 2 + 9), { s: Math.min(1, z2), alpha: busy ? 0.6 : 1 });
-      if (need) { this.pad(box.x + box.w - 9, box.y - 1 + dy, 10, 10, C.red, null, C.line); r.text(String(need), box.x + box.w - 3.5, box.y - 5 + dy, { shadow: null }); }
+      if (need) { this.pad(box.x + box.w - 9, box.y - 1 + dy, 10, 10, C.red, null, C.line); r.text(String(need), box.x + box.w - 3.5, box.y + 4 + dy, { shadow: null }); }
     }
     if (day.setup.team.length) for (const [id, home] of [['baecker', 'ofen'], ['barista', 'tasse']] as const) if (st === home && day.setup.team.some(([t]) => t === id)) this.put(id, b.x + 8, b.y + b.h - 1, { sx: 0.8, sy: 0.8 }, (s.timers[id] ?? 0) > 1 ? 'work' : 'idle');
   }
@@ -379,10 +384,14 @@ export class View {
     if (q === 0) { if (Math.random() < 0.12) this.puff(x, y - 8, 'smoke'); return; }
     const by = y + (st === 'ofen' ? 3 : 5), wide = st === 'ofen' ? 11 : 20;
     if (over < 0) this.bar(x - wide / 2, by, wide, o.t / need, C.cream);
-    else { this.bar(x - wide / 2, by, wide, over < w.perfect ? 1 - over / w.perfect : 1 - (over - w.perfect) / (w.burnt - w.perfect), over < w.perfect ? C.green : over < w.good ? C.orange : C.red); if (over < w.perfect || this.time % 0.3 < 0.18) this.r.text(st === 'eisen' && !o.side ? '»' : '!', x, y - (big ? 40 : 30) - Math.abs(Math.sin(this.time * 7)) * 2, { color: over < w.perfect ? C.gold : C.red }); if (st === 'eisen' && !o.side) this.turn(x, y - (big ? 27 : 20)); }
+    else { this.bar(x - wide / 2, by, wide, over < w.perfect ? 1 - over / w.perfect : 1 - (over - w.perfect) / (w.burnt - w.perfect), over < w.perfect ? C.green : over < w.good ? C.orange : C.red); if (st === 'eisen' && !o.side) this.turn(x + (big ? 19 : 13), y - (big ? 22 : 17)); else if (over < w.perfect || this.time % 0.3 < 0.18) this.r.text('!', x, y - (big ? 40 : 30) - Math.abs(Math.sin(this.time * 7)) * 2, { color: over < w.perfect ? C.gold : C.red }); }
   }
   /** Round arrow: time to flip. */
-  private turn(x: number, y: number) { for (let i = 0; i < 9; i++) { const a = -2.6 + i * 0.52; this.r.rectAt(Math.round(x + Math.cos(a) * 6), Math.round(y + Math.sin(a) * 5), 2, 2, C.gold); } this.r.rectAt(Math.round(x) - 8, Math.round(y) - 5, 5, 2, C.gold); this.r.rectAt(Math.round(x) - 8, Math.round(y) - 7, 2, 4, C.gold); }
+  private turn(x: number, y: number) {
+    y = Math.round(y - Math.abs(Math.sin(this.time * 7)) * 2); x = Math.round(x);
+    this.pad(x - 7, y - 7, 14, 13, C.gold);
+    ['..####.#', '.#....##', '#....###', '#.......', '#......#', '.#....#.', '..####..'].forEach((row, j) => [...row].forEach((c, i) => { if (c === '#') this.r.rectAt(x - 4 + i, y - 4 + j, 1, 1, C.line); }));
+  }
 
   /* ------------------------------------------------ on top */
   private flying(dt: number) {

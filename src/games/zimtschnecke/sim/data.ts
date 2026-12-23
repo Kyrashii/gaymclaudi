@@ -253,7 +253,7 @@ export interface Goal { key: GoalKey; n: number; text: string }
 export interface Place { name: string; line: string; arrival: string; demand: Tag; goals: [Goal, Goal, Goal] }
 export const PLACES: Record<PlaceId, Place> = {
   wald: { name: 'Haselwald', line: 'Hier hat alles angefangen', arrival: 'Moos unter den Füßen und Nüsse im Fell. Hier trinkt man gern etwas Warmes.', demand: 'warm',
-    goals: [{ key: 'served', n: 60, text: 'Bediene 60 Gäste' }, { key: 'perfect', n: 40, text: 'Serviere 40 perfekte Teller' }, { key: 'cosy', n: 14, text: 'Erreiche 14 Gemütlichkeit' }] },
+    goals: [{ key: 'served', n: 45, text: 'Bediene 45 Gäste' }, { key: 'perfect', n: 30, text: 'Serviere 30 perfekte Teller' }, { key: 'cosy', n: 12, text: 'Erreiche 12 Gemütlichkeit' }] },
   bucht: { name: 'Möwenbucht', line: 'Salzige Luft, süße Teller', arrival: 'Zimta hält eine Fühlerspitze ins Meer. Zu kalt. Aber die Gäste mögen es kalt!', demand: 'kalt',
     goals: [{ key: 'kalt', n: 70, text: 'Serviere 70-mal Kaltes' }, { key: 'dayCoins', n: 650, text: 'Verdiene 650 Taler an einem Tag' }, { key: 'tops', n: 100, text: 'Setze 100-mal etwas obendrauf' }] },
   stadt: { name: 'Laternenstadt', line: 'Hier wird es nie ganz dunkel', arrival: 'Tausend Lampions und noch mehr hungrige Mäuler. Die Stadt schaut genau hin.', demand: 'creme',

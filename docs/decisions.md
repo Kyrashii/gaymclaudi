@@ -13,3 +13,6 @@
 - Funkelwacht keeps rules apart from drawing, so a bot can play whole nights in the tests.
 - A resumed night restarts the boss at full strength and clears the crowd. Saving both was not worth the size.
 - Tests run locally only, no GitHub Actions.
+- Café Zimtschnecke saves the whole day as plain data every few seconds, so a killed tab resumes mid-order.
+- Café Zimtschnecke allows two dishes per station, so every dish button stays big enough for a thumb.
+- Café Zimtschnecke is balanced by a bot that plays 75 days; its casual run decides goals and prices.

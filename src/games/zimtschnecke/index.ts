@@ -15,7 +15,7 @@ import { View } from './view/view';
 
 const create: CreateGame = async (ctx) => {
   const { audio, haptic, input } = ctx;
-  const [atlas, font] = await Promise.all([Atlas.load(atlasJson as AtlasJson, colorUrl, normalUrl), pixelFont('Jersey', 13)]);
+  const [atlas, font] = await Promise.all([Atlas.load(atlasJson as AtlasJson, colorUrl, normalUrl), pixelFont('Jersey', 14.5)]);
   const view = new View(new Renderer(ctx.canvas, atlas, font)), progress = new Progress(ctx.save('cafe', FRESH));
   const run = ctx.save<{ day: { setup: DaySetup; state: DayState } | null }>('tag', { day: null });
   const sound = (s: Sound, pitch = 0) => play(audio, s, pitch);
@@ -220,7 +220,13 @@ const create: CreateGame = async (ctx) => {
     add('cup', n('tasse') > 2); add('eisen', n('eisen') > 1); add('bowl', n('schuessel') > 1); add('top', stats.tops > 2); add('zauber', stats.magic > 0);
   }
 
-  const offView = ctx.view.onResize((v) => { if (day) view.resize(v, day); });
+  // Room and kitchen need about 372 pixels of height when stacked, so a squat tablet shows more of them.
+  let short = 210;
+  const offView = ctx.view.onResize((v) => {
+    const { clientWidth: w, clientHeight: h } = ctx.ui, want = h >= w * 1.05 ? Math.max(210, Math.round((372 * w) / h)) : 210;
+    if (want !== short) { short = want; return v.configure({ short }); }
+    if (day) view.resize(v, day);
+  });
   view.onCoin = () => ui.bump();
   let bot: Bot | null = null, hint: { x: number; y: number } | null = null, pourIn = 0;
   title();
@@ -239,7 +245,7 @@ const create: CreateGame = async (ctx) => {
       if ((saveIn -= dt) < 0) { saveIn = 5; store(); }
     },
     render(_alpha, dt) {
-      const covered = mode === 'hub' || mode === 'edit' ? (view.l.portrait ? ui.board / ctx.view.css : 0) : mode === 'talk' ? (150 / ctx.view.css) : mode === 'title' ? view.l.H * 0.2 : 0;
+      const covered = mode === 'hub' || mode === 'edit' ? (view.l.portrait ? ui.board / ctx.view.css : 0) : mode === 'talk' && view.l.portrait ? 150 / ctx.view.css : mode === 'title' ? view.l.H * 0.2 : 0;
       view.draw({ day, place, mode: mode === 'play' ? 'play' : mode === 'title' || ctx.ui.querySelector('.cz-crawl') ? 'world' : 'room', covered, edit, pressed, hold: grip?.what === 'plate' && grip.t > 0.15 ? { plate: grip.i, t: grip.t } : null, hint: mode === 'play' ? hint : null }, Math.min(dt, 0.05));
     },
     pause: store,

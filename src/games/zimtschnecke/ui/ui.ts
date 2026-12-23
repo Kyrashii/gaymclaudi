@@ -82,13 +82,13 @@ export class Ui {
       werkstatt: UPGRADE_IDS.some((u) => this.canUpgrade(pr, u)), team: HELPER_IDS.some((h) => { const c = pr.helperCost(h); return c !== null && !data.helpers[h] && !pr.lock(HELPERS[h]) && data.coins >= c; }),
       reise: !!pr.next, gaeste: KINDS.some((k) => pr.hearts(k) > 0 && !data.seen.includes(`herz:${k}:${pr.hearts(k)}`)),
     };
-    const nav = (id: Page, label: string, icon: string) => this.button([this.icon(icon, 2), el('span', '', label), canBuy[id] ? el('b', 'cz-dot') : null], 'cz-nav', () => this.act.page(id));
+    const nav = (id: Page, label: string, icon: string) => this.button([this.icon(icon, id === 'team' ? 1 : 2), el('span', '', label), canBuy[id] ? el('b', 'cz-dot') : null], 'cz-nav', () => this.act.page(id));
     const level = el('div', 'cz-level', el('b', '', this.icon('stern', 1.5), `Stufe ${lvl}`), el('div', 'cz-meter', (() => { const i = el('i'); i.style.width = `${lvl >= MAX_LEVEL ? 100 : ((data.rep - from) / (to - from)) * 100}%`; return i; })()));
     const home = el('a', 'cz-out', '‹'); home.href = '/'; home.ariaLabel = 'Zurück zum Setzkasten';
     this.show(el('section', 'cz-hub', el('header', 'cz-top', home, level, this.money(data.coins, 'big')),
       el('div', 'cz-board',
         el('div', 'cz-today', el('div', '', el('strong', '', `Tag ${data.day}: ${ev.name}`), el('small', '', data.tomorrow.craving ? `Alle wollen ${DISHES[data.tomorrow.craving].name}!${menu.includes(data.tomorrow.craving) ? '' : ' Steht noch nicht auf der Karte.'}` : data.tomorrow.event === 'normal' ? `${place.name}: Hier mag man ${TAGS[place.demand]}.` : ev.text)), el('div', 'cz-menu', ...menu.map((d) => this.p.pic(`d-${d}`, 1.5, { box: 36 })))),
-        el('nav', 'cz-navs', nav('karte', 'Karte', 'ic-karte'), nav('einrichten', 'Einrichten', 'ic-sessel'), nav('werkstatt', 'Werkstatt', 'ic-werk'), nav('team', 'Team', 'eimer'), nav('reise', 'Reise', 'ic-koffer'), nav('gaeste', 'Gäste', 'ic-freunde')),
+        el('nav', 'cz-navs', nav('karte', 'Karte', 'ic-karte'), nav('einrichten', 'Einrichten', 'ic-sessel'), nav('werkstatt', 'Werkstatt', 'ic-werk'), nav('team', 'Team', 'kellner'), nav('reise', 'Reise', 'ic-koffer'), nav('gaeste', 'Gäste', 'ic-freunde')),
         this.button('Café öffnen', 'key cz-main', () => this.act.open()))));
   }
   private canUpgrade(pr: Progress, u: UpgradeId) { const s = pr.nextStep(u); return !!s && !pr.lock(s) && pr.data.coins >= s.cost && !(u === 'platte' && !pr.data.up.eisen) && !(u === 'besen' && !pr.data.up.schuessel); }
@@ -145,11 +145,13 @@ export class Ui {
 
   reise(pr: Progress): HTMLElement {
     const { data } = pr, goals = pr.goals(), far = PLACE_ORDER.indexOf(data.far);
-    return this.page('Reise', pr, PLACE_ORDER.map((id, i) => {
+    const list = this.page('Reise', pr, PLACE_ORDER.map((id, i) => {
       const P = PLACES[id], here = data.place === id, open = i <= far, next = pr.next === id, pic = el('div', `cz-view v-${id}`, this.p.pic(`sz-${id}`, 1.5)); if (!open && !next) pic.classList.add('dark');
       const go = here ? el('em', 'yes', 'Hier seid ihr') : open || next ? this.button(next ? 'Weiterziehen' : 'Zurückkriechen', `cz-small${next ? ' can' : ''}`, () => this.act.travel(id), null) : el('em', '', this.icon('schloss', 1), i === far + 1 ? 'Erst die Ziele' : 'Noch weit');
       return el('div', `cz-place${here ? ' here' : ''}`, pic, el('div', 'cz-place-text', el('strong', '', open || next ? P.name : '???'), el('small', '', open || next ? `${P.line}. Gefragt: ${TAGS[P.demand]}` : 'Zimta summt nur geheimnisvoll'), here && i === far ? el('ul', 'cz-goals', ...goals.map((g) => el('li', g.done ? 'done' : '', this.p.pic(g.done ? 'haken' : 'sternleer', 1), el('span', '', g.goal.text), el('b', '', `${num(g.have)}/${num(g.goal.n)}`)))) : null, go));
     }), { note: data.far === 'sterne' && goals.every((g) => g.done) ? 'Alle Ziele erreicht. Zimta ist sehr stolz auf dich.' : 'Sind alle Ziele geschafft, zieht Zimta weiter' });
+    const here = list.querySelector<HTMLElement>('.here'); if (here) list.scrollTop = here.offsetTop - list.offsetTop;
+    return list;
   }
 
   gaeste(pr: Progress): HTMLElement {
@@ -188,8 +190,9 @@ export class Ui {
 
   /* ------------------------------------------------ evening */
   result(pr: Progress, setup: DaySetup, st: DayStats, r: DayResult, done: () => void) {
+    this.toastEl.classList.remove('on');
     const line = (a: string, n: number, cls = '') => el('div', cls, el('span', '', a), el('b', '', `${n < 0 ? '−' : ''}${num(Math.abs(n))}`));
-    const stars = 1 + Number(st.served > 0 && !st.angry) + Number(st.served > 0 && st.perfect >= st.served * 0.6), fav = Object.entries(st.dishes).sort((a, b) => b[1] - a[1])[0] as [DishId, number] | undefined;
+    const stars = Number(st.served > 0) + Number(st.served > 0 && !st.angry) + Number(st.served > 0 && st.perfect >= st.served * 0.6), fav = Object.entries(st.dishes).sort((a, b) => b[1] - a[1])[0] as [DishId, number] | undefined;
     const news: Kid[] = [
       ...r.goals.map((g) => el('p', 'cz-news', this.icon('haken', 1), `Ziel geschafft: ${g.text}`)), r.canTravel ? el('p', 'cz-news gold', this.icon('ic-koffer', 1), 'Zimta scharrt mit dem Fuß. Weiter geht die Reise!') : null,
       ...r.ranks.map((d) => el('p', 'cz-news', this.p.pic(`m-${d}`, 1.5), `${DISHES[d].name}: ein Stern mehr, höherer Preis`)), r.record ? el('p', 'cz-news', this.icon('taler', 1), 'Neuer Kassenrekord!') : null,
