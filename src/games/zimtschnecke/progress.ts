@@ -1,0 +1,201 @@
+/** What lasts between days: money, recipes, the room, friends, the journey. */
+import type { Save } from '@kit/save';
+import { Rng } from '@kit/math';
+import {
+  DISHES, DISH_IDS, EVENTS, FLOORS, FRIENDS, FRIEND_STEPS, FURNITURE_IDS, HELPERS, HELPER_IDS, KINDS, MAX_LEVEL, PLACES, PLACE_ORDER, ROOM_SIZES, SPECIES, TOPPINGS, TOPPING_IDS, TRAINING, UPGRADES, UPGRADE_IDS, WALLS,
+  dish, furniture, levelOf, rankOf,
+  type DishId, type EventId, type FloorId, type FurnitureId, type Goal, type HelperId, type Kind, type PlaceId, type ToppingId, type UpgradeId, type WallId,
+} from './sim/data';
+import { stationOpen, kitchen, type DaySetup, type DayStats } from './sim/day';
+import { FIRST_ROOM, cosiness, type Room } from './sim/room';
+
+export interface Data {
+  day: number; coins: number; rep: number; place: PlaceId; far: PlaceId;
+  recipes: DishId[]; menu: DishId[]; toppings: ToppingId[]; served: Partial<Record<DishId, number>>;
+  room: Room; store: Partial<Record<FurnitureId, number>>; walls: WallId[]; floors: FloorId[];
+  up: Record<UpgradeId, number>; helpers: Partial<Record<HelperId, number>>; team: HelperId[];
+  friends: Partial<Record<Kind, number>>; gifts: Kind[];
+  /** Counters for the goals of the place the café is at. */
+  counts: Record<string, number>; reached: string[];
+  tomorrow: { event: EventId; craving: DishId | null; seed: number };
+  seen: string[]; best: { coins: number; streak: number }; totals: { served: number; coins: number }; ended: boolean;
+}
+export const FRESH: Data = {
+  day: 1, coins: 40, rep: 0, place: 'wald', far: 'wald',
+  recipes: ['kaffee', 'schnecke'], menu: ['kaffee', 'schnecke'], toppings: [], served: {},
+  room: FIRST_ROOM, store: {}, walls: ['creme'], floors: ['dielen'],
+  up: Object.fromEntries(UPGRADE_IDS.map((u) => [u, 0])) as Data['up'], helpers: {}, team: [],
+  friends: {}, gifts: [], counts: {}, reached: [],
+  tomorrow: { event: 'normal', craving: null, seed: 7 },
+  seen: [], best: { coins: 0, streak: 0 }, totals: { served: 0, coins: 0 }, ended: false,
+};
+
+export type Lock = { level: number } | { place: PlaceId } | null;
+export interface DayResult {
+  sales: number; tips: number; goods: number; wages: number; net: number; rep: number; levelBefore: number; level: number;
+  ranks: DishId[]; hearts: { kind: Kind; heart: number; gift: FurnitureId | null }[]; goals: Goal[]; record: boolean; canTravel: boolean;
+}
+
+export class Progress {
+  constructor(private save: Save<Data>) { this.tidy(); }
+  get data() { return this.save.data; }
+  write() { this.save.write(); }
+  reset() { this.save.reset(); }
+
+  get level() { return levelOf(this.data.rep); }
+  get k() { return kitchen(this.data.up); }
+  get cosy() { return cosiness(this.data.room).total; }
+  hearts(kind: Kind) { return FRIEND_STEPS.filter((n) => (this.data.friends[kind] ?? 0) >= n).length; }
+  get allHearts() { return KINDS.reduce((n, k) => n + this.hearts(k), 0); }
+
+  lock(o: { level: number; place?: PlaceId }): Lock {
+    if (o.place && PLACE_ORDER.indexOf(o.place) > PLACE_ORDER.indexOf(this.data.far)) return { place: o.place };
+    return o.level > this.level ? { level: o.level } : null;
+  }
+  private pay(n: number) { if (this.data.coins < n) return false; this.data.coins -= n; return true; }
+
+  /* recipes and menu */
+  recipeLock(id: DishId): Lock | 'station' { const d = dish(id); return stationOpen(this.data.up, d.station) ? this.lock(d) : 'station'; }
+  learn(id: DishId) {
+    const d = dish(id);
+    if (this.data.recipes.includes(id) || this.recipeLock(id) || !this.pay(d.cost)) return false;
+    this.data.recipes.push(id); if (this.menuRoom(id) === 'ok') this.data.menu.push(id);
+    this.write(); return true;
+  }
+  /** Two dishes per station, so every button stays big enough for a thumb. */
+  menuRoom(id: DishId): 'ok' | 'station' | 'full' {
+    const { menu } = this.data;
+    if (menu.filter((m) => dish(m).station === dish(id).station).length >= 2) return 'station';
+    return menu.length >= this.k.menu ? 'full' : 'ok';
+  }
+  toggleMenu(id: DishId): 'ok' | 'station' | 'full' | 'last' {
+    const { menu } = this.data;
+    if (menu.includes(id)) { if (menu.length === 1) return 'last'; this.data.menu = menu.filter((m) => m !== id); this.write(); return 'ok'; }
+    const r = this.menuRoom(id);
+    if (r === 'ok') { menu.push(id); this.write(); }
+    return r;
+  }
+  buyTopping(id: ToppingId) { if (this.data.toppings.includes(id) || this.lock(TOPPINGS[id]) || !this.pay(TOPPINGS[id].cost)) return false; this.data.toppings.push(id); this.write(); return true; }
+
+  /* workshop and team */
+  nextStep(id: UpgradeId) { return UPGRADES[id].steps[this.data.up[id]] ?? null; }
+  upgrade(id: UpgradeId) {
+    const s = this.nextStep(id), { data } = this;
+    if (!s || this.lock(s) || (id === 'platte' && !data.up.eisen) || (id === 'besen' && !data.up.schuessel) || !this.pay(s.cost)) return false;
+    data.up[id]++;
+    if (id === 'raum') { const [w, d] = ROOM_SIZES[data.up.raum]; Object.assign(data.room, { w, d }); }
+    if (id === 'eisen') this.gain('waffel');
+    if (id === 'schuessel') this.gain('pudding');
+    this.write(); return true;
+  }
+  private gain(id: DishId) { if (!this.data.recipes.includes(id)) { this.data.recipes.push(id); if (this.menuRoom(id) === 'ok') this.data.menu.push(id); } }
+  helperCost(id: HelperId) { const n = this.data.helpers[id] ?? 0; return n === 0 ? HELPERS[id].cost : n < 5 ? Math.round((HELPERS[id].cost * TRAINING[n - 1]) / 10) * 10 : null; }
+  wage(id: HelperId) { return Math.round(HELPERS[id].wage * (1 + ((this.data.helpers[id] ?? 1) - 1) * 0.35)); }
+  hire(id: HelperId) {
+    const c = this.helperCost(id), { data } = this;
+    if (c === null || this.lock(HELPERS[id]) || !this.pay(c)) return false;
+    data.helpers[id] = (data.helpers[id] ?? 0) + 1;
+    if (!data.team.includes(id) && data.team.length < this.k.team) data.team.push(id);
+    this.write(); return true;
+  }
+  toggleTeam(id: HelperId) {
+    const { data } = this;
+    if (data.team.includes(id)) data.team = data.team.filter((t) => t !== id);
+    else if (data.helpers[id] && data.team.length < this.k.team) data.team.push(id);
+    else return false;
+    this.write(); return true;
+  }
+
+  /* furniture */
+  buy(id: FurnitureId) { const f = furniture(id); if (f.gift || this.lock(f) || !this.pay(f.cost)) return false; this.data.store[id] = (this.data.store[id] ?? 0) + 1; this.write(); return true; }
+  sell(id: FurnitureId) { const n = this.data.store[id] ?? 0, f = furniture(id); if (!n || f.gift) return false; this.data.store[id] = n - 1; this.data.coins += Math.floor(f.cost / 2); this.write(); return true; }
+  surface(kind: 'wall' | 'floor', id: string) {
+    const { data } = this, own = (kind === 'wall' ? data.walls : data.floors) as string[], s = kind === 'wall' ? WALLS[id as WallId] : FLOORS[id as FloorId];
+    if (!own.includes(id)) { if (this.lock(s) || !this.pay(s.cost)) return false; own.push(id); }
+    if (kind === 'wall') data.room.wall = id as WallId; else data.room.floor = id as FloorId;
+    this.write(); return true;
+  }
+
+  /* journey */
+  goals(): { goal: Goal; have: number; done: boolean }[] {
+    const { data } = this;
+    return PLACES[data.place].goals.map((goal) => {
+      const now = goal.key === 'cosy' ? this.cosy : goal.key === 'hearts' ? this.allHearts : goal.key === 'level' ? this.level : (data.counts[goal.key] ?? 0);
+      const done = data.reached.includes(this.goalId(goal));
+      return { goal, have: done ? goal.n : Math.min(goal.n, now), done: done || now >= goal.n };
+    });
+  }
+  private goalId(g: Goal) { return `${this.data.place}:${g.key}`; }
+  /** The next place, once the current one is finished and it is new. */
+  get next(): PlaceId | null { const i = PLACE_ORDER.indexOf(this.data.far); return this.data.place === this.data.far && i < PLACE_ORDER.length - 1 && this.goals().every((g) => g.done) ? PLACE_ORDER[i + 1] : null; }
+  travel(to: PlaceId) {
+    const { data } = this, fresh = PLACE_ORDER.indexOf(to) > PLACE_ORDER.indexOf(data.far);
+    if (fresh && to !== this.next) return false;
+    if (fresh) { data.far = to; data.counts = {}; }
+    data.place = to; this.plan(); this.write();
+    return true;
+  }
+
+  /* days */
+  setup(): DaySetup {
+    const d = this.data;
+    return structuredClone({ seed: d.tomorrow.seed + d.day * 7919, day: d.day, level: this.level, place: d.place, event: d.tomorrow.event, craving: d.tomorrow.craving ?? undefined, menu: d.menu, toppings: d.toppings, served: d.served, room: d.room, up: d.up, team: d.team.map((t) => [t, d.helpers[t] ?? 1] as [HelperId, number]), friends: d.friends });
+  }
+  plan(rng = new Rng()) {
+    const { data } = this, open = (Object.keys(EVENTS) as EventId[]).filter((e) => EVENTS[e].level <= this.level && e !== data.tomorrow.event && !(e === 'hitze' && data.place === 'berg') && !(e === 'regen' && data.place === 'sterne'));
+    const event = open.length ? rng.weighted(open, (e) => EVENTS[e].weight) : 'normal';
+    data.tomorrow = { event, craving: event === 'heimlich' ? rng.pick(data.recipes) : null, seed: rng.int(1, 1e9) };
+  }
+
+  finish(s: DayStats, rng = new Rng()): DayResult {
+    const { data } = this, levelBefore = this.level, wages = data.team.reduce((n, t) => n + this.wage(t), 0);
+    const before = new Set(this.goals().filter((g) => g.done).map((g) => g.goal.key)), couldGo = !!this.next;
+    const takings = s.sales + s.tips, net = takings - s.goods - wages;
+    data.coins = Math.max(0, data.coins + net); data.rep = Math.max(0, data.rep + s.rep);
+    data.totals.served += s.served; data.totals.coins += Math.max(0, net);
+    const ranks: DishId[] = [];
+    for (const [id, n] of Object.entries(s.dishes) as [DishId, number][]) { const was = data.served[id] ?? 0; data.served[id] = was + n; if (rankOf(was + n) > rankOf(was)) ranks.push(id); }
+    const hearts: DayResult['hearts'] = [];
+    for (const [kind, n] of Object.entries(s.friends) as [Kind, number][]) {
+      const was = this.hearts(kind); data.friends[kind] = (data.friends[kind] ?? 0) + n;
+      for (let h = was + 1; h <= this.hearts(kind); h++) {
+        const gift = h === 4 && !data.gifts.includes(kind) ? FRIENDS[kind].gift : null;
+        if (gift) { data.gifts.push(kind); data.store[gift] = (data.store[gift] ?? 0) + 1; }
+        hearts.push({ kind, heart: h, gift });
+      }
+    }
+    const c = data.counts, add = (k: string, n: number) => { c[k] = (c[k] ?? 0) + n; };
+    if (data.place === data.far) {
+      add('served', s.served); add('perfect', s.perfect); add('tops', s.tops); add('magic', s.magic);
+      for (const t of ['kalt', 'warm', 'zauber']) add(t, s.tags[t] ?? 0);
+      if (!s.angry && s.served > 4) add('flawless', 1);
+      c.dayCoins = Math.max(c.dayCoins ?? 0, takings);
+    }
+    const goals = this.goals().filter((g) => g.done && !before.has(g.goal.key)).map((g) => g.goal);
+    this.keepGoals();
+    const record = data.day > 1 && takings > data.best.coins;
+    data.best.coins = Math.max(data.best.coins, takings); data.best.streak = Math.max(data.best.streak, s.best);
+    data.day++; this.plan(rng); this.write();
+    return { sales: s.sales, tips: s.tips, goods: s.goods, wages, net, rep: s.rep, levelBefore, level: this.level, ranks, hearts, goals, record, canTravel: !couldGo && !!this.next };
+  }
+  /** A goal stays reached, even when the plant that made it cosy moves back to the shed. */
+  keepGoals() { for (const g of this.goals()) { const id = this.goalId(g.goal); if (g.done && !this.data.reached.includes(id)) this.data.reached.push(id); } }
+
+  /** Things that level `l` put on sale, for the result screen. */
+  unlocks(l: number): string[] {
+    const here = (o: { level: number; place?: PlaceId }) => o.level === l && !(o.place && PLACE_ORDER.indexOf(o.place) > PLACE_ORDER.indexOf(this.data.far));
+    return [
+      ...DISH_IDS.filter((d) => here(DISHES[d]) && DISHES[d].cost).map((d) => `Rezept: ${DISHES[d].name}`), ...TOPPING_IDS.filter((t) => here(TOPPINGS[t])).map((t) => `Zutat: ${TOPPINGS[t].name}`),
+      ...UPGRADE_IDS.filter((u) => UPGRADES[u].steps.some(here)).map((u) => UPGRADES[u].name), ...HELPER_IDS.filter((h) => here(HELPERS[h])).map((h) => `${HELPERS[h].job} ${HELPERS[h].name}`),
+      ...FURNITURE_IDS.filter((f) => here(furniture(f)) && !furniture(f).gift && l > 1).map((f) => furniture(f).name),
+    ];
+  }
+
+  private tidy() {
+    const d = this.data;
+    d.menu = d.menu.filter((m) => m in DISHES && d.recipes.includes(m)).slice(0, this.k.menu);
+    if (!d.menu.length) d.menu = [...FRESH.menu];
+    d.room.items = d.room.items.filter((p) => FURNITURE_IDS.includes(p.id));
+  }
+}
+export { MAX_LEVEL, SPECIES };
