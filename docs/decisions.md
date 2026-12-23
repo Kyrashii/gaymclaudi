@@ -17,3 +17,10 @@
 - Kullerputt stores one known way round every hole in `sim/solutions.json`. The solver prefers putts that still drop when slightly off. The tests replay it, the tip button and the title screen show it. After changing a hole or the physics run `node src/games/kullerputt/tools/solve.mjs [hole]`.
 - Kullerputt's cover comes from the game's own renderer (`tools/cover.mjs`), so it is not part of `npm run sprites`.
 - Kullerputt counts a stroke the moment it is played, and a closed tab puts the ball back where it lay.
+- Kuchenschlacht is a tower defense where thieves have to carry the cake back out, so a lost slice can still be saved.
+- Kuchenschlacht slows time to a fifth while a menu is open instead of pausing: no hurry on a phone, and no free planning either.
+- Its maps are 9 by 13 tiles and lie down on wide screens, so tiles stay thumb-sized in both directions.
+- Stars buy recipes and can be handed back at any time, so no choice in the recipe book is ever wrong.
+- Café Zimtschnecke saves the whole day as plain data every few seconds, so a killed tab resumes mid-order.
+- Café Zimtschnecke allows two dishes per station, so every dish button stays big enough for a thumb.
+- Café Zimtschnecke is balanced by a bot that plays 75 days; its casual run decides goals and prices.
