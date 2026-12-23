@@ -1,0 +1,28 @@
+---
+import '@fontsource-variable/pixelify-sans/wght.css';
+import './shell.css';
+interface Props { title: string; description: string; color: string; class?: string }
+const { title, description, color, class: cls } = Astro.props;
+---
+<!doctype html>
+<html lang="de" class={cls} style={`--night:${color}`}>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    <meta name="theme-color" content={color} />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="Setzkasten" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="icon" type="image/png" href="/icon-192.png" />
+    <link rel="apple-touch-icon" href="/icon-180.png" />
+    <slot name="head" />
+  </head>
+  <body><slot /></body>
+</html>
+<script>
+  if (import.meta.env.PROD && 'serviceWorker' in navigator) window.addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));
+</script>

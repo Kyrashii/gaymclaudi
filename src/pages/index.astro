@@ -1,0 +1,58 @@
+---
+import Layout from '../shell/Layout.astro';
+import { games } from '../shell/games';
+import '../shell/shelf.css';
+
+const art = import.meta.glob<{ default: ImageMetadata }>('/src/shelf/art/*.png', { eager: true });
+const url = (name: string) => art[`/src/shelf/art/${name}.png`].default.src;
+const TRINKETS = [
+  ['pilzhaus', 'Pilzhaus'], ['teetasse', 'Teetasse'], ['kaktus', 'Kaktus'], ['roboter', 'Roboter'], ['buecher', 'Bücher mit Wurm'], ['schneekugel', 'Schneekugel'], ['papierboot', 'Papierboot'], ['sternenglas', 'Sternenglas'],
+];
+// The newest game takes four compartments. Trinkets fill the rest of a grid that works with two and four columns.
+const used = 3 + games.length, spare = Math.ceil((used + 1) / 4) * 4 - used;
+const trinkets = Array.from({ length: spare }, (_, i) => TRINKETS[i % TRINKETS.length]);
+// Spread them between the games instead of piling them up at the end.
+type Cell = { game: (typeof games)[number] } | { trinket: string[] };
+const cells: Cell[] = games.slice(1).map((game) => ({ game }));
+trinkets.forEach((trinket, i) => cells.splice(Math.round(((i + 0.5) / spare) * cells.length) + i, 0, { trinket }));
+const all: Cell[] = [{ game: games[0] }, ...cells];
+---
+<Layout title="Setzkasten – kleine Welten zum Mitnehmen" description="Eine Kiste voller liebevoll gebauter Spiele für unterwegs. Ohne Anmeldung, ohne Werbung." color="#f0b3a4" class="home">
+  <header class="room">
+    <h1>Setzkasten</h1>
+    <p>Kleine Welten zum Mitnehmen</p>
+  </header>
+  <main class="shelf">
+    <button class="cat" data-squeak="0" aria-label="Krümel streicheln" style={`--img:url(${url('kruemel')})`}></button>
+    <div class="frame">
+      {all.map((cell, i) => 'game' in cell ? (
+        <a class:list={['cell', 'game', { big: i === 0 }]} href={`/spiele/${cell.game.slug}`} data-slug={cell.game.slug} style={`--night:${cell.game.colors.night};--glow:${cell.game.colors.glow}`}>
+          <span class="cover" style={`--img:url(${cell.game.coverUrl});--n:${cell.game.cover?.frames ?? 1};--s:${(cell.game.cover?.frames ?? 1) / (cell.game.cover?.fps ?? 6)}s`}></span>
+          <span class="plate"><strong>{cell.game.title}</strong>{i === 0 && <span>{cell.game.tagline}</span>}</span>
+        </a>
+      ) : (
+        <button class="cell trinket" data-squeak={i} aria-label={cell.trinket[1]} style={`--img:url(${url(cell.trinket[0])})`}><i></i></button>
+      ))}
+    </div>
+  </main>
+  <footer class="room">
+    <p>Alles spielt sich mit dem Daumen. Spielstände bleiben auf deinem Gerät.</p>
+  </footer>
+</Layout>
+<script>
+  import { Audio } from '@kit/audio';
+  import { haptic } from '@kit/settings';
+
+  const last = localStorage.getItem('spielebox:last');
+  if (last) document.querySelector(`[data-slug="${CSS.escape(last)}"]`)?.setAttribute('data-last', '');
+
+  // Every trinket has a voice of its own; Krümel purrs.
+  const audio = new Audio(), scale = [0, 2, 4, 7, 9, 12, 14, 16];
+  for (const b of document.querySelectorAll<HTMLElement>('[data-squeak]')) b.addEventListener('click', () => {
+    const n = Number(b.dataset.squeak);
+    haptic(n ? 'tick' : 'bump');
+    if (n) audio.sfx({ wave: 'triangle', from: 440 * 2 ** (scale[n % scale.length] / 12), time: 0.32, gain: 0.3, arp: [0, 7, 12], echo: 0.5 });
+    else audio.sfx({ wave: 'sawtooth', from: 52, to: 46, time: 1.1, gain: 0.3, attack: 0.2, soft: 320, vibrato: 0.25 });
+    b.classList.remove('hop'); void b.offsetWidth; b.classList.add('hop');
+  });
+</script>

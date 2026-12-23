@@ -1,0 +1,46 @@
+---
+import Layout from '../../shell/Layout.astro';
+import { games, type Entry } from '../../shell/games';
+
+export function getStaticPaths() {
+  return games.map((game) => ({ params: { slug: game.slug }, props: { game } }));
+}
+interface Props { game: Entry }
+const { game } = Astro.props;
+const { coverUrl, slug, ...meta } = game;
+const frames = game.cover?.frames ?? 1;
+---
+<Layout title={`${game.title} – Setzkasten`} description={game.tagline} color={game.colors.night} class="playing">
+  <main class={`stage game-${slug}`} style={`--glow:${game.colors.glow}`} data-stage data-slug={slug} data-meta={JSON.stringify(meta)}>
+    <h1 class="sr">{game.title}</h1>
+    <canvas data-canvas></canvas>
+    <div class="ui" data-ui></div>
+    <button class="pause-button" data-pause-button hidden aria-label="Pause"><i></i><i></i></button>
+
+    <div class="curtain" data-curtain>
+      <div class="cover" style={`--img:url(${coverUrl});--n:${frames};--s:${frames / (game.cover?.fps ?? 6)}s`}></div>
+      <p class="curtain-title">{game.title}</p>
+      <p data-status>Wird ausgepackt …</p>
+      <a class="key" href={`/spiele/${slug}`} data-retry hidden>Nochmal versuchen</a>
+      <noscript>Zum Spielen braucht es JavaScript.</noscript>
+    </div>
+
+    <dialog class="sheet" data-pause aria-label="Pause">
+      <h2>Pause</h2>
+      <button class="key" data-resume autofocus>Weiterspielen</button>
+      <div class="extras" data-extras></div>
+      <fieldset>
+        <legend class="sr">Einstellungen</legend>
+        <label><input type="checkbox" data-setting="sound" /><span>Töne</span></label>
+        <label><input type="checkbox" data-setting="music" /><span>Musik</span></label>
+        <label><input type="checkbox" data-setting="haptics" /><span>Vibration</span></label>
+      </fieldset>
+      <a class="leave" href="/">Zurück zum Setzkasten</a>
+    </dialog>
+  </main>
+</Layout>
+<script>
+  import { boot } from '@kit/boot';
+  const stage = document.querySelector<HTMLElement>('[data-stage]')!;
+  void boot(stage, stage.dataset.slug!, JSON.parse(stage.dataset.meta!));
+</script>
