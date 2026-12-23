@@ -52,12 +52,14 @@ export class Level {
     let x0 = 0;
     for (const p of parts) {
       this.last = x0;
+      // A cave has a closed top row. Its rock goes on upwards; a hill that touches the top row does not.
+      const cave = p.rows[0].length === p.w && /^[#IH]+$/.test(p.rows[0]);
       for (let x = 0; x < p.w; x++) {
         const at = (r: number) => p.rows[r]?.[x] ?? '.', top = this.h - p.lift - p.rows.length;
         for (let y = 0; y < this.h; y++) {
           const r = y - top;
-          // Rock and liquid continue past the edge of their map.
-          grid[y][x0 + x] = r < 0 ? ('#IH'.includes(at(0)) ? at(0) : '.') : r >= p.rows.length ? ('#IH~'.includes(at(p.rows.length - 1)) ? (at(p.rows.length - 1) === '~' ? '~' : '#') : '.') : at(r);
+          // Rock and liquid continue below their map.
+          grid[y][x0 + x] = r < 0 ? (cave ? at(0) : '.') : r >= p.rows.length ? ('#IH~'.includes(at(p.rows.length - 1)) ? (at(p.rows.length - 1) === '~' ? '~' : '#') : '.') : at(r);
         }
       }
       x0 += p.w;

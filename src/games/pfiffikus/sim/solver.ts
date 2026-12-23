@@ -1,9 +1,9 @@
 import { Cell, T, type Level, type Spot } from './level';
 import { inDanger, newHero, stepHero, type Hero, type Pad, type Skills } from './hero';
-import { Terrain } from './terrain';
+import { BEAT, Terrain } from './terrain';
 
-interface Node { h: Hero; t: Terrain; from: Node | null; pad: [x: number, y: number, jump: 0 | 1 | 2, dash: boolean]; steps: number; score: number }
-const HOLD = 6, DT = 1 / 60;
+interface Node { h: Hero; t: Terrain; from: Node | null; pad: [x: number, y: number, jump: 0 | 1 | 2, dash: boolean, frames?: number]; steps: number; score: number }
+const WEAR = 0.05, HOLD = 6, DT = 1 / 60;
 
 /** Tile distance to the goal through everything that is not rock. */
 function field(l: Level, goal: Spot) {
@@ -22,12 +22,18 @@ export interface Found { pads: Pad[]; hero: Hero; terrain: Terrain; tried: numbe
 export interface From { hero: Hero; terrain: Terrain }
 
 /** Plays the real movement rules towards a spot. Ignores foes. Null means: no way found. */
-export function solve(l: Level, from: From, goal: Spot, skills: Skills, most = 60000, reach: [number, number] = [11, 14]): Found | null {
+export function solve(l: Level, from: From, goal: Spot, skills: Skills, most = 60000, reach: [number, number] = [11, 14], visits = new Map<number, number>()): Found | null {
   const dist = field(l, goal), start: Node = { h: { ...from.hero }, t: from.terrain.clone(), from: null, pad: [0, 0, 0, false], steps: 0, score: 0 };
   const heap: Node[] = [], seen = new Set<string>();
   const push = (n: Node) => { let i = heap.push(n) - 1; while (i) { const p = (i - 1) >> 1; if (heap[p].score <= n.score) break; heap[i] = heap[p]; i = p; } heap[i] = n; };
   const pop = () => { const top = heap[0], n = heap.pop()!; if (heap.length) { let i = 0; for (;;) { let c = i * 2 + 1; if (c >= heap.length) break; if (c + 1 < heap.length && heap[c + 1].score < heap[c].score) c++; if (heap[c].score >= n.score) break; heap[i] = heap[c]; i = c; } heap[i] = n; } return top; };
   const timed = l.movers.length || l.fans.some((f) => f.hot) || l.cells.includes(Cell.Beat1);
+  const nearest = (h: Hero) => { let best: (typeof l.movers)[0] | null = null, d = 14 * T; for (const m of l.movers) { const away = Math.max(0, Math.abs(h.x - (m.ax + m.bx) / 2) - Math.abs(m.bx - m.ax) / 2); if (away < d) { d = away; best = m; } } return best; };
+  /** Where the platform nearby, the beats and the jets are in their cycles. */
+  const clock = (h: Hero, time: number) => { const m = timed && nearest(h); return m ? Math.floor((time % m.period) * 2.5) : timed ? Math.floor((time % (2 * BEAT)) * 2.5) : ''; };
+  /** Frames to stand still for: a moment, or until the platform nearby turns around. */
+  const waits = (h: Hero, time: number) => { const m = nearest(h); return m ? [24, ...[0.85, 0.35].map((at) => 6 + Math.round((((at - (time % m.period) / m.period + 1) % 1) * m.period) * 60))] : [12, 24, 48]; };
+  const fine = timed ? 8 : 5;
   push(start);
   let tried = 0;
   while (heap.length && tried < most) {
@@ -35,19 +41,24 @@ export function solve(l: Level, from: From, goal: Spot, skills: Skills, most = 6
     const acts: Node['pad'][] = [];
     for (const x of [1, -1, 0]) { acts.push([x, 0, 0, false], [x, 0, 1, false]); if (h.jumpWas && !h.ground) acts.push([x, 0, 2, false]); }
     if (h.dash <= 0 && h.cool <= 0 && !h.pound) { if (h.dashes > 0) acts.push([1, 0, 0, true], [-1, 0, 0, true], [0, -1, 0, true], [1, -1, 0, true], [-1, -1, 0, true]); if (!h.ground) acts.push([0, 1, 0, true]); }
+    // Waiting for a platform or a beat in one go keeps the search short.
+    if (timed && h.ground) for (const f of waits(h, n.t.time)) acts.push([0, 0, 0, false, f]);
     for (const pad of acts) {
       const c: Hero = { ...h }, t = n.t.clone();
       let ok = true, hit = false;
-      for (let i = 0; i < HOLD; i++) {
+      for (let i = 0; i < (pad[4] ?? HOLD); i++) {
         t.step(DT); stepHero(c, expand(pad, i, h.jumpWas), t, skills, DT, () => {});
         if (inDanger(c, t)) { ok = false; break; }
         if (Math.abs(c.x - goal.x) < reach[0] && c.y > goal.y - reach[1] - 7 && c.y <= goal.y + 6) { hit = true; tried++; const node: Node = { h: c, t, from: n, pad, steps: n.steps + 1, score: 0 }; return { ...unroll(node, i + 1), hero: c, terrain: t, tried }; }
       }
       if (!ok || hit) continue;
-      const key = `${Math.round(c.x / 5)},${Math.round(c.y / 5)},${Math.round(c.vy / 120)},${Math.round(c.vx / 80)},${c.dashes}${c.ground ? 'g' : ''}${c.pound ? 'p' : ''}${c.jumpWas ? 'j' : ''},${t.gone.size},${t.held},${timed ? Math.floor(t.time * 2) % 14 : 0}`;
+      const key = `${Math.round(c.x / fine)},${Math.round(c.y / fine)},${Math.round(c.vy / 120)},${Math.round(c.vx / 80)},${c.dashes}${c.ground ? 'g' : ''}${c.pound ? 'p' : ''}${c.jumpWas ? 'j' : ''},${t.gone.size},${t.held},${clock(c, t.time)}`;
       if (seen.has(key)) continue;
       seen.add(key); tried++;
-      push({ h: c, t, from: n, pad, steps: n.steps + 1, score: dist(c) * 3 + (n.steps + 1) * 0.35 });
+      // Tiles that were tried often become less interesting, so the search leaves dead ends.
+      const tile = Math.floor((c.y - 1) / T) * l.w + Math.floor(c.x / T), often = visits.get(tile) ?? 0;
+      visits.set(tile, often + 1);
+      push({ h: c, t, from: n, pad, steps: n.steps + 1, score: dist(c) * 3 + (n.steps + 1) * 0.35 + often * WEAR });
     }
   }
   return null;
@@ -55,7 +66,7 @@ export function solve(l: Level, from: From, goal: Spot, skills: Skills, most = 6
 const expand = ([x, y, jump, dash]: Node['pad'], i: number, was: boolean): Pad => ({ x, y, jump: jump === 1 || (jump === 2 && (i > 0 || !was)), dash: dash && i > 0 });
 function unroll(n: Node, last: number) {
   const pads: Pad[] = [];
-  for (let k: Node | null = n; k?.from; k = k.from) { const part = Array.from({ length: k === n ? last : HOLD }, (_, i) => expand(k!.pad, i, k!.from!.h.jumpWas)); pads.unshift(...part); }
+  for (let k: Node | null = n; k?.from; k = k.from) { const part = Array.from({ length: k === n ? last : k!.pad[4] ?? HOLD }, (_, i) => expand(k!.pad, i, k!.from!.h.jumpWas)); pads.unshift(...part); }
   return { pads };
 }
 
