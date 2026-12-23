@@ -13,6 +13,10 @@
 - Funkelwacht keeps rules apart from drawing, so a bot can play whole nights in the tests.
 - A resumed night restarts the boss at full strength and clears the crowd. Saving both was not worth the size.
 - Tests run locally only, no GitHub Actions.
+- Butterblum has no indoor maps. A door opens a window, which saves walking and works better with a thumb.
+- Butterblum picks the tool itself. One button and a tap always do the obvious thing, holding does a whole row.
+- Butterblum stops the clock in every window and never punishes: tired mice get carried home, animals only get shy.
+- Butterblum keeps the bag without a limit, because sorting is no fun on a small screen.
 - Kuchenschlacht is a tower defense where thieves have to carry the cake back out, so a lost slice can still be saved.
 - Kuchenschlacht slows time to a fifth while a menu is open instead of pausing: no hurry on a phone, and no free planning either.
 - Its maps are 9 by 13 tiles and lie down on wide screens, so tiles stay thumb-sized in both directions.

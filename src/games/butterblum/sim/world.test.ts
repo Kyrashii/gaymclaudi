@@ -1,0 +1,155 @@
+import { describe, expect, test } from 'vitest';
+import { Rng } from '@kit/math';
+import { BUILDS, CROPS, CROP_IDS, ITEMS, MEALS, SEASONS, WILD, WISHES, WISH_IDS, build, crop, meal, wish, type BuildId, type Season, type WishId } from './data';
+import { Catch } from './fishing';
+import { FIELDS, SEA_BRIDGE, SITES, SPOTS, W, at, fieldAt, nodes, wildSpots } from './map';
+import { route } from './path';
+import { PEOPLE, PERSON_IDS, person } from './people';
+import { World, type Target } from './world';
+
+const DT = 1 / 60;
+/** Runs until Pip has nothing left to do. */
+function work(w: World, most = 60) { for (let i = 0; i < most * 60 && (w.jobs.length || w.act); i++) w.step(DT, 0, 0); return !w.jobs.length; }
+const tileJob = (w: World, t: number) => w.pick((t % W) + 0.5, Math.floor(t / W) + 0.5);
+const fieldTiles = (w: World) => Object.entries(FIELDS).filter(([id]) => w.fieldOpen(Number(id) as 1)).flatMap(([, f]) => Array.from({ length: f.w * f.h }, (_, i) => (f.y + Math.floor(i / f.w)) * W + f.x + (i % f.w)));
+
+/** A decent player: works the field, sells, chops, meets people, builds what is next. */
+class Farmer {
+  constructor(readonly w: World) {}
+  private go(j: Target | null) { if (!j) return; this.w.jobs = [j]; this.w.way = []; work(this.w, 30); }
+  day() {
+    const { w } = this, s = w.s;
+    this.field();
+    for (const h of [...w.herd]) this.go({ kind: 'animal', id: h.id, x: h.x, y: h.y });
+    if (!w.herd.length) for (const a of s.animals) w.cuddle(a.id);
+    w.takeHoney();
+    // Village round: requests, a word, a present, the shops.
+    for (const p of PERSON_IDS) { if (w.hour > 19) break; this.go({ kind: 'person', id: p, x: 0, y: 0 }); w.talk(p); if (w.requestOf(p)) w.deliver(p); const nice = Object.keys(s.bag).find((i) => w.taste(p, i) === 'love' || (w.taste(p, i) === 'like' && ITEMS[i].sell < 60)); if (nice && w.canGift(p)) w.gift(p, nice); }
+    this.wishes(); this.invest();
+    // The rest of the day belongs to the forest.
+    for (const t of [...Object.keys(s.wild).map(Number).filter((t) => t < 20 * W), ...nodes.keys()]) { if (w.hour > 21 || s.energy < 8) break; if (t < 20 * W && t % W < 33 && (s.wild[t] || w.node(t))) this.go(tileJob(w, t)); }
+    for (const m of Object.keys(MEALS)) if (w.has(m) < 2) w.cook(m as never);
+    for (const [id, m] of Object.entries({ einmachkueche: CROP_IDS.filter((c) => crop(c).jam), kaeserei: ['milch', 'ei', 'trueffel'], webstuhl: ['wolle'] })) if (s.built[id]) { w.unload(id as never); const i = m.find((x) => w.has(x) > 1); if (i) w.load(id as never, i); }
+    const keep = (i: string) => (s.day > 200 ? 0 : { ernte: 5, hof: 4, fisch: 6, wild: 3, glas: 1, gericht: 4 }[ITEMS[i].kind as 'ernte'] ?? 9999);
+    for (const i of Object.keys(s.bag)) w.toBin(i, w.has(i) - keep(i));
+    w.checkGoals(); w.sleep(); w.checkGoals();
+  }
+  private field() {
+    const { w } = this, s = w.s;
+    const best = CROP_IDS.filter((c) => crop(c).season === w.season && w.date + crop(c).days <= 12).sort((a, b) => worth(b, 12 - w.date) - worth(a, 12 - w.date));
+    for (const pass of [0, 1, 2]) for (const t of fieldTiles(w)) {
+      if (w.hour > 15 || (pass === 0 && Object.keys(s.plots).length > 14 + s.day * 2)) break;
+      const wk = w.workAt(t);
+      if (wk === 'saatwahl' || wk === 'saeen') { const c = best.find((b) => w.has(`saat-${b}`)) ?? best.find((b) => s.money > crop(b).seed * 2 + 20) ?? best[0]; if (!c) continue; if (!w.has(`saat-${c}`)) w.buy(`saat-${c}`, crop(c).seed, Math.min(6, Math.floor(s.money / crop(c).seed))); s.seed = c; }
+      if (w.workAt(t) && w.workAt(t) !== 'saatwahl' && (w.workAt(t) !== 'hacken' || pass === 0)) this.go(tileJob(w, t)); else if (s.debris[t] && s.energy > 40) this.go(tileJob(w, t));
+    }
+  }
+  private wishes() { const { w } = this; for (const id of WISH_IDS) { for (const n of Object.keys(wish(id).needs)) w.contribute(id, n); w.fulfil(id); } }
+  private invest() {
+    const { w } = this, s = w.s, next = (Object.keys(BUILDS) as BuildId[]).find((b) => !s.built[b] && (!build(b).after || s.built[build(b).after!]));
+    if (next && !s.pending) w.order(next);
+    for (const t of ['kanne', 'hacke', 'axt'] as const) if (s.money > 900) w.improve(t);
+    if (s.built.huehnerstall && s.money > 700) w.adopt('huhn');
+    if (s.built.stall && s.money > 1500) w.adopt((['schaf', 'kuh', 'schwein'] as const)[s.animals.length % 3]);
+    if (w.has('heu') < 40 && s.money > 600 && w.season === 'herbst') w.buy('heu', 10, 20);
+    if (s.money > 500) for (const [i, p] of [['mehl', 15], ['zucker', 18]] as const) if (w.has(i) < 3) w.buy(i, p, 3);
+  }
+}
+const worth = (c: keyof typeof CROPS, left: number) => { const k = crop(c); return (k.sell * (1 + (k.again ? Math.floor((left - k.days) / k.again) : 0)) - k.seed) / (k.again ? left : k.days); };
+
+describe('the valley', () => {
+  test('every door, spot, field and find can be walked to', () => {
+    const w = new World(null, 1);
+    for (const id of WISH_IDS) w.s.wishes[id] = { given: {}, done: 1 };
+    for (const b of Object.keys(BUILDS)) w.s.built[b] = 1;
+    w.refresh();
+    const [x, y] = [w.s.x, w.s.y], can = (t: number, reach = 0) => !!route(w.block, x, y, (q) => Math.hypot((q % W) - (t % W), Math.floor(q / W) - Math.floor(t / W)) <= reach);
+    for (const [n, p] of Object.entries(SPOTS)) expect(can(at(...p)), `spot ${n}`).toBe(true);
+    for (const s of SITES) if (w.siteThere(s)) expect(can(at(s.x, s.y + 0.6), 0.5), `site ${s.id}`).toBe(true);
+    for (const t of [...nodes.keys()]) expect(can(t, 1), `node ${t % W},${Math.floor(t / W)}`).toBe(true);
+    const lost = (l: number[]) => l.filter((t) => !can(t, 1)).length;
+    expect(lost(wildSpots.wald)).toBe(0);
+    expect(lost(wildSpots.strand)).toBe(0);
+    for (let t = 0; t < fieldAt.length; t++) if (fieldAt[t]) expect(can(t, 1)).toBe(true);
+  });
+  test('the beach and the quarry open only with their wish', () => {
+    const w = new World(null, 1), can = (x: number, y: number) => !!route(w.block, w.s.x, w.s.y, (t) => t === at(x, y));
+    expect(can(54, 54)).toBe(false); expect(can(61, 9)).toBe(false);
+    w.s.wishes.bruecke = { given: {}, done: 1 }; w.s.wishes.steinbruch = { given: {}, done: 1 }; w.refresh();
+    expect(can(54, 54)).toBe(true); expect(can(61, 9)).toBe(true);
+    expect(SEA_BRIDGE.length).toBeGreaterThan(5);
+  });
+});
+
+describe('texts and tables fit together', () => {
+  test('everything somebody wants or gives exists', () => {
+    const known = (k: string) => k[0] === '#' || !!ITEMS[k], kinds = new Set(Object.values(ITEMS).map((i) => i.kind));
+    for (const p of PERSON_IDS) { const d = person(p); for (const k of [...d.loves, ...d.likes, ...d.hates]) expect(known(k) || kinds.has(k as never), `${p}: ${k}`).toBe(true); for (const s of d.scenes) { for (const k of Object.keys(s.gift)) expect(known(k), k).toBe(true); if (s.recipe) expect(s.recipe in MEALS).toBe(true); } for (const [, s] of [...d.day, ...d.rain]) expect(s in SPOTS, s).toBe(true); }
+    for (const l of [...Object.values(MEALS), ...Object.values(BUILDS), ...WISH_IDS.map((i) => wish(i))]) for (const k of Object.keys(l.needs)) expect(known(k), k).toBe(true);
+    const taught = PERSON_IDS.flatMap((p) => person(p).scenes.map((s) => s.recipe));
+    for (const [id, m] of Object.entries(MEALS)) if ('from' in m) expect(taught, id).toContain(id);
+  });
+  test('cooking and preserving never lose money', () => {
+    for (const id of Object.keys(MEALS)) { const m = meal(id as never), cost = Object.entries(m.needs).reduce((n, [k, c]) => n + (k[0] === '#' ? 34 : ITEMS[k].sell) * c, 0); expect(m.sell, id).toBeGreaterThan(cost); }
+    for (const c of CROP_IDS) { expect(crop(c).sell * (crop(c).again ? 3 : 1), c).toBeGreaterThan(crop(c).seed); if (crop(c).jam) expect(ITEMS[`glas-${c}`].sell).toBeGreaterThan(crop(c).sell); }
+  });
+});
+
+describe('farm work', () => {
+  const start = () => { const w = new World(null, 3), t = 32 * W + 9; w.s.debris = {}; w.refresh(); return { w, t }; };
+  test('a tap tills, sows, waters, and after enough nights harvests', () => {
+    const { w, t } = start(), did: string[] = [];
+    for (let day = 0; day < 4; day++) {
+      for (let k = 0; k < 4 && w.workAt(t); k++) { if (w.s.day && w.workAt(t) === 'hacken') break; did.push(w.workAt(t)!); w.tap((t % W) + 0.5, Math.floor(t / W) + 0.5); expect(work(w)).toBe(true); if (did.at(-1) === 'ernten') break; }
+      if (did.at(-1) === 'ernten') break;
+      w.s.sky = w.s.sky.map(() => 'sonne'); w.sleep();
+    }
+    expect(did).toEqual(['hacken', 'saeen', 'giessen', 'giessen', 'ernten']);
+    expect(w.has('radieschen')).toBeGreaterThanOrEqual(1);
+  });
+  test('a stroke works a whole row and better tools need fewer moves', () => {
+    const time = (lvl: number) => { const { w } = start(); w.s.tools.hacke = lvl; for (let x = 7; x < 15; x++) for (let y = 32; y < 35; y++) w.stroke(y * W + x, 'hacken'); const m = w.s.minute; expect(work(w)).toBe(true); expect(Object.keys(w.s.plots).length).toBeGreaterThanOrEqual(24); return w.s.minute - m; };
+    const [a, b, c] = [0, 1, 2].map(time);
+    expect(b).toBeLessThan(a * 0.75); expect(c).toBeLessThan(b);
+  });
+  test('crops of the old season go, ripe ones are saved, glass keeps everything', () => {
+    const { w, t } = start(); w.s.built.glasgarten = 1; w.s.built.feld2 = 1;
+    const g = 41 * W + 19;
+    w.s.day = 11; w.s.plots = { [t]: { c: 'tulpe', g: 3 }, [t + 1]: { c: 'tulpe', g: 1 }, [g]: { c: 'tulpe', g: 1 } };
+    const r = w.sleep();
+    expect(r.season).toBe('sommer'); expect(w.has('tulpe')).toBe(1);
+    expect(w.s.plots[t].c).toBeUndefined(); expect(w.s.plots[t + 1].c).toBeUndefined(); expect(w.s.plots[g].c).toBe('tulpe');
+  });
+  test('an old save continues exactly where it stopped', () => {
+    const { w } = start(); const f = new Farmer(w); for (let i = 0; i < 3; i++) f.day();
+    const copy = new World(JSON.parse(JSON.stringify(w.snapshot())));
+    expect(copy.s).toEqual(w.s);
+    const a = w.sleep(), b = copy.sleep();
+    expect(b).toEqual(a); expect(copy.s).toEqual(w.s);
+  });
+  test('walking never ends inside something solid', () => {
+    const w = new World(null, 5), r = new Rng(8);
+    for (let i = 0; i < 60 * 240; i++) { if (i % 40 === 0) { const a = r.range(0, 6.28); (w as any).d = [Math.cos(a), Math.sin(a)]; } w.s.minute = 600; w.step(DT, (w as any).d[0], (w as any).d[1]); expect(w.block[at(w.s.x, w.s.y)]).toBe(0); }
+  });
+});
+
+test('fishing: a steady thumb wins the easy ones, an idle thumb never', () => {
+  const play = (hard: number, size: number, thumb: (c: Catch) => boolean) => { let won = 0; for (let i = 0; i < 60; i++) { const c = new Catch('barsch', hard, size, new Rng(i)); let held = false; for (let k = 0; k < 60 * 90 && c.state === 'on'; k++) { if (k % 9 === 0) held = thumb(c); c.step(DT, held); } if (c.state === 'won') won++; } return won / 60; };
+  const aim = (c: Catch) => c.fish > c.net + c.size * 0.5 + c.speed * 0.3;
+  expect(play(0.1, 0.24, aim)).toBeGreaterThan(0.95);
+  expect(play(0.6, 0.24, aim)).toBeGreaterThan(0.6);
+  expect(play(0.6, 0.34, aim)).toBeGreaterThanOrEqual(play(0.6, 0.24, aim));
+  expect(play(0.25, 0.24, () => false)).toBeLessThan(0.1);
+});
+
+test('a decent player gets through a year: growing, never broke, always something left to do', () => {
+  const w = new World(null, 11), f = new Farmer(w), log: string[] = [];
+  for (let d = 0; d < 48; d++) { f.day(); if (d % 6 === 5) log.push(`day ${d + 1}: ${w.s.money} T, earned ${w.s.stats.earned ?? 0}, plots ${Object.keys(w.s.plots).length}, built ${Object.keys(w.s.built).length}, animals ${w.s.animals.length}, wishes ${w.wishes()}, goals ${Object.keys(w.s.goals).length}, hearts ${PERSON_IDS.map((p) => w.hearts(p)).join('')}`); }
+  if (process.env.LOG) console.log(log.join('\n'), JSON.stringify(w.s.bag));
+  expect(w.s.stats.earned).toBeGreaterThan(12000);
+  expect(w.s.stats.earned).toBeLessThan(160000);
+  expect(Object.keys(w.s.built).length).toBeGreaterThan(5);
+  expect(w.wishes()).toBeGreaterThanOrEqual(2);
+  expect(w.goal(), 'the goals should outlast the first year').not.toBeNull();
+}, 120000);
+void PEOPLE; void SEASONS; void WILD; void WISHES; export type _ = Season | WishId;
