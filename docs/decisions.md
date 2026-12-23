@@ -13,3 +13,7 @@
 - Funkelwacht keeps rules apart from drawing, so a bot can play whole nights in the tests.
 - A resumed night restarts the boss at full strength and clears the crowd. Saving both was not worth the size.
 - Tests run locally only, no GitHub Actions.
+- Kullerputt draws live 3D at about a third of the screen resolution instead of sprites, because balls roll, courses tilt and the camera pans. Holes are plain data (`sim/holes`), physics is a pure 240 Hz simulation without a library.
+- Kullerputt stores one known way round every hole in `sim/solutions.json`. The solver prefers putts that still drop when slightly off. The tests replay it, the tip button and the title screen show it. After changing a hole or the physics run `node src/games/kullerputt/tools/solve.mjs [hole]`.
+- Kullerputt's cover comes from the game's own renderer (`tools/cover.mjs`), so it is not part of `npm run sprites`.
+- Kullerputt counts a stroke the moment it is played, and a closed tab puts the ball back where it lay.

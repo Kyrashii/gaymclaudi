@@ -16,6 +16,8 @@ export class Camera {
   lead: { x: number; y: number } = { x: 0, y: 0 };
   /** Room taken by menus at the bottom and top, as shares of the screen. */
   low = 0.1; high = 0.09;
+  /** The same for a panel on the right. */
+  side = 0;
   /** Slow drift for the title. */
   idle = false;
   mirror = false;
@@ -28,9 +30,9 @@ export class Camera {
   free() { this.px = this.py = 0; this.pinch = 1; this.lead = { x: 0, y: 0 }; }
   punch(k: number, dx = 0, dy = 0) { this.kick = Math.min(1, this.kick + k); this.kx = dx; this.ky = dy; }
 
-  private fit(w: World) { const { w: sw, h: sh } = this.stage.size, b = w.c.box, room = 1 - this.low - this.high; return Math.min(sw / (b[2] - b[0] + 1.6), (sh * room) / ((b[3] - b[1] + 1.8) * TILT)); }
+  private fit(w: World) { const { w: sw, h: sh } = this.stage.size, b = w.c.box, room = 1 - this.low - this.high; return Math.min((sw * (1 - this.side)) / (b[2] - b[0] + 1.6), (sh * room) / ((b[3] - b[1] + 1.8) * TILT)); }
   private goal(w: World) {
-    const { w: sw, h: sh } = this.stage.size, b = w.c.box, whole = this.fit(w), near = Math.min(sw / 8.2, sh / 7.5), zoom = this.overview || this.idle ? whole : Math.max(whole, clamp(sw / (b[2] - b[0] + 1.4), Math.min(near, sw / 9.6), Math.min(sw / 6.6, sh / 7.5))) * this.pinch;
+    const { w: sw, h: sh } = this.stage.size, b = w.c.box, whole = this.fit(w), near = Math.min(sw / 8.2, sh / 9), zoom = this.overview || this.idle ? whole : Math.max(whole, clamp(sw / (b[2] - b[0] + 1.4), Math.min(near, sw / 9.6), Math.min(sw / 6.6, sh / 9))) * this.pinch;
     const seeW = sw / zoom, seeH = (sh * (1 - this.low - this.high)) / zoom / TILT, [cx, cy] = w.c.def.cup, { ball } = w, dx = cx - ball.x, dy = cy - ball.y, l = Math.hypot(dx, dy) || 1, ahead = Math.min(l * 0.5, seeH * 0.24);
     let x = ball.x + (dx / l) * ahead * 0.6 + this.lead.x + this.px, y = ball.y + (dy / l) * ahead + this.lead.y + this.py;
     const lock = (v: number, lo: number, hi: number, see: number, pad: number) => (hi - lo + 2 * pad <= see ? (lo + hi) / 2 : clamp(v, lo - pad + see / 2, hi + pad - see / 2));
@@ -55,7 +57,7 @@ export class Camera {
     }
     s.zoom = this.zoom;
     const sway = this.idle ? Math.sin(this.clock * 0.35) * 0.35 : 0, shift = ((this.low - this.high) / 2) * s.size.h / this.zoom / TILT;
-    s.target.set((this.x + sway) * (this.mirror ? -1 : 1), this.h, -(this.y - shift));
+    s.target.set((this.x + sway) * (this.mirror ? -1 : 1) + ((this.side / 2) * s.size.w) / this.zoom, this.h, -(this.y - shift));
     this.kick = Math.max(0, this.kick - dt * 3.2);
     const k = this.kick * this.kick * 7; s.shake.set(Math.sin(this.clock * 61) * k + this.kx * k, Math.sin(this.clock * 53 + 1) * k + this.ky * k);
   }

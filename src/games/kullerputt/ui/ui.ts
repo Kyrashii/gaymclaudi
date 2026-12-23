@@ -1,0 +1,153 @@
+import './ui.css';
+import { DAILY, GOALS, HEARTS, NEED, TRAIL_PRICE, TRAILS, WORLD_NAMES, keyOf, runPar, unkey, verdict, type Gain, type Key, type Progress, type Run, type TrailId } from '../progress';
+import { HOLES, WORLDS } from '../sim/holes';
+import type { WorldId } from '../sim/course';
+import type { Sound } from '../sound';
+import { SKIN_IDS, SKINS, type SkinId } from '../view/balls';
+import type { Art, Icon } from '../view/icons';
+
+type Kid = Node | string | null | false | undefined;
+function el<T extends keyof HTMLElementTagNameMap>(tag: T, cls = '', ...kids: Kid[]): HTMLElementTagNameMap[T] {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  e.append(...kids.filter((k): k is Node | string => !!k));
+  return e;
+}
+const strokesText = (n: number) => (n === 1 ? '1 Schlag' : `${n} Schläge`);
+const overText = (d: number) => (d === 0 ? 'genau Par' : d < 0 ? `${-d} unter Par` : `${d} über Par`);
+
+export interface Actions {
+  sound(s: Sound, pitch?: number): void;
+  play(k: Key): void; resume(): void; look(k: Key): void;
+  daily(): void; run(): void;
+  wear(s: SkinId): void; trail(t: TrailId): void;
+  again(): void; tip(): void; overview(on: boolean): void;
+}
+export interface HudInfo { title: string; sub: string; hearts?: number }
+
+export class Ui {
+  private screen: HTMLElement | null = null; private hudEl: HTMLElement | null = null; private bits: Record<string, HTMLElement> = {};
+  private toastEl = el('p', 'kp-toast'); private timer = 0; private coachEl: HTMLElement | null = null;
+  onKey: ((code: string) => void) | null = null;
+
+  constructor(private root: HTMLElement, private art: Art, private p: Progress, private act: Actions, private haptic: (k: 'tick' | 'bump' | 'cheer') => void) { this.toastEl.setAttribute('role', 'status'); root.append(this.toastEl); }
+
+  private show(e: HTMLElement | null) { this.screen?.remove(); this.screen = e; this.onKey = null; if (e) this.root.append(e); }
+  close() { this.show(null); }
+  private icon(name: Icon, z = 1) { const i = el('i', 'kp-i'); i.style.setProperty('--p', `url(${this.art[name]})`); i.style.setProperty('--z', String(z)); return i; }
+  private ball(id: SkinId, shut = false) { const i = el('i', `kp-ball${shut ? ' shut' : ''}`); i.style.setProperty('--p', `url(${this.art.balls[id]})`); return i; }
+  private button(label: Kid | Kid[], cls: string, run: () => void, sound: Sound | null = 'tap') { const b = el('button', cls, ...(Array.isArray(label) ? label : [label])); b.type = 'button'; b.onclick = () => { if (sound) this.act.sound(sound); this.haptic('tick'); run(); }; return b; }
+  private purse() { return el('span', 'kp-purse', this.icon('knopf'), String(this.p.data.buttons)); }
+  private starCount() { return el('span', 'kp-purse', this.icon('stern'), String(this.p.stars() + this.p.stars(true))); }
+  private top(back: () => void, ...more: Kid[]) { return el('header', 'kp-top', this.button('Zurück', 'kp-back', back, 'back'), ...more); }
+
+  /* ------------------------------------------------ title */
+  title(o: { resume: string | null; dailyDone: boolean }) {
+    const { p } = this, next = p.next(), n = unkey(next), back = el('a', 'kp-back', 'Setzkasten'); back.href = '/';
+    const again = () => this.title(o), afford = p.left().length > 0 && p.data.buttons >= p.price;
+    const tile = (i: Icon, text: string, run: () => void, dot = false) => this.button([this.icon(i, 1.4), text, dot && el('b', 'dot')], 'kp-tile', run);
+    this.show(el('section', 'kp-screen kp-title', el('header', 'kp-top', back, this.starCount(), this.purse()),
+      el('h2', 'kp-logo', ...[...'Kullerputt'].map((c, i) => { const x = el('span', '', c); x.style.setProperty('--d', String(i)); return x; })),
+      el('div', 'kp-foot',
+        o.resume ? this.button(['Weiterspielen', el('small', '', o.resume)], 'key', () => this.act.resume()) : this.button([p.data.seen ? 'Spielen' : 'Los geht’s', el('small', '', `${WORLD_NAMES[n.world]} ${n.index + 1}`)], 'key', () => this.act.play(next)),
+        el('nav', 'kp-tiles', tile('fahne', 'Welten', () => this.worlds(unkey(p.data.last).world, unkey(p.data.last).mirror, again)), tile('kalender', 'Tagesrunde', () => this.act.daily(), p.data.seen && !o.dailyDone), tile('lauf', 'Dauerlauf', () => this.act.run()), tile('kugel', 'Kugeln', () => this.balls(again), afford)))));
+  }
+
+  /* ------------------------------------------------ worlds */
+  worlds(w: WorldId, mirror: boolean, back: () => void) {
+    const { p } = this;
+    const draw = (world: WorldId, flip: boolean, first = false) => {
+      const i = WORLDS.indexOf(world), open = p.open(world, flip), go = (d: number) => { const n = WORLDS[i + d]; if (n) draw(n, flip); };
+      this.act.look(keyOf(`${world}/${Math.min(8, p.finished(world, flip))}`, flip));
+      const next = HOLES[world].findIndex((_, k) => p.data.best[keyOf(`${world}/${k}`, flip)] === undefined);
+      const body = open
+        ? el('div', 'kp-holes', ...HOLES[world].map((h, k) => {
+          const key = keyOf(`${world}/${k}`, flip), can = p.playable(key), s = p.starsOf(key), b = this.button([String(k + 1), can ? el('span', '', ...[1, 2, 3].map((x) => this.icon(s >= x ? 'stern' : 'leer', 0.75))) : this.icon('schloss', 0.85), p.data.best[key] === 1 && (() => { const c = this.icon('krone'); c.classList.add('crown'); return c; })()], `kp-hole${can ? '' : ' shut'}${k === next ? ' next' : ''}`, () => { if (can) this.act.play(key); else { this.act.sound('nope'); this.toast('Erst die Bahn davor schaffen'); } }, null);
+          b.ariaLabel = `Bahn ${k + 1}: ${h.name}${can ? `, ${s} Sterne` : ', noch zu'}`;
+          return b;
+        }))
+        : el('div', 'kp-locked', this.icon('schloss', 3), flip ? 'Schaffe erst alle neun Bahnen dieser Welt. Dann öffnet sich ihr Spiegelbild.' : el('span', '', `Öffnet mit ${NEED[world]} Sternen. Du hast ${p.stars()}.`));
+      const sheet = el('div', 'kp-sheet', el('div', 'kp-pager', Object.assign(this.button('‹', 'kp-turn', () => go(-1)), { disabled: i === 0, ariaLabel: 'Vorherige Welt' }), el('div', '', el('h2', '', WORLD_NAMES[world]), el('p', '', this.icon('stern', 0.8), `${p.worldStars(world, flip)} von ${HOLES[world].length * 3}`)), Object.assign(this.button('›', 'kp-turn', () => go(1)), { disabled: i === WORLDS.length - 1, ariaLabel: 'Nächste Welt' })), body,
+        this.button([this.icon('spiegel'), flip ? 'Zurück zu den normalen Bahnen' : 'Spiegelbahnen'], `kp-switch${flip ? ' on' : ''}`, () => draw(world, !flip)));
+      if (!first) sheet.style.animation = 'none';
+      let x0 = 0; sheet.addEventListener('pointerdown', (e) => { x0 = e.clientX; }); sheet.addEventListener('pointerup', (e) => { const d = e.clientX - x0; if (Math.abs(d) > 50) go(d < 0 ? 1 : -1); });
+      this.show(el('section', 'kp-screen kp-worlds', this.top(back, this.starCount(), this.purse()), sheet));
+      this.onKey = (k) => { if (k === 'ArrowLeft') go(-1); if (k === 'ArrowRight') go(1); if (k === 'Escape') back(); };
+    };
+    draw(w, mirror, true);
+  }
+
+  /* ------------------------------------------------ figures and trails */
+  balls(back: () => void, tab: 'kugeln' | 'spuren' = 'kugeln', see: SkinId = this.p.data.skin, scroll = 0) {
+    const { p } = this, d = p.data, own = d.skins.includes(see), goal = GOALS.find((g) => g.skin === see);
+    const hero = el('div', 'kp-hero', this.ball(tab === 'kugeln' ? see : d.skin, tab === 'kugeln' && !own), el('h2', '', tab === 'spuren' ? 'Spuren' : own ? SKINS[see].name : '???'), el('p', '', tab === 'spuren' ? `Was ${SKINS[d.skin].name} beim Rollen hinterlässt.` : own ? SKINS[see].line : goal ? `${goal.text} (${Math.min(goal.goal, goal.read(p))} von ${goal.goal})` : 'Steckt noch im Kugelautomaten.'));
+    const list = tab === 'kugeln'
+      ? el('div', 'kp-grid', ...[...SKIN_IDS].sort((a, b) => Number(d.skins.includes(b)) - Number(d.skins.includes(a))).map((id) => { const has = d.skins.includes(id), b = this.button(this.ball(id, !has), `kp-cell${d.skin === id ? ' on' : ''}${see === id && d.skin !== id ? ' see' : ''}`, () => { if (has) this.act.wear(id); this.balls(back, tab, id, box.scrollTop); }); b.ariaLabel = has ? SKINS[id].name : 'Noch unbekannte Kugel'; return b; }))
+      : el('div', '', ...(Object.keys(TRAILS) as TrailId[]).map((t) => { const has = d.trails.includes(t), T = TRAILS[t], dots = el('span', 'kp-dots', ...T.colors.map((c) => { const i = el('i'); i.style.background = c; return i; })); return this.button([el('span', '', T.name), dots, el('em', '', ...(d.trail === t ? ['An'] : has ? [''] : [this.icon('knopf'), String(TRAIL_PRICE)]))], `kp-row${d.trail === t ? ' on' : ''}`, () => { if (has) { this.act.trail(t); this.act.sound('tap'); } else if (p.buyTrail(t)) { this.act.sound('prize'); this.haptic('cheer'); } else { this.act.sound('nope'); this.toast(`Dafür fehlen noch ${TRAIL_PRICE - d.buttons} Knöpfe`); } this.balls(back, tab, see, box.scrollTop); }, null); }));
+    const box = el('div', 'kp-box', list), gum = el('i', 'kp-gum'), left = p.left().length; gum.style.setProperty('--p', `url(${this.art.automat})`);
+    const pull = this.button(left ? ['Kugel ziehen', el('span', 'kp-price', this.icon('knopf'), String(p.price))] : 'Automat ist leer', 'key', () => {
+      const got = p.pull(); if (!got) { this.act.sound('nope'); this.toast(`Noch ${p.price - d.buttons} Knöpfe sammeln`); return; }
+      pull.disabled = true; this.act.sound('crank'); gum.classList.add('shake'); setTimeout(() => { this.act.wear(got); this.reveal(got, () => this.balls(back, 'kugeln', got)); }, 780);
+    }, null); pull.disabled = !left;
+    this.show(el('section', 'kp-screen kp-panel kp-shelf', this.top(back, this.purse()), hero, el('div', 'kp-tabs', this.button(`Kugeln ${d.skins.length}/${SKIN_IDS.length}`, tab === 'kugeln' ? 'on' : '', () => this.balls(back, 'kugeln')), this.button(`Spuren ${d.trails.length}/${Object.keys(TRAILS).length}`, tab === 'spuren' ? 'on' : '', () => this.balls(back, 'spuren'))), box, el('div', 'kp-machine', gum, pull)));
+    box.scrollTop = scroll;
+    this.onKey = (k) => { if (k === 'Escape') back(); };
+  }
+  reveal(id: SkinId, done: () => void) {
+    this.act.sound('prize'); this.haptic('cheer');
+    this.show(el('section', 'kp-new', this.ball(id), el('h2', '', `${SKINS[id].name} rollt mit!`), el('p', '', SKINS[id].line), this.button('Hallo!', 'key', done)));
+  }
+
+  /* ------------------------------------------------ rounds */
+  dailyCard(keys: Key[], scores: number[], best: number | null, start: () => void, back: () => void) {
+    const at = scores.length, par = keys.reduce((s, k) => s + unkey(k).def.par, 0), sum = scores.reduce((a, b) => a + b, 0), done = at === DAILY;
+    this.show(el('section', 'kp-screen kp-panel', this.top(back, this.purse()), el('div', 'kp-card', this.icon('kalender', 2.4), el('h2', '', done ? strokesText(sum) : 'Tagesrunde'), el('p', '', done ? `Heute ${overText(sum - par)}. Morgen gibt es fünf neue Bahnen.` : best !== null ? `Dein bestes Ergebnis heute: ${strokesText(best)}` : 'Jeden Tag fünf andere Bahnen, manche spiegelverkehrt. Einmal am Tag gibt es 10 Knöpfe.'),
+      el('ol', 'kp-list', ...keys.map((k, i) => { const u = unkey(k); return el('li', i === at ? 'now' : '', u.mirror && this.icon('spiegel', 0.9), u.def.name, el('b', '', i < at ? `${scores[i]} / ${u.def.par}` : `Par ${u.def.par}`)); })),
+      this.button(done ? 'Noch einmal versuchen' : at ? 'Nächste Bahn' : 'Loslegen', 'key', start))));
+    this.onKey = (c) => { if (c === 'Enter') start(); };
+  }
+  runCard(best: number, start: () => void, back: () => void) {
+    this.show(el('section', 'kp-screen kp-panel', this.top(back, this.purse()), el('div', 'kp-card', el('div', '', ...Array.from({ length: HEARTS }, () => this.icon('herz', 1.5))), el('h2', '', 'Dauerlauf'), el('p', '', 'Bunt gemischte Bahnen, so weit du kommst. Jeder Schlag über Par kostet ein Herz. Unter Par gibt es eins zurück. Ab Bahn 9 wird es strenger.'), best > 0 && el('p', '', `Dein Rekord: ${best} Bahnen`), this.button('Loslaufen', 'key', start))));
+    this.onKey = (c) => { if (c === 'Enter') start(); };
+  }
+  runOver(n: number, record: boolean, gain: number, skins: SkinId[], again: () => void, home: () => void) {
+    this.show(el('section', 'kp-screen kp-panel', el('div', 'kp-card', el('h2', '', 'Puste aus'), el('div', 'kp-big', String(n)), el('p', '', n === 1 ? 'Bahn geschafft' : 'Bahnen geschafft'), record && el('p', 'kp-news', 'Neuer Rekord!'), ...skins.map((s) => el('p', 'kp-news', `${SKINS[s].name} rollt jetzt mit!`)), gain > 0 && el('p', 'kp-gain', this.icon('knopf'), `+${gain}`), el('div', 'kp-keys', this.button('Zurück', 'key quiet', home, 'back'), this.button('Nochmal', 'key', again)))));
+  }
+
+  /* ------------------------------------------------ on the course */
+  hud(info: HudInfo | null) {
+    this.hudEl?.remove(); this.hudEl = null; this.coach(false);
+    if (!info) return;
+    const strokes = el('span', 'kp-strokes'), coins = el('span'), hearts = el('span'); this.bits = { strokes, coins, hearts };
+    const eye = el('button', 'kp-tool eye', this.icon('auge')), again = this.button(this.icon('nochmal'), 'kp-tool again', () => this.act.again()), tip = this.button(this.icon('tipp'), 'kp-tool tip', () => this.act.tip());
+    eye.type = 'button'; eye.ariaLabel = 'Ganze Bahn zeigen'; again.ariaLabel = 'Bahn neu beginnen'; tip.ariaLabel = 'Tipp zeigen'; tip.hidden = true; again.hidden = info.hearts !== undefined; this.bits.tip = tip;
+    let on = false; eye.onclick = () => { on = !on; eye.classList.toggle('on', on); this.act.sound('tap'); this.act.overview(on); }; this.bits.eye = eye; this.lookEnd = () => { if (on) { on = false; eye.classList.remove('on'); this.act.overview(false); } };
+    if (info.hearts !== undefined) for (let i = 0; i < info.hearts; i++) hearts.append(this.icon('herz'));
+    this.hudEl = el('div', 'kp-hud', el('div', 'kp-info', el('h3', '', info.title), el('p', '', strokes, el('span', '', info.sub), coins, hearts)), eye, tip, again);
+    this.root.prepend(this.hudEl);
+  }
+  lookEnd: () => void = () => {};
+  strokes(n: number, coins: number, hearts?: number) {
+    if (!this.hudEl) return;
+    this.bits.strokes.textContent = n ? strokesText(n) : 'Bereit';
+    this.bits.coins.replaceChildren(...[1, 2, 4].map((b) => { const i = this.icon('knopf'); if (!(coins & b)) i.classList.add('off'); return i; }));
+    if (hearts !== undefined) [...this.bits.hearts.children].forEach((h, i) => h.classList.toggle('off', i >= hearts));
+  }
+  tipButton(on: boolean) { if (this.hudEl) this.bits.tip.hidden = !on; }
+  coach(on: boolean) { if (on === !!this.coachEl) return; this.coachEl?.remove(); this.coachEl = null; if (on) this.root.append((this.coachEl = el('div', 'kp-coach'))); }
+
+  toast(text: string, seconds = 2.4, big = false) { clearTimeout(this.timer); this.toastEl.textContent = text; this.toastEl.className = `kp-toast${big ? ' big' : ''}`; void this.toastEl.offsetWidth; this.toastEl.classList.add('on'); this.timer = window.setTimeout(() => this.toastEl.classList.remove('on'), seconds * 1000); }
+  hush() { clearTimeout(this.timer); this.toastEl.classList.remove('on'); }
+
+  result(g: Gain, o: { next: string | null; go: () => void; again: () => void; home: () => void }) {
+    const stars = el('div', 'kp-stars', ...[1, 2, 3].map((i) => { const s = this.icon(g.stars >= i ? 'stern' : 'leer', i === 2 ? 3.2 : 2.6); s.style.setProperty('--d', String(i)); return s; }));
+    for (let i = 1; i <= g.stars; i++) setTimeout(() => { if (stars.isConnected) { this.act.sound('star', i * 2); this.haptic('tick'); } }, 150 + i * 200);
+    const news = [g.world && `Neue Welt: ${WORLD_NAMES[g.world]}!`, g.mirror && `Spiegelbahnen offen: ${WORLD_NAMES[g.mirror]}`, ...g.skins.map((s) => `${SKINS[s].name} rollt jetzt mit!`)].filter(Boolean) as string[];
+    this.show(el('section', 'kp-screen kp-result', el('div', 'kp-card', stars, el('h2', '', verdict(g.par, g.strokes)), el('p', '', `${strokesText(g.strokes)}, Par ${g.par}${g.record ? '. Neuer Rekord!' : ''}`), g.buttons > 0 && el('p', 'kp-gain', this.icon('knopf'), `+${g.buttons}`), ...news.map((n) => el('p', 'kp-news', n)),
+      el('div', 'kp-keys', this.button('Nochmal', 'key quiet', o.again), this.button(o.next ?? 'Zur Karte', 'key', o.next ? o.go : o.home)))));
+    this.onKey = (k) => { if (k === 'Enter' || k === 'Space') (o.next ? o.go : o.home)(); if (k === 'KeyR') o.again(); };
+  }
+  /** Short stop between two holes of a run. */
+  between(title: string, text: string, go: () => void) { this.show(el('section', 'kp-screen kp-result', el('div', 'kp-card', el('h2', '', title), el('p', '', text), this.button('Weiter', 'key', go)))); this.onKey = (k) => { if (k === 'Enter' || k === 'Space') go(); }; }
+}
+export const runInfo = (r: Run): HudInfo => ({ title: `${r.n + 1}. ${unkey(r.key).def.name}`, sub: `Par ${runPar(r)}`, hearts: r.hearts });

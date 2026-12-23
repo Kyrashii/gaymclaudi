@@ -9,11 +9,11 @@ import { pathToFileURL } from 'node:url';
 
 const game = resolve(import.meta.dirname, '..'), out = resolve(game, '../../../.tmp/kullerputt-sim.mjs'), file = resolve(game, 'sim/solutions.json');
 if (process.send) {
-  const { courseOf, solve, Rng } = await import(pathToFileURL(out));
+  const { courseOf, parse, solve, Rng } = await import(pathToFileURL(out));
   process.on('message', (id) => {
     const t = Date.now(), rng = new Rng(7), c = courseOf(id), moving = c.colliders.some((k) => k.at(0)?.x !== k.at(0.61)?.x || k.at(0)?.z1 !== k.at(0.61)?.z1 || !k.at(0) !== !k.at(0.61)) || c.decks.some((d) => d.def.move || d.def.on) || c.patches.some((p) => p.period);
-    const r = solve(c, { random: () => rng.next(), waits: moving ? [0, 40, 80, 130] : [0], angles: moving ? 48 : 72 });
-    process.send({ id, seconds: (Date.now() - t) / 1000, shots: r?.shots.map(([w, a, p]) => [w, +a.toFixed(4), +p.toFixed(4)]) ?? null, coins: r?.state.coins ?? 0 });
+    const r = solve(c, { par: parse(id).def.par, random: () => rng.next(), waits: moving ? [0, 40, 80, 130] : [0], angles: moving ? 48 : 72 });
+    process.send({ id, seconds: (Date.now() - t) / 1000, shots: r?.shots ?? null, sure: r?.sure ?? 0, coins: r?.state.coins ?? 0 });
   });
 } else {
   const { rolldown } = await import('rolldown');
@@ -26,7 +26,7 @@ if (process.send) {
   const todo = ALL.filter((id) => !want.length || want.some((w) => id === w || id.startsWith(`${w}/`)));
   await Promise.all(Array.from({ length: Math.min(todo.length, availableParallelism()) }, () => new Promise((done) => {
     const p = fork(import.meta.filename), next = () => { const id = todo.shift(); if (id) p.send(id); else { p.disconnect(); done(); } };
-    p.on('message', (r) => { console.log(r.id.padEnd(10), parse(r.id).def.name.padEnd(22), r.shots ? `${r.shots.length} of par ${parse(r.id).def.par}` : 'NO WAY FOUND', `coins ${r.coins.toString(2)}`, `${r.seconds.toFixed(0)} s`); if (r.shots) store[r.id] = r.shots; else delete store[r.id]; next(); });
+    p.on('message', (r) => { console.log(r.id.padEnd(10), parse(r.id).def.name.padEnd(22), r.shots ? `${r.shots.length} of par ${parse(r.id).def.par}` : 'NO WAY FOUND', `sure ${r.sure.toFixed(2)}`, `coins ${r.coins.toString(2)}`, `${r.seconds.toFixed(0)} s`); if (r.shots) store[r.id] = r.shots; else delete store[r.id]; next(); });
     next();
   })));
   writeFileSync(file, `{\n${ALL.filter((id) => store[id]).map((id) => `  "${id}": ${JSON.stringify(store[id])}`).join(',\n')}\n}\n`);

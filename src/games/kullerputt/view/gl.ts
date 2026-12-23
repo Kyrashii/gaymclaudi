@@ -150,7 +150,7 @@ void main() { o = vec4(texelFetch(uTex, ivec2(floor((gl_FragCoord.xy + uOff) / u
 const vec = (hex: string) => { const n = parseInt(hex.slice(1), 16); return new THREE.Vector3((n >> 16) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255); };
 export { vec as rgb3 };
 
-const PITCH = 0.92, FAR = 90, SUN_SIZE = 30, SUN_MAP = 1536;
+const FAR = 90, SUN_SIZE = 30, SUN_MAP = 1536;
 
 /** Draws a three.js scene as pixel art: few tones, hard shadows, dark outlines, whole pixels that do not crawl. */
 export class Stage {
@@ -168,6 +168,8 @@ export class Stage {
   /** Art pixels per world unit. */
   zoom = 44;
   yaw = 0;
+  /** How steeply it looks down. */
+  pitch = 0.92;
   readonly target = new THREE.Vector3();
   /** Extra offset in art pixels, for shakes. */
   readonly shake = new THREE.Vector2();
@@ -229,12 +231,12 @@ export class Stage {
   get size() { return { w: this.w - 2, h: this.h - 2 }; }
 
   /** Ground direction (three.js x/z) for a direction on the screen. */
-  ground(dx: number, dy: number) { const c = Math.cos(this.yaw), s = Math.sin(this.yaw), v = dy / Math.sin(PITCH); return { x: dx * c + v * s, z: -dx * s + v * c }; }
+  ground(dx: number, dy: number) { const c = Math.cos(this.yaw), s = Math.sin(this.yaw), v = dy / Math.sin(this.pitch); return { x: dx * c + v * s, z: -dx * s + v * c }; }
   /** Screen position in canvas pixels. */
   project(p: THREE.Vector3) { const v = p.clone().project(this.camera); return { x: ((v.x + 1) / 2) * this.w * this.scale - this.scale, y: ((1 - v.y) / 2) * this.h * this.scale - this.scale }; }
 
   private aim(): THREE.Vector2 {
-    const { camera: c, target: t } = this, cy = Math.cos(this.yaw), sy = Math.sin(this.yaw), back = new THREE.Vector3(sy * Math.cos(PITCH), Math.sin(PITCH), cy * Math.cos(PITCH));
+    const { camera: c, target: t } = this, cy = Math.cos(this.yaw), sy = Math.sin(this.yaw), back = new THREE.Vector3(sy * Math.cos(this.pitch), Math.sin(this.pitch), cy * Math.cos(this.pitch));
     const right = new THREE.Vector3(cy, 0, -sy), up = new THREE.Vector3().crossVectors(back, right);
     const u = t.dot(right) * this.zoom + this.shake.x, v = t.dot(up) * this.zoom + this.shake.y, ru = Math.round(u), rv = Math.round(v), d = t.dot(back);
     c.position.copy(right).multiplyScalar(ru / this.zoom).addScaledVector(up, rv / this.zoom).addScaledVector(back, d + FAR * 0.45);
