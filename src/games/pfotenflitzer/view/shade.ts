@@ -38,8 +38,12 @@ void main() {
   p.x += sin(uTime * 1.7 + modelMatrix[3].x + p.x * 0.35 + p.z * 0.2) * sw * 0.35;
   p.z += (sin(uTime * 2.3 + p.z * 0.4) * 0.12) * sw - uFlap * sw;
   p.y -= abs(uFlap) * sw * 0.35;
-  vec4 w = modelMatrix * vec4(p, 1.0);
-  vN = mat3(modelMatrix) * dir.xyz;
+  mat4 M = modelMatrix;
+  #ifdef USE_INSTANCING
+  M = modelMatrix * instanceMatrix;
+  #endif
+  vec4 w = M * vec4(p, 1.0);
+  vN = mat3(M) * dir.xyz;
   vW = w.xyz; vec4 q = viewMatrix * bend(w); vD = -q.z;
   gl_Position = projectionMatrix * q;
 }`;

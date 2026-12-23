@@ -132,7 +132,7 @@ attribute vec4 color; attribute vec3 spot; varying vec2 vU; varying vec3 vC; var
 void main() { vec4 q = viewMatrix * bend(modelMatrix * vec4(position, 1.0)); q.xy += spot.xy * spot.z * (0.94 + 0.06 * sin(uTime * 3.0 + position.x)); q.z += spot.z * 0.3; vU = spot.xy; vC = color.rgb; vD = -q.z; gl_Position = projectionMatrix * q; }`, /* glsl */ `
 varying vec2 vU; varying vec3 vC; varying float vD; void main() { float a = max(0.0, 1.0 - length(vU)); gl_FragColor = vec4(vC * (a * a * 0.62) * clamp(1.0 - vD / 240.0, 0.0, 1.0), 1.0); }`, {}, { transparent: true }); m.blending = AdditiveBlending; m.depthWrite = false; return m; };
 
-const shadowMaterial = () => { const m = plainMaterial(/* glsl */ `
+export const shadowMaterial = () => { const m = plainMaterial(/* glsl */ `
 attribute vec2 spot; varying vec2 vU; varying float vD; void main() { vU = spot; vec4 q = viewMatrix * bend(modelMatrix * vec4(position, 1.0)); vD = -q.z; gl_Position = projectionMatrix * q; }`, /* glsl */ `
 varying vec2 vU; varying float vD; void main() { float a = 1.0 - smoothstep(0.35, 1.0, length(vU)); gl_FragColor = vec4(uShade * 0.34, a * 0.3 * clamp(1.0 - vD / 170.0, 0.0, 1.0)); }`, {}, { transparent: true }); m.depthWrite = false; m.polygonOffset = true; m.polygonOffsetFactor = -2; m.polygonOffsetUnits = -2; return m; };
 
@@ -222,7 +222,7 @@ export function buildWorld(t: Track): World {
         if (deck && !(f & GAP)) extra.at(at(wide), () => { extra.box(0.5, 0.75, len * 1.05, theme.style === 4 ? '#ffd76e' : theme.plank[1], [0, -0.3, len / 2], undefined, 0.12); }, [climb, yaw, 0]);
       }
       if (deck && !(f & GAP)) {
-        extra.at([p.x[i], p.y[i] - 0.45, p.z[i]], () => extra.box(wide * 1.96, 0.3, len * 1.05, theme.style === 4 ? '#8f7fe8' : theme.plank[1], [0, 0, len / 2], undefined, 0.05), [climb, yaw, 0]);
+        extra.at([p.x[i], p.y[i] - 0.75, p.z[i]], () => extra.box(wide * 1.96, 0.3, len * 1.02, theme.style === 4 ? '#8f7fe8' : theme.plank[1], [0, 0, len / 2], undefined, 0.05), [climb, yaw, -p.bank[i]]);
         if (i % 6 === 0 && !sky) for (const sd of [-1, 1]) { const [x, z] = spot(i, (wide - 0.8) * sd), b = max(land(x, z), level - 4) - 1, top = p.y[i] - 0.5; if (top - b > 0.8 && !inside(x, z, b + 1, p, 1.6)) extra.tube(0.55, 0.45, top - b, mixHex(theme.plank[1], '#5a4058', 0.25), [x, b, z], undefined, 8); }
       }
       if (f & TUNNEL && i % 1 === 0) {
@@ -257,10 +257,10 @@ export function buildWorld(t: Track): World {
   /* start arch */
   const arch = new Clay(); arch.detail = 0.9;
   { const p = main.place(0, 0), R = main.half[0] + main.shoulder[0] + 0.9; arch.at([p.x, p.y, p.z], () => {
-    if (t.def.theme === 'laternen') { arch.both((s) => { arch.tube(0.6, 0.48, 9.4, '#d0485c', [R * s, -1, 0]); arch.tube(0.8, 0.75, 1.4, '#4b4a86', [R * s, -1, 0]); }); arch.pipe([[-R - 2.4, 9.3, 0], [-R, 8.5, 0], [0, 8.2, 0], [R, 8.5, 0], [R + 2.4, 9.3, 0]], 0.62, '#d0485c'); arch.pipe([[-R - 2.6, 10, 0], [-R, 9.2, 0], [0, 8.9, 0], [R, 9.2, 0], [R + 2.6, 10, 0]], 0.42, '#4b4a86'); arch.box(R * 2, 0.6, 0.6, '#d0485c', [0, 6.6, 0]); }
-    else { arch.both((s) => { arch.tube(0.62, 0.5, 8.2, theme.curb[0], [R * s, -1, 0]); for (let k = 0; k < 4; k++) arch.ring(0.56, 0.16, theme.curb[1], [R * s, 0.6 + k * 1.8, 0]); arch.ball(0.8, theme.curb[1], [R * s, 7.7, 0]); }); }
-    const W = R * 2 - 0.4, n = Math.round(W / 0.95); for (let y = 0; y < 2; y++) for (let k = 0; k < n; k++) arch.box(W / n * 1.01, 0.95, 0.3, (k + y) % 2 ? '#fffaf0' : '#47354f', [-W / 2 + (k + 0.5) * W / n, 7.05 - y * 0.93 + (t.def.theme === 'laternen' ? 0.8 : 0), 0], undefined, 0.05);
-    arch.at([0, t.def.theme === 'laternen' ? 7.4 : 6.65, 0], () => { arch.both((s) => { arch.ball([1.5, 1.5, 0.45], theme.curb[0], [0, 0, 0]); arch.at([0, 0, 0.42 * s], () => { arch.ball([0.58, 0.48, 0.14], '#fffaf0', [0, -0.35, 0]); for (const [x, y] of [[-0.72, 0.1], [-0.26, 0.5], [0.26, 0.5], [0.72, 0.1]]) arch.ball([0.21, 0.26, 0.12], '#fffaf0', [x, y, 0]); }); }); });
+    if (t.def.theme === 'laternen') { arch.both((s) => { arch.tube(0.6, 0.48, 11.6, '#d0485c', [R * s, -1, 0]); arch.tube(0.8, 0.75, 1.4, '#4b4a86', [R * s, -1, 0]); }); arch.pipe([[-R - 2.4, 11.6, 0], [-R, 10.8, 0], [0, 10.5, 0], [R, 10.8, 0], [R + 2.4, 11.6, 0]], 0.62, '#d0485c'); arch.pipe([[-R - 2.6, 12.3, 0], [-R, 11.5, 0], [0, 11.2, 0], [R, 11.5, 0], [R + 2.6, 12.3, 0]], 0.42, '#4b4a86'); arch.box(R * 2, 0.6, 0.6, '#d0485c', [0, 7.7, 0]); }
+    else { arch.both((s) => { arch.tube(0.62, 0.5, 10.4, theme.curb[0], [R * s, -1, 0]); for (let k = 0; k < 5; k++) arch.ring(0.56, 0.16, theme.curb[1], [R * s, 0.6 + k * 1.8, 0]); arch.ball(0.8, theme.curb[1], [R * s, 9.9, 0]); }); }
+    const W = R * 2 - 0.4, n = Math.round(W / 0.95); for (let y = 0; y < 2; y++) for (let k = 0; k < n; k++) arch.box(W / n * 1.01, 0.95, 0.3, (k + y) % 2 ? '#fffaf0' : '#47354f', [-W / 2 + (k + 0.5) * W / n, 9.2 - y * 0.93, 0], undefined, 0.05);
+    arch.at([0, 8.75, 0], () => { arch.both((s) => { arch.ball([1.5, 1.5, 0.45], theme.curb[0], [0, 0, 0]); arch.at([0, 0, 0.42 * s], () => { arch.ball([0.58, 0.48, 0.14], '#fffaf0', [0, -0.35, 0]); for (const [x, y] of [[-0.72, 0.1], [-0.26, 0.5], [0.26, 0.5], [0.72, 0.1]]) arch.ball([0.21, 0.26, 0.12], '#fffaf0', [x, y, 0]); }); }); });
   }, [0, p.a, 0]); }
   put(arch.build(), shiny);
 
@@ -300,7 +300,6 @@ export function buildWorld(t: Track): World {
 
   /* plants */
   const plants = PLANTS[t.def.theme], STEPW = 6.4;
-  const sizes: Record<string, number> = {};
   if (terrain) {
     for (let z = terrain.z0 + 20; z < terrain.z0 + (terrain.nz - 1) * terrain.cell - 20; z += STEPW) for (let x = terrain.x0 + 20; x < terrain.x0 + (terrain.nx - 1) * terrain.cell - 20; x += STEPW) {
       const px = x + (rng.next() - 0.5) * 5, pz = z + (rng.next() - 0.5) * 5, away = terrain.free(px, pz), roll = rng.next(), [what, , room] = rng.weighted(plants, (q) => q[1]), turn = rng.range(0, 6.3), size = rng.range(1.1, 1.6);
@@ -309,7 +308,7 @@ export function buildWorld(t: Track): World {
       if (place.marks.some(([w, a, b, , s]) => MARKS[w].room && hypot(a * m - px, b - pz) < MARKS[w].room * s + room)) continue;
       const c = tile(px, pz), from = c.size; c.detail = (away < 12 ? 0.6 : away < 34 ? 0.46 : 0.36) * ((COARSE as Record<string, number>)[what] ?? 1);
       const big = away > 40 && room > 2 ? 1.5 : 1.1;
-      c.at([px, y - 0.12, pz], () => PROPS[what](c, () => rng.next()), [0, turn, 0], size * big); c.ground(y, y + 2, 0.3, from); sizes[what] = (sizes[what] ?? 0) + c.size - from;
+      c.at([px, y - 0.12, pz], () => PROPS[what](c, () => rng.next()), [0, turn, 0], size * big); c.ground(y, y + 2, 0.3, from);
       if (away < 60) shade(px, pz, room * 0.95 * size * big);
       if (what === 'laterne' || what === 'lampion' || what === 'steinlampe') halo([px, y + (what === 'steinlampe' ? 1.7 : 2.9) * size * big, pz], '#ffb35e', 3);
     }
@@ -334,7 +333,6 @@ export function buildWorld(t: Track): World {
   // The bent world hides things a little later than the culling thinks.
   group.traverse((o) => { if (o instanceof Mesh && o.geometry.boundingSphere) (o.geometry.boundingSphere as Sphere).radius += 6; });
   for (const o of group.children) if (!moving.some((v) => v.mesh === o)) { o.updateMatrix(); if (o !== back) o.matrixAutoUpdate = false; }
-  if (location.search.includes('sizes')) console.warn(JSON.stringify(sizes));
   return {
     group, theme, terrain, triangles,
     update(time, cam) {

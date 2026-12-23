@@ -112,7 +112,7 @@ export class Clay {
     return this.add(s, paint, at, [1, 1, 1], turn);
   }
   /** Round pipe along points; the radius may change on the way. */
-  pipe(points: V3[], r: number | ((t: number) => number), paint: Paint, sides = Math.round(8 * this.detail)) {
+  pipe(points: V3[], r: number | ((t: number) => number), paint: Paint, sides = Math.round(8 * this.detail), caps = true) {
     const v = points.map((p) => new Vector3(...p)), R = typeof r === 'number' ? () => r : r, up = new Vector3(0.31, 0.9, 0.2).normalize(), s: Shape = { p: [], n: [], i: [] }, m = max(5, sides);
     v.forEach((q, j) => {
       const f = (v[j + 1] ?? q).clone().sub(v[j - 1] ?? q).normalize(), a = f.clone().cross(up).normalize(), b = a.clone().cross(f), rr = R(j / (v.length - 1));
@@ -121,7 +121,7 @@ export class Clay {
     for (let j = 0; j < v.length - 1; j++) for (let i = 0; i < m; i++) { const a = j * (m + 1) + i, b = a + m + 1; s.i.push(a, b, a + 1, b, b + 1, a + 1); }
     this.add(s, paint);
     const cap = (k: number) => { const q = R(k ? 1 : 0); if (q > 0.02) this.ball(q * 0.995, paint, points[k ? points.length - 1 : 0]); };
-    cap(0); cap(1);
+    if (caps) { cap(0); cap(1); }
     return this;
   }
   /** Flat outline with a thickness, centred on z. */
