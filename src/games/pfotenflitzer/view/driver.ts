@@ -22,7 +22,7 @@ export class Driver {
   private pitch = 0; private roll = 0; private lean = 0; private roller = 0; private squash = 0; private bounce = 0; private look = 0; private size = 1; private away = 0; private spinTurn = 0; private flip = 0;
 
   constructor(readonly racer: RacerId, readonly ride: BodyId, detail = 1, ghost = false) {
-    const c = CHASSIS[ride], o = ghost ? { alpha: true } : {}, a = clayMaterial({ gloss: 0.75, ...o }), b = clayMaterial({ gloss: 0.12, ...o }), w = clayMaterial({ gloss: 0.35, ...o });
+    const c = CHASSIS[ride], o = ghost ? { alpha: true } : { fade: true }, a = clayMaterial({ gloss: 0.75, ...o }), b = clayMaterial({ gloss: 0.12, ...o }), w = clayMaterial({ gloss: 0.35, ...o });
     this.mats = [a, b, w];
     if (ghost) for (const m of this.mats) m.uniforms.uAlpha.value = 0.38;
     this.chassis = new Mesh(shape(`c${ride}${racer}${detail}`, () => buildChassis(ride, racer, detail)), a);
@@ -75,6 +75,8 @@ export class Driver {
     const g = p.height(k.s, k.lat) + p.rampHeight(k.s, k.lat), up = Math.max(0, at.y - g), s = this.shadow;
     s.visible = up < 14 && !(p.flag(k.s) & 2) && k.y > g - 1; s.position.set(at.x, g + 0.07, at.z); s.rotation.set(-Math.atan(slope * way), at.a + this.away, Math.atan(-bank * way)); s.scale.setScalar(SIZE * this.size * (1 + up * 0.05));
   }
+  /** 1 solid, 0 gone. */
+  fade(to: number, dt: number) { const now = damp(this.mats[0].uniforms.uFade.value, to, 9, dt); for (const m of this.mats) m.uniforms.uFade.value = now; }
   /** Colour of the drift sparks. */
   static spark(k: Kart) { return ['#fff6e0', '#6fd4ff', '#ffb03c', '#ff7fd8'][tierOf(k.charge)]; }
   add(to: { add(...o: (Group | Mesh)[]): unknown }) { to.add(this.root, this.shadow); }

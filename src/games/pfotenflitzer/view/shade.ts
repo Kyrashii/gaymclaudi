@@ -48,18 +48,22 @@ void main() {
   gl_Position = projectionMatrix * q;
 }`;
 
-export interface Look { gloss?: number; alpha?: boolean; double?: boolean }
+export interface Look { gloss?: number; alpha?: boolean; double?: boolean; /** Can be thinned out with `uFade`, for karts between the camera and the player. */ fade?: boolean }
 /** Painted clay: soft light, violet shadow, a bright rim. */
 export function clayMaterial(o: Look = {}) {
   return new ShaderMaterial({
-    uniforms: { ...world, uFlap: { value: 0 }, uGloss: { value: o.gloss ?? 0 }, uStar: { value: 0 }, uAlpha: { value: 1 }, uFlash: { value: 0 } },
+    uniforms: { ...world, uFlap: { value: 0 }, uGloss: { value: o.gloss ?? 0 }, uStar: { value: 0 }, uAlpha: { value: 1 }, uFlash: { value: 0 }, uFade: { value: 1 } }, defines: o.fade ? { FADE: '' } : {},
     side: o.double ? DoubleSide : FrontSide, transparent: !!o.alpha,
     vertexShader: CLAY_VERT,
     fragmentShader: /* glsl */ `
 varying vec3 vN, vC, vW; varying float vGlow, vD;
-uniform float uGloss, uStar, uAlpha, uFlash, uTime;
+uniform float uGloss, uStar, uAlpha, uFlash, uFade, uTime;
 ${FOG}${LIGHT}
 void main() {
+  #ifdef FADE
+  vec2 d = floor(mod(gl_FragCoord.xy, 4.0)); vec2 e = floor(d * 0.5), h = mod(d, 2.0);
+  if (uFade < (mod(h.x * 2.0 + h.y * 3.0, 4.0) * 4.0 + mod(e.x * 2.0 + e.y * 3.0, 4.0) + 0.5) / 16.0) discard;
+  #endif
   vec3 n = normalize(vN), v = normalize(cameraPosition - vW), base = vC;
   if (uStar > 0.0) base = mix(base, 0.62 + 0.38 * cos(6.283 * (vec3(0.0, 0.33, 0.67) + uTime * 1.4 + vW.y * 0.35 + vW.x * 0.12)), uStar * 0.62);
   vec3 c = light(base, n, v, max(vGlow, uStar * 0.35), uGloss);

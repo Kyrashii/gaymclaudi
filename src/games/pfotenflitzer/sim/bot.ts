@@ -39,10 +39,12 @@ export function think(race: Race, k: Kart, dt: number): Drive {
   if (k.drift) {
     d.steer = clamp(((need * k.drift - DRIFT_BASE) / DRIFT_SPAN) * k.drift, -1, 1);
     const running = bend * k.drift * k.v;
-    d.drift = running > 0.5 && need * k.drift > -0.1 && !(k.charge > TIERS[2] + 0.1) && !(running < 0.8 && k.charge > TIERS[0]);
+    const next = TIERS.find((t) => k.charge < t) ?? 9;
+    // Lets go when the bend is over, or when the next colour would take longer than the bend lasts.
+    d.drift = running > 0.22 && need * k.drift > -0.15 && next < 9 && !(running < 0.42 && k.charge > TIERS[0] && next - k.charge > 0.3);
   } else {
     d.steer = clamp(need / TURN, -1, 1);
-    d.drift = Math.abs(bend) * k.v > 0.92 - k.skill * 0.22 && Math.sign(bend) === Math.sign(d.steer) && k.skill > 0.15 && Math.abs(need) > 0.45;
+    d.drift = Math.abs(bend) * k.v > 0.86 - k.skill * 0.42 && Math.sign(bend) === Math.sign(d.steer) && k.skill > 0.15 && Math.abs(need) > 0.36;
   }
   d.brake = Math.abs(err) > 1.1 && k.v > 12;
   if (k.item && k.roll <= 0 && b.use <= 0) { d.use = wants(race, k, Math.abs(bend) * k.v, d); if (!d.use) b.use = 0.2; else b.use = race.rng.range(1.2, 4) * (1.5 - k.skill * 0.5); }

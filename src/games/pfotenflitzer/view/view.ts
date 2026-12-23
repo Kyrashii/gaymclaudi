@@ -1,4 +1,4 @@
-import { Color, DynamicDrawUsage, Group, InstancedMesh, LinearSRGBColorSpace, Matrix4, Mesh, PerspectiveCamera, Quaternion, Scene, Vector3, WebGLRenderer, type BufferGeometry, type ShaderMaterial } from 'three';
+import { BufferAttribute, BufferGeometry, DynamicDrawUsage, Group, InstancedMesh, LinearSRGBColorSpace, Matrix4, Mesh, PerspectiveCamera, Quaternion, Scene, Vector2, Vector3, WebGLRenderer, type ShaderMaterial } from 'three';
 import { clamp, damp, ease, lerp } from '@kit/math';
 import type { Viewport } from '@kit/viewport';
 import { BODY_IDS, ITEM_IDS, RACER_IDS, type BodyId, type ItemId, type RacerId } from '../sim/data';
@@ -11,12 +11,12 @@ import { Particles, Skids } from './fx';
 import { boxShape, coinShape, itemShape, jamShape } from './items';
 import { WALKERS } from './props';
 import { buildChassis, buildHead, buildWheel, CHASSIS } from './racers';
-import { clayMaterial, setColor, world } from './shade';
+import { clayMaterial, plainMaterial, setColor, world } from './shade';
 import { buildWorld, type World } from './world';
 import { PLACES, THEMES } from './themes';
 
 export interface Spot { x: number; y: number; z: number; a: number }
-export type Shot = 'chase' | 'demo' | 'finish' | 'garage';
+export type Shot = 'chase' | 'demo' | 'finish' | 'garage' | 'podium';
 const R = Math.random, { sin, cos, PI } = Math;
 
 export class View {
@@ -30,7 +30,7 @@ export class View {
   private coins!: InstancedMesh; private boxes!: InstancedMesh;
   private matte = clayMaterial({ gloss: 0.6 }); private soft = clayMaterial({ gloss: 0.15 });
   readonly dots = new Particles(); readonly skids = new Skids();
-  private garage = new Scene(); private show: Driver | null = null; private showKey = '';
+  private garage = new Scene(); private show: Driver | null = null; private heroes: Driver[] = []; private steps = new Group(); private glitter = new Particles(); private sky!: Mesh; private showKey = '';
   time = 0; shot: Shot = 'chase'; ghost: { driver: Driver; at: Spot | null } | null = null;
   private yaw = 0; private eye = new Vector3(); private shake = 0; private fov = 70; private high = 0; private swing = 0; private flash = 0;
   /** Share of the full resolution; goes down by itself on slow phones. */
@@ -75,9 +75,8 @@ export class View {
   }
   private light() { const t = this.world!.theme; setColor(world.uLight, t.light); setColor(world.uShade, t.shade); setColor(world.uBounce, t.bounce); setColor(world.uFog, t.fog); world.uFogNear.value = t.fogNear; world.uFogFar.value = t.fogFar; world.uBend.value = 0.00075; }
 
-  /** Call before every step, so frames between two steps can be blended. */
+  /** Call after every step, so frames between two steps can be blended. */
   keep(race: Race) { this.prev = this.now; this.now = race.karts.map(({ x, y, z, a }) => ({ x, y, z, a })); if (this.prev.length !== this.now.length) this.prev = this.now; }
-  after(race: Race) { this.now = race.karts.map(({ x, y, z, a }) => ({ x, y, z, a })); }
   addGhost(racer: RacerId, body: BodyId) { this.ghost = { driver: new Driver(racer, body, 0.7, true), at: null }; this.ghost.driver.add(this.scene); }
 
   /* ------------------------------------------------ things that happen */
@@ -135,15 +134,19 @@ export class View {
   }
 
   /* ------------------------------------------------ frame */
-  draw(race: Race, alpha: number, dt: number) {
+  draw(race: Race | null, alpha: number, dt: number) {
     this.pace(dt); dt = Math.min(dt, 0.05); this.time += dt; world.uTime.value = this.time % 600;
-    if (this.shot === 'garage') { this.drawGarage(dt); return; }
+    if (this.shot === 'garage' || this.shot === 'podium') { this.drawGarage(dt); return; }
+    if (!race || !this.world) return;
     const blend = (p: Spot, q: Spot): Spot => ((p.x - q.x) ** 2 + (p.z - q.z) ** 2 > 64 ? q : { x: lerp(p.x, q.x, alpha), y: lerp(p.y, q.y, alpha), z: lerp(p.z, q.z, alpha), a: p.a + wrap(q.a - p.a) * alpha }), at = race.karts.map((_, i) => blend(this.prev[i], this.now[i]));
     race.karts.forEach((k, i) => this.drivers[i].update(k, at[i], race.track, dt, this.time));
     if (this.ghost) { const g = this.ghost, v = !!g.at; g.driver.root.visible = v; if (v) { g.driver.root.position.set(g.at!.x, g.at!.y, g.at!.z); g.driver.root.rotation.y = g.at!.a; g.driver.root.scale.setScalar(SIZE); } g.driver.shadow.visible = false; }
     this.placeThings(race, dt); this.trails(race, dt); this.dots.update(dt);
     this.film(race, at, dt);
-    this.world!.update(this.time, this.camera.position);
+    // Nobody blocks the lens.
+    const e = this.camera.position; const star = at[this.shot === 'demo' ? race.order[0].id : 0], lx = star.x - e.x, lz = star.z - e.z, far = Math.hypot(lx, lz);
+    this.drivers.forEach((d, i) => { const dx = at[i].x - e.x, dz = at[i].z - e.z, along = (dx * lx + dz * lz) / far; d.root.visible = dx * dx + dz * dz > 9; if (at[i] !== star) d.fade(along < far - 1.2 && Math.abs(dx * lz - dz * lx) / far < 2.6 ? clamp((along - 2) / far, 0.12, 0.42) : 1, dt); });
+    this.world!.update(this.time, e);
     if (this.flash > 0) this.flash -= dt;
     this.gl.render(this.scene, this.camera);
   }
@@ -190,19 +193,38 @@ export class View {
   private buildGarage() {
     const c = new Clay(); c.lathe([[0, 0], [2.5, 0], [2.6, 0.08], [2.6, 0.36], [2.45, 0.46], [0, 0.46]], (_x, y) => (y > 0.4 ? '#fff3dc' : '#ff9ab0'), [0, -0.46, 0], undefined, 40); c.ring(2.55, 0.08, '#ffd24a', [0, -0.06, 0], undefined, 1, 44);
     for (let i = 0; i < 18; i++) { const a = (i / 18) * PI * 2; c.glow = 1; c.ball(0.075, '#fff3b0', [sin(a) * 2.62, -0.25, cos(a) * 2.62]); c.glow = 0; }
-    this.stand = new Mesh(c.build(), clayMaterial({ gloss: 0.4 })); this.garage.add(this.stand); this.garage.background = new Color().setStyle('#8fcfe0', '');
+    this.stand = new Mesh(c.build(), clayMaterial({ gloss: 0.4 })); this.garage.add(this.stand); 
+    const p = new Clay(); for (const [x, y, w] of [[0, 1.5, 1.35], [-2.75, 0.95, 1.35], [2.75, 0.6, 1.35]]) { p.box(w * 2, y + 1, 3.2, '#fff3dc', [x, y / 2 - 0.5, 0], undefined, 0.16); p.box(w * 2 + 0.12, 0.24, 3.3, y === 1.5 ? '#ffd24a' : y > 0.8 ? '#cfd8ea' : '#e2a06a', [x, y - 0.08, 0], undefined, 0.1); }
+    this.steps.add(new Mesh(p.build(), clayMaterial({ gloss: 0.4 }))); this.garage.add(this.steps, this.glitter.mesh);
+    const quad = new BufferGeometry(); quad.setAttribute('position', new BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3));
+    this.sky = new Mesh(quad, plainMaterial('varying vec2 q; void main() { q = position.xy; gl_Position = vec4(position.xy, 0.9999, 1.0); }', `varying vec2 q; uniform float uTime; uniform vec2 uAt; uniform float uAspect;
+      void main() { vec2 p = (q - uAt) * vec2(uAspect, 1.0); float a = atan(p.x, p.y) + uTime * 0.05, r = length(p), ray = smoothstep(-0.12, 0.12, sin(a * 11.0)); vec3 c = mix(vec3(0.60, 0.87, 0.93), vec3(0.42, 0.72, 0.90), smoothstep(0.0, 1.5, r)); c += ray * 0.045 * smoothstep(0.15, 0.7, r);
+        vec2 g = fract(vec2(p.x + p.y, p.x - p.y) * 3.4 + uTime * 0.03) - 0.5; c += (1.0 - smoothstep(0.10, 0.12, length(g))) * 0.035; gl_FragColor = vec4(c, 1.0); }`, { uTime: world.uTime, uAt: { value: this.glow }, uAspect: { value: 1 } }));
+    this.sky.frustumCulled = false; this.sky.renderOrder = -5; (this.sky.material as ShaderMaterial).depthWrite = false; this.garage.add(this.sky);
   }
   /** Puts a racer on the turntable. */
   present(racer: RacerId, body: BodyId) { const key = racer + body; if (key === this.showKey) return; this.show?.dispose(); this.show = new Driver(racer, body, 1.15); this.show.shadow.visible = false; this.garage.add(this.show.root); this.showKey = key; this.turn = -0.5; this.pop = 0; }
+  /** The three best on their steps. */
+  podium(list: { racer: RacerId; body: BodyId }[]) {
+    this.heroes.forEach((h) => h.dispose()); this.heroes = list.map((h, i) => { const d = new Driver(h.racer, h.body, 0.9); d.shadow.visible = false; d.root.position.set([0, -2.75, 2.75][i], [1.5, 0.95, 0.6][i] + 0.04, 0.1); d.root.rotation.y = [0, 0.35, -0.35][i]; this.garage.add(d.root); return d; }); this.pop = 0;
+  }
+  private glow = new Vector2();
   turn = -0.5; spinning = true; private pop = 1;
   /** Where the turntable stands, as a share of the screen height from the top. */
   standAt = 0.36;
   private drawGarage(dt: number) {
     setColor(world.uLight, '#fff8ea'); setColor(world.uShade, '#b3abdc'); setColor(world.uBounce, '#4a3a40'); world.uFogNear.value = 900; world.uFogFar.value = 1000; world.uBend.value = 0;
     if (this.spinning) this.turn += dt * 0.5; this.pop = Math.min(1, this.pop + dt * 3.2);
-    const c = this.camera, wide = c.aspect > 1; if (Math.abs(c.fov - 32) > 0.01) { c.fov = 32; }
-    c.position.set(0, 4.4, wide ? 12 : 15.5); c.lookAt(0, 0.75, 0); if (wide) c.setViewOffset(100, 100, 24, 0, 100, 100); else c.setViewOffset(100, 100, 0, (0.5 - this.standAt) * 100, 100, 100); c.updateProjectionMatrix(); this.fov = 32;
-    if (this.show) { this.show.root.rotation.y = this.turn; this.show.root.scale.setScalar(1.2 * ease.back(this.pop)); this.show.pose(this.time, 1 - this.pop); } this.stand.rotation.y = this.turn;
+    const c = this.camera, wide = c.aspect > 1, cheer = this.shot === 'podium';
+    c.fov = cheer ? (wide ? 30 : 34) : 32; c.position.set(0, cheer ? 5 : 4.4, cheer ? (wide ? 15 : 13.4 / Math.min(1, c.aspect * 1.45)) : wide ? 12 : 15.5); c.lookAt(0, cheer ? 1.7 : 0.75, 0);
+    const side = wide && !cheer ? 24 : 0, high = wide && !cheer ? 0 : (0.5 - this.standAt) * 100; const { width: W, height: H } = this.port; c.setViewOffset(W, H, (side / 100) * W, (high / 100) * H, W, H); c.updateProjectionMatrix(); this.fov = c.fov;
+    this.glow.set(-side / 50, high / 50); (this.sky.material as ShaderMaterial).uniforms.uAspect.value = c.aspect;
+    this.steps.visible = cheer; this.stand.visible = !cheer; if (this.show) this.show.root.visible = !cheer; this.heroes.forEach((h) => { h.root.visible = cheer; });
+    if (cheer) {
+      this.heroes.forEach((h, i) => { const k = clamp(this.pop * 3 - (2 - i)); h.root.scale.setScalar(Math.max(0.001, ease.back(k)) * 1.0); h.pose(this.time + i * 1.7, i === 0 ? 1 : 0.35); });
+      if (R() < dt * 26) this.glitter.emit({ dot: R() < 0.7 ? 'petal' : 'star', x: (R() - 0.5) * 10, y: 8.5, z: (R() - 0.5) * 5, vy: -1.6 - R(), vx: (R() - 0.5) * 1.5, size: 0.16 + R() * 0.12, life: 4.5, color: ['#ff86b0', '#ffe27a', '#fff6e6', '#b9f0b0', '#8f86e8'][Math.floor(R() * 5)], spin: (R() - 0.5) * 8 });
+    } else if (this.show) { this.show.root.rotation.y = this.turn; this.show.root.scale.setScalar(1.2 * ease.back(this.pop)); this.show.pose(this.time, 1 - this.pop); } this.stand.rotation.y = this.turn;
+    this.glitter.update(dt);
     this.gl.render(this.garage, c); c.clearViewOffset(); if (this.world) this.light();
   }
 
