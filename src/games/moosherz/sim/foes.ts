@@ -59,7 +59,7 @@ export const BRAINS: Record<FoeId, (f: Foe, w: World, dt: number) => void> = {
     else if (f.mode === 1) { f.vx = f.vy = 0; if (f.t > 0.35) next(f, 2); }
     else { f.vx = f.vy = 0; if (f.t > 1.3) { f.n = 0; next(f, 0); } }
   },
-  // Always turns its shield to the hero, but turns slowly.
+  // Always turns its shield to the hero, but turns slowly and needs a breath after a lunge.
   kaefer(f, w, dt) {
     const a = to(f, w), d = near(f, w);
     const turn = Math.atan2(Math.sin(a - f.heading), Math.cos(a - f.heading));
@@ -68,7 +68,8 @@ export const BRAINS: Record<FoeId, (f: Foe, w: World, dt: number) => void> = {
       const v = d < 130 ? f.def.speed : 0; f.vx = Math.cos(f.heading) * v; f.vy = Math.sin(f.heading) * v;
       if (d < 52 && Math.abs(turn) < 0.4 && f.t > 1.3) next(f, 1);
     } else if (f.mode === 1) { f.vx = f.vy = 0; if (f.t > 0.4) { w.emit({ t: 'dash', x: f.x, y: f.y }); next(f, 2); } }
-    else { const v = 150 * (1 - f.t / 0.4); f.vx = Math.cos(f.heading) * v; f.vy = Math.sin(f.heading) * v; if (f.t > 0.4) next(f, 0); }
+    else if (f.mode === 3) { f.vx = f.vy = 0; if (f.t > 0.75) next(f, 0); }
+    else { const v = 150 * (1 - f.t / 0.4); f.vx = Math.cos(f.heading) * v; f.vy = Math.sin(f.heading) * v; if (f.t > 0.4) next(f, 3); }
   },
   blume(f, w) {
     f.vx = f.vy = 0; f.heading = to(f, w);
@@ -120,7 +121,7 @@ export function blocks(f: Foe, how: How, fromX: number, fromY: number): boolean 
   const front = gap(f.heading, Math.atan2(fromY - f.y, fromX - f.x)) < 1.25;
   switch (f.kind) {
     case 'distel': return f.mode === 2 && how !== 'glut';
-    case 'kaefer': return front && f.mode !== 1 && how !== 'ahorn';
+    case 'kaefer': return front && f.mode !== 1 && f.mode !== 3 && how !== 'ahorn';
     case 'assel': return f.mode === 2 && how !== 'glut';
     default: return false;
   }

@@ -79,7 +79,7 @@ class Walk {
           else if ((s.k === 'moos' || ((s.k === 'bush' || s.k === 'pot' || s.k === 'boulder') && s.moos)) && (seen.has(t.ty * 1000 + t.tx) || (s.k === 'pot' && this.has('ahorn') && this.from(a, t, 95).length))) { this.got.add(t); this.moos++; more = true; }
           else if (s.k === 'npc' && s.who === 'buddel' && near(t) && this.limit.includes('nuss')) { this.got.add(t); this.items.add('nuss'); more = true; }
           else if (s.k === 'bell' && this.has('ahorn') && !this.bells.has(t) && this.from(a, t, 104).length) { this.bells.add(t); more = true; }
-          else if (s.k === 'post' && this.has('ranke')) for (const [x, y] of this.from(a, t, 145).length ? [[0, 1], [0, -1], [1, 0], [-1, 0], [1, 1], [-1, 1], [1, -1], [-1, -1]] : []) more = this.visit(a.id, t.tx + x, t.ty + y) || more;
+          else if (s.k === 'post' && this.has('ranke')) for (const [x, y] of this.from(a, t, 136).length ? [[0, 1], [0, -1], [1, 0], [-1, 0], [1, 1], [-1, 1], [1, -1], [-1, -1]] : []) more = this.visit(a.id, t.tx + x, t.ty + y) || more;
         }
       }
     }

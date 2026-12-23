@@ -351,7 +351,7 @@ const d2: AreaDef = {
       #OOOOOOOOOOO#
       #OOOOOOOOOOO#
       #...........L
-      #..3........#
+      #..3..h.....#
       #...........#
       #..~~~.~~~..#
       #..~~~.~~~..#
@@ -488,11 +488,11 @@ const d3: AreaDef = {
       #OOOOOOOOOOO#
       ...OOOOOO....
       #..OOOOOO...#
-      #h.OOOOOO..h#
+      #h.OOOOOO.h.#
       #..OOOOOO...#
       #OOOOOOOOOOO#
       #..OOO......#
-      #h.OOO.....h#
+      #h.OOO....h.#
       ######.######`, { chests: ['taler:30'] }),
     B: room(`
       ######.######
@@ -571,7 +571,7 @@ const d3: AreaDef = {
       #OOOOOOOOOOO#
       #OOOOOOOOOOO#
       #...........#
-      #..,.....,..#
+      #..h.....h..#
       #T.........T#
       ######.######`, { chests: ['big'] }),
     H: room(`
@@ -664,7 +664,7 @@ const d4: AreaDef = {
       ######.######`, { solve: 'torches' }),
     D: room(`
       ######.######
-      #T....h....T#
+      #T..h......T#
       #...........#
       #OOOOOOOOOOO#
       #OOOOOOOOOOO#

@@ -101,6 +101,7 @@ export function valley(): Area {
   for (let y = 42; y <= 52; y++) for (let x = 45; x <= 59; x++) { const r = Math.hypot((x - 52) / 1.25, y - 47); if (r > 4.0 && r < 5.2) d.put(x, y, { k: 'thorn' }); }
   d.keep(47, 43, 57, 51);
   d.put(56, 55, sign('Hier steht die Alte Linde. Seit ihr Herz fort ist, lässt sie niemanden mehr durch.'));
+  d.put(47, 59, { k: 'npc', who: 'dornkind' }); d.keep(45, 57, 49, 61);
   d.blob('~', 61, 41, 4.4, 3); d.blob('w', 41, 61, 3.2, 2);
   d.put(60, 61, { k: 'hole', name: 'Lindenwiese' });
 
@@ -174,7 +175,7 @@ export function valley(): Area {
   d.put(97, 9, { k: 'moos' }); d.put(6, 14, { k: 'moos' }); d.put(95, 24, { k: 'chest', gives: 'taler:60' }); d.put(71, 24, { k: 'boulder', moos: true });
 
   /* ---------------- who lives where */
-  d.each(foe('tropf'), [45, 63], [59, 64], [42, 47], [60, 50], [47, 60], [63, 60], [40, 72], [48, 72], [58, 73]);
+  d.each(foe('tropf'), [45, 63], [59, 64], [42, 47], [60, 50], [41, 58], [63, 60], [40, 72], [48, 72], [58, 73]);
   d.each(foe('distel'), [40, 42], [57, 38], [64, 46]);
   d.each(foe('tropf'), [26, 52], [19, 54], [22, 47], [17, 60]); d.each(foe('blume'), [28, 42], [22, 64], [12, 47]); d.each(foe('distel'), [21, 53], [28, 58], [9, 63]); d.each(foe('kaefer'), [12, 50]);
   d.each(foe('assel'), [16, 93], [25, 92]); d.each(foe('distel'), [21, 84], [8, 89], [27, 95]); d.each(foe('blume'), [16, 82]); d.each(foe('tropf'), [26, 85], [18, 98]);

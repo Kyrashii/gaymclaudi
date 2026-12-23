@@ -100,6 +100,7 @@ export class World {
     if (s.k === 'target' && this.solved(t.room)) t.on = 1;
     if (s.k === 'bell' && done) { t.on = 1; this.lower(s.opens); }
     if (s.k === 'hole' && done) t.on = 1;
+    if (s.k === 'npc' && s.who === 'dornkind' && !flag(st, 'ende')) t.gone = true;
   }
   /** Turns the water in front of a bell into a bridge. `opens` is x0,y0,x1,y1 in tiles. */
   private lower(opens: string) { const [x0, y0, x1, y1] = opens.split(',').map(Number); for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) this.area.ground[y][x] = '='; }
@@ -272,7 +273,7 @@ export class World {
   private aimAt(range: number, cone: number, want: (t: Thing) => boolean, foesToo: boolean) {
     const h = this.hero; let best = Infinity, a = h.aim;
     const look = (x: number, y: number, bias: number) => {
-      const d = Math.hypot(x - h.x, y - h.y), b = Math.atan2(y - h.y, x - h.x), g = gap(b, h.aim), score = d + g * 60 + bias;
+      const d = Math.hypot(x - h.x, y - h.y), b = Math.atan2(y - h.y, x - h.x), g = gap(b, h.aim), score = d * 0.6 + g * 150 + bias;
       if (d > range || (g > cone && d > 18) || score >= best) return;
       for (let s = 10; s < d - 12; s += 6) if (!this.open(h.x + Math.cos(b) * s, h.y - 2 + Math.sin(b) * s)) return;
       best = score; a = b;
@@ -374,6 +375,7 @@ export class World {
   step(dt: number, m: Move) {
     const h = this.hero, st = this.state;
     this.time += dt; st.seconds += dt;
+    if (flag(st, 'waldkind') && st.hp > 0 && st.hp < st.max && Math.floor(this.time / 6) !== Math.floor((this.time - dt) / 6)) st.hp++;
     for (const b of [h, ...this.foes, ...this.shots, ...this.drops, ...this.bombs, ...this.rollers, ...(this.wing ? [this.wing] : []), ...(this.hook ? [this.hook] : [])]) { b.px = b.x; b.py = b.y; }
     h.t += dt; h.safe = Math.max(0, h.safe - dt); h.hurt = Math.max(0, h.hurt - dt);
     for (const k of Object.keys(this.rest) as ItemId[]) this.rest[k] = Math.max(0, this.rest[k] - dt);
