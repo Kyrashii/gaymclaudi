@@ -135,6 +135,12 @@ export class Builder {
     if (to) this.map.exits.push({ x: x + w / 2 - 0.55, y: y + h - 0.1, w: 1.1, h: 0.45, to, tx, ty, face: 'n', door: true, ...o });
     return this;
   }
+  /** Draws a floor from text: `#` wall, `~` water, `^v<>` currents, `*` ice, `o` rock on ice, `.` floor. */
+  grid(x: number, y: number, rows: string[], floor: Kind = 'kachel') {
+    const K: Record<string, Kind> = { '#': 'wand', '~': 'wasser', '^': 'strom-n', v: 'strom-s', '<': 'strom-w', '>': 'strom-o', '*': 'eis', o: 'eis' };
+    rows.forEach((r, j) => [...r].forEach((c, i) => { this.set(x + i, y + j, K[c] ?? floor, !'#~'.includes(c)); if (c === 'o') this.put('fels-schnee', x + i, y + j); }));
+    return this;
+  }
   exit(x: number, y: number, w: number, h: number, to: string, tx: number, ty: number, face: Face, o: { when?: When; no?: string[]; door?: boolean } = {}) { this.map.exits.push({ x, y, w, h, to, tx, ty, face, ...o }); return this; }
   npc(n: Npc) { this.map.npcs.push(n); this.reserve(n.x, n.y); return this; }
   sign(x: number, y: number, ...text: string[]) { return this.put('schild', x, y, { label: 'Lesen', use: (s) => s.read(...text) }); }
