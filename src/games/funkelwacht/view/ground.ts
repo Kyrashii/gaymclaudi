@@ -1,0 +1,35 @@
+import { hash2 } from '@kit/math';
+import type { StageId } from '../sim/data';
+
+const SIZE = 512;
+const PALETTE: Record<StageId, { base: string[]; fleck: string[] }> = {
+  garten: { base: ['#2c5a5e', '#33695f', '#3f7a63', '#4f8c68'], fleck: ['#6aa674', '#2a5058'] },
+  moor: { base: ['#39474f', '#475750', '#586a52', '#6b7a56'], fleck: ['#8a935f', '#313d49'] },
+  gipfel: { base: ['#7b8dc0', '#92a8d2', '#a9bfe0', '#bfd1ea'], fleck: ['#e2eefb', '#7284b6'] },
+};
+const hex = (h: string) => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
+const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
+
+/** Value noise that repeats every `px` by `py` cells, so the tile has no seam. */
+function noise(x: number, y: number, px: number, py: number, seed: number) {
+  const xi = Math.floor(x), yi = Math.floor(y), fx = x - xi, fy = y - yi, u = fx * fx * (3 - 2 * fx), v = fy * fy * (3 - 2 * fy), mx = (n: number) => ((n % px) + px) % px, my = (n: number) => ((n % py) + py) % py;
+  const a = hash2(mx(xi), my(yi), seed), b = hash2(mx(xi + 1), my(yi), seed), c = hash2(mx(xi), my(yi + 1), seed), d = hash2(mx(xi + 1), my(yi + 1), seed);
+  return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
+}
+
+/** Soft patches in four tones with dithered seams, plus tiny strokes of grass or snow. */
+export function makeGround(stage: StageId): ImageData {
+  const img = new ImageData(SIZE, SIZE), d = img.data, p = PALETTE[stage], base = p.base.map(hex), fleck = p.fleck.map(hex);
+  const set = (x: number, y: number, c: number[]) => { const i = (((y + SIZE) % SIZE) * SIZE + ((x + SIZE) % SIZE)) * 4; d[i] = c[0]; d[i + 1] = c[1]; d[i + 2] = c[2]; d[i + 3] = 255; };
+  for (let y = 0; y < SIZE; y++) for (let x = 0; x < SIZE; x++) {
+    const n = noise(x / 64, (y * 11) / SIZE, 8, 11, 1) * 0.55 + noise(x / 32, (y * 22) / SIZE, 16, 22, 2) * 0.3 + noise(x / 12.8, (y * 55) / SIZE, 40, 55, 3) * 0.15;
+    const t = (n - 0.24) / 0.52 * 4, k = Math.floor(t + (BAYER[(x & 3) + (y & 3) * 4] / 16 - 0.5) * 0.34);
+    set(x, y, base[Math.max(0, Math.min(3, k))]);
+  }
+  for (let i = 0; i < 2600; i++) {
+    const x = Math.floor(hash2(i, 1, 9) * SIZE), y = Math.floor(hash2(i, 2, 9) * SIZE), c = fleck[hash2(i, 3, 9) > 0.45 ? 0 : 1], kind = hash2(i, 4, 9);
+    if (stage === 'gipfel') { set(x, y, c); if (kind > 0.7) { set(x + 1, y, c); set(x + 2, y, c); } }
+    else { set(x, y, c); set(x, y - 1, c); if (kind > 0.4) set(x + 2, y, c); if (kind > 0.7) { set(x + 1, y + 1, c); set(x + 2, y - 1, c); } }
+  }
+  return img;
+}
