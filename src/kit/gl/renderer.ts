@@ -20,7 +20,9 @@ export interface DrawOptions {
 const FLOATS = 20, MAX = 6000;
 const WHITE: Rgb = [1, 1, 1];
 enum Kind { Sprite, Rect, Disc, Ring }
-type Tex = 'atlas' | 'font';
+/** 'atlas', 'font' or the name of an image from `setImage`. */
+type Tex = string;
+interface Picture { color: ImageData; normal: ImageData | null }
 
 class Layer {
   data = new Float32Array(MAX * FLOATS);
@@ -126,9 +128,10 @@ export class Renderer {
   private layer = this.world;
   private lights = new Float32Array(256 * 8);
   private nLights = 0;
-  private g: { sprite: Program; over: Program; ground: Program; light: Program; compose: Program; quad: WebGLBuffer; inst: WebGLBuffer; lightBuf: WebGLBuffer; vao: WebGLVertexArrayObject; lightVao: WebGLVertexArrayObject; fullVao: WebGLVertexArrayObject; atlas?: WebGLTexture; normals?: WebGLTexture; font?: WebGLTexture; ground_?: WebGLTexture; scene: WebGLFramebuffer; lit: WebGLFramebuffer; tAlbedo: WebGLTexture; tSurface: WebGLTexture; tLight: WebGLTexture } | null = null;
+  private g: { sprite: Program; over: Program; ground: Program; light: Program; compose: Program; quad: WebGLBuffer; inst: WebGLBuffer; lightBuf: WebGLBuffer; vao: WebGLVertexArrayObject; lightVao: WebGLVertexArrayObject; fullVao: WebGLVertexArrayObject; atlas?: WebGLTexture; normals?: WebGLTexture; font?: WebGLTexture; ground_?: WebGLTexture; flat: WebGLTexture; images: Map<string, { color: WebGLTexture; normal: WebGLTexture | null }>; scene: WebGLFramebuffer; lit: WebGLFramebuffer; tAlbedo: WebGLTexture; tSurface: WebGLTexture; tLight: WebGLTexture } | null = null;
   private groundImage: ImageData | null = null;
   private groundOn = false;
+  private pictures = new Map<string, Picture>();
 
   constructor(private canvas: HTMLCanvasElement, readonly atlas: Atlas, private font: Glyphs | null = null) {
     const gl = canvas.getContext('webgl2', { alpha: false, antialias: false, depth: false, stencil: false, powerPreference: 'high-performance' });
@@ -183,8 +186,10 @@ export class Renderer {
       sprite: this.program(SPRITE_VS, WORLD_FS), over: this.program(SPRITE_VS, OVER_FS), ground: this.program(FULL_VS, GROUND_FS), light: this.program(LIGHT_VS, LIGHT_FS), compose: this.program(FULL_VS, COMPOSE_FS),
       quad, inst, lightBuf, vao: vao(inst, MAX * FLOATS * 4, 5), lightVao: vao(lightBuf, this.lights.byteLength, 2), fullVao: vao(null, 0, 0),
       atlas: this.texture(this.atlas.color), normals: this.texture(this.atlas.normal), font: this.font ? this.texture(this.font.image) : undefined, ground_: this.groundImage ? this.texture(this.groundImage, true) : undefined,
+      flat: this.texture(new ImageData(new Uint8ClampedArray([128, 204, 0, 255]), 1, 1)), images: new Map(),
       tAlbedo, tSurface, tLight, scene: gl.createFramebuffer()!, lit: gl.createFramebuffer()!,
     };
+    for (const name of this.pictures.keys()) this.upload(name);
     this.width = 0;
   }
 
@@ -205,6 +210,28 @@ export class Renderer {
     if (!this.g) return;
     if (this.g.ground_) this.gl.deleteTexture(this.g.ground_);
     this.g.ground_ = this.texture(image, true);
+  }
+
+  /**
+   * Extra picture next to the atlas, for example painted terrain or a backdrop. `normal` uses the
+   * pipeline's format (r, g = direction, b = glow); without it the picture is lit evenly.
+   * A picture with the same name is replaced.
+   */
+  setImage(name: string, color: ImageData, normal: ImageData | null = null) {
+    this.dropImage(name);
+    this.pictures.set(name, { color, normal });
+    this.upload(name);
+  }
+  dropImage(name: string) {
+    this.pictures.delete(name);
+    const t = this.g?.images.get(name);
+    if (!t) return;
+    this.gl.deleteTexture(t.color); if (t.normal) this.gl.deleteTexture(t.normal);
+    this.g!.images.delete(name);
+  }
+  private upload(name: string) {
+    const p = this.pictures.get(name)!;
+    this.g?.images.set(name, { color: this.texture(p.color), normal: p.normal && this.texture(p.normal) });
   }
 
   begin(camX: number, camY: number) {
@@ -238,6 +265,14 @@ export class Renderer {
     const f = this.atlas.json.frames, i = frame * 6, w = f[i + 2], h = f[i + 3], sx = o.sx ?? 1, sy = o.sy ?? 1, reach = (w + h) * Math.max(sx, sy);
     if (x < -reach || y < -reach || x > this.width + reach || y > this.height + reach) return;
     this.put('atlas', x, y, f[i + 4], f[i + 5], w, h, o.flip ? -sx : sx, sy, f[i], f[i + 1], w, h, o.tint ?? WHITE, o.alpha ?? 1, o.rot ?? 0, o.flash ?? 0, Kind.Sprite, o.glow ?? 0);
+  }
+  /** Part of a picture from `setImage`, its top left corner at the world position x, y. */
+  image(name: string, u: number, v: number, w: number, h: number, x: number, y: number, o: DrawOptions = {}) { this.imageAt(name, u, v, w, h, x - this.camX, y - this.camY, o); }
+  /** Screen coordinates. */
+  imageAt(name: string, u: number, v: number, w: number, h: number, x: number, y: number, o: DrawOptions = {}) {
+    const sx = o.sx ?? 1, sy = o.sy ?? 1;
+    if (x > this.width || y > this.height || x + w * sx < 0 || y + h * sy < 0) return;
+    this.put(name, x, y, 0, 0, w, h, sx, sy, u, v, w, h, o.tint ?? WHITE, o.alpha ?? 1, 0, o.flash ?? 0, Kind.Sprite, o.glow ?? 0);
   }
   rect(x: number, y: number, w: number, h: number, c: Rgb, alpha = 1, rot = 0) { this.put('atlas', x - this.camX, y - this.camY, w / 2, h / 2, w, h, 1, 1, 0, 0, 0, 0, c, alpha, rot, 0, Kind.Rect, 0); }
   rectAt(x: number, y: number, w: number, h: number, c: Rgb, alpha = 1) { this.put('atlas', x, y, 0, 0, w, h, 1, 1, 0, 0, 0, 0, c, alpha, 0, 0, Kind.Rect, 0); }
@@ -275,11 +310,12 @@ export class Renderer {
     gl.useProgram(p.p); gl.bindVertexArray(g.vao);
     gl.bindBuffer(gl.ARRAY_BUFFER, g.inst); gl.bufferSubData(gl.ARRAY_BUFFER, 0, l.data, 0, l.n * FLOATS);
     gl.uniform2f(p.u.view, this.width, this.height); gl.uniform1i(p.u.tex, 0); if (p.u.normals) gl.uniform1i(p.u.normals, 1);
-    gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, g.normals!); gl.activeTexture(gl.TEXTURE0);
     l.runs.forEach((r, i) => {
-      const n = (l.runs[i + 1]?.from ?? l.n) - r.from, font = r.tex === 'font';
-      gl.bindTexture(gl.TEXTURE_2D, font ? g.font! : g.atlas!);
-      gl.uniform2f(p.u.texSize, font ? 256 : this.atlas.json.w, font ? 256 : this.atlas.json.h);
+      const n = (l.runs[i + 1]?.from ?? l.n) - r.from, font = r.tex === 'font', atlas = r.tex === 'atlas', image = g.images.get(r.tex), picture = this.pictures.get(r.tex);
+      if (!font && !atlas && !image) return;
+      gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, image ? image.normal ?? g.flat : g.normals!);
+      gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, image ? image.color : font ? g.font! : g.atlas!);
+      gl.uniform2f(p.u.texSize, picture?.color.width ?? (font ? 256 : this.atlas.json.w), picture?.color.height ?? (font ? 256 : this.atlas.json.h));
       gl.blendFunc(gl.ONE, r.add ? gl.ONE : gl.ONE_MINUS_SRC_ALPHA);
       // WebGL 2 has no base instance, so each run moves the pointers instead.
       for (let a = 0; a < 5; a++) gl.vertexAttribPointer(a + 1, 4, gl.FLOAT, false, FLOATS * 4, r.from * FLOATS * 4 + a * 16);
