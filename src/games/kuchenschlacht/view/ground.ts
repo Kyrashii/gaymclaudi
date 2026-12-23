@@ -55,12 +55,12 @@ export function makeGround(board: Board, flip: boolean): ImageData {
     const edge = near + (n - 0.5) * (map.world === 'strand' ? 0 : 2.6), shade = n + dither * 0.32 > 0.5 ? 0 : 1;
     let k: C;
     // The cloth under the cake.
-    const bx = sx - (flip ? cake.y : cake.x), by = sy - (flip ? cake.x : cake.y), hw = 31, hh = 22;
-    if (Math.abs(bx) <= hw && Math.abs(by - 1) <= hh) {
-      const fringe = Math.abs(by - 1) > hh - 2, a = Math.floor((bx + 200) / 6) % 2, b = Math.floor((by + 200) / 6) % 2;
+    const bx = sx - (flip ? cake.y : cake.x), by = sy - (flip ? cake.x : cake.y), hw = 31, hh = 27;
+    if (Math.abs(bx) <= hw && Math.abs(by + 4) <= hh) {
+      const fringe = Math.abs(by + 4) > hh - 2, a = Math.floor((bx + 200) / 6) % 2, b = Math.floor((by + 200) / 6) % 2;
       if (fringe && (sx & 1)) k = look.dark; else k = fringe ? look.cloth[1] : a && b ? look.cloth[0] : a || b ? look.cloth[2] : look.cloth[1];
       if (Math.abs(bx) > hw - 1 && !fringe) k = look.cloth[0];
-    } else if (Math.abs(bx) <= hw && by - 1 > hh && by - 1 <= hh + 2) k = look.dark;
+    } else if (Math.abs(bx) <= hw && by + 4 > hh && by + 4 <= hh + 2) k = look.dark;
     else if (edge < 11.5) {
       if (ice) k = edge > 10 ? ICE[3] : (sx + sy * 2 + Math.floor(n * 6)) % 23 < 2 ? ICE[3] : shade ? ICE[0] : (sx - sy + 600) % 31 < 5 ? ICE[2] : ICE[1];
       else if (map.world === 'strand') { const p = ((along % 7) + 7) % 7; k = edge > 10.3 ? look.edge : p < 1 ? look.edge : Math.abs(Math.abs(side) - 7) < 0.8 && p > 3 && p < 4.6 ? look.edge : hash2(Math.floor(along / 7), 3, seed) > 0.5 ? (p < 2 ? look.road[3] : look.road[0]) : p < 2 ? look.road[0] : look.road[1]; }

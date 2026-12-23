@@ -1,11 +1,11 @@
 import type { GuestId, TowerId } from './data';
 
 export type WorldId = 'wiese' | 'strand' | 'fest' | 'winter';
-export const WORLDS: Record<WorldId, { name: string; line: string }> = {
-  wiese: { name: 'Picknickwiese', line: 'Decke raus, Torte drauf. Was soll schon passieren?' },
-  strand: { name: 'Muschelbucht', line: 'Sand im Kuchen ist das kleinste Problem.' },
-  fest: { name: 'Lampionfest', line: 'Wenn es dunkel wird, kommen die mit den Masken.' },
-  winter: { name: 'Plätzchenwinter', line: 'Es schneit Puderzucker. Alle haben Hunger.' },
+export const WORLDS: Record<WorldId, { name: string; tab: string; line: string }> = {
+  wiese: { name: 'Picknickwiese', tab: 'Wiese', line: 'Decke raus, Torte drauf. Was soll schon passieren?' },
+  strand: { name: 'Muschelbucht', tab: 'Strand', line: 'Sand im Kuchen ist das kleinste Problem.' },
+  fest: { name: 'Lampionfest', tab: 'Fest', line: 'Wenn es dunkel wird, kommen die mit den Masken.' },
+  winter: { name: 'Plätzchenwinter', tab: 'Winter', line: 'Es schneit Puderzucker. Alle haben Hunger.' },
 };
 export const WORLD_ORDER: WorldId[] = ['wiese', 'strand', 'fest', 'winter'];
 

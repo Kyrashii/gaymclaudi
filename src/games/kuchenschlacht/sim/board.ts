@@ -83,6 +83,8 @@ export class Board {
     const [cc, cr] = map.routes[0].at.at(-1)!;
     this.cake = { c: cc, r: cr, x: mid(cc), y: mid(cr) };
     for (const d of [-1, 0, 1]) if (this.at(cc + d, cr) !== 'weg' || !d) put(cc + d, cr, 'torte');
+    // Whatever stood right behind the cake would be hidden by it.
+    if (this.at(cc, cr - 1) === 'frei') put(cc, cr - 1, 'torte');
     for (const [c, r] of map.doilies ?? []) put(c, r, 'deckchen');
     for (const [c, r] of map.rocks ?? []) put(c, r, 'stein');
     // Trees only where the road is out of reach for most things anyway.
