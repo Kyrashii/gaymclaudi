@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { makeArea } from '../data/maps';
 import { T } from './area';
 import { Bot } from './bot';
-import { FRESH, MOOS_ALL, flag } from './state';
+import { FRESH, MOOS_ALL, flag, type State } from './state';
 import { World } from './world';
 
 describe('Moosherz', () => {
@@ -34,4 +34,21 @@ describe('Moosherz', () => {
       expect(stuck).toEqual([]);
     }
   }, 120000);
+
+  // The bot dodges clumsily, so a boss it beats without honey is fair, and one it beats unhurt every time is too easy.
+  it.each<[string, Partial<State>]>([
+    ['d1', { max: 8, needle: 1 }], ['d2', { max: 12, needle: 1 }], ['d3', { max: 14, needle: 1 }], ['d4', { max: 18, needle: 2 }],
+  ])('has a fair boss in %s', (id, kit) => {
+    const ends = Array.from({ length: 8 }, (_, k) => {
+      const items = { nadel: true, ahorn: true, nuss: id !== 'd1', ranke: id !== 'd1', glut: id > 'd2' };
+      const w = new World({ ...structuredClone(FRESH), ...kit, hp: kit.max!, items }, makeArea, k + 1);
+      w.enter(id, { link: id }); w.events = [];
+      const t = w.area.things.find((o) => o.k === 'boss')!; w.hero.x = t.x; w.hero.y = t.y + 60;
+      const b = new Bot(w); b.brave = false; b.wait(1.5);
+      return b.boss() ? w.state.hp / w.state.max : 0;
+    });
+    if (process.env.BOT) console.log(id, ends.map((e) => e.toFixed(2)).join(' '));
+    expect(ends.filter((e) => e > 0).length).toBeGreaterThanOrEqual(5);
+    expect(Math.min(...ends)).toBeLessThan(0.8);
+  });
 });

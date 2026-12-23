@@ -213,7 +213,7 @@ export class Bot {
       for (const s of w.shots) if (s.foe) { const t = Math.max(0, Math.min(0.6, ((this.h.x - s.x) * s.vx + (this.h.y - s.y) * s.vy) / (s.vx * s.vx + s.vy * s.vy))); flee(s.x + s.vx * t, s.y + s.vy * t, 20, 1.6); }
       for (const z of w.zones) flee(z.x, z.y, z.r + 12, 2);
       const under = f.kind === 'knurz' && (f.mode === KNURZ.under || f.mode === KNURZ.warn);
-      flee(f.x, f.y, under ? 60 : f.kind === 'dornling' && f.mode === DORNLING.armour ? 52 : 46, 2);
+      if (under && d < 12) { mx = cx - this.h.x; my = cy - this.h.y; if (Math.hypot(mx, my) < 12) mx = 30; } else flee(f.x, f.y, under ? 60 : f.kind === 'dornling' && f.mode === DORNLING.armour ? 52 : 46, 2);
       const dash = (f.kind === 'widder' && f.mode <= WIDDER.charge) || (f.kind === 'klapp' && (f.mode === KLAPP.aim || f.mode === KLAPP.dash)) || (f.kind === 'dornling' && f.mode === DORNLING.shell);
       if (dash && d < 130) { const v = Math.hypot(f.vx, f.vy) > 40 ? Math.atan2(f.vy, f.vx) : Math.atan2(this.h.y - f.y, this.h.x - f.x), side = Math.sign(Math.sin(Math.atan2(cy - this.h.y, cx - this.h.x) - v)) || 1; mx += Math.cos(v + (Math.PI / 2) * side) * 1.6; my += Math.sin(v + (Math.PI / 2) * side) * 1.6; }
       const e = Math.hypot(cx - this.h.x, cy - this.h.y); if (e > 50) { mx += ((cx - this.h.x) / e) * 0.7; my += ((cy - this.h.y) / e) * 0.7; }

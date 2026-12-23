@@ -68,7 +68,7 @@ export const BOSSES: Record<BossId, Boss> = {
         case KLAPP.dash: if (f.t > 0.62) next(f, KLAPP.walk); break;
         case KLAPP.open: {
           const a = at(f, w); run(f, a + Math.PI, f.t < 0.9 ? 0 : 42);
-          if (f.t > (wild ? 3.2 : 4) || f.n <= 0) { f.guard = -1; next(f, KLAPP.walk); w.blast(f.x, f.y, 26, 1); ring(w, 'blase', f, wild ? 10 : 7, 70); }
+          if (f.t > (wild ? 3.2 : 4) || f.n <= 0) { f.guard = -1; next(f, KLAPP.aim); w.puff(f, 44); ring(w, 'blase', f, wild ? 10 : 7, 70); }
           break;
         }
       }
@@ -83,7 +83,7 @@ export const BOSSES: Record<BossId, Boss> = {
   widder: {
     step(f, w, dt) {
       const wild = f.hp < f.max * 0.5, bare = f.guard <= 0;
-      if (bare) { f.n -= dt; if (f.n <= 0) { f.guard = 2; w.emit({ t: 'freeze', x: f.x, y: f.y }); ring(w, 'eis', f, 10, 80); next(f, WIDDER.dazed); f.t = 0.6; } }
+      if (bare) { f.n -= dt; if (f.n <= 0) { f.guard = 2; w.emit({ t: 'freeze', x: f.x, y: f.y }); w.puff(f, 44); ring(w, 'eis', f, 10, 80); next(f, WIDDER.dazed); f.t = 0.6; } }
       switch (f.mode) {
         case WIDDER.aim: stop(f); f.heading = f.t < (wild ? 0.4 : 0.6) ? at(f, w) : f.heading; if (f.t > (wild ? 0.6 : 0.85)) { run(f, f.heading, f.def.speed * (wild ? 1.15 : 1) * (bare ? 0.75 : 1)); w.emit({ t: 'dash', x: f.x, y: f.y }); next(f, WIDDER.charge); } break;
         case WIDDER.charge: if (f.t > 1.6) next(f, WIDDER.aim); break;
@@ -111,7 +111,7 @@ export const BOSSES: Record<BossId, Boss> = {
   /** Three shells around a small sulking tree: burn the first, knock down the second, blow up the third. */
   dornling: {
     step(f, w) {
-      const room = w.roomRect(), cx = (room.x0 + room.x1) / 2, cy = (room.y0 + room.y1) / 2 - 8, phase = f.hp > 24 ? 0 : f.hp > 12 ? 1 : 2;
+      const room = w.roomRect(), cx = (room.x0 + room.x1) / 2, cy = (room.y0 + room.y1) / 2 - 8, phase = f.hp > (f.max * 2) / 3 ? 0 : f.hp > f.max / 3 ? 1 : 2;
       const cover = () => next(f, [DORNLING.armour, DORNLING.fly, DORNLING.shell][phase]);
       switch (f.mode) {
         case DORNLING.armour: {
@@ -136,13 +136,13 @@ export const BOSSES: Record<BossId, Boss> = {
           f.z = Math.max(0, f.z - 2);
           const k = Math.floor(f.t / 2.1), q = f.t % 2.1;
           if (k > f.n) { f.n = k; f.heading = at(f, w); w.emit({ t: 'dash', x: f.x, y: f.y }); }
-          if (k >= 0 && q < 0.95 && f.n === k && f.t > 0.4) run(f, f.heading, 165); else stop(f);
-          if (q > 1.2 && q < 1.22) { w.emit({ t: 'land', x: f.x, y: f.y }); ring(w, 'dorn', f, 8, 74, f.age); for (let i = 0; i < 3; i++) w.warn(w.hero.x + w.rng.range(-34, 34), w.hero.y + w.rng.range(-34, 34), 13, 0.75 + i * 0.12, 'wurzel'); }
+          if (k >= 0 && q > 0.4 && q < 1.3 && f.n === k) run(f, f.heading, 142); else stop(f);
+          if (q > 1.5 && q < 1.52) { w.emit({ t: 'land', x: f.x, y: f.y }); ring(w, 'dorn', f, 8, 74, f.age); for (let i = 0; i < 3; i++) w.warn(w.hero.x + w.rng.range(-34, 34), w.hero.y + w.rng.range(-34, 34), 13, 0.75 + i * 0.12, 'wurzel'); }
           break;
         }
         case DORNLING.bare: case DORNLING.fallen: case DORNLING.cracked:
           stop(f); f.z = Math.max(0, f.z - 3);
-          if (f.t > 4.2 || f.guard <= 0) { f.n = -1; cover(); w.blast(f.x, f.y, 30, 1); w.emit({ t: 'freeze', x: f.x, y: f.y }); }
+          if (f.t > 4.2 || f.guard <= 0) { f.n = -1; cover(); w.puff(f, 46); w.emit({ t: 'freeze', x: f.x, y: f.y }); }
           break;
       }
     },

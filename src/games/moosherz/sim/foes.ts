@@ -16,10 +16,10 @@ export const FOES: Record<FoeId | BossId, FoeDef> = {
   assel: { name: 'Rollassel', hp: 4, dmg: 2, r: 8, speed: 135, light: 0.7 },
   flocke: { name: 'Flöckling', hp: 3, dmg: 1, r: 7, speed: 40, light: 1, fly: true },
   wicht: { name: 'Dornwicht', hp: 5, dmg: 2, r: 7, speed: 70, light: 0.8 },
-  knurz: { name: 'Knurz, der Knollenkönig', hp: 16, dmg: 2, r: 17, speed: 62, light: 0 },
-  klapp: { name: 'Klapp, die Mühlenkrabbe', hp: 20, dmg: 2, r: 18, speed: 70, light: 0 },
-  widder: { name: 'Der Frostwidder', hp: 24, dmg: 2, r: 17, speed: 215, light: 0 },
-  dornling: { name: 'Dornling', hp: 36, dmg: 2, r: 15, speed: 50, light: 0 },
+  knurz: { name: 'Knurz, der Knollenkönig', hp: 18, dmg: 2, r: 17, speed: 62, light: 0 },
+  klapp: { name: 'Klapp, die Mühlenkrabbe', hp: 28, dmg: 2, r: 18, speed: 70, light: 0 },
+  widder: { name: 'Der Frostwidder', hp: 36, dmg: 2, r: 17, speed: 215, light: 0 },
+  dornling: { name: 'Dornling', hp: 48, dmg: 2, r: 15, speed: 50, light: 0 },
 };
 
 export interface Foe {

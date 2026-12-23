@@ -369,6 +369,8 @@ export class World {
   /* ------------------------------------------------ for foes */
   shoot(kind: ShotKind, x: number, y: number, a: number, v: number) { this.shots.push({ kind, x, y, px: x, py: y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, age: 0, life: 3.2, foe: true, room: this.room }); if (kind === 'samen' || kind === 'eis') this.emit({ t: 'plop', x, y }); }
   blast(x: number, y: number, r: number, dmg: number) { if (Math.hypot(this.hero.x - x, this.hero.y - y) < r + 4) this.hurt(dmg, x, y); }
+  /** A boss closes up again and blows Mirle back, so that her last strike is never punished. */
+  puff(f: Foe, r: number) { const h = this.hero, a = Math.atan2(h.y - f.y, h.x - f.x); if (Math.hypot(h.x - f.x, h.y - f.y) > r) return; h.kx = Math.cos(a) * 260; h.ky = Math.sin(a) * 260; h.safe = Math.max(h.safe, 0.7); }
   warn(x: number, y: number, r: number, life: number, kind: Zone['kind']) { const q = this.roomRect(); if (x > q.x0 + 14 && x < q.x1 - 14 && y > q.y0 + 14 && y < q.y1 - 14) this.zones.push({ kind, x, y, r, age: 0, life }); }
 
   /* ------------------------------------------------ time */
