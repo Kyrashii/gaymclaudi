@@ -1,5 +1,5 @@
 import { boxOf } from './shape';
-import { type Course } from './course';
+import { knobs, type Course } from './course';
 import { World, type State } from './world';
 
 /** One putt: wait some ticks, then angle in radians and power 0..1. */
@@ -10,7 +10,7 @@ export function distances(c: Course, cell = 0.25) {
   const box = boxOf(c.decks.map((d) => d.shape.box)), pad = 3, x0 = box[0] - pad, y0 = box[1] - pad, nx = Math.ceil((box[2] - box[0] + 2 * pad) / cell), ny = Math.ceil((box[3] - box[1] + 2 * pad) / cell), n = nx * ny, D = c.decks.length;
   const h = new Float32Array(n * D).fill(-Infinity), dist = new Float32Array(n * D).fill(Infinity);
   const world = new World(c), wet = new Uint8Array(n);
-  const blocks = c.colliders.filter((k) => k.thing.kind === 'block' || k.thing.kind === 'post' || k.thing.kind === 'well').map((k) => k.at(0)!);
+  const blocks = c.colliders.filter((k) => k.thing.kind === 'block' || k.thing.kind === 'post' || k.thing.kind === 'bell' || k.thing.kind === 'well').map((k) => k.at(0)!);
   for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
     const x = x0 + (i + 0.5) * cell, y = y0 + (j + 0.5) * cell;
     if (c.patches.some((p) => p.kind === 'water' && p.shape.d(x, y) < 0)) wet[j * nx + i] = 1;
@@ -67,11 +67,15 @@ export function putt(w: World, [wait, angle, power]: Shot) {
 const tidy = ([wait, angle, power]: Shot): Shot => [wait, +angle.toFixed(4), +power.toFixed(4)];
 const from = (c: Course, s: State) => new World(c, { ...s, ball: { ...s.ball }, safe: [...s.safe] });
 
+/** How far a state is from done: first to the switches (and coins, if they matter), then to the cup. */
+export function compass(c: Course, wants = false) {
+  const way = distances(c), buttons = knobs(c.def.things).map((t) => t.at), need = c.colliders.reduce((m, k) => m | (k.by ?? 0), c.decks.reduce((m, d) => m | d.by, 0));
+  return (s: State) => { const open = buttons.filter((_, i) => need & ~(s.flags ?? 0) & (1 << i)); if (wants && s.coins !== 7) open.push(...c.coins.filter((_, i) => !(s.coins & (1 << i))).map((p): [number, number] => [p[0], p[1]])); return open.length ? open.length * 60 + Math.min(...open.map((p) => Math.hypot(p[0] - s.ball.x, p[1] - s.ball.y))) : way(s.ball.x, s.ball.y, s.ball.h); };
+}
+
 /** Beam search for a way round the hole within par that a hand could repeat: `sure` is the share of slightly different last putts that drop too. */
 export function solve(c: Course, o: { par: number; most?: number; angles?: number; powers?: number[]; waits?: number[]; beam?: number; random?: () => number; won?: (s: State) => boolean; lost?: (s: State) => boolean; coins?: boolean }): { shots: Shot[]; state: State; sure: number } | null {
-  const way = distances(c), won = o.won ?? (() => true), buttons = (c.def.things ?? []).flatMap((t) => (t.kind === 'switch' ? [t.at] : [])), need = c.colliders.reduce((m, k) => m | (k.by ?? 0), 0);
-  // First to the switches, then to the cup.
-  const far = (s: State) => { const open = buttons.filter((_, i) => need & ~(s.flags ?? 0) & (1 << i)); if (o.coins && s.coins !== 7) open.push(...c.coins.filter((_, i) => !(s.coins & (1 << i))).map((p): [number, number] => [p[0], p[1]])); return open.length ? open.length * 60 + Math.min(...open.map((p) => Math.hypot(p[0] - s.ball.x, p[1] - s.ball.y))) : way(s.ball.x, s.ball.y, s.ball.h); };
+  const won = o.won ?? (() => true), far = compass(c, o.coins);
   const { angles = 72, beam = 5, most = 6 } = o, powers = o.powers ?? [0.12, 0.2, 0.28, 0.36, 0.45, 0.55, 0.66, 0.78, 0.9, 1], waits = o.waits ?? [0], rnd = o.random ?? Math.random;
   interface Node { shots: Shot[]; state: State; score: number; from: State }
   let front: Node[] = [{ shots: [], state: new World(c).s, score: Infinity, from: new World(c).s }], best: { shots: Shot[]; state: State; sure: number } | null = null;

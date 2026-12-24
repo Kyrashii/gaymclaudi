@@ -66,6 +66,8 @@ export class HoleView {
       this.curbs(b, d);
       if (d.def.bridge && !d.def.on) this.stilts(b, d);
       if (d.def.move && d.def.pivot) { const [px, py] = d.def.pivot, h = d.h(px, py), r = d.shape.box[2] - px; b.torus(r * 0.6, 0.05, T.curb[1], { at: [px, h + 0.005, -py], turn: [PI / 2, 0, 0], size: [1, 1, 0.3] }, 40); b.torus(r * 0.25, 0.05, T.curb[0], { at: [px, h + 0.005, -py], turn: [PI / 2, 0, 0], size: [1, 1, 0.3] }, 30); }
+      // The underside of a drawbridge is what you see while it is up.
+      if (d.by) { const [x0, y0, x1, y1] = d.shape.box, h = d.h(0, y0) - 0.14, n = 5; for (let i = 0; i < n; i++) b.box((x1 - x0) / n - 0.04, 0.08, y1 - y0, i % 2 ? '#b97f58' : '#cf9a6c', { at: [x0 + ((i + 0.5) * (x1 - x0)) / n, h, -(y0 + y1) / 2] }); for (const y of [y0 + 0.4, y1 - 0.4]) b.box(x1 - x0, 0.05, 0.16, '#ffcf4a', { at: [(x0 + x1) / 2, h - 0.05, -y] }); }
       const m = this.add(b, group, mat);
       if (d.def.pivot && m) { m.position.set(-d.def.pivot[0], 0, d.def.pivot[1]); }
       this.root.add(group); this.decks.push({ group, deck: d, mat });
@@ -146,15 +148,25 @@ export class HoleView {
 
   /** Something that blows, standing beside the lane. */
   private fan(p: Extract<Patch, { kind: 'wind' }>) {
+    const dragon = this.world === 'schloss';
     const T = THEMES[this.world], [x0, y0, x1, y1] = p.shape.box, a = (p.dir * PI) / 180, mx = (x0 + x1) / 2 - cos(a) * ((x1 - x0) / 2 + 0.75), my = (y0 + y1) / 2 - sin(a) * ((y1 - y0) / 2 + 0.75), h = this.course.floorAt((x0 + x1) / 2, (y0 + y1) / 2);
     const b = new Brush(), w = new Brush(), g = new THREE.Group();
-    b.tube(0.28, 0.2, 1.2, '#7f9fd0', { at: [0, -0.9, 0] }, 12); b.torus(0.62, 0.09, '#ffffff', { at: [0, 0.75, 0.06] }, 28); b.ball(0.28, T.flag, { at: [0, 0.75, -0.2], size: [1, 1, 1.2] }, 14);
-    for (let i = 0; i < 4; i++) w.ball(0.27, i % 2 ? '#8fc4f2' : '#6fa3dc', { at: [cos((i * PI) / 2) * 0.3, sin((i * PI) / 2) * 0.3, 0], size: [1, 0.55, 0.16], turn: [0.3, 0, (i * PI) / 2] }, 10); w.ball(0.1, '#ffcf4a', {}, 8);
+    if (dragon) { this.dragon(b); w.ball(0.001, '#ffffff'); } else { b.tube(0.28, 0.2, 1.2, '#7f9fd0', { at: [0, -0.9, 0] }, 12); b.torus(0.62, 0.09, '#ffffff', { at: [0, 0.75, 0.06] }, 28); b.ball(0.28, T.flag, { at: [0, 0.75, -0.2], size: [1, 1, 1.2] }, 14);
+    for (let i = 0; i < 4; i++) w.ball(0.27, i % 2 ? '#8fc4f2' : '#6fa3dc', { at: [cos((i * PI) / 2) * 0.3, sin((i * PI) / 2) * 0.3, 0], size: [1, 0.55, 0.16], turn: [0.3, 0, (i * PI) / 2] }, 10); w.ball(0.1, '#ffcf4a', {}, 8); }
     this.add(b, g); const wheel = this.add(w, g)!; wheel.position.set(0, 0.75, 0.06);
-    g.position.set(mx, h, -my); g.rotation.y = Math.atan2(cos(a), 0.55 - sin(a)); this.root.add(g);
-    const puffs = Array.from({ length: 9 }, (_, i) => { const q = new Brush(); q.box(0.34 + (i % 3) * 0.12, 0.03, 0.03, '#ffffff', { glow: 1 }); const m = this.add(q)!; m.userData.noShadow = true; m.rotation.y = a; return m; });
+    g.position.set(mx, h, -my); g.rotation.y = Math.atan2(cos(a), 0.55 - sin(a));
+    const bits = ['#ffb04c', '#ff7f5c', '#ffe27a']; this.root.add(g);
+    const puffs = Array.from({ length: 9 }, (_, i) => { const q = new Brush(); if (dragon) q.ball(0.1 + (i % 3) * 0.035, bits[i % 3], { glow: 1 }, 8); else q.box(0.34 + (i % 3) * 0.12, 0.03, 0.03, '#ffffff', { glow: 1 }); const m = this.add(q)!; m.userData.noShadow = true; m.rotation.y = a; return m; });
     const on = (t: number) => (p.period ? smooth((0.5 - 0.5 * cos(2 * PI * (t / p.period + (p.phase ?? 0))) - 0.36) / 0.12) : 1), long = abs(cos(a)) * (x1 - x0) + abs(sin(a)) * (y1 - y0), wide = abs(sin(a)) * (x1 - x0) + abs(cos(a)) * (y1 - y0);
-    this.models.push({ root: g, update(t, dt) { const k = on(t); wheel.rotation.z -= dt * (1.5 + 22 * k); puffs.forEach((m, i) => { const u = ((t * 1.5 + i * 0.37) % 1) * (long + 0.6) - long / 2 - 0.3, v = (((i * 0.618) % 1) - 0.5) * wide * 0.9; m.visible = k > 0.5; m.position.set((x0 + x1) / 2 + cos(a) * u - sin(a) * v, h + 0.25 + (i % 3) * 0.14, -((y0 + y1) / 2 + sin(a) * u + cos(a) * v)); }); } });
+    this.models.push({ root: g, update(t, dt) { const k = on(t); if (dragon) { g.scale.set(1 - 0.06 * k, 1 + 0.05 * k + 0.02 * sin(t * 2.4), 1 + 0.14 * k); } else wheel.rotation.z -= dt * (1.5 + 22 * k); puffs.forEach((m, i) => { const u = ((t * 1.5 + i * 0.37) % 1) * (long + 0.6) - long / 2 - 0.3, v = (((i * 0.618) % 1) - 0.5) * wide * 0.9; m.visible = k > 0.5; m.position.set((x0 + x1) / 2 + cos(a) * u - sin(a) * v, h + 0.25 + (i % 3) * 0.14, -((y0 + y1) / 2 + sin(a) * u + cos(a) * v)); }); } });
+  }
+
+  /** Sits beside the lane and huffs across it, looking along +z. */
+  private dragon(b: Brush) {
+    const c = '#6fcfa8', d = '#fff1c9';
+    b.ball(0.5, c, { at: [0, -0.1, -0.35], size: [1, 1.1, 1] }, 18); b.ball(0.36, d, { at: [0, -0.12, -0.08], size: [0.95, 1.15, 0.8] }, 14); b.ball(0.38, c, { at: [0, 0.62, -0.05], size: [1.1, 0.9, 1] }, 18); b.ball(0.24, c, { at: [0, 0.5, 0.26], size: [1.15, 0.8, 1] }, 14); b.ball(0.12, '#7a3f5a', { at: [0, 0.44, 0.45], size: [1.3, 0.75, 0.5] }, 10);
+    for (const s of [-1, 1]) { b.ball(0.03, '#3f8f78', { at: [s * 0.1, 0.62, 0.46] }, 7); b.ball(0.12, '#ffffff', { at: [s * 0.2, 0.8, 0.2] }, 10); b.ball(0.065, '#33213f', { at: [s * 0.2, 0.81, 0.3], glow: 0.9 }, 9); b.ball(0.06, '#ff9d9d', { at: [s * 0.3, 0.56, 0.26] }, 8); b.tube(0.07, 0.01, 0.24, '#ffcf4a', { at: [s * 0.17, 0.92, -0.08], turn: [-0.3, 0, -s * 0.3] }, 7); b.ball(0.3, '#ffcf4a', { at: [s * 0.55, 0.25, -0.45], size: [1.1, 0.8, 0.16], turn: [0, s * 0.4, s * 0.6] }, 10); b.ball(0.13, c, { at: [s * 0.36, -0.12, 0.05], size: [0.8, 0.8, 1.2] }, 9); }
+    for (let i = 0; i < 4; i++) b.tube(0.09, 0.01, 0.18, '#ffcf4a', { at: [0, 0.98 - i * 0.24, -0.25 - i * 0.18], turn: [-0.8, 0, 0] }, 5);
   }
 
   private buildTee() {
@@ -258,6 +270,11 @@ export class HoleView {
     for (const { group, deck, mat } of this.decks) {
       const [px, py] = deck.def.pivot ?? [0, 0], m = deck.def.move?.(t);
       group.position.set(px + (m?.x ?? 0), m?.h ?? 0, -py - (m?.y ?? 0)); group.rotation.y = m?.turn ?? 0;
+      if (deck.by && mat) {
+        // A drawbridge hangs from the far bank until its switches are down.
+        const down = ((w.s.flags ?? 0) & deck.by) === deck.by ? 1 : 0, far = deck.shape.box[3], h = deck.h(0, far), k = (group.userData.k = (group.userData.k ?? down) + (down - (group.userData.k ?? down)) * min(1, dt * 4)), a = (1 - k) * 1.25;
+        mat.uniforms.uAlpha.value = 1; group.rotation.x = -a; group.position.set(0, h - h * cos(a) + far * sin(a), -far + far * cos(a) + h * sin(a)); continue;
+      }
       if (deck.def.on && mat) { const on = deck.def.on(t), last = !deck.def.on(t + 0.7), next = deck.def.on(t + 0.4); mat.uniforms.uAlpha.value = on ? (last && sin(t * 40) > 0 ? 0.6 : 1) : next ? 0.4 : 0.14; group.position.y -= on ? (last ? 0.03 : 0) : 0.22; }
     }
     this.coins.forEach((m, i) => { m.rotation.y = t * 2.4 + i; });
