@@ -1,0 +1,64 @@
+/** A first evening with real thumbs: talk, pour, bake, serve, clean up, close the tab, stir, furnish. */
+export default async ({ page, check, drag }) => {
+  const cafe = (f) => page.evaluate(`(() => { const g = __game.debug, s = g.day.s, d = g.progress.data; return ${f}; })()`);
+  const wait = (f, what) => page.waitForFunction(`(() => { const g = __game.debug, s = g.day.s, d = g.progress.data; return ${f}; })()`, null, { timeout: 25000 }).catch(() => check(false, what));
+  /** Middle of a box of the layout, in fractions of the screen. */
+  const at = (f) => cafe(`(() => { const l = g.view.l, b = ${f}; return [(b.x + (b.w ?? 0) / 2) / l.W, (b.y + (b.h ?? 0) / 2) / l.H]; })()`);
+  const tap = async (f) => (await drag([await at(f)], { hold: true })).up();
+  const chip = (id) => `Object.values(l.stations).flatMap((q) => q.chips).find((c) => c.id === '${id}').box`;
+
+  await page.getByText('Schürze umbinden').tap();
+  for (let i = 0; i < 12 && (await cafe('g.mode')) === 'talk'; i++) { await page.locator('.cz-talk').tap(); await page.waitForTimeout(120); }
+  check((await cafe('g.mode')) === 'play', 'the first day does not start after the talk');
+
+  await wait("s.guests.some((q) => q.phase === 'wait')", 'nobody orders anything');
+  await cafe("s.guests.find((q) => q.phase === 'wait').dish = 'kaffee', 0");
+  const pour = await drag([await at(chip('kaffee'))], { hold: true });
+  await wait('s.cup && s.cup.fill >= 0.76', 'holding the button does not fill the cup');
+  await pour.up();
+  await wait('s.tray.some(Boolean)', 'letting go does not finish the coffee');
+  await tap('l.plates[s.tray.findIndex(Boolean)]');
+  await wait('s.stats.served === 1', 'tapping the plate does not serve it');
+
+  await tap(chip('schnecke'));
+  await wait("s.oven[0] && g.day.done(s.oven[0], 'ofen') === 3", 'the oven never gets golden');
+  await tap("g.view.slotAt('ofen', 0, g.day)");
+  await wait("s.tray.some((p) => p?.dish === 'schnecke' && p.q === 3)", 'tapping golden dough does not take it out');
+
+  await wait('s.coins.some((n) => n > 0)', 'the guest does not pay');
+  await tap('(() => { const c = g.day.seats[s.coins.findIndex((n) => n > 0)], q = g.view.tile(c.px, c.py); return { x: q.x, y: q.y - 8 }; })()');
+  check(await cafe('s.coins.every((n) => n === 0)'), 'tapping the coins does not collect them');
+
+  await page.goBack();
+  check(await page.locator('dialog[open]').isVisible(), 'the back gesture does not pause');
+  const time = await cafe('s.time');
+  await page.waitForTimeout(300);
+  check((await cafe('s.time')) === time, 'time passes during the pause');
+  await page.reload();
+  await page.waitForSelector('[data-ready]');
+  await page.locator('.cz-start .key').tap();
+  check((await cafe('g.mode')) === 'play' && Math.abs((await cafe('s.time')) - time) < 6 && (await cafe('s.stats.served')) === 1, 'a closed tab loses the day');
+
+  // A later kitchen: stir with the thumb going round in circles.
+  await cafe("(d.up.eisen = 1, d.up.schuessel = 1, d.recipes = ['kaffee', 'schnecke', 'waffel', 'pudding'], d.menu = [...d.recipes], d.coins = 500, g.hub(), 0)");
+  await page.getByText('Café öffnen').tap();
+  const bowl = await at('l.stations.schuessel.machine'), start = await at(chip('pudding')), ring = Array.from({ length: 80 }, (_, i) => [bowl[0] + Math.cos(i * 0.6) * 0.13, bowl[1] + Math.sin(i * 0.6) * 0.05]);
+  await drag([start, ...ring], { steps: 2 });
+  if (await cafe('!!s.bowl && s.bowl.turns >= s.bowl.need')) await tap('l.stations.schuessel.machine');
+  check(await cafe("s.tray.some((p) => p?.dish === 'pudding')"), 'stirring in circles does not finish the pudding');
+
+  await cafe('g.hub(), 0');
+  await page.getByText('Einrichten').tap();
+  const chair = 'd.room.items.findIndex((i) => i.id.startsWith("tisch"))', was = await cafe(`JSON.stringify(d.room.items[${chair}])`), count = await cafe('d.room.items.length');
+  const from = await at(`g.view.tile(d.room.items[${chair}].x + 0.5, d.room.items[${chair}].y)`);
+  await (await drag([from], { hold: true })).up();
+  await wait(`d.room.items.length === ${count - 1}`, 'a table cannot be picked up');
+  await drag([from, [from[0] + 0.02, from[1] + 0.09]]);
+  const free = await page.locator('.cz-editbar .key').isVisible();
+  check(free, 'no button to put the table down');
+  await page.getByText('Ins Lager').tap();
+  check((await cafe('d.store[JSON.parse(`' + was + '`).id]')) === 1, 'the shed loses the table');
+  await page.locator('.cz-item', { hasText: 'Im Lager' }).first().tap();
+  await page.getByText('Hinstellen').tap();
+  await wait(`d.room.items.length === ${count}`, 'the table does not go back into the room');
+};

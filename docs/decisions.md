@@ -13,3 +13,23 @@
 - Funkelwacht keeps rules apart from drawing, so a bot can play whole nights in the tests.
 - A resumed night restarts the boss at full strength and clears the crowd. Saving both was not worth the size.
 - Tests run locally only, no GitHub Actions.
+- Kullerputt draws live 3D at about a third of the screen resolution instead of sprites, because balls roll, courses tilt and the camera pans. Holes are plain data (`sim/holes`), physics is a pure 240 Hz simulation without a library.
+- Kullerputt stores one known way round every hole in `sim/solutions.json`. The solver prefers putts that still drop when slightly off. The tests replay it, the tip button and the title screen show it. After changing a hole or the physics run `node src/games/kullerputt/tools/solve.mjs [hole]`.
+- Kullerputt's cover comes from the game's own renderer (`tools/cover.mjs`), so it is not part of `npm run sprites`.
+- Kullerputt counts a stroke the moment it is played, and a closed tab puts the ball back where it lay.
+- Butterblum has no indoor maps. A door opens a window, which saves walking and works better with a thumb.
+- Butterblum picks the tool itself. One button and a tap always do the obvious thing, holding does a whole row.
+- Butterblum stops the clock in every window and never punishes: tired mice get carried home, animals only get shy.
+- Butterblum keeps the bag without a limit, because sorting is no fun on a small screen.
+- Kuchenschlacht is a tower defense where thieves have to carry the cake back out, so a lost slice can still be saved.
+- Kuchenschlacht slows time to a fifth while a menu is open instead of pausing: no hurry on a phone, and no free planning either.
+- Its maps are 9 by 13 tiles and lie down on wide screens, so tiles stay thumb-sized in both directions.
+- Stars buy recipes and can be handed back at any time, so no choice in the recipe book is ever wrong.
+- Café Zimtschnecke saves the whole day as plain data every few seconds, so a killed tab resumes mid-order.
+- Café Zimtschnecke allows two dishes per station, so every dish button stays big enough for a thumb.
+- Café Zimtschnecke is balanced by a bot that plays 75 days; its casual run decides goals and prices.
+- Pfotenflitzer is live 3D with three.js. Every model is built in code from painted clay shapes, so there are no model files to load.
+- Pfotenflitzer accelerates by itself. One thumb steers, pulls far out to drift and taps for items; buttons for a second thumb are optional.
+- Pfotenflitzer lowers its resolution by itself when frames get slow, before anything stutters.
+- Pfotenflitzer's rivals wait a little when far ahead and hurry a little when far behind, so there is always somebody to race.
+- Pfotenflitzer saves a running race every few seconds. Time trials start over instead, because their ghost would have a gap.
