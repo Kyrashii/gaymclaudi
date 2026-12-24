@@ -5,6 +5,8 @@ import { FRESH, Progress, type Data } from '../progress';
 import { STICKERS, makeWishes, wishHave } from './album';
 import { Bot, SKILLS } from './bot';
 import { Day, type DayState } from './day';
+import { TALES, nextTale } from './geschichten';
+import type { CharmId } from './nacht';
 
 const cafe = (change: Partial<Data> = {}) => { const p = new Progress(openSave<Data>('t', FRESH, {}, null)); Object.assign(p.data, { day: 6, rep: 700, recipes: ['kaffee', 'schnecke'], menu: ['kaffee', 'schnecke'], toppings: ['sahne'] }, change); return p; };
 const plate = (id: number, dish: 'kaffee' | 'schnecke', q: 1 | 2 | 3 = 3, tops: ['sahne'] | [] = []) => ({ id, dish, q, tops });
@@ -67,4 +69,37 @@ describe('wishes', () => {
     }
   });
   it('and stickers have unique names in the save', () => { expect(new Set(STICKERS.map((s) => s.id)).size).toBe(STICKERS.length); });
+});
+
+describe('midnight', () => {
+  const night = () => { const p = cafe({ rep: 9000, toppings: ['sahne'] }); return { p, day: new Day(p.midnight()) }; };
+  it('gives a room for charms: one more plate, one more heart, and a mistake slept through', () => {
+    const { day } = night(), n = day.s.night!, take = (id: CharmId) => { day.s.plan = []; day.s.guests = []; n.offer = [id]; expect(day.pick(id)).toBe(true); };
+    const plates = day.s.tray.length;
+    take('theke'); expect(day.s.tray).toHaveLength(plates + 1);
+    take('herz'); expect(n.lives).toBe(4);
+    take('muetze');
+    const lose = () => { day.step(1 / 60); const g = day.s.guests[0]; Object.assign(g, { phase: 'wait', seat: 0, left: 0.001, max: 30 }); day.step(1 / 60); };
+    day.s.plan = Array.from({ length: 9 }, () => ({ t: 0, kind: 'maus' as const }));
+    lose(); expect(n.lives).toBe(4);
+    day.s.guests = [{ ...day.s.guests[0] }]; lose(); expect(n.lives).toBe(3);
+    const again = new Day(day.setup, day.snapshot());
+    expect(again.k.tray).toBe(plates + 1);
+  });
+  it('keeps the till shut and hands out each present once', () => {
+    const { p, day } = night(), coins = p.data.coins, n = { ...day.s.night!, round: 6, score: 900 };
+    expect(p.dawn(n).won.map((w) => w.round)).toEqual([4, 6]);
+    expect(p.data.coins).toBe(coins + 400);
+    expect(p.data.store.nachtlaterne).toBe(1);
+    expect(p.dawn(n).won).toHaveLength(0);
+  });
+});
+
+describe('evening stories', () => {
+  it('come one by one, only when both guests feel at home', () => {
+    expect(nextTale([], () => 0)).toBeNull();
+    expect(nextTale([], (k) => (k === 'maus' ? 4 : 0))).toBeNull();
+    const told: string[] = []; for (let t; (t = nextTale(told, () => 4)); ) told.push(t.id);
+    expect(new Set(told).size).toBe(TALES.length);
+  });
 });
