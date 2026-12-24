@@ -22,7 +22,7 @@ export default sheet({
     return { root, pose(p) {
       band.forEach(({ m, g }, i) => { const a = p.a + i * 1.6; m.pose?.({ ...p, clip: i === 1 ? 'long' : 'idle', a, frame: i === 3 ? p.frame % 3 : p.frame % 4 }); g.position.y = -0.05 + abs(sin(p.a + i * 0.8)) * 0.13; });
       drops.forEach(({ g, x, o, z }) => { const u = (p.t + o) % 1; g.position.set(x, 5.3 - u * 6, z); });
-      ripples.forEach((r, i) => { const u = (p.t + i / 3) % 1; r.scale.setScalar(0.4 + u * 1.1); r.visible = u < 0.8; });
+      ripples.forEach((r, i) => { const u = (p.t + i / 3) % 1; r.scale.set(0.4 + u * 1.1, 0.4 + u * 1.1, 0.15); r.visible = u < 0.8; });
       tunes.forEach(({ g, i }) => { const u = (p.t + i * 0.5) % 1; g.position.set((i ? 2.7 : -1.1) + sin(u * 6) * 0.2, 2.7 + u * 1, 1); g.scale.setScalar(sin(u * PI) * 1.2 + 0.01); });
       clouds.forEach((c, i) => { c.position.x = (i ? 2.3 : -2.5) + cos(p.a) * 0.1; });
     } };

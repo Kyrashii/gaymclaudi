@@ -13,6 +13,8 @@ const MOOD: Record<PlaceId, { dark: Rgb; lamp: Rgb; rain: Rgb }> = {
   tonne: { dark: [0.74, 0.76, 0.84], lamp: [1, 0.92, 0.75], rain: rgb('#e6fbff') }, daecher: { dark: [0.72, 0.7, 0.9], lamp: [1, 0.86, 0.7], rain: rgb('#b9c4ff') }, teich: { dark: [0.7, 0.8, 0.84], lamp: [1, 1, 0.75], rain: rgb('#c4f5e4') },
   bucht: { dark: [0.76, 0.68, 0.8], lamp: [1, 0.84, 0.66], rain: rgb('#ffe0d0') }, wolken: { dark: [0.7, 0.68, 0.86], lamp: [1, 0.92, 0.95], rain: rgb('#ffffff') },
 };
+/** Feet of the band below the drum skins; leaves room for hats. */
+export const STAND = 62;
 const ROW = 400, PIC_W = 512, PIC_H = 600;
 
 interface Actor { clip: string; time: number }
@@ -35,6 +37,8 @@ export interface Show {
   beat: number;
   /** Puts the stage higher, for the menus. As a part of the screen height. */
   lift?: number;
+  /** Where the middle of the band is, as a part of the width. */
+  centre?: number;
   /** Shows only one drum with a drop on every beat, for the calibration. */
   tuning?: { beat: number; drop: boolean } | null;
   keys?: boolean;
@@ -44,7 +48,7 @@ export class View {
   laneW = 52; x0 = 0; line = 300;
   private time = 0; private actors: Actor[] = MEMBERS.map((_, i) => ({ clip: 'idle', time: i * 0.3 }));
   private bits: Bit[] = []; private labels: Label[] = []; private drums = [9, 9, 9, 9]; private lit = [0, 0, 0, 0];
-  private place: PlaceId | null = null; private loading: PlaceId | null = null; private fade = 1; private ambient: Rgb = [0.8, 0.8, 0.9]; private boom = 0; private crowdUp = 0; private big: Label | null = null; private bossTime = 0; private bossClip = 'idle'; private bossIn = 0; private rolls = 0; private bow = 0; private streakPop = 0; private lineNow = 0; private down = new Set<number>();
+  private place: PlaceId | null = null; private loading: PlaceId | null = null; private fade = 1; private ambient: Rgb = [0.8, 0.8, 0.9]; private boom = 0; private crowdUp = 0; private big: Label | null = null; private bossTime = 0; private bossClip = 'idle'; private bossIn = 0; private rolls = 0; private bow = 0; private streakPop = 0; private lineNow = 0; private mid = 0; private down = new Set<number>();
 
   constructor(readonly r: Renderer, private view: Viewport) {}
   private get atlas(): Atlas { return this.r.atlas; }
@@ -63,9 +67,10 @@ export class View {
 
   private layout(s: Show) {
     const { width: w, height: h, safe } = this.view, low = h - safe.bottom;
-    this.laneW = Math.min(60, Math.floor((w - 8 - safe.left - safe.right) / LANES)); this.x0 = Math.round(w / 2 - this.laneW * 2);
+    this.laneW = Math.min(60, Math.floor((w * Math.min(1, 2 * (s.centre ?? 0.5)) - 8 - safe.left - safe.right) / LANES)); const mid = w * (s.centre ?? 0.5); this.mid = this.mid ? this.mid + (mid - this.mid) * 0.16 : mid; if (Math.abs(this.mid - mid) < 0.7) this.mid = mid;
+    this.x0 = Math.round(this.mid - this.laneW * 2);
     // Thumbs need room below the band, but on a wide screen they rest beside it.
-    const want = s.lift !== undefined ? h * s.lift : h > w ? Math.min(low - 112, h * 0.72) : low - 58;
+    const want = s.lift !== undefined ? h * s.lift : h > w ? Math.min(low - 112, h * 0.7) : low - 68;
     this.lineNow = this.lineNow ? this.lineNow + (want - this.lineNow) * 0.16 : want; if (Math.abs(this.lineNow - want) < 0.7) this.lineNow = want;
     this.line = Math.round(this.lineNow);
   }
@@ -81,7 +86,7 @@ export class View {
   private splash(x: number, y: number, color: Rgb, n: number, power = 1) { for (let i = 0; i < n; i++) { const a = -Math.PI * (0.12 + 0.76 * Math.random()), v = (50 + Math.random() * 90) * power; this.bits.push({ x, y: y - 3, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 0, max: 0.35 + Math.random() * 0.3, color: Math.random() < 0.3 ? WHITE : color, size: Math.random() < 0.4 ? 3 : 2, kind: 'drop' }); } }
   private ring(x: number, y: number, color: Rgb, size = 26) { this.bits.push({ x, y, vx: 0, vy: 0, life: 0, max: 0.32, color, size, kind: 'ring' }); }
   private say(text: string, x: number, y: number, color: Rgb, scale = 1) { this.labels = this.labels.filter((l) => l.scale !== scale || Math.abs(l.x - x) > 20 || l.life > 0.35); this.labels.push({ text, x, y, life: 0, color, scale }); }
-  shout(text: string, color: Rgb = WHITE) { this.big = { text, x: 0, y: 0, life: 0, color, scale: 2 }; }
+  shout(text: string, color: Rgb = WHITE) { this.big = { text, x: 0, y: 0, life: 0, color, scale: this.r.measure(text) * 2 > this.view.width - 12 ? 1 : 2 }; }
   reset() { this.bits = []; this.labels = []; this.big = null; this.bossIn = 0; this.rolls = 0; this.actors = MEMBERS.map((_, i) => ({ clip: 'idle', time: i * 0.3 })); this.boom = 0; }
 
   on(e: StageEvent) {
@@ -116,13 +121,13 @@ export class View {
 
     /* the place */
     if (this.place) {
-      const u = Math.round(PIC_W / 2 - w / 2), v = ROW - line, u0 = Math.max(0, u), dx = u0 - u, pw = Math.min(PIC_W - u0, w), v0 = Math.max(0, v), dy = v0 - v, ph = Math.min(PIC_H - v0, h - dy);
+      const free = PIC_W - w, u = Math.round(free > 0 ? Math.max(0, Math.min(free, PIC_W / 2 - this.mid)) : free / 2), v = ROW - line, u0 = Math.max(0, u), dx = u0 - u, pw = Math.min(PIC_W - u0, w), v0 = Math.max(0, v), dy = v0 - v, ph = Math.min(PIC_H - v0, h - dy);
       r.image('place', u0, v0, pw, ph, dx, dy);
       if (dy > 0) r.image('place', u0, 0, pw, 1, dx, 0, { sy: dy });
       if (dy + ph < h) r.image('place', u0, PIC_H - 1, pw, 1, dx, dy + ph, { sy: h - dy - ph });
-      if (dx > 0) for (const [cu, cx] of [[0, 0], [PIC_W - 1, dx + pw]]) r.image('place', cu, v0, 1, ph, cx, dy, { sx: dx + 1 });
+      if (dx > 0) for (const [cu, cx] of [[0, 0], [PIC_W - 1, dx + pw]]) { r.image('place', cu, v0, 1, ph, cx, dy, { sx: dx + 1 }); if (dy > 0) r.image('place', cu, 0, 1, 1, cx, 0, { sx: dx + 1, sy: dy }); }
     } else r.rect(w / 2, h / 2, w, h, INK);
-    if (this.bow > 0.02) BOW.forEach((c, i) => r.ring(w / 2, line - 20, (this.laneW * 2.5 + 40 - i * 7), (this.laneW * 2.5 + 40 - i * 7) * 1.12, c, this.bow * (0.55 + 0.2 * Math.sin(this.time * 6 + i)), 7));
+    if (this.bow > 0.02) BOW.forEach((c, i) => r.ring(this.mid, line - 20, (this.laneW * 2.5 + 40 - i * 7), (this.laneW * 2.5 + 40 - i * 7) * 1.12, c, this.bow * (0.55 + 0.2 * Math.sin(this.time * 6 + i)), 7));
 
     /* rain, thicker when the band plays louder */
     const part = s.score?.parts.findLast((p) => p.at <= s.at), drops = Math.round(((part?.level ?? 1) * 9 + 8) * Math.min(2.4, w / 220));
@@ -139,14 +144,14 @@ export class View {
     }
 
     /* stands, band, drums */
-    const bodyY = line + 46;
+    const bodyY = line + STAND;
     MEMBERS.forEach((m, l) => {
       const x = this.laneX(l), a = this.actors[l]; a.time += dt;
       const dur = this.atlas.duration(m.id, a.clip), over = a.clip === 'play' ? dur : a.clip === 'sad' ? 0.5 : a.clip === 'cheer' ? 1.4 : Infinity;
       const holding = s.stage?.chart.notes.some((n) => n.at <= s.at + 0.1 && n.end > s.at && n.end > n.at && n.kind !== 'roll' && s.stage!.held(n) && Math.round(laneAt(n, s.at)) === l);
       if (holding && a.clip !== 'long') this.act(l, 'long'); else if ((a.clip === 'long' && !holding && a.time > 0.12) || a.time > over) this.act(l, 'idle');
       const now = this.actors[l], t = now.clip === 'idle' ? ((beat + l * 0.5) / 2) : now.time, y = bodyY - (now.clip === 'idle' ? Math.round(pulse * 1.4) : 0);
-      r.disc(x, bodyY, 17, 4, INK, 0.3); r.rect(x, line + 22, 3, 44, rgb('#5a3d56'));
+      r.disc(x, bodyY, 17, 4, INK, 0.3); r.rect(x, line + 32, 3, STAND - 6, rgb('#5a3d56'));
       const look = this.atlas.look(m.id, now.clip, t); r.sprite(look.frame, x, y);
       const hat = s.worn[m.id]; if (hat) r.sprite(this.atlas.look(`${m.id}-${hat}`, now.clip, t).frame, x, y);
       r.light(x, bodyY - 26, 46, mood.lamp, 0.5 + (now.clip === 'play' ? 0.5 : 0) + pulse * 0.1, 0.9);
@@ -155,7 +160,7 @@ export class View {
 
     /* audience */
     this.crowdUp += (s.crowd - this.crowdUp) * Math.min(1, dt * 1.6);
-    if (this.crowdUp > 0.02) { const n = Math.ceil(w / 23), wave = rainbow || (s.stage?.streak ?? 0) >= 40; for (let i = 0; i < n; i++) { const shy = ((i * 37) % n) / n, up = Math.max(0, Math.min(1, (this.crowdUp - shy * 0.8) * 5)); if (!up) continue; const hop = Math.abs(Math.sin((beat + (i % 2) * 0.5) * Math.PI)) * 5 * up; r.sprite(this.atlas.look(`gast${(i * 7 + 2) % 6}`, wave && i % 2 ? 'wave' : 'idle', this.time + i).frame, (i + 0.5) * (w / n), h - 2 - safe.bottom * 0.5 + (1 - up) * 34 - hop + (i % 3) * 3, { flip: i % 2 === 0 }); } }
+    if (this.crowdUp > 0.02) { const n = Math.ceil(w / 23), wave = rainbow || (s.stage?.streak ?? 0) >= 40; for (let i = 0; i < n; i++) { const shy = ((i * 37) % n) / n, up = Math.max(0, Math.min(1, (this.crowdUp - shy * 0.8) * 5)); const gx = (i + 0.5) * (w / n); if (!up || (this.wide && Math.abs(gx - this.mid) < this.laneW * 2.1) || (this.wide && s.boss && Math.abs(gx - this.bossX) < 34)) continue; const hop = Math.abs(Math.sin((beat + (i % 2) * 0.5) * Math.PI)) * 5 * up; r.sprite(this.atlas.look(`gast${(i * 7 + 2) % 6}`, wave && i % 2 ? 'wave' : 'idle', this.time + i).frame, gx, h - 13 - safe.bottom * 0.5 + (1 - up) * 34 - hop + (i % 3) * 3, { flip: i % 2 === 0 }); } }
 
     r.onTop(() => {
       if (s.stage) this.drawNotes(s, s.stage, dt);
@@ -177,26 +182,26 @@ export class View {
   }
 
   private drawNotes(s: Show, stage: Stage, dt: number) {
-    const { r, line } = this, { notes } = stage.chart, speed = line / s.fall, yOf = (t: number) => line - (t - s.at) * speed; this.rolls = Math.max(0, this.rolls - dt * 8);
+    const { r, line } = this, { notes } = stage.chart, speed = line / s.fall, yOf = (t: number) => line - (t - s.at) * speed, hud = this.view.safe.top + 22, clear = (y: number) => Math.max(0.12, Math.min(1, (y - hud) / 26)); this.rolls = Math.max(0, this.rolls - dt * 8);
     const seen: Note[] = []; for (const n of notes) { if (n.at > s.at + s.fall * 1.15) break; if (n.end > s.at - 0.5) seen.push(n); }
     for (const n of seen) {
       if (n.kind !== 'hold' && n.kind !== 'slide') continue;
       const st = stage.state[n.id]; if (st.done) continue;
-      const held = stage.held(n), missed = st.head === null && s.at > n.at + 0.2, c = n.gold ? GOLD : LANE_RGB[n.lane], from = st.head !== null ? Math.max(n.at, s.at) : n.at, a = missed ? 0.25 : held ? 0.95 : st.head !== null ? 0.5 : 0.75, y1 = Math.min(line + 60, yOf(from)), y0 = Math.max(-4, yOf(n.end));
+      const held = stage.held(n), missed = st.head === null && s.at > n.at + 0.2, c = n.gold ? GOLD : LANE_RGB[n.lane], from = st.head !== null ? Math.max(n.at, s.at) : n.at, strong = missed ? 0.25 : held ? 0.95 : st.head !== null ? 0.5 : 0.75, y1 = Math.min(line + 60, yOf(from)), y0 = Math.max(-4, yOf(n.end));
       for (let y = Math.floor(y1); y > y0; y -= 3) {
-        const t = s.at + (line - y) / speed, x = this.laneX(laneAt(n, t)), wob = Math.sin(t * 22 - this.time * 14), w = 13 + (held ? 3 : 0) + wob * 1.2, tone = n.kind === 'slide' ? mix(c, LANE_RGB[Math.round(laneAt(n, t))], 0.7) : c;
+        const t = s.at + (line - y) / speed, xa = this.laneX(laneAt(n, t)), xb = this.laneX(laneAt(n, Math.min(n.end, t + 3 / speed))), x = (xa + xb) / 2, wob = Math.sin(t * 22 - this.time * 14), w = 13 + (held ? 3 : 0) + wob * 1.2 + Math.abs(xa - xb), a = strong * clear(y), tone = n.kind === 'slide' ? mix(c, LANE_RGB[Math.round(laneAt(n, t))], 0.7) : c;
         r.rectAt(Math.round(x - w / 2) - 1, y - 3, w + 2, 3, INK, a * 0.55); r.rectAt(Math.round(x - w / 2), y - 3, w, 3, tone, a); r.rectAt(Math.round(x - w / 2) + 2, y - 3, 3, 3, WHITE, a * (0.4 + wob * 0.2));
       }
-      const ex = this.laneX(laneAt(n, n.end)); if (y0 > 0) { r.rectAt(ex - 9, y0 - 3, 18, 4, WHITE, a); }
+      const ex = this.laneX(laneAt(n, n.end)); if (y0 > 0) { r.rectAt(ex - 9, y0 - 3, 18, 4, WHITE, strong * clear(y0)); }
       if (held) { const x = this.laneX(laneAt(n, s.at)); r.ring(x, line, 20 + Math.sin(this.time * 30) * 2, 11, WHITE, 0.8, 2); if (Math.random() < dt * 40) this.splash(x, line, c, 1, 0.9); }
       else if (st.head !== null) r.ring(this.laneX(laneAt(n, s.at)), line, 24, 13, rgb('#ff6f7f'), 0.5 + 0.5 * Math.sin(this.time * 30), 2);
     }
-    for (const n of seen) if (n.twin !== undefined && n.twin > n.id && !stage.state[n.id].done && !stage.state[n.twin].done) { const a = this.laneX(n.lane), b = this.laneX(notes[n.twin].lane), y = Math.round(yOf(n.at)); r.rectAt(Math.min(a, b), y - 2, Math.abs(a - b), 5, INK, 0.5); r.rectAt(Math.min(a, b), y - 1, Math.abs(a - b), 3, n.gold ? GOLD : WHITE, 0.9); }
+    for (const n of seen) if (n.twin !== undefined && n.twin > n.id && !stage.state[n.id].done && !stage.state[n.twin].done) { const a = this.laneX(n.lane), b = this.laneX(notes[n.twin].lane), y = Math.round(yOf(n.at)); r.rectAt(Math.min(a, b), y - 2, Math.abs(a - b), 5, INK, 0.5 * clear(y)); r.rectAt(Math.min(a, b), y - 1, Math.abs(a - b), 3, n.gold ? GOLD : WHITE, 0.9 * clear(y)); }
     for (let i = seen.length - 1; i >= 0; i--) {
       const n = seen[i], st = stage.state[n.id];
       if (n.kind === 'roll') { if (!st.done) this.drawRoll(n, s, st.taps, yOf); continue; }
       if (st.head !== null || (st.done && s.at > n.at + 0.45)) continue;
-      const y = yOf(n.at), x = this.laneX(n.lane), late = Math.max(0, s.at - n.at), alpha = late > 0.14 ? Math.max(0, 1 - (late - 0.14) * 4) : 1, key = n.gold ? 'g' : String(n.lane);
+      const y = yOf(n.at), x = this.laneX(n.lane), late = Math.max(0, s.at - n.at), alpha = late > 0.14 ? Math.max(0, 1 - (late - 0.14) * 4) : clear(y), key = n.gold ? 'g' : String(n.lane);
       // The ring closes on the drum as the drop arrives.
       const left = n.at - s.at; if (left > 0 && left < 0.55) r.ring(x, line, 17 + left * 46, 10 + left * 27, n.gold ? GOLD : LANE_RGB[n.lane], (0.55 - left) * 1.5, 2);
       if (n.kind === 'flick') { for (let c = 0; c < 2; c++) { const cy = Math.round(y - 20 - c * 6 - ((this.time * 9) % 6)); for (let q = 0; q < 5; q++) { r.rectAt(x - 1 - q, cy + q, 2, 3, WHITE, alpha * (0.9 - c * 0.35)); r.rectAt(x + q, cy + q, 2, 3, WHITE, alpha * (0.9 - c * 0.35)); } } }
@@ -226,7 +231,7 @@ export class View {
     for (const l of this.labels) { l.life += dt; const u = l.life / 0.55; if (u < 1) r.text(l.text, l.x, l.y - (1 - (1 - u) ** 3) * 11, { screen: true, color: l.color, alpha: u > 0.6 ? (1 - u) / 0.4 : 1, scale: l.scale }); }
     this.labels = this.labels.filter((l) => l.life < 0.55);
     const y = Math.round(line * 0.62);
-    if (this.big) { const b = this.big; b.life += dt; const u = b.life / 1.3; if (u >= 1) this.big = null; else r.text(b.text, w / 2, y - Math.max(0, 1 - u * 8) * 14, { screen: true, color: b.color, scale: 2, alpha: u > 0.75 ? (1 - u) * 4 : 1 }); }
+    if (this.big) { const b = this.big; b.life += dt; const u = b.life / 1.3; if (u >= 1) this.big = null; else r.text(b.text, w / 2, y - Math.max(0, 1 - u * 8) * 14, { screen: true, color: b.color, scale: b.scale, alpha: u > 0.75 ? (1 - u) * 4 : 1 }); }
     if (s.count) r.text(String(s.count), w / 2, y, { screen: true, color: WHITE, scale: 5 });
   }
 
@@ -237,7 +242,7 @@ export class View {
     const cell = room / 6; r.rectAt(x - 1, y + 7, room + 2, 7, INK, 0.65); BOW.forEach((c, i) => { const f = Math.max(0, Math.min(1, stage.rainbow * 6 - i)); r.rectAt(x + cell * i, y + 8, cell * f, 5, c, stage.rainbowLeft > 0 ? 0.75 + 0.25 * Math.sin(this.time * 12 + i) : 0.95); });
     r.text(String(Math.round(s.points ?? stage.score)), x, y + 25, { screen: true, align: 0 }); r.text(`${Math.round(stage.accuracy * 100)}%`, x + room, y + 25, { screen: true, align: 1, color: rgb('#d8d0f0') });
     if (stage.streak > 4) { const big = this.streakPop > 0 ? 3 : 2, cy = this.wide ? 70 : Math.round(this.line * 0.3), cx = this.wide ? Math.min(w - 40, this.x0 + this.laneW * 4 + 44) : w / 2; if (!s.boss || this.wide) { r.text(String(stage.streak), cx, cy, { screen: true, scale: big, alpha: 0.92 }); if (stage.multiplier > 1) r.text(`×${stage.multiplier}`, cx, cy + 22, { screen: true, color: stage.rainbowLeft > 0 ? BOW[Math.floor(this.time * 10) % 6] : GOLD }); } else r.text(`${stage.streak}  ×${stage.multiplier}`, x + room / 2, y + 25, { screen: true, color: stage.multiplier > 1 ? GOLD : WHITE }); }
-    if (s.keys) ['D', 'F', 'J', 'K'].forEach((k, l) => r.text(k, this.laneX(l), this.line + 62, { screen: true, alpha: 0.8 }));
+    if (s.keys) ['D', 'F', 'J', 'K'].forEach((k, l) => r.text(k, this.laneX(l), this.line + STAND + 14, { screen: true, alpha: 0.8 }));
   }
 }
 const mix = (a: Rgb, b: Rgb, t: number): Rgb => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];

@@ -92,3 +92,8 @@
 - Plüschmut: a small card shows only its key number, the full text stands in a strip above the hand. Full card text is unreadable at 84 px.
 - Plüschmut: aimed cards can be dragged onto a foe or tapped and then the foe tapped; both ways do the same on every phone.
 - Plüschmut: balance is held by a bot that looks one card ahead; it should win some runs, but less than half.
+- Pfützenpolka renders each song sample by sample in a worker into two recordings, band and tune. A miss lowers only the tune, and nothing depends on timers while a song plays.
+- Pfützenpolka judges the time stamp of the touch against the audio clock, minus the output delay the browser reports and a personal offset. The picture runs ahead by its own offset.
+- Until somebody calibrates in Pfützenpolka, every hit pulls the offset a little towards the player, so nobody has to open a settings screen first.
+- After a pause Pfützenpolka starts three beats earlier and counts in; drops before the pause are not judged twice. A song in progress is not saved, it lasts two minutes at most.
+- Failing a song in Pfützenpolka is impossible without a charm; one star (55 %) opens the next song on any level.

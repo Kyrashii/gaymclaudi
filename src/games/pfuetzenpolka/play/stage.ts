@@ -36,7 +36,7 @@ export class Stage {
   readonly counts = [0, 0, 0, 0];
   readonly total: number;
   /** 0..1; full starts the rainbow. */
-  rainbow = 0; rainbowLeft = 0;
+  rainbow = 0; rainbowLeft = 0; rainbows = 0;
   over = false; now = -1;
   /** How late every plain hit was, to suggest a better calibration. */
   readonly lates: number[] = [];
@@ -64,7 +64,7 @@ export class Stage {
     if (this.streak % 25 === 0) this.events.push({ t: 'streak', n: this.streak });
     if (this.rainbowLeft <= 0) {
       this.rainbow += n.gold ? 0.07 * WORTH[g] : 0.004;
-      if (this.rainbow >= 1) { this.rainbow = 1; this.rainbowLeft = this.rainbowTime; this.events.push({ t: 'rainbow', on: true }); }
+      if (this.rainbow >= 1) { this.rainbow = 1; this.rainbows++; this.rainbowLeft = this.rainbowTime; this.events.push({ t: 'rainbow', on: true }); }
     }
   }
 
@@ -99,6 +99,8 @@ export class Stage {
     this.events.push({ t: 'hit', note: best, lane: best.lane, grade: s.head, late });
     if (best.kind === 'tap') s.done = true;
   }
+  /** Where the note under this finger wants it to be, for keys that cannot slide. */
+  follow(finger: number, t: number) { const i = this.state.findIndex((s) => s.finger === finger && !s.done); return i < 0 ? null : laneAt(this.chart.notes[i], t); }
   move(finger: number, x: number) { if (this.fingers.has(finger)) this.fingers.set(finger, x); }
   /** The finger swiped far enough, in any direction. */
   flick(finger: number) { this.state.forEach((s, i) => { if (s.finger === finger && !s.done && this.chart.notes[i].kind === 'flick') this.finishFlick(i, true); }); }

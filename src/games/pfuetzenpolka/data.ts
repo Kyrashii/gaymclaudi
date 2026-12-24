@@ -60,7 +60,7 @@ export const TRACKS = PLACES.flatMap((p) => p.tracks);
 export const placeOf = (song: SongId) => PLACES.find((p) => p.tracks.some((t) => t.song === song))!;
 export const trackOf = (song: SongId) => TRACKS.find((t) => t.song === song)!;
 
-export const LEVELS = [{ name: 'Niesel', about: 'Geht mit einem Daumen' }, { name: 'Schauer', about: 'Zwei Daumen, gute Laune' }, { name: 'Wolkenbruch', about: 'Die ganze Melodie' }, { name: 'Sintflut', about: 'Für Wasserratten' }] as const;
+export const LEVELS = [{ name: 'Niesel', about: 'Ein Daumen reicht' }, { name: 'Schauer', about: 'Zwei Daumen' }, { name: 'Wolkenbruch', about: 'Ganze Melodie' }, { name: 'Sintflut', about: 'Wasserratten' }] as const;
 
 export type MemberId = 'frosch' | 'otter' | 'axolotl' | 'ente';
 export const MEMBERS: { id: MemberId; name: string; plays: string; color: string }[] = [
@@ -94,7 +94,7 @@ export const WISHES: Record<string, { text: string; goal: number; pearls: number
   serie50: { text: 'Schaffe eine Serie von 50', goal: 50, pearls: 40, read: (t) => t.streak },
   perfekt500: { text: 'Triff 500 Tropfen perfekt', goal: 500, pearls: 60, read: (t) => t.perfect },
   regenbogen: { text: 'Male 10 Regenbögen', goal: 10, pearls: 60, read: (t) => t.rainbows },
-  bucht: { text: 'Erreiche die Muschelbucht', goal: 3, pearls: 50, hat: 'pirat', read: (t) => t.places },
+  bucht: { text: 'Erreiche die Muschelbucht', goal: 4, pearls: 50, hat: 'pirat', read: (t) => t.places },
   tag: { text: 'Spiele an 3 Tagen das Lied des Tages', goal: 3, pearls: 80, read: (t) => t.days },
   serie150: { text: 'Schaffe eine Serie von 150', goal: 150, pearls: 100, read: (t) => t.streak },
   sterne: { text: 'Sammle 45 Sterne', goal: 45, pearls: 80, hat: 'stern', read: (t) => t.stars },
