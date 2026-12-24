@@ -1,0 +1,60 @@
+import { sheet, type Kit, type SheetDef } from '@sprites';
+import { S, THREE, abs, bloom, button, cos, floor, leaf, mod, PI, seeded, sin, snowOn, star, turn } from './parts';
+
+type Build = (k: Kit, frame: number) => THREE.Object3D;
+/** Frames are different things, not movement. */
+const pick = (name: string, n: number, canvas: number, build: Build, o: { snow?: boolean; cy?: number; scale?: number; pitch?: number } = {}): SheetDef => sheet({ name, scale: o.scale ?? 20, canvas, pitch: o.pitch ?? 34, centerY: o.cy ?? 0.5, contrast: 0.92, clips: { idle: { frames: n, fps: 1 } }, build(k) { const l = Array.from({ length: n }, (_, i) => build(k, i)), root = k.group([0, 0, 0], ...l); if (o.snow) l.forEach((g) => snowOn(k, g, 0.55)); return { root, pose: ({ frame }) => l.forEach((g, i) => { g.visible = i === frame; }) }; } });
+const both = (name: string, n: number, canvas: number, build: Build, o: Parameters<typeof pick>[4] = {}) => [pick(name, n, canvas, build, o), pick(`${name}-winter`, n, canvas, build, { ...o, snow: true })];
+
+/** Frames of plants: two looks, each full, half and empty. */
+const fern = (c1: string, c2: string): Build => (k, i) => {
+  const st = i % 3, r = seeded(5 + floor(i / 3) * 9), a = k.mat(c1), b = k.mat(c2), g = k.group(), n = [9, 5, 0][st];
+  for (let j = 0; j < 9; j++) {
+    const t = (j / 9) * PI * 2 + r() * 0.5, tall = 0.75 + r() * 0.4; if (j >= n) { g.add(turn(k.tube(0.05, 0.04, 0.18 + r() * 0.12, b, [cos(t) * 0.16, 0, sin(t) * 0.14], 8), sin(t) * 0.4, 0, -cos(t) * 0.4)); continue; }
+    const f = k.group([cos(t) * 0.08, 0, sin(t) * 0.08]), m = j % 2 ? a : b;
+    for (let q = 0; q < 7; q++) { const u = q / 6, x = u * 0.72 * tall, y = sin(u * 2.3) * 0.8 * tall, w = 0.07 + 0.13 * sin(PI * (0.12 + u * 0.8)); f.add(k.ball(w, m, [x, y, 0], [1, 0.55, 1.3])); }
+    f.rotation.y = -t; g.add(f);
+  }
+  return g;
+};
+const beere: Build = (k, i) => { const st = i % 3, r = seeded(3 + floor(i / 3) * 5), a = k.mat('#4fa050'), b = k.mat('#77c45e'), red = k.mat('#f0405a', { weight: 1.5 }), g = k.group(), w = k.mat('#ffffff', { weight: 1.4 }); for (let j = 0; j < 7; j++) { const t = (j / 7) * 6.28 + r(), d = j ? 0.32 : 0; g.add(k.ball(0.27, j % 2 ? a : b, [cos(t) * d, 0.24 + (j ? 0 : 0.2), sin(t) * d * 0.9], [1, 0.7, 1])); } const n = [6, 3, 0][st]; for (let j = 0; j < 6; j++) { const x = [-0.4, 0.05, 0.42, -0.18, 0.24, 0.02][j], y = [0.24, 0.16, 0.26, 0.52, 0.54, 0.36][j], z = [0.3, 0.52, 0.3, 0.18, 0.16, 0.44][j]; if (j < n) g.add(k.sdf(S.melt(0.04, S.ball(x, y, z, 0.12), S.ball(x, y - 0.1, z, 0.06)), red, [[x - 0.2, y - 0.25, z - 0.2], [x + 0.2, y + 0.2, z + 0.2]], 0.035)); else if (st && j % 2) g.add(k.ball(0.07, w, [x, y, z])); } return g; };
+const puste: Build = (k, i) => { const st = i % 3, r = seeded(8 + floor(i / 3) * 3), gr = k.mat('#6fb552'), lf = k.mat('#4f9a46'), w = k.mat(['#b5c4e6', '#dbe5f7', '#f7faff', '#ffffff', '#ffffff']), h = k.mat('#c9a86a', { weight: 1.5 }), g = k.group(), n = [4, 2, 0][st]; for (let j = 0; j < 5; j++) { const l = leaf(k, lf, 0.45, 0.12); l.position.set(0, 0.02, 0.08); l.rotation.set(1.2, 0, 0); g.add(k.group([0, 0, 0], l)); (g.children.at(-1) as THREE.Object3D).rotation.y = j * 1.26; } for (let j = 0; j < 4; j++) { const x = [-0.3, 0.26, 0, 0.42][j] + r() * 0.08, z = [0.08, 0.2, -0.2, -0.12][j], y = [0.72, 0.62, 1.05, 0.9][j] + r() * 0.1; g.add(k.sdf(S.limb([x * 0.3, 0, z * 0.3], [x, y, z], 0.045, 0.035), gr, [[-0.7, -0.1, -0.5], [0.7, 1.4, 0.5]], 0.04)); if (j < n) g.add(k.ball(0.22, w, [x, y + 0.08, z])); else g.add(k.ball(0.07, h, [x, y, z])); } return g; };
+const blume: Build = (k, i) => { const st = i % 3, r = seeded(2 + floor(i / 3) * 7), gr = k.mat('#5fae4a'), w = k.mat('#ffffff'), y = k.mat('#ffc83c', { weight: 1.6 }), bud = k.mat('#a8d98a'), g = k.group(), n = [4, 2, 0][st]; for (let j = 0; j < 4; j++) { const x = [-0.3, 0.3, 0.02, -0.1][j] + r() * 0.08, z = [0.12, 0.14, 0.34, -0.2][j], h = [0.5, 0.6, 0.36, 0.78][j]; g.add(k.tube(0.04, 0.04, h, gr, [x, 0, z], 8), k.ball(0.13, gr, [x * 0.8, 0.07, z], [1.3, 0.6, 1])); if (j < n) { const f = bloom(k, w, y, 0.22, 7); f.position.set(x, h, z + 0.05); f.rotation.x = -0.75; g.add(f); } else g.add(k.ball(0.09, bud, [x, h, z])); } return g; };
+const fels: Build = (k, i) => { const r = seeded(4 + i * 6), a = [k.mat('#b9b2c8'), k.mat('#d0cad9'), k.mat('#9a92ad')], g = k.group(); for (let j = 0; j < 9; j++) { const t = (j / 7) * 6.28, d = j < 7 ? 0.36 : 0.08; g.add(k.ball(0.2 + r() * 0.1, a[j % 3], [cos(t) * d, 0.12 + (j < 7 ? r() * 0.06 : 0.28), sin(t) * d * 0.8], [1.2, 0.8, 1])); } return g; };
+const funde: Build = (k, i) => {
+  const y = k.mat('#ffcf5a'), s = k.mat('#c9d2e4'); switch (i) {
+    case 0: { const g = k.group([0, 0.08, 0]); for (const [x, z, c] of [[-0.18, 0, '#ff8fae'], [0.2, 0.12, '#6fc3e8'], [0, -0.2, '#ffcf5a']] as const) { const b = button(k, 0.23, c); b.rotation.x = -PI / 2 + 0.25; b.position.set(x, 0.02, z); g.add(b); } return g; }
+    case 1: return turn(k.group([0, 0.12, 0], turn(k.torus(0.26, 0.08, y, [-0.35, 0, 0]), PI / 2), turn(k.tube(0.06, 0.06, 0.75, y, [-0.1, 0, 0], 8), 0, 0, -PI / 2), k.box(0.09, 0.08, 0.26, y, [0.42, 0, 0.12]), k.box(0.09, 0.08, 0.2, y, [0.58, 0, 0.1])), 0, 0.5);
+    case 2: { const a = k.mat('#5fc3a0'), b = k.mat('#ffffff'); return k.group([0, 0.3, 0], k.ball(0.3, (x, q, z) => (abs(sin(x * 9 + q * 6) * 0.4 - z * 3 + 0.4) < 0.3 ? b : a), [0, 0, 0]), k.ball(0.06, k.mat('#ffffff', { weight: 3, flat: true }), [-0.12, 0.14, 0.24])); }
+    case 3: { const g = k.group([0, 0.32, 0], k.torus(0.24, 0.07, y), k.ball(0.16, k.mat('#f0567f'), [0, 0.32, 0], [1, 0.9, 1])); return turn(g, -0.3, 0.3, 0.2); }
+    case 4: return turn(k.group([0, 0.25, 0], k.lathe([[0.2, 0], [0.26, 0.34], [0.28, 0.4]], (x, q, z) => (mod(q * 9) < 0.4 && mod(Math.atan2(z, x) * 3) < 0.4 ? y : s), [0, -0.2, 0], 24), k.ball(0.2, s, [0, -0.2, 0], [1, 0.4, 1])), 0, 0, 1.1);
+    default: { const g = k.group([0, 0.3, 0], k.cookie(star(5, 0.36, 0.17), 0.1, y, [0, 0, 0], 0.03), k.ball(0.1, k.mat('#6fc3e8', { weight: 1.5 }), [0, 0, 0.08])); return turn(g, -0.5, 0.2, 0.1); }
+  }
+};
+/** The jungle at the edge of the meadow. */
+const wild: Build = (k, i) => {
+  const r = seeded(20 + i), a = k.mat('#4f9a50'), b = k.mat('#6fb95a'), c = k.mat('#3f8350'), g = k.group();
+  if (i < 3) { for (let j = 0; j < 9; j++) { const x = (r() - 0.5) * 1.1, z = (r() - 0.5) * 0.6, h = 1.1 + r() * 1.2, s = (r() - 0.5) * 0.9; const m = [c, a, b][j % 3], bl = k.group([x, 0, z], k.sdf(S.melt(0.05, S.limb([0, 0, 0], [s * 0.25, h * 0.5, 0], 0.11, 0.1), S.limb([s * 0.25, h * 0.5, 0], [s, h, 0], 0.1, 0.03)), m, [[-0.7, -0.15, -0.2], [0.7, h + 0.1, 0.2]], 0.05)); g.add(bl); } return g; }
+  if (i < 5) { for (let j = 0; j < 4; j++) { const x = (j - 1.5) * 0.36 + r() * 0.1, z = (r() - 0.5) * 0.5, h = 0.7 + r() * 0.8, p = k.group([x, h, z]); g.add(k.tube(0.045, 0.045, h, a, [x, 0, z], 8)); for (let q = 0; q < (i === 4 && j === 1 ? 4 : 3); q++) { const t = (q / (i === 4 && j === 1 ? 4 : 3)) * 6.28 + 0.5; p.add(k.sdf(S.melt(0.05, S.egg(cos(t) * 0.2 - sin(t) * 0.08, 0, sin(t) * 0.2 + cos(t) * 0.08, 0.15, 0.05, 0.15), S.egg(cos(t) * 0.2 + sin(t) * 0.08, 0, sin(t) * 0.2 - cos(t) * 0.08, 0.15, 0.05, 0.15)), j % 2 ? b : a, [[-0.5, -0.15, -0.5], [0.5, 0.15, 0.5]], 0.045)); } p.rotation.x = 0.35; g.add(p); } return g; }
+  { const p = k.mat(i === 5 ? '#ff9dbd' : '#8fb0ff'), y = k.mat('#ffd84a', { weight: 1.5 }); for (const [x, h, z] of [[-0.3, 1.5, 0], [0.32, 1.1, 0.15]]) { const f = bloom(k, p, y, 0.42, 6); f.position.set(x, h, z); f.rotation.x = -0.35; g.add(k.tube(0.06, 0.06, h, a, [x, 0, z], 8), f); const l = leaf(k, b, 0.6, 0.17); l.position.set(x, 0.1, z); l.rotation.set(0.2, 0, x > 0 ? -0.8 : 0.8); g.add(l); } return g; }
+};
+/** Big lost things that nobody can move. */
+const gross: Build = (k, i) => {
+  const s = k.mat('#c4cde0'), s2 = k.mat('#98a4be'), y = k.mat('#ffc94f'); switch (i) {
+    case 0: return turn(k.group([0, 0.2, 0], turn(k.torus(0.55, 0.16, y, [-0.95, 0, 0]), PI / 2 - 0.3), turn(k.tube(0.13, 0.13, 1.9, y, [-0.45, 0, 0], 12), 0, 0, -PI / 2), k.box(0.2, 0.18, 0.55, y, [1.05, 0, 0.3]), k.box(0.2, 0.18, 0.42, y, [1.36, 0, 0.24])), 0, 0.35);
+    case 1: return turn(k.group([0, 0.1, 0], k.sdf(S.cut(S.egg(-0.9, 0.12, 0, 0.62, 0.26, 0.46), S.egg(-0.9, 0.4, 0, 0.54, 0.34, 0.38)), s, [[-1.7, -0.3, -0.6], [-0.2, 0.5, 0.6]], 0.05), k.sdf(S.limb([-0.35, 0.14, 0], [1.4, 0.16, 0], 0.09, 0.14), s2, [[-0.6, -0.1, -0.3], [1.7, 0.4, 0.3]], 0.05)), 0, -0.4);
+    case 2: { const a = k.mat('#e2574f'), b = k.mat('#5b9fd8'), c = k.mat('#ffcf5a'), w = k.mat('#fff6ea', { weight: 1.5 }); return k.group([0, 0, 0], turn(k.box(0.85, 0.85, 0.85, a, [-0.45, 0.43, 0]), 0, 0.3), turn(k.box(0.8, 0.8, 0.8, b, [0.55, 0.4, 0.15]), 0, -0.25), turn(k.box(0.75, 0.75, 0.75, c, [0.05, 1.2, 0]), 0, 0.15), k.ball(0.17, w, [-0.28, 0.45, 0.48], [1, 1, 0.3]), turn(k.box(0.36, 0.36, 0.06, w, [0.48, 0.4, 0.58]), 0, -0.25, 0)); }
+    case 3: { const w = k.mat('#fffaf0'), d = k.mat('#e2574f', { weight: 2 }), g = k.group([0, 0.55, 0], k.sdf(S.box(0, 0, 0, 0.55, 0.55, 0.55, 0.14), w, [[-0.7, -0.7, -0.7], [0.7, 0.7, 0.7]], 0.05)); for (const [x, q] of [[-0.24, 0.24], [0.24, -0.24], [0, 0]]) g.add(k.ball(0.1, d, [x, q, 0.54], [1, 1, 0.3])); for (const [x, z] of [[-0.24, -0.24], [0.24, 0.24], [-0.24, 0.24], [0.24, -0.24]]) g.add(k.ball(0.1, d, [x, 0.54, z], [1, 0.3, 1])); return turn(g, 0, 0.5); }
+    case 4: { const a = k.mat('#e07a4a'), b = k.mat('#c25f38'); return turn(k.group([0, 0.45, 0], k.lathe([[0.4, 0], [0.55, 1.05], [0.66, 1.08], [0.66, 1.3], [0.52, 1.3], [0.45, 0.3]], (_x, y2) => (y2 > 1.04 ? b : a), [0, -0.6, 0], 36)), 1.15, 0, 0.6); }
+    default: { const c = ['#ff8fae', '#6fc3e8', '#8fd062'][i - 5] ?? '#ff8fae', g = k.group([0, 0.3, 0]); for (let q = 0; q < 3; q++) { const b = button(k, 0.62 - q * 0.08, [c, '#ffcf5a', '#c79af0'][q]); b.rotation.x = -PI / 2; b.position.set((q - 1) * 0.12, -0.25 + q * 0.17, q * 0.05); g.add(b); } return g; }
+  }
+};
+const crop = (kind: 'hafer' | 'minze'): Build => (k, i) => { const r = seeded(i + 3), g = k.group(), st = k.mat(i > 2 && kind === 'hafer' ? '#c9b04a' : '#7fb552'), e = k.mat(kind === 'hafer' ? '#f5c24a' : '#5fc98a'), d = k.mat('#4fb07a'); if (kind === 'hafer') for (let j = 0; j < 5; j++) { const x = (j - 2) * 0.13, h = [0.12, 0.35, 0.6, 0.75][i] + r() * 0.12, s = x * 0.5; g.add(k.sdf(S.limb([x, 0, 0], [x + s, h, 0], 0.045, 0.035), st, [[-0.6, -0.1, -0.2], [0.6, 1.1, 0.2]], 0.04)); if (i > 1) g.add(k.ball(i > 2 ? 0.105 : 0.07, i > 2 ? e : st, [x + s, h + 0.08, 0.02 * j], [0.9, 1.9, 0.9])); } else for (let j = 0; j < [2, 5, 9, 13][i]; j++) { const t = j * 2.4, q = Math.sqrt(j) * 0.075; g.add(k.ball(0.11 + i * 0.012, j % 2 ? e : d, [cos(t) * q, 0.08 + (13 - j) * 0.012 * i + 0.03, sin(t) * q], [1.1, 0.7, 1.1])); } return g; };
+const rhabarber: Build = (k, i) => { const p = k.mat('#e0506f'), a = k.mat('#4a9a5a'), b = k.mat('#78c470'), g = k.group(), h = 3 + i * 0.7; g.add(k.sdf(S.limb([0, 0, 0], [0.5 - i, h, 0], 0.26, 0.17), p, [[-1.2, -0.2, -0.5], [1.2, h + 0.4, 0.5]], 0.07)); const l = k.sdf(S.melt(0.2, S.egg(0, 0, 0, 1.7, 0.16, 1.15), S.egg(-0.9, 0.05, 0.5, 0.9, 0.14, 0.6), S.egg(0.9, 0.05, 0.5, 0.9, 0.14, 0.6)), (x, _y, z) => (abs(z - 0.1) < 0.06 || abs(mod(x * 1.1 + abs(z) * 0.8 + 0.5) - 0.5) < 0.045 ? b : a), [[-2.1, -0.4, -1.5], [2.1, 0.5, 1.5]], 0.07); l.position.set(0.5 - i, h, 0.3); l.rotation.set(0.2, 0, i ? 0.2 : -0.15); g.add(l); return g; };
+
+export default [
+  pick('busch', 6, 44, fern('#5fae4a', '#8fd35f')), pick('busch-herbst', 6, 44, fern('#d98a3a', '#f0b84f')), pick('busch-winter', 6, 44, fern('#6f9a72', '#8fb58a'), { snow: true }),
+  ...both('beere', 6, 40, beere), ...both('puste', 6, 48, puste, { cy: 0.7 }), ...both('blume', 6, 40, blume), ...both('fels', 3, 40, fels), pick('fund', 6, 40, funde),
+  ...both('wild', 7, 70, wild, { cy: 1 }), ...both('gross', 8, 84, gross, { cy: 0.7 }), pick('rhabarber', 2, 110, rhabarber, { cy: 2 }),
+  pick('hafer', 4, 36, crop('hafer')), pick('minze', 4, 32, crop('minze')),
+];

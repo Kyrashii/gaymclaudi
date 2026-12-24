@@ -111,3 +111,21 @@
 - Until somebody calibrates in Pfützenpolka, every hit pulls the offset a little towards the player, so nobody has to open a settings screen first.
 - After a pause Pfützenpolka starts three beats earlier and counts in; drops before the pause are not judged twice. A song in progress is not saved, it lasts two minutes at most.
 - Failing a song in Pfützenpolka is impossible without a charm; one star (55 %) opens the next song on any level.
+- Mumpeltal: wild creatures walk about in the open and one bumps into them. There are no random fights, so on a phone every fight is a choice.
+- Mumpeltal: a team has four creatures and everyone learns from every fight. Six would not fit on a phone and would need grinding.
+- Mumpeltal: a ring closes on every hit; tapping on the beat strengthens one's own hits and softens the others'. "Takt-Hilfe" in the menu does it alone.
+- Mumpeltal: a story scene is saved as a whole and a fight after every turn. A fight won in a scene that was cut off is not fought again.
+- Mumpeltal: a test plays the scripts and maps from the first bed to the last star, and a bot of modest skill holds the balance along the way.
+- Mumpeltal: small rooms use a closer camera, everything else keeps 216 game pixels.
+- Knopfhausen: Wusel find their own work and walk every good by hand. The player only builds, so a thumb is enough and the village is worth watching.
+- Knopfhausen: paths appear where many walk and make walking a little faster; paved ways are a choice, never a duty.
+- Knopfhausen: a plan starts as a ghost on a good free spot nearby. Most buildings then need a single tap on the check mark.
+- Knopfhausen: nobody dies. Unhappy Wusel move away, but the first six always stay, so no village is ever lost.
+- Knopfhausen: a building bot plays all ten chapters in the tests; numbers may change as long as it still wins each of them.
+- Knopfhausen: demo.json, the village behind the title, is a save of that bot. Make a new one if the shape of a save changes.
+- Sternputzer: the field is a fixed 212 by 372 px on every screen, so patterns, scores and medals mean the same on every phone.
+- Sternputzer: lifting the thumb slows time to a tenth and drains the shine multiplier. It is a rest for the hand, not a way to score.
+- Sternputzer: the ship fires by itself and follows the thumb relatively; the special sits on the left, away from the steering thumb, and also on double tap.
+- Sternputzer: a flight can go on from the last section after the hearts run out, but such a patched flight wins no medal.
+- Sternputzer: medal thresholds come from what a bot scores, and tests hold that every ship can win every stage and every star piece can be won.
+- Sternputzer: the daily flight ignores shelf upgrades, so its scores compare fairly between days.

@@ -84,10 +84,13 @@ export default async ({ page, check, drag }) => {
 
   await cafe('g.hub(), 0');
   await page.getByText('Einrichten').tap();
+  // The room only moves to its new spot with the next picture, so look for the table after that.
+  await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
   const chair = 'd.room.items.findIndex((i) => i.id.startsWith("tisch"))', was = await cafe(`JSON.stringify(d.room.items[${chair}])`), count = await cafe('d.room.items.length');
   const from = await at(`g.view.tile(d.room.items[${chair}].x + 0.5, d.room.items[${chair}].y)`);
   await (await drag([from], { hold: true })).up();
   await wait(`d.room.items.length === ${count - 1}`, 'a table cannot be picked up');
+  check((await cafe('d.room.items.some((i) => i.id.startsWith("tisch"))')) === false, 'the finger picked up something else');
   await drag([from, [from[0] + 0.02, from[1] + 0.09]]);
   const free = await page.locator('.cz-editbar .key').isVisible();
   check(free, 'no button to put the table down');
