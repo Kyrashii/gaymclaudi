@@ -1,0 +1,54 @@
+/** What a phone does to an adventure: two thumbs at once, pictures that must be tapped away, a killed tab. */
+export default async ({ page, check, drag }) => {
+  const game = (f) => page.evaluate(`(() => { const g = __game.debug, w = g.world, s = g.state; return ${f}; })()`);
+  const skip = async () => { for (let i = 0; i < 60 && (await game('g.mode')) !== 'play'; i++) { await page.mouse.click(120, 260); await page.waitForTimeout(150); } };
+
+  // From the first tap through the opening to Mirle standing in the room.
+  await page.getByText('Aufwachen').tap();
+  await page.waitForTimeout(1300);
+  await skip();
+  await page.waitForTimeout(900);
+  await skip();
+  check((await game('g.mode')) === 'play' && (await game('w.area.id')) === 'innen', 'the opening does not lead into the house');
+
+  const x = await game('w.hero.x');
+  let thumb = await drag([[0.3, 0.7], [0.6, 0.7]], { hold: true });
+  await page.waitForTimeout(350);
+  await thumb.up();
+  check((await game('w.hero.x')) > x + 12, 'dragging right does not move Mirle right');
+
+  // Walk with one thumb, strike with the other.
+  await page.evaluate(() => { const g = __game.debug; Object.assign(g.state.items, { nadel: true, ahorn: true }); g.state.needle = 1; g.enter('welt', { link: 'innen:o' }); g.world.hero.safe = 99; });
+  await page.waitForTimeout(300);
+  thumb = await drag([[0.3, 0.7], [0.3, 0.85]], { hold: true });
+  const y = await game('w.hero.y');
+  await page.evaluate(() => { const w = __game.debug.world, a = w.attack.bind(w); window.strikes = 0; w.attack = () => { window.strikes++; a(); }; });
+  await thumb.second(page.locator('.mh-attack'));
+  await page.waitForTimeout(300);
+  await thumb.up();
+  check((await page.evaluate(() => window.strikes)) === 1, 'the needle button ignores the second thumb');
+  check((await game('w.hero.y')) > y + 6, 'Mirle stops while the other thumb strikes');
+  await page.locator('.mh-item.ahorn').tap();
+  await page.waitForTimeout(80);
+  check(await game('!!w.wing || w.rest.ahorn > 0'), 'the item button throws nothing');
+
+  // The bag holds the time and gives it back.
+  await page.getByLabel('Tasche und Karte').tap();
+  await page.waitForTimeout(200);
+  const t = await game('w.time');
+  await page.waitForTimeout(300);
+  check((await game('w.time')) === t, 'time passes while the bag is open');
+  await page.getByText('Zurück', { exact: true }).tap();
+  await page.waitForTimeout(300);
+  check((await game('w.time')) > t, 'the bag does not close');
+
+  // A closed tab costs nothing.
+  await game('(s.coins = 77, g.store())');
+  const at = await game('[w.hero.x, w.hero.y]');
+  await page.reload();
+  await page.waitForSelector('[data-ready]');
+  await page.getByText('Weiterspielen').tap();
+  await page.waitForFunction(() => __game.debug.mode === 'play');
+  const now = await game('[w.hero.x, w.hero.y]');
+  check((await game('s.coins')) === 77 && Math.hypot(now[0] - at[0], now[1] - at[1]) < 40, 'the walk does not go on where it stopped');
+};

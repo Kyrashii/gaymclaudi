@@ -93,7 +93,7 @@ export class World {
   private restore(t: Thing) {
     const st = this.state, s = t.s, done = flag(st, t.id) > 0;
     if ((t.k === 'boulder' || t.k === 'thorn' || t.k === 'ice' || t.k === 'leaf' || t.k === 'moos') && done) t.gone = true;
-    if (s.k === 'boulder' && s.moos && done) t.gone = true;
+    if (t.k === 'thorn' && flag(st, 'ende')) t.gone = true;
     if (s.k === 'chest') { if (done) t.on = 1; if (s.hidden && !this.solved(t.room)) { t.gone = true; } }
     if (s.k === 'door' && (done || (s.lock === 'shut' && this.solved(t.room)))) { t.gone = true; }
     if (s.k === 'torch' && !s.lit && this.solved(t.room)) t.on = 1;

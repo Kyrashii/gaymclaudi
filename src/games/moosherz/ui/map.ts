@@ -23,7 +23,7 @@ export function drawValley(c: HTMLCanvasElement, area: Area, s: State, marks: Ma
   for (const m of marks) {
     const x = m.x * k + 1, y = m.y * k + 1;
     if (m.kind !== 'hero' && m.kind !== 'goal' && !flag(s, `fog:${m.x >> 3},${m.y >> 3}`)) continue;
-    if (m.kind === 'hero') { if (blink) dot(g, x, y, 4, '#ff7d4a'); }
+    if (m.kind === 'hero') { const r = blink ? 5 : 4; dot(g, x - 5, y - r, 2, '#ff7d4a'); dot(g, x + 5, y - r, 2, '#ff7d4a'); dot(g, x, y, r, blink ? '#ff7d4a' : '#ffb27a'); }
     else if (m.kind === 'goal') { g.strokeStyle = '#e0405a'; g.lineWidth = 3; g.beginPath(); g.moveTo(x - 6, y - 6); g.lineTo(x + 6, y + 6); g.moveTo(x + 6, y - 6); g.lineTo(x - 6, y + 6); g.stroke(); }
     else dot(g, x, y, m.kind === 'house' ? 3 : m.kind === 'dungeon' ? 4 : 2, m.kind === 'house' ? '#fff3df' : m.kind === 'dungeon' ? '#b06bd8' : m.kind === 'hole' ? '#ffd76e' : '#c8f77e');
   }

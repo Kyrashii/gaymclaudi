@@ -68,7 +68,7 @@ const create: CreateGame = async (ctx) => {
   function enter(id: string, at: { link: string } | { x: number; y: number }) { world.enter(id, at); world.events = world.events.filter((e) => e.t !== 'area'); view.enter(world); region = ''; }
   /** Closes the curtain, runs `run` in the dark and opens it again. */
   function change(run: () => void) { mode = 'fade'; held = false; input.release(); curtain = { t: 0, close: true, run }; }
-  function resume() { mode = 'play'; world.hero.safe = Math.max(world.hero.safe, 0.6); if (world.hero.act === 'hold') world.hero.act = 'free'; }
+  function resume() { mode = 'play'; ctx.pausable(true); world.hero.safe = Math.max(world.hero.safe, 0.6); if (world.hero.act === 'hold') world.hero.act = 'free'; }
 
   /* ------------------------------------------------ scenes */
   function scene(s: Scene, done: () => void) {
@@ -92,6 +92,7 @@ const create: CreateGame = async (ctx) => {
     store();
   }
   function shop(done: () => void) {
+    ctx.pausable(false);
     ui.shop(save.data, (g) => { save.data.coins -= g.cost; g.buy?.(save.data); if (g.gift) { if (g.gift === 'herzblatt') { give(g.gift, done); return; } save.data.honey = Math.min(3, save.data.honey + 1); } store(); }, done);
   }
   function bossDone(id: string) {
@@ -128,7 +129,7 @@ const create: CreateGame = async (ctx) => {
   const linkAt = (link: string) => big.things.find((t) => t.k === 'portal' && (t.s as { link: string }).link === link);
   function target() { const g = goal(save.data); const p = g.link ? linkAt(g.link) : null; return p ? { x: p.x, y: p.y } : null; }
   function bag() {
-    mode = 'menu'; held = false; input.release(); play(audio, 'tap');
+    mode = 'menu'; ctx.pausable(false); held = false; input.release(); play(audio, 'tap');
     const s = save.data, map = document.createElement('canvas'), { area } = world, inside = area.id !== 'welt' && area.id !== 'innen';
     let where = world.area.name, draw: () => void;
     if (inside) { const boss = area.rooms.findIndex((_, i) => area.things.some((t) => t.k === 'boss' && t.room === i)); draw = () => drawDungeon(map, area, s, world.room, boss, blink % 0.8 < 0.55); }
@@ -149,7 +150,7 @@ const create: CreateGame = async (ctx) => {
   function holes(name: string) {
     const known = world.area.things.filter((t) => t.k === 'hole' && flag(save.data, t.id));
     if (known.length < 2) { scene({ who: 'schild', say: ['Ein Reiseloch von Maulwurf Buddel. Sobald du ein zweites entdeckst, kannst du hindurchrutschen.'] }, resume); store(); return; }
-    mode = 'menu'; input.release(); store();
+    mode = 'menu'; ctx.pausable(false); input.release(); store();
     ui.travel(known.map((t) => ({ name: (t.s as { name: string }).name, here: (t.s as { name: string }).name === name, run: () => { ui.close(); play(audio, 'slide'); change(() => enter('welt', { x: t.x, y: t.y + 15 })); } })), resume);
   }
 
@@ -196,7 +197,7 @@ const create: CreateGame = async (ctx) => {
     [(s) => s.items.nadel && !flag(s, 'h1'), 'Der große Knopf schwingt die Nadel. Antippen geht auch überall.'],
     [(s) => s.items.ahorn && !flag(s, 'h2'), 'Items liegen rund um den Nadelknopf'],
   ];
-  function hint() { if (hints >= HINTS.length) return; const s = save.data; for (let i = hints; i < HINTS.length; i++) if (HINTS[i][0](s)) { hints = i + 1; if (i) s.flags[`h${i}`] = 1; ui.toast(HINTS[i][1], 4); return; } }
+  function hint() { if (hints >= HINTS.length || wait) return; const s = save.data; for (let i = hints; i < HINTS.length; i++) if (HINTS[i][0](s)) { hints = i + 1; if (i) s.flags[`h${i}`] = 1; ui.toast(HINTS[i][1], 4); return; } }
 
   function explore() {
     const s = save.data, h = world.hero, name = regionAt(Math.floor(h.x / T), Math.floor(h.y / T)), px = Math.floor(h.x / T), py = Math.floor(h.y / T);
