@@ -3,10 +3,14 @@ import iconsUrl from '../art/icons.png?url';
 import toolsUrl from '../art/geraete.png?url';
 import guestsUrl from '../art/gaeste.png?url';
 import cakesUrl from '../art/torten.png?url';
+import cooksUrl from '../art/koeche.png?url';
+import perksUrl from '../art/zutaten.png?url';
 import { CAKES, CAKE_NAMES, MEDALS, type CakeId, type Medal } from '../orden';
 import { STAMPS, type Progress } from '../progress';
 import type { Dish } from '../sim/daily';
-import { AIMS, BOOK, BOOK_ORDER, GUESTS, PUDDINGS, SPELLS, SPELL_ORDER, TASTES, TILE, TOWERS, TOWER_ORDER, TWISTS, type Aim, type BookId, type GuestId, type Level, type SpellId, type Taste, type TowerId } from '../sim/data';
+import { AIMS, BOOK, BOOK_ORDER, GUESTS, SPELLS, SPELL_ORDER, TASTES, TILE, TOWERS, TOWER_ORDER, TWISTS, type Aim, type BookId, type GuestId, type Level, type SpellId, type Taste, type TowerId } from '../sim/data';
+import { COOKS, COOK_ORDER, type CookId } from '../sim/koch';
+import { ELITES, PERKS, PERK_ORDER, type EliteId, type PerkId } from '../sim/zutaten';
 import { MAPS, WORLDS, WORLD_ORDER, mapById, type MapDef, type WorldId } from '../sim/maps';
 import { BREAK, type Mode, type Tower, type World } from '../sim/world';
 import { ICONS, type Icon } from './icons';
@@ -17,7 +21,7 @@ export const GUEST_STRIP: GuestId[] = ['ameise', 'kaefer', 'schnecke', 'wespe', 
 export const MODES: Record<Mode, { name: string; text: string }> = {
   normal: { name: 'Normal', text: '' },
   hart: { name: 'Heißhunger', text: 'Alle sind hungriger, und ein Teil der Küche fehlt.' },
-  endlos: { name: 'Endlos', text: 'Es hört nicht auf. Wie viele Wellen schaffst du?' },
+  endlos: { name: 'Endlos', text: 'Es hört nicht auf. Dafür gibt es alle drei Wellen eine Geheimzutat.' },
   tag: { name: 'Tagesgericht', text: '' },
 };
 /** What a player picks on the map screen. */
@@ -37,6 +41,9 @@ const icon = (name: Icon, size = 24) => strip('icon', ICONS.indexOf(name), size)
 const tool = (id: TowerId, look: 0 | 1 | 2 = 0, size = 60) => strip('tool', TOOL_STRIP.indexOf(id) * 3 + look, size);
 const cakePic = (id: CakeId, size: number) => strip('cake', CAKES.indexOf(id), size);
 const face = (id: GuestId, size = 40) => strip('guest', GUEST_STRIP.indexOf(id), size);
+const cookPic = (id: CookId, size: number) => strip('cook', COOK_ORDER.indexOf(id), size);
+const perkPic = (id: PerkId, size: number) => strip('perk', PERK_ORDER.indexOf(id), size);
+const SKILL: Record<CookId, Icon> = { minka: 'wirbel', bruno: 'wuff', flora: 'eilig' };
 const nice = (n: number) => String(Math.round(n * 10) / 10).replace('.', ',');
 const taste = (t: Taste, word = false) => el('span', `ks-taste ${t}`, icon(t, 24), word && TASTES[t].name);
 const starRow = (n: number, of = 3, size = 24) => { const e = el('span', 'ks-stars', ...Array.from({ length: of }, (_, i) => icon(i < n ? 'stern' : 'sternleer', size))); e.setAttribute('role', 'img'); e.ariaLabel = `${n} von ${of} Sternen`; return e; };
@@ -77,6 +84,8 @@ export interface Actions {
   sell(): void;
   aim(a: Aim): void;
   spell(id: SpellId): void;
+  cook(): void;
+  skill(): void;
   wave(): void;
   speed(): void;
   shut(): void;
@@ -100,7 +109,7 @@ export class Ui {
   wide = false;
 
   constructor(private root: HTMLElement, private act: Actions, private haptic: (k: 'tick' | 'bump') => void) {
-    for (const [k, u] of [['icons', iconsUrl], ['tools', toolsUrl], ['guests', guestsUrl], ['cakes', cakesUrl]]) root.style.setProperty(`--${k}`, `url(${u})`);
+    for (const [k, u] of [['icons', iconsUrl], ['tools', toolsUrl], ['guests', guestsUrl], ['cakes', cakesUrl], ['cooks', cooksUrl], ['perks', perksUrl]]) root.style.setProperty(`--${k}`, `url(${u})`);
     this.toastEl.setAttribute('role', 'status');
     root.append(this.toastEl);
   }
@@ -156,7 +165,7 @@ export class Ui {
       const modes = won ? el('div', 'ks-modes', ...PICKS.map((k) => { const b = this.button([k === 'hart' ? icon('chili', 24) : k === 'endlos' ? icon('endlos', 24) : null, MODES[k].name], `ks-mode${k === mode ? ' on' : ''}`, () => { mode = k; draw(); }); b.setAttribute('aria-pressed', String(k === mode)); return b; })) : null;
       const words = mode === 'hart' ? `${MODES.hart.text} Ohne: ${m.without.filter((t) => p.kitchen.includes(t)).map((t) => TOWERS[t].name).join(', ') || 'nichts'}.` : mode === 'endlos' ? `${MODES.endlos.text}${best ? ` Bisher ${best}.` : ''}` : W.line;
       const old = resume && el('div', 'ks-again', this.button([`Weiterspielen: ${resume.mode === 'tag' ? MODES.tag.name : mapById(resume.map).name}, ${resume.wave ? `Welle ${resume.wave}` : 'Aufbau'}`], 'key', () => this.act.resume()));
-      body.replaceChildren(cookies, el('div', 'ks-about', el('h3', '', m.name), el('p', '', words)), ...[modes].filter((x) => x !== null), ...[old].filter((x) => !!x), this.button(resume ? 'Neu anfangen' : 'Los geht’s', `key${resume ? ' quiet' : ''}`, () => this.act.start(id, mode)));
+      body.replaceChildren(cookies, el('div', 'ks-about', el('h3', '', m.name), el('p', '', words)), ...[modes].filter((x) => x !== null), ...[old].filter((x) => !!x), el('div', 'ks-start', p.cook ? this.button([cookPic(p.cook, 60), p.newCook && el('b', 'ks-badge', '!')], 'ks-who', () => this.cooks(p, again), 'tap', `Koch: ${COOKS[p.cook].name}. Wechseln`) : null, this.button(resume ? 'Neu anfangen' : 'Los geht’s', `key${resume ? ' quiet' : ''}`, () => this.act.start(id, mode))));
       s.dataset.world = m.world;
       this.act.layout();
     };
@@ -180,19 +189,57 @@ export class Ui {
 
   /** Lasting upgrades, paid with stars. They can be put back at any time. */
   private recipes(p: Progress, done: () => void, scroll = 0) {
-    const list = el('div', 'ks-list', el('p', 'ks-note', 'Jeder neue Stern bringt ein Rezept. Du kannst jederzeit alles zurücklegen und neu verteilen.'));
+    const list = el('div', 'ks-list', el('p', 'ks-note', 'Jeder neue Stern bringt ein Rezept. Tippe auf ein Gerät, um es nachzuschlagen.'));
     for (const id of BOOK_ORDER) {
-      const rank = p.data.recipes[id] ?? 0, cost = p.cost(id), next = BOOK[id][rank], known = id === 'kueche' || p.kitchen.includes(id as TowerId);
-      if (!known) { list.append(el('div', 'ks-recipe locked', icon('schloss', 48), el('div', 'ks-words', el('strong', '', '???'), el('small', '', 'Kommt später in die Küche.')))); continue; }
+      const rank = p.data.recipes[id] ?? 0, cost = p.cost(id), next = BOOK[id][rank], known = p.has(id);
+      if (!known) { list.append(el('div', 'ks-recipe locked', icon('schloss', 48), el('div', 'ks-words', el('strong', '', '???'), el('small', '', id === 'koch' ? `Nach der Karte „${mapById(COOKS.minka.after).name}“ hilft dir jemand.` : 'Kommt später in die Küche.')))); continue; }
       const b = next ? this.button([icon('stern', 24), cost], `ks-buy${p.canLearn(id) ? '' : ' poor'}`, () => {
         if (p.learn(id as BookId)) { this.act.sound('upgrade'); this.haptic('bump'); this.recipes(p, done, list.scrollTop); } else { this.act.sound('nope'); b.classList.remove('no'); void b.offsetWidth; b.classList.add('no'); }
       }, null, `Lernen für ${cost} Sterne`) : el('span', 'ks-full', icon('haken', 24));
-      list.append(el('div', `ks-recipe${next ? '' : ' done'}`, id === 'kueche' ? icon('pfannkuchen', 48) : tool(id as TowerId, 0, 60), el('div', 'ks-words', el('strong', '', id === 'kueche' ? 'Küche' : TOWERS[id as TowerId].name), el('small', '', next ? next.text : 'Alles gelernt'), el('span', 'ks-pips', ...BOOK[id].map((_, i) => el('i', i < rank ? 'on' : '')))), b));
+      list.append(el('div', `ks-recipe${next ? '' : ' done'}`, id === 'kueche' ? icon('pfannkuchen', 48) : id === 'koch' ? cookPic(p.cook!, 60) : this.button(tool(id, 0, 60), 'ks-peek', () => this.toolPage(p, id, () => this.recipes(p, done, list.scrollTop)), 'tap', `${TOWERS[id].name} nachschlagen`), el('div', 'ks-words', el('strong', '', id === 'kueche' ? 'Küche' : id === 'koch' ? 'Köche' : TOWERS[id].name), el('small', '', next ? next.text : 'Alles gelernt'), el('span', 'ks-pips', ...BOOK[id].map((_, i) => el('i', i < rank ? 'on' : '')))), b));
     }
     if (p.spent) list.append(this.button('Alle Rezepte zurücklegen', 'ks-plain', () => { p.forget(); this.recipes(p, done); }));
     this.page('Rezeptbuch', el('span', 'ks-purse', icon('stern', 24), p.free), list, done);
     list.scrollTop = scroll;
   }
+
+  /** Everything there is to know about one thing. */
+  private toolPage(p: Progress, id: TowerId, done: () => void) {
+    const d = TOWERS[id], step = (title: string, text: string | null, look: 0 | 1 | 2, a: Level, b?: Level) => el('div', 'ks-lore', tool(id, look, 80), el('div', 'ks-words', el('strong', '', title), text && el('small', '', text), figures(id, a, b)));
+    const pair = d.taste && PAIRS[d.taste], good = GUEST_STRIP.filter((g) => p.data.met.includes(g) && d.taste && GUESTS[g].likes === d.taste), bad = GUEST_STRIP.filter((g) => p.data.met.includes(g) && d.taste && GUESTS[g].hates === d.taste);
+    this.page(d.name, d.taste && el('span', 'ks-purse', taste(d.taste, true)), el('div', 'ks-list',
+      el('p', 'ks-note', d.text), step('Von Stufe 1 bis 3', null, 0, d.levels[0], d.levels[2]), ...d.paths.map((b, i) => step(b.name, b.text, (i + 1) as 1 | 2, b.levels[0], b.levels[1])),
+      pair && el('p', 'ks-note', pair), good.length ? el('div', 'ks-menu', el('small', '', 'Schmeckt besonders'), el('div', 'ks-tools', ...good.map((g) => face(g, 40)))) : '', bad.length ? el('div', 'ks-menu', el('small', '', 'Schmeckt gar nicht'), el('div', 'ks-tools', ...bad.map((g) => face(g, 40)))) : ''), done);
+  }
+
+  /** Who comes along. */
+  private cooks(p: Progress, done: () => void) {
+    for (const id of p.team) if (!p.data.cooks.includes(id)) p.data.cooks.push(id);
+    p.write();
+    const list = el('div', 'ks-list', el('p', 'ks-note', 'Ein Koch kommt mit. Schick ihn über die Karte, wohin du ihn brauchst.'), ...COOK_ORDER.map((id) => {
+      const c = COOKS[id], has = p.team.includes(id), on = p.cook === id;
+      if (!has) return el('div', 'ks-recipe locked', el('span', 'ks-shade', cookPic(id, 80)), el('div', 'ks-words', el('strong', '', '???'), el('small', '', `Kommt nach der Karte „${mapById(c.after).name}“ dazu.`)));
+      const b = this.button([cookPic(id, 80), this.cookWords(id), on ? icon('haken', 24) : null], `ks-recipe ks-pick${on ? ' done' : ''}`, () => { p.data.cook = id; p.write(); this.cooks(p, done); }); b.setAttribute('aria-pressed', String(on)); return b;
+    }));
+    this.page('Köche', el('span', 'ks-purse', `${p.team.length}/${COOK_ORDER.length}`), list, done);
+  }
+  private cookWords(id: CookId) { const c = COOKS[id]; return el('div', 'ks-words', el('strong', '', c.name, taste(c.taste, true)), el('small', '', c.text), el('span', 'ks-skill-line', icon(SKILL[id], 24), el('span', '', el('b', '', c.skill.name.replace(/!?$/, ':')), ` ${c.skill.text}`))); }
+  newCook(id: CookId, done: () => void) {
+    const c = COOKS[id];
+    this.show(el('section', 'ks-over soft', el('div', 'ks-prize', el('p', 'ks-ribbon', 'Neu im Team'), el('div', 'ks-shine', cookPic(id, 160)), el('h2', '', c.name), el('p', '', c.text), el('div', 'ks-best', icon(SKILL[id], 48), el('div', 'ks-words', el('strong', '', c.skill.name), el('small', '', c.skill.text))), this.button('Willkommen!', 'key', done))));
+  }
+
+  /** Three ingredients, one goes into the pot. */
+  offer(w: World, take: (id: PerkId) => void) {
+    const have = PERK_ORDER.filter((id) => w.perk(id)); let picked = false;
+    this.toastEl.classList.remove('on'); this.toastTimer = 0;
+    this.show(el('section', 'ks-over soft', el('div', 'ks-prize pot', el('p', 'ks-ribbon', w.wave > 1 ? `Vor Welle ${w.wave}` : 'Zum Anfang'), el('h2', '', 'Welche Geheimzutat?'),
+      el('div', 'ks-cards', ...w.offer!.map((id, i) => { const n = w.perk(id), b = this.button([perkPic(id, 72), el('div', 'ks-words', el('strong', '', PERKS[id].name, n ? el('em', '', `×${n + 1}`) : null), el('small', '', PERKS[id].text))], 'ks-ingredient', () => { if (picked) return; picked = true; b.classList.add('got'); setTimeout(() => take(id), 260); }, null); b.style.setProperty('--d', String(i)); return b; })),
+      have.length ? el('div', 'ks-pot', el('small', '', 'Schon im Topf'), this.pot(w)) : null)));
+  }
+  private pot(w: World) { return el('div', 'ks-tools', ...PERK_ORDER.filter((id) => w.perk(id)).map((id) => { const e = el('span', '', perkPic(id, 36), w.perk(id) > 1 && el('b', '', w.perk(id))); e.title = PERKS[id].name; return e; })); }
+  /** A gourmet of a kind that has not been seen today. */
+  gourmet(id: EliteId, g: GuestId) { this.toast([face(g, 60), el('span', '', el('strong', '', ELITES[id].name), el('small', '', `${ELITES[id].text} Zahlt vierfach.`))], 4.2, 'guest'); }
 
   /** One dish a day: a map, a small kitchen and house rules. */
   private dish(p: Progress, done: () => void) {
@@ -252,9 +299,16 @@ export class Ui {
     b.speed = this.button([(b.speedN = el('b', '', '1×'))], 'ks-speed', () => this.act.speed(), 'tap', 'Tempo');
     b.next = this.button([(b.nextFaces = el('span', 'ks-faces'))], 'ks-next', () => this.nextWave(w), 'tap', 'Nächste Welle ansehen');
     b.go = this.button([(b.goText = el('span', '')), (b.goSmall = el('small', ''))], 'ks-go', () => this.act.wave(), null);
+    b.team = el('div', 'ks-team');
+    if (w.cook) {
+      const c = COOKS[w.cook.kind];
+      b.skill = this.button([icon(SKILL[w.cook.kind], 48), (b.skillN = el('em', ''))], 'ks-spell ks-skill', () => this.act.skill(), null, c.skill.name);
+      b.cook = this.button([cookPic(w.cook.kind, 60), (b.cookN = el('em', '')), (b.cookBar = el('i', ''))], 'ks-cook', () => this.act.cook(), null, `${c.name} schicken`);
+      b.team.append(b.skill, b.cook);
+    }
     b.bar = el('div', 'ks-bar', el('div', 'ks-spells', ...spells), b.speed, b.go);
     b.boss = el('div', 'ks-boss'); b.boss.hidden = true;
-    b.side = el('div', 'ks-side', b.top, b.boss, el('div', 'ks-gap', (b.ahead = el('div', 'ks-ahead'))), b.next, b.bar);
+    b.side = el('div', 'ks-side', b.top, b.boss, el('div', 'ks-gap', (b.ahead = el('div', 'ks-ahead'))), el('div', 'ks-low', b.next, b.team), b.bar);
     this.hudEl = el('div', `ks-hud${this.wide ? ' wide' : ''}`, b.side);
     this.root.append(this.hudEl);
     this.tick(w, speed, false); this.act.layout();
@@ -264,7 +318,7 @@ export class Ui {
   private put(k: string, v: string) { if (this.seen[k] !== v) { this.seen[k] = v; this.bits[k].textContent = v; return true; } return false; }
   private bump(k: string) { const e = this.bits[k]; e.classList.remove('bump'); void e.offsetWidth; e.classList.add('bump'); }
 
-  tick(w: World, speed: number, aiming: boolean) {
+  tick(w: World, speed: number, aiming: boolean, sending = false) {
     if (!this.hudEl) return;
     const b = this.bits, before = Number(this.seen.coins ?? w.coins);
     if (this.put('coins', String(Math.floor(w.coins))) && w.coins > before) this.bump('coinsBox');
@@ -278,12 +332,19 @@ export class Ui {
       if (this.seen[`${id}K`] !== k) { this.seen[`${id}K`] = k; b[id].style.setProperty('--wait', `${(left / w.spellTime(id)) * 100}%`); b[id].classList.toggle('wait', k > 0); this.put(`${id}N`, k ? String(k) : ''); }
       b[id].classList.toggle('on', (id === 'pfannkuchen' && aiming) || (id === 'kaffee' && w.coffee > 0) || (id === 'glocke' && w.dome > 0));
     }
+    if (w.cook) {
+      const c = w.cook, k = Math.ceil(c.skill), nap = Math.ceil(c.nap), full = Math.round((c.nap > 0 ? 0 : c.stamina) * 20) * 5;
+      if (this.seen.skillK !== k) { this.seen.skillK = k; b.skill.style.setProperty('--wait', `${(c.skill / w.skillTime(c.kind)) * 100}%`); this.put('skillN', k ? String(k) : ''); }
+      b.skill.classList.toggle('wait', k > 0 || nap > 0);
+      this.put('cookN', nap ? String(nap) : ''); b.cook.classList.toggle('wait', nap > 0); b.cook.classList.toggle('on', sending);
+      if (this.seen.cookK !== full) { this.seen.cookK = full; b.cookBar.style.setProperty('--k', `${full}%`); }
+    }
     const boss = w.guests.find((g) => GUESTS[g.kind].boss && !g.out);
     if (this.seen.boss !== boss?.kind) { this.seen.boss = boss?.kind; b.boss.hidden = !boss; this.root.classList.toggle('bossed', !!boss); if (boss) b.boss.replaceChildren(face(boss.kind, 40), el('span', '', el('strong', '', GUESTS[boss.kind].name), (b.bossBar = el('i', '')))); }
     if (boss) { const k = Math.ceil((boss.hunger / boss.max) * 100); if (this.seen.bossK !== k) { this.seen.bossK = k; b.bossBar.style.setProperty('--k', `${k}%`); } }
     const can = w.canCall, last = w.wave >= w.waves, wait = Math.ceil(w.countdown), early = can && w.wave > 0 ? Math.ceil(Math.max(0, w.countdown) * (1 + w.wave * 0.06)) : 0;
-    this.put('goText', last ? 'Finale' : w.wave === 0 ? 'Gäste rufen' : can ? 'Rufen' : 'Sie kommen');
-    this.put('goSmall', last ? 'Letzte Welle' : w.wave === 0 ? '' : can ? `${wait} s, +${early}` : `Welle ${w.wave}`);
+    this.put('goText', last ? 'Finale' : w.wave === 0 ? 'Gäste rufen' : can ? 'Rufen' : `Welle ${w.wave}`);
+    this.put('goSmall', last ? 'Letzte Welle' : w.wave === 0 ? '' : can ? `${wait} s, +${early}` : 'läuft');
     b.go.classList.toggle('off', !can); b.go.classList.toggle('first', can && w.wave === 0); b.go.style.setProperty('--k', String(can && w.wave ? w.countdown / BREAK : 1));
     if (this.seen.nextOf !== w.wave) {
       this.seen.nextOf = w.wave;
@@ -325,8 +386,8 @@ export class Ui {
       const k = this.ghost;
       for (const [id, b] of keys) b.classList.toggle('on', id === k);
       if (!k) { info.replaceChildren(el('p', 'ks-note', w.board.at(c, r) === 'deckchen' ? 'Ein Spitzendeckchen! Hier reicht alles 20 % weiter.' : 'Was soll hier stehen?')); return; }
-      const d = TOWERS[k], poor = w.coins < w.buildPrice(k), spare = PUDDINGS - w.puddings;
-      if (d.road && (!road || !spare)) { info.replaceChildren(el('div', 'ks-words', el('strong', '', d.name, d.taste && taste(d.taste, true)), el('small', '', spare ? 'Gehört auf den Weg: Zieh ihn auf einen rosa Punkt oder tippe dort hin.' : `Mehr als ${PUDDINGS} Puddings passen nicht auf den Weg.`))); return; }
+      const d = TOWERS[k], poor = w.coins < w.buildPrice(k), spare = w.mostPuddings - w.puddings;
+      if (d.road && (!road || !spare)) { info.replaceChildren(el('div', 'ks-words', el('strong', '', d.name, d.taste && taste(d.taste, true)), el('small', '', spare ? 'Gehört auf den Weg: Zieh ihn auf einen rosa Punkt oder tippe dort hin.' : `Mehr als ${w.mostPuddings} Puddings passen nicht auf den Weg.`))); return; }
       const go = this.button([poor ? 'Zu teuer' : 'Bauen'], `key${poor ? ' poor' : ''}`, () => this.act.build(k), null);
       info.replaceChildren(el('div', 'ks-words', el('strong', '', d.name, d.taste && taste(d.taste, true)), el('small', '', d.text)), go);
     };
@@ -389,7 +450,7 @@ export class Ui {
   private toastStep(dt: number) { if (this.toastTimer > 0) { this.toastTimer -= dt; if (this.toastTimer <= 0) { this.toastEl.classList.remove('on'); this.toastTimer = this.toasts.length ? -0.2 : 0; } } else if ((this.toastTimer += dt) >= 0) this.toastNow(); }
 
   /** A speech bubble that stays until it is done. `at` puts a bouncing arrow over a button. */
-  tip(text: string | null, at: 'go' | 'pfannkuchen' | null = null) {
+  tip(text: string | null, at: 'go' | 'pfannkuchen' | 'cook' | null = null) {
     const key = text ? `${text}${at}` : ''; if (key === this.tipText) return;
     this.tipText = key; this.tipEl?.remove(); this.tipEl = null; this.root.querySelectorAll('.ks-point').forEach((e) => e.classList.remove('ks-point'));
     if (!text) return;
@@ -416,6 +477,8 @@ export class Ui {
       endless ? el('p', 'ks-big', plural(r.waves, 'Welle', 'Wellen'), ' geschafft') : won ? stars : el('div', 'ks-sad', face(w.guests[0]?.kind ?? 'ameise', 120)),
       el('dl', 'ks-tally', fact('Satte Gäste', w.served), fact('Diebe', w.thieves), fact('Stücke übrig', `${w.slices}/${w.cakeSize}`)),
       best && el('div', 'ks-best', tool(best.kind, (best.path === null ? 0 : best.path + 1) as 0 | 1 | 2, 60), el('div', 'ks-words', el('small', '', 'Gerät des Tages'), el('strong', '', best.path === null ? TOWERS[best.kind].name : TOWERS[best.kind].paths[best.path].name), el('small', '', `hat ${plural(best.sated!, 'Gast', 'Gäste')} satt gemacht`))),
+      w.cook && w.cook.sated ? el('div', 'ks-best', cookPic(w.cook.kind, 60), el('div', 'ks-words', el('strong', '', `${COOKS[w.cook.kind].name}, Stufe ${w.cook.level}`), el('small', '', `hat ${plural(w.cook.sated, 'Gast', 'Gäste')} satt gemacht`))) : null,
+      Object.keys(w.perks).length ? el('div', 'ks-pot', el('small', '', 'Im Topf'), this.pot(w)) : null,
       ...news, tip && el('p', 'ks-note', tip),
       el('div', 'ks-keys', o.next && this.button('Nächste Karte', 'key', o.next), this.button(won && !endless ? 'Nochmal' : 'Neuer Versuch', `key${o.next ? ' quiet' : ''}`, o.again), this.button('Zur Übersicht', 'ks-plain', o.home, 'back')))));
   }
@@ -423,6 +486,7 @@ export class Ui {
 
 const LOST = [
   'Diebe laufen den ganzen Weg zurück. Ein Gerät am Eingang holt viele Stücke wieder.',
+  'Stell deinen Koch dorthin, wo viele Geräte hinreichen. Was er aufhält, wird dort satt.',
   'Tippe vor jeder Welle auf die Vorschau. Dort steht, was die Gäste mögen.',
   'Honig vor der Pfeffermühle oder der Teekanne: Scharfes wirkt auf klebrige Gäste stärker.',
   'Lieber wenige Geräte weit ausbauen als viele kleine hinstellen.',

@@ -4,7 +4,7 @@ import { MAPS } from './sim/maps';
 import type { Icon } from './ui/icons';
 
 /** Things counted across all games. */
-export type Count = 'combos' | 'bosses' | 'masters' | 'perfect' | 'levers' | 'pudding' | 'films' | 'pancake' | 'early';
+export type Count = 'combos' | 'bosses' | 'masters' | 'perfect' | 'levers' | 'pudding' | 'films' | 'pancake' | 'early' | 'cooked' | 'chef' | 'perks' | 'elites';
 /** Looks of the cake. The first one is always there. */
 export const CAKES = ['klassisch', 'schoko', 'blaubeer', 'minze', 'regenbogen', 'nacht'] as const;
 export type CakeId = (typeof CAKES)[number];
@@ -33,6 +33,10 @@ export const MEDALS: Medal[] = [
   { id: 'reise', name: 'Einmal um den Tisch', text: `Alle ${MAPS.length} Karten schaffen`, icon: 'flug', goal: MAPS.length, value: (d) => maps(d.stars), cake: 'regenbogen' },
   { id: 'hart', name: 'Eiserner Magen', text: '10 Karten auf Heißhunger schaffen', icon: 'chili', goal: 10, value: (d) => maps(d.hard) },
   { id: 'endlos', name: 'Ende offen', text: 'Im Endlosmodus Welle 25 schaffen', icon: 'endlos', goal: 25, value: (d) => Math.max(0, ...Object.values(d.endless)) },
+  { id: 'koch1', name: 'Eingespieltes Team', text: '300 Gäste von deinen Köchen satt machen lassen', icon: 'fahne', goal: 300, value: count('cooked') },
+  { id: 'koch2', name: 'Fünf Sterne', text: 'Köche 10-mal in einer Partie auf Stufe 5 bringen', icon: 'stern', goal: 10, value: count('chef') },
+  { id: 'zutat', name: 'Geheimrezept', text: '50 Geheimzutaten in den Topf werfen', icon: 'suess', goal: 50, value: count('perks') },
+  { id: 'fein', name: 'Für Kenner', text: '40 Feinschmecker satt machen', icon: 'teller', goal: 40, value: count('elites') },
   { id: 'tag1', name: 'Stammgast', text: '3 Tagesgerichte schaffen', icon: 'kaffee', goal: 3, value: (d) => d.stamps },
   { id: 'tag2', name: 'Lieblingstisch', text: '10 Tagesgerichte schaffen', icon: 'kaffee', goal: 10, value: (d) => d.stamps, cake: 'nacht' },
 ];

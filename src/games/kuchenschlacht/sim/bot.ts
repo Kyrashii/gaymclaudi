@@ -1,6 +1,7 @@
 import { hash2 } from '@kit/math';
 import { mid } from './board';
-import { COLS, PUDDINGS, ROWS, type TowerId } from './data';
+import { COLS, ROWS, type TowerId } from './data';
+import { COOKS } from './koch';
 import { World, type Tower } from './world';
 
 export interface Taste { /** How much it likes each thing, 0 leaves it out. */ mix: Partial<Record<TowerId, number>>; /** Towers it wants before it starts upgrading, plus this many per wave. */ first: number; more: number; path: number; seed: number }
@@ -8,7 +9,7 @@ export const SENSIBLE: Taste = { mix: { toaster: 1, honig: 0.6, muffin: 1, pfeff
 
 /** A player that is decent but not clever: fills good spots, keeps a mix, upgrades steadily. Drives the tests and the title screen. */
 export class Bot {
-  private wait = 0;
+  private wait = 0; private walk = 0;
   constructor(readonly taste: Taste = SENSIBLE) {}
 
   private spot(w: World, kind: TowerId) {
@@ -33,13 +34,23 @@ export class Bot {
     const count = (k: TowerId) => w.towers.filter((t) => t.kind === k).length;
     let best: TowerId | null = null, low = Infinity;
     for (const [k, share] of Object.entries(this.taste.mix) as [TowerId, number][]) {
-      if (!share || !w.allowed(k) || (k === 'dose' && w.towers.length < 4) || (k === 'pudding' && (w.towers.length < 3 || w.puddings >= PUDDINGS))) continue;
+      if (!share || !w.allowed(k) || (k === 'dose' && w.towers.length < 4) || (k === 'pudding' && (w.towers.length < 3 || w.puddings >= w.mostPuddings))) continue;
       const v = (count(k) + 0.5 + hash2(k.length, count(k), this.taste.seed) * 0.4) / share;
       if (v < low) { low = v; best = k; }
     }
     return best;
   }
 
+  /** Steps in front of whoever is closest to getting away with something, and stays a while. */
+  private cook(w: World, g: World['guests']) {
+    const c = w.cook!, def = COOKS[c.kind];
+    if (g.filter((x) => (x.x - c.x) ** 2 + (x.y - c.y) ** 2 < def.skill.r ** 2).length > 3) w.cookSkill();
+    if ((this.walk -= 0.4) > 0 || c.path.length) return;
+    this.walk = 4;
+    const list = g.filter((x) => def.air || w.wayOf(x) === w.board.ways[x.route]); if (!list.length) return;
+    const t = list.reduce((a, b) => (Number(b.dir < 0) * 1e3 + b.d > Number(a.dir < 0) * 1e3 + a.d ? b : a)), way = w.wayOf(t), d = Math.max(20, Math.min(way.length - 40, t.d + t.dir * 34));
+    w.send(way.px(d), way.py(d));
+  }
   act(w: World, dt: number) {
     if ((this.wait -= dt) > 0) return;
     this.wait = 0.4;
@@ -53,7 +64,9 @@ export class Bot {
       w.upgrade(t, t.level === 3 ? (hash2(t.id, 5, this.taste.seed) < this.taste.path ? 1 : 0) : null);
     }
     if (w.wave === 0 && w.coins < 60) w.callWave();
+    if (w.offer) { const like = ['butter', 'hefe', 'meister', 'trinkgeld', 'kombi', 'knall', 'muetze'], o = w.offer; w.take(o.find((id) => like.includes(id)) ?? o[0]); }
     const g = w.guests.filter((x) => !x.hidden);
+    if (w.cook && !w.cook.nap) this.cook(w, g);
     if (g.length > 3 && w.spells.pfannkuchen <= 0) { const m = g.reduce((a, b) => (b.hunger / 100 + b.d > a.hunger / 100 + a.d ? b : a)); w.cast('pfannkuchen', m.x, m.y); }
     if (w.lever <= 0 && g.filter((x) => x.dir > 0 && w.wayOf(x).rolling(x.d)).length > 4) w.pullLever();
     if (g.length > 6 && w.spells.kaffee <= 0) w.cast('kaffee');

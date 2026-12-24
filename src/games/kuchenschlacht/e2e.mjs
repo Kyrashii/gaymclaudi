@@ -61,4 +61,14 @@ export default async ({ page, check, drag }) => {
   await page.waitForFunction(() => { const v = __game.debug.view, was = window.__cam; window.__cam = v.camX + v.camY; return v.flip && Math.abs(window.__cam - was) < 0.01; }, null, { polling: 250, timeout: 8000 });
   await tile(5, 6);
   await page.waitForFunction(() => { const p = __game.debug.look.pick; return p?.c === 5 && p.r === 6; }, null, { timeout: 4000 }).catch(() => check(false, 'after turning the phone taps land on the wrong tile'));
+
+  // The cook hears the tap on its face, and goes where the next one lands.
+  await page.setViewportSize(size);
+  await page.evaluate(() => { const d = __game.debug; d.progress.data.sent = true; d.begin({ map: 'w3', mode: 'endlos', recipes: {}, kitchen: ['toaster'], seed: 2, cook: 'minka' }); });
+  await page.locator('.ks-ingredient').nth(1).tap();
+  await page.locator('.ks-ingredient').first().waitFor({ state: 'detached' });
+  check((await world('Object.keys(w.perks).length')) === 1, 'the secret ingredient does not land in the pot');
+  await page.getByLabel('Minka schicken').tap();
+  await tile(4, 6);
+  check((await world('w.cook.path.length')) > 0 && (await world('d.look.pick')) === null, 'the cook does not go where the thumb points');
 };

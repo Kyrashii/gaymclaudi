@@ -4,7 +4,9 @@ import { FRESH, Progress } from '../progress';
 import { Board } from './board';
 import { Bot } from './bot';
 import { BOOK_ORDER, TOWER_ORDER, type TowerId } from './data';
+import type { CookId } from './koch';
 import { MAPS } from './maps';
+import { PERK_ORDER } from './zutaten';
 import { World, type SimEvent } from './world';
 
 const start = (map = 'w1', kitchen: TowerId[] = [...TOWER_ORDER]) => new World({ map, mode: 'normal', recipes: {}, kitchen, seed: 4 });
@@ -98,12 +100,12 @@ test('saves and half-played maps from before the bakery still work', () => {
   // Exactly the fields the first version wrote.
   const old = { stars: Object.fromEntries(MAPS.slice(0, 11).map((m) => [m.id, 2])), hard: { w1: 1 }, endless: {}, recipes: { toaster: 2 }, met: ['ameise'], map: 's5', speed: 2, tour: 6, served: 900, rescued: 60 };
   const p = new Progress(openSave('t', FRESH, {}, { getItem: () => JSON.stringify({ v: 1, d: old }), setItem() {}, removeItem() {} } as unknown as Storage));
-  expect(p.data.served).toBe(900); expect(p.unseen).toBe('pudding'); expect(p.earned).toBe(23); expect(p.award().map((m) => m.id)).toEqual(['satt1', 'dieb']);
+  expect(p.data.served).toBe(900); expect(p.unseen).toBe('pudding'); expect(p.earned).toBe(23); expect(p.award().map((m) => m.id)).toEqual(['satt1', 'dieb']); expect([p.cook, p.newCook, p.team.length]).toEqual(['minka', 'minka', 3]);
   const w = start('w5', ['toaster', 'honig']); w.build('toaster', 3, 4); w.callWave(); run(w, 9);
   const snap = JSON.parse(JSON.stringify(w.snapshot()));
-  delete snap.state.lever; delete snap.state.backwards;
+  delete snap.state.lever; delete snap.state.backwards; for (const k of ['cook', 'perks', 'offer', 'owed', 'dealt', 'watched']) delete snap.state[k];
   for (const t of snap.state.towers) { delete t.sated; delete t.built; }
-  for (const g of snap.state.guests) for (const k of ['glue', 'rush', 'eats', 'ghost']) delete g[k];
+  for (const g of snap.state.guests) for (const k of ['glue', 'rush', 'eats', 'ghost', 'scare', 'numb', 'shoved']) delete g[k];
   const x = new World(snap.setup, snap); run(x, 20); run(w, 20);
   expect([x.wave, x.lever]).toEqual([w.wave, 0]); expect(Number.isFinite(x.coins)).toBe(true); expect(x.guests.every((g) => Number.isFinite(g.d))).toBe(true);
 });
@@ -114,4 +116,41 @@ test('a dish of the day stamps once a day, and every third stamp is a star', () 
   expect([eat('2027-02-28').stamp, eat('2027-02-28').stamp, p.data.stamps]).toEqual([true, false, 1]);
   eat('2027-03-01'); expect([p.data.streak, p.earned, p.won('w1')]).toEqual([2, 0, false]);
   eat('2027-03-05'); expect([p.data.streak, p.earned]).toEqual([1, 1]);
+});
+
+const withCook = (cook: CookId, map = 'w1') => { const w = new World({ map, mode: 'normal', recipes: {}, kitchen: [...TOWER_ORDER], seed: 4, cook }); w.callWave(); w.tasks = []; return w; };
+const hungry = (w: World, kind: Parameters<World['spawn']>[0], d: number) => { const g = w.spawn(kind, 0, d); g.max = g.hunger = 1e6; return g; };
+
+test('a cook walks where it is sent, holds up only as many guests as it can, and naps when worn out', () => {
+  const w = withCook('minka'), way = w.board.ways[0], c = w.cook!, at = Math.round(way.length / 2);
+  expect(w.send(way.px(at) + 6, way.py(at))).toBe(true); run(w, 8);
+  expect(Math.hypot(c.x - way.px(at), c.y - way.py(at))).toBeLessThan(8); expect(c.path).toEqual([]);
+  const ants = [0, 1, 2, 3].map(() => hungry(w, 'ameise', at - 20)), wasp = hungry(w, 'wespe', 0);
+  run(w, 4); expect(ants.filter((g) => g.d < at + 16).length).toBe(2); expect(wasp.d).toBeGreaterThan(100);
+  const seen = run(w, 14); expect(seen.some((e) => e.t === 'cookNap')).toBe(true); expect(ants.every((g) => g.d > at + 16 || g.dir < 0)).toBe(true); expect(w.send(20, 20)).toBe(false);
+  expect(run(w, 14).some((e) => e.t === 'cookBack')).toBe(true); expect(w.send(20, 20)).toBe(true);
+});
+
+test('each cook has a trick of its own', () => {
+  const near = (cook: CookId) => { const w = withCook(cook), way = w.board.ways[0], c = w.cook!; let d = 0; while (Math.hypot(way.px(d) - c.x, way.py(d) - c.y) > 4) d++; return { w, c, d }; };
+  { const { w, d } = near('minka'), g = hungry(w, 'maus', d - 10); expect(w.cookSkill()).toBe(true); expect(w.cookSkill()).toBe(false); expect(g.d).toBeLessThan(d - 30); }
+  // A thief close to the cake is chased back to it and drops the slice there.
+  { const { w, d } = near('bruno'), g = hungry(w, 'maus', d + 10); g.dir = -1; g.carry = 1; w.slices = 9; w.cookSkill(); run(w, 4); expect([w.slices, g.carry]).toEqual([10, 0]); }
+  { const { w, c } = near('flora'); w.coins = 999; for (let i = 0; i < 117 && !w.towers.length; i++) { const col = i % 9, r = Math.floor(i / 9); if (Math.hypot(col * 24 + 12 - c.x, r * 24 + 12 - c.y) < 60) w.build('toaster', col, r); } w.cookSkill(); expect(w.towers[0].quick).toBeGreaterThan(5); }
+});
+
+test('endless orders offer three different ingredients that all do something, and a resumed game keeps them', () => {
+  const w = new World({ map: 'w5', mode: 'endlos', recipes: {}, kitchen: ['toaster', 'honig'], seed: 3 }), took: string[] = [];
+  for (let i = 0; i < 40; i++) { w.owed = Math.max(1, w.owed); if (!w.offer) (w as unknown as { deal(): void }).deal(); expect(new Set(w.offer).size).toBe(3); const id = w.offer![i % 3]; took.push(id); expect(w.take(id)).toBe(true); }
+  // Nobody to wear the hat, no pudding to store.
+  expect(took).not.toContain('muetze'); expect(took).not.toContain('vorrat'); expect(w.take('butter')).toBe(false);
+  const copy = new World(w.setup, JSON.parse(JSON.stringify(w.snapshot()))); expect([copy.perks, copy.cakeSize, copy.dealt]).toEqual([w.perks, w.cakeSize, w.dealt]);
+  const fed = (id?: (typeof PERK_ORDER)[number]) => { const x = start(); if (id) x.perks[id] = 1; x.coins = 999; x.callWave(); x.tasks = []; const t = x.build('toaster', 3, 4)!; return x.level(t).dmg / x.level(t).cd * x.level(t).range; };
+  for (const id of ['butter', 'hefe', 'loeffel'] as const) expect(fed(id), id).toBeGreaterThan(fed());
+});
+
+test('nobody can be pushed back or frozen for ever', () => {
+  const w = start('w1'); w.callWave(); w.tasks = []; const g = hungry(w, 'ameise', 60), far = w.board.ways[0].length - 20;
+  for (let i = 0; i < 60 && g.d < far && !g.carry; i++) { (w as unknown as { shove(g: unknown, n: number): void }).shove(g, 36); g.frozen = 1.4; run(w, 2.6); }
+  expect(g.d > far - 60 || g.dir < 0).toBe(true);
 });
