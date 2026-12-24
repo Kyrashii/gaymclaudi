@@ -1,0 +1,66 @@
+import { describe, expect, it } from 'vitest';
+import { parse, type Sketch } from './parse';
+import { look, move, type Level, type Move, type State } from './rules';
+
+const board = (map: string, sun: Sketch['sun'], o: Partial<Sketch> = {}) => parse({ name: 'test', map, sun, par: 0, ...o });
+const cell = (l: Level, x: number, y: number) => y * l.w + x;
+const shade = (l: Level, s: State) => Array.from({ length: l.h }, (_, y) => Array.from(look(l, s).shade.slice(y * l.w, (y + 1) * l.w)).join(''));
+const go = (l: Level, s: State, m: Move) => { const to = move(l, s, m); if (typeof to === 'string') throw new Error(to); return to; };
+
+describe('light', () => {
+  it('casts a shadow as long as the thing is high, away from the sun', () => {
+    const map = '.....\n.....\n@.2..\n.....\n..1..';
+    expect(shade(board(map, 'e', { low: true }), board(map, 'e', { low: true }).start)).toEqual(['00000', '00000', '11000', '00000', '11000']);
+    const l = board('.....\n..@..\n..2..\n.....\n..1..', 's');
+    expect(shade(l, l.start)).toEqual(['00100', '00100', '00000', '00100', '00000']);
+  });
+  it('lets a raised sunflower shade the next one, which then ducks and shades nothing', () => {
+    const l = board('f.f.f@', 'w'), f = look(l, l.start);
+    expect([...f.high]).toEqual([2, 0, 0, 0, 2, 0]);
+  });
+});
+
+describe('moves', () => {
+  it('keeps the calf out of the sun when it walks and when the sun turns', () => {
+    const l = board('...\n1@.\n...', 'w');
+    expect(move(l, l.start, { t: 'step', dir: 1 })).toBe('bright');
+    expect(move(l, l.start, { t: 'turn', by: 1 })).toBe('bright');
+    expect(move(l, l.start, { t: 'step', dir: 3 })).toBe('blocked');
+  });
+  it('lets the calf push its own shade towards the sun, but not away from it', () => {
+    const l = board('..a@', 'w'), s = go(l, l.start, { t: 'step', dir: 3 });
+    expect(s.crates).toEqual([cell(l, 1, 0) * 4 + 1]);
+    const back = board('1@a..', 'w');
+    expect(move(back, back.start, { t: 'step', dir: 1 })).toBe('bright');
+  });
+  it('turns a crate in the water into a bridge that casts no shadow', () => {
+    const l = board('2....\n~a@.3', 'e'), s = go(l, l.start, { t: 'step', dir: 3 });
+    expect(s.crates).toHaveLength(0);
+    expect(look(l, s).block[cell(l, 0, 1)]).toBe(0);
+    expect(look(l, s).high[cell(l, 0, 1)]).toBe(0);
+  });
+  it('opens a gate only while every rune is content', () => {
+    const l = board('1@m=\n.s..', 'w');
+    expect(look(l, l.start).open).toBe(false);
+    const both = board('2@m=\n.s..', 'w');
+    expect(look(both, both.start).open).toBe(true);
+  });
+});
+
+describe('time passes when the sun moves', () => {
+  it('sends a shaded cat towards the sun until something is in its way', () => {
+    const l = board('..2..\n.3...\n..c..\n1@...', 'w'), s = go(l, l.start, { t: 'turn', by: 1 });
+    expect(s.cats).toEqual([cell(l, 2, 1)]);
+  });
+  it('drifts clouds away from the sun and stops them at the edge', () => {
+    const l = board('....\n@1..\n....', 'e', { clouds: [[3, 0], [0, 1]] });
+    const s = go(l, { ...l.start, sun: 0 }, { t: 'turn', by: 1 });
+    expect(s.clouds).toEqual([cell(l, 2, 0), cell(l, 0, 1)]);
+  });
+  it('grows beans one step at a time, only in the light and only up to three', () => {
+    const l = board('o....\n.....\n.1@1.\n..1..', 'e');
+    let s = l.start;
+    for (const by of [1, -1, 1, -1] as const) s = go(l, s, { t: 'turn', by });
+    expect(s.beans).toEqual([3]);
+  });
+});
