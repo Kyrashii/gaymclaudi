@@ -24,11 +24,12 @@ const create: CreateGame = async (ctx) => {
   function krumelakten() { akten?.schliesse(); akten = new Kruemel(u, () => { akten = null; heim(); }); akten.start(); }
 
   ctx.pauseAction('Zurück zur Detektei', heim);
-  let zieht = false;
+  let zieht = false, hell = true;
   input.on('down', (t) => { zieht = false; if (!buehne.imFeld(t.x, t.y)) t.owner = 'daneben'; });
-  let vor = { x: 0, y: 0 }; input.on('down', (t) => { vor = { x: t.x, y: t.y }; });
-  input.on('move', (t) => { if (t.owner === 'daneben') return; if (!zieht && Math.hypot(t.x - t.startX, t.y - t.startY) * view.css < 9) return; if (!zieht) { zieht = true; fall?.gezogen(); vor = { x: t.x, y: t.y }; return; } buehne.zieh(t.x - vor.x, t.y - vor.y); vor = { x: t.x, y: t.y }; });
-  input.on('tap', (t) => { if (zieht || t.owner === 'daneben') return; if (ui.tippWeiter()) return; void fall?.tipp_(t.x, t.y); if (akten?.sucht) akten.tipp(t.x, t.y); else if (!akten) void amt?.tipp(t.x, t.y); });
+  let vor = { x: 0, y: 0 }; input.on('down', (t) => { vor = { x: t.x, y: t.y }; hell = !buehne.dunkel || buehne.hell(t.x, t.y); if (buehne.dunkel && t.owner !== 'daneben') buehne.halte({ x: t.x, y: t.y }); });
+  input.on('up', () => buehne.halte(null));
+  input.on('move', (t) => { if (t.owner === 'daneben') return; if (buehne.dunkel) return buehne.halte({ x: t.x, y: t.y }); if (!zieht && Math.hypot(t.x - t.startX, t.y - t.startY) * view.css < 9) return; if (!zieht) { zieht = true; fall?.gezogen(); vor = { x: t.x, y: t.y }; return; } buehne.zieh(t.x - vor.x, t.y - vor.y); vor = { x: t.x, y: t.y }; });
+  input.on('tap', (t) => { if (zieht || t.owner === 'daneben') return; if (ui.tippWeiter()) return; if (!hell) return; void fall?.tipp_(t.x, t.y); if (akten?.sucht) akten.tipp(t.x, t.y); else if (!akten) void amt?.tipp(t.x, t.y); });
   input.on('key', (k) => { if (k === 'ArrowLeft') buehne.zieh(60, 0); else if (k === 'ArrowRight') buehne.zieh(-60, 0); else ui.taste(k); });
   const ab = view.onResize(() => ui.lege());
   heim();

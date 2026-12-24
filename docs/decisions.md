@@ -171,3 +171,6 @@
 - Purzelwerk: puzzles are found backwards by tools/build.mjs from tools/recipes.json: let Purzel run, hang a piece in his way, repeat. Each keeps its known way, the tests replay it and the hint shows it.
 - Purzelwerk: berries add up over several runs, so nobody has to catch all three at once.
 - Purzelwerk: KINDS, the letters in sim/share.ts and days.json only grow at the end. Shared links and the calendar depend on their order.
+- Dachs & Daune: the winter is a second volume after case 8, so the crane story keeps its ending. Badgers sleep in winter, and staying awake for the festival carries all six cases.
+- Dachs & Daune: a clue may hide its secret in one of three ways (turn, rub, piece together). All three share `geheim()`, so rules, hints and tests treat them alike.
+- Dachs & Daune: in a dark room only what the lantern showed when the finger came down can be touched, so nobody finds things by tapping blindly.

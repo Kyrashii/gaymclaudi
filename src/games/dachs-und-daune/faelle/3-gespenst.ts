@@ -2,7 +2,7 @@ import type { Fall } from '../sim/typen';
 
 const fall: Fall = {
   id: 'gespenst', titel: 'Das Gespenst singt schief', zeile: 'Im Theater heult es, jeden Abend um acht', zeit: 'abend', orte: ['theater', 'unterbuehne'], start: 'theater',
-  dachs: { theater: [-8.0, 1.6], unterbuehne: [-7.4, 1.2] },
+  dachs: { theater: [-8.0, 1.6], unterbuehne: [-7.4, 1.2] }, dunkel: { unterbuehne: 'licht' },
   auftakt: `
 kasimir schreck: Endlich! Herr Dachs! In meinem Theater SPUKT es!
 dachs: Guten Abend, Kasimir. Seit wann denn?
@@ -21,6 +21,7 @@ dachs froh: Nur Mut, Daune. Gespenster haben meistens Schuhe an.`,
     { ort: 'theater', at: [-1.2, 0.1, 1.0], mass: [1.8, 1], spur: 'klappe' },
     { ort: 'theater', at: [-6.4, 0.2, -2.0], ding: 'rohr', spur: 'rohr' },
     { ort: 'theater', at: [2.0, 2.4, -1.2], mass: [1.3, 1], spur: 'pult' },
+    { ort: 'unterbuehne', at: [-3.1, 3.0, -2.8], mass: [1, 1.8], text: `daune: Am Balken ist ein Schalter!\n- Klick. Die Lampe geht an und wundert sich, wer da stört.`, gibt: ['licht'], wenn: ['!licht'] },
     { ort: 'unterbuehne', at: [2.1, 0, 0.5], ding: 'kanne', spur: 'kanne' },
     { ort: 'unterbuehne', at: [1.1, 0, 1.3], ding: 'tee', spur: 'tee', wenn: ['kanne'] },
     { ort: 'unterbuehne', at: [0.3, 0, -0.9], ding: 'noten', spur: 'noten' },
