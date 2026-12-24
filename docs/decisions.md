@@ -171,3 +171,8 @@
 - Purzelwerk: puzzles are found backwards by tools/build.mjs from tools/recipes.json: let Purzel run, hang a piece in his way, repeat. Each keeps its known way, the tests replay it and the hint shows it.
 - Purzelwerk: berries add up over several runs, so nobody has to catch all three at once.
 - Purzelwerk: KINDS, the letters in sim/share.ts and days.json only grow at the end. Shared links and the calendar depend on their order.
+- Wünschelunke: Pfiffikus has levels and Moosherz looks from above, so the metroidvania is one connected side view world where abilities open old places.
+- Wünschelunke: `data/ways.json` holds a way through every door and to every find; the test replays them in the normal and the mirrored world. After changing rooms or movement: `WAYS=1 npx vitest run src/games/wuenschelunke/sim/ways.test.ts`.
+- Wünschelunke: upright the controls sit on their own panel below the picture, lying down they float over it.
+- Wünschelunke: rock is painted by code, not stored. A worker paints the neighbouring rooms ahead, so doors do not stutter on a phone.
+- Wünschelunke: the bubble jump can be reached before the pebble belly. That order was not planned, but nothing breaks, so it stays.
