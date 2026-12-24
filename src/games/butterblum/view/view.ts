@@ -3,6 +3,7 @@ import { CROPS, ITEMS, MACHINES, TREE_GROWN, WISH_IDS, animal, crop, decor, wish
 import { FIELDS, POND, SITES, T, TILE, W, H, beds, fence, flora, grove, isWater, props, lamps, nodes, terrain, wood, type Site } from '../sim/map';
 import { GROWN, type Ev, type Target, type World } from '../sim/world';
 import { ICONS } from '../ui/icons';
+import { drawHome, paintHome, roomView } from './home';
 import { ROOM, drawCave, oreColor, paintCave } from './cave';
 import { paintGround } from './ground';
 import { CONFETTI, drawParty } from './party';
@@ -27,6 +28,8 @@ export class View {
   t = 0; private x = 0; private y = 0; private set = false; private key = ''; private rain = 0;
   /** Keeps the picture where it is while a finger strokes over the beds. */
   still = false;
+  /** The gramophone in the house is running. */
+  record: string | null = null;
   cheer = 0; private purr = 0; private jolt = 0; look: [number, number] | null = null;
   private falling: { x: number; y: number; t: number; look: string }[] = [];
   private bugs = Array.from({ length: 14 }, (_, i) => ({ x: 0, y: 0, a: i * 1.7, on: false }));
@@ -35,6 +38,7 @@ export class View {
   /** Repaints the ground when the season or the buildings changed. */
   prepare(w: World) {
     if (w.cave) { const k = `stollen/${w.cave.seed}`; if (k !== this.key) { this.key = k; this.r.setGround(paintCave(w.cave)); } return; }
+    if (w.stube) { const h = w.s.home, k = `stube/${h.paper}/${h.floor}/${w.stube.w}`; if (k !== this.key) { this.key = k; this.r.setGround(paintHome(w.stube)); } return; }
     const k = `${w.season}/${w.groundKey}/${Object.keys(w.s.built).join()}/${w.wishes()}`; if (k === this.key) return; this.key = k;
     if (this.valley?.key === k) { this.r.setGround(this.valley.image); return; }
     const g = paintGround(w); this.valley = { key: k, image: g }; this.r.setGround(g); this.chart = null; this.painted = g;
@@ -49,7 +53,12 @@ export class View {
     if (!this.chart && this.painted) { const { painted: g } = this, big = document.createElement('canvas'), c = document.createElement('canvas'); big.width = g.width; big.height = g.height; big.getContext('2d')!.putImageData(g, 0, 0); c.width = W * 8; c.height = H * 8; const q = c.getContext('2d')!; q.imageSmoothingQuality = 'high'; q.drawImage(big, 0, 0, c.width, c.height); this.chart = c; this.painted = null; }
     return this.chart!;
   }
-  jump() { this.set = false; }
+  jump() { this.set = false; this.bits = []; }
+  /** One sprite as a small picture, for lists. */
+  picture(sheet: string) {
+    const c = document.createElement('canvas'), a = this.r.atlas, f = Object.values(a.json.sheets[sheet].clips)[0].frames[0][0], [x, y, w, h] = a.json.frames.slice(f * 6, f * 6 + 4), n = Math.max(w, h);
+    c.width = c.height = n; c.getContext('2d')!.drawImage(a.color, x, y, w, h, Math.round((n - w) / 2), Math.round((n - h) / 2), w, h); return c;
+  }
 
   frame(sheet: string, clip = 'idle', t = this.t, face?: number) { return this.r.atlas.look(sheet, clip, t, face); }
   bit(b: Partial<Bit> & { x: number; y: number; c: Rgb }) { if (this.bits.length < 500) this.bits.push({ z: 0, vx: 0, vy: 0, vz: 0, g: 0, t: 0, life: 0.6, size: 1, ...b }); }
@@ -80,6 +89,10 @@ export class View {
       case 'feuer': this.sparkle(e.x, e.y - 0.7, 12); break;
       case 'fang': this.burst(e.x, e.y - 0.3, e.gold ? C.gold : CONFETTI[e.game], 14, { up: 80, wide: 40 }); this.sparkle(e.x, e.y - 0.6, e.gold ? 16 : 7); this.bit({ x: e.x * TILE, y: e.y * TILE - 22, vy: -24, c: e.n > 1 ? C.gold : C.white, text: `+${e.n}`, life: 0.9 }); break;
       case 'schnurr': this.purr = 1.1; for (let i = 0; i < 3; i++) this.bit({ x: e.x * TILE + (i - 1) * 6, y: e.y * TILE - 15 - (i % 2) * 5, vy: -20, c: C.pink, kind: 'heart', life: 0.9 }); break;
+      case 'rast': case 'warm': this.cheer = 0.9; for (let i = 0; i < 4; i++) this.bit({ x: w.s.x * TILE + (i - 1.5) * 5, y: w.s.y * TILE - 24 - (i % 2) * 5, vy: -20, c: C.pink, kind: 'heart', life: 1 }); break;
+      case 'klavier': case 'musik': for (let i = 0; i < 6; i++) this.bit({ x: e.x * TILE + (i - 2.5) * 6, y: e.y * TILE - 22 - (i % 3) * 5, vy: -16, vx: (i - 2.5) * 3, c: [C.gold, C.pink, C.water][i % 3], kind: 'spark', life: 1 + i * 0.12 }); break;
+      case 'malen': this.sparkle(e.x, e.y - 1, 12); break;
+      case 'cozy': this.cheer = 1.3; this.sparkle(w.s.x, w.s.y - 1, 26); break;
       case 'idee': this.sparkle(w.s.x, w.s.y - 1.4, 10); break;
       case 'splash': case 'cast': this.burst(e.x!, e.y!, C.water, 10, { up: 50 }); break;
       case 'bite': this.burst(e.x!, e.y!, C.water, 14, { up: 80 }); break;
@@ -102,12 +115,14 @@ export class View {
   draw(w: World, dt: number, o: Hints) {
     const { r } = this, s = w.s, vw = r.width > 1 ? this.w : 216, vh = this.h, season = w.season, snow = season === 'winter';
     this.t += dt; this.cheer = Math.max(0, this.cheer - dt);
-    const [lx, ly] = this.look ?? [s.x, s.y], tx = lx * TILE - vw / 2, ty = ly * TILE - vh * (o.title ? 0.5 : 0.54);
+    const [lx, ly] = this.look ?? [s.x, s.y]; let tx = lx * TILE - vw / 2, ty = ly * TILE - vh * (o.title ? 0.5 : 0.54);
+    if (w.stube) [tx, ty] = roomView(w.stube, tx, ty, vw, vh);
     if (!this.set) { this.x = tx; this.y = ty; this.set = true; } else if (!this.still) { this.x = damp(this.x, tx, o.title ? 1.5 : 7, dt); this.y = damp(this.y, ty, o.title ? 1.5 : 7, dt); }
     this.jolt = Math.max(0, this.jolt - dt);
-    const [mw, mh] = w.cave ? [ROOM.w, ROOM.h] : [W, H], cx = clamp(this.x, 0, mw * TILE - vw), cy = clamp(this.y + Math.sin(this.jolt * 70) * this.jolt * 9, 0, mh * TILE - vh);
+    const [mw, mh] = w.inside ? [ROOM.w, ROOM.h] : [W, H], cx = clamp(this.x, 0, mw * TILE - vw), cy = clamp(this.y + Math.sin(this.jolt * 70) * this.jolt * 9, 0, mh * TILE - vh);
     r.begin(cx, cy); r.ground();
     if (w.cave) { drawCave(this, w, dt, o, cx, cy); return; }
+    if (w.stube) { drawHome(this, w, dt, o); return; }
     const x0 = Math.floor(cx / TILE) - 1, y0 = Math.floor(cy / TILE) - 1, x1 = Math.ceil((cx + vw) / TILE) + 1, y1 = Math.ceil((cy + vh) / TILE) + 1, sees = (x: number, y: number, up = 1, m = 1) => x > x0 - m && x < x1 + m && y > y0 && y < y1 + up;
     const things: Thing[] = [], add = (y: number, draw: () => void) => things.push({ y, draw });
     const night = clamp((w.light - 18.6) / 2) + clamp((6.6 - w.light) / 1), dark = Math.min(1, night);
@@ -232,10 +247,10 @@ export class View {
     this.purr = Math.max(0, this.purr - dt);
     const clip = this.purr > 0 ? 'happy' : c0.moving ? 'walk' : c0.mood === 'schläft' ? 'nap' : c0.mood === 'buddelt' ? 'dig' : 'idle', l = this.frame('katze', clip, c0.t, c0.face);
     r.disc(c0.x * TILE, c0.y * TILE - 1, 6, 2.6, SHADOW, 0.24);
-    add(c0.y, () => r.sprite(l.frame, c0.x * TILE, c0.y * TILE, { flip: l.flip }));
+    add(c0.y, () => r.sprite(l.frame, c0.x * TILE, c0.y * TILE - c0.up, { flip: l.flip }));
     if (c0.mood === 'buddelt') { this.bubble(things, c0.x, c0.y - 1.55, 'pfote', c0.y + 0.01); if (Math.random() < dt * 14) this.burst(c0.x, c0.y, snow ? C.white : C.soil, 1, { up: 60, wide: 30 }); }
     else if (!s.cat?.met) this.bubble(things, c0.x, c0.y - 1.5, 'herz', c0.y + 0.01);
-    if (clip === 'nap' && Math.random() < dt * 0.9) this.bit({ x: c0.x * TILE + 7, y: c0.y * TILE - 12, vy: -9, vx: 4, c: C.white, text: 'z', kind: 'zzz', life: 1.4 });
+    if (clip === 'nap' && Math.random() < dt * 0.9) this.bit({ x: c0.x * TILE + 7, y: c0.y * TILE - 12 - c0.up, vy: -9, vx: 4, c: C.white, text: 'z', kind: 'zzz', life: 1.4 });
   }
   pip(w: World, dt: number, things: Thing[]) {
     const { r } = this, s = w.s, add = (y: number, draw: () => void) => things.push({ y, draw });

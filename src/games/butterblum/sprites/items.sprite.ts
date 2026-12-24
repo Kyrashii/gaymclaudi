@@ -1,5 +1,6 @@
 import { S, THREE, sheet, star, type Kit, type Mat, type Paint } from '@sprites';
 import { ICONS } from '../ui/icons';
+import { PIECES } from './home.sprite';
 import { DECOR } from './houses.sprite';
 import { eggs, firefly, starling } from './party.sprite';
 import { bloom, leaf } from './plants.sprite';
@@ -191,6 +192,12 @@ const PAINTS: Record<string, string[]> = {
 const model = (n: string) => (k: Kit) => {
   for (const c of PAINTS[n] ?? []) k.mat(c);
   if (n in DECOR) { if (n === 'blumenkuebel') { k.mat('#d98a5a'); k.mat('#f0b080'); } const o = DECOR[n](k), z = { zaun: 1.35, trittstein: 1.5, bank: 1.3, regner: 1.35, schneemann: 1.2, vogelscheuche: 1.05, blumenkuebel: 1.5, bluetenbogen: 1.05, sonnensegel: 1, zwerg: 1.2, vogelhaus: 1.1, gartenlampe: 1.1, kirschbaum: 1.15, pfirsichbaum: 1.15, apfelbaum: 1.15, mandarinenbaum: 1.15 }[n] ?? 1.2; o.scale.setScalar(z); o.position.y = -{ zaun: 0.45, trittstein: 0, bank: 0.5, regner: 0.65, gartenlampe: 0.75, sonnensegel: 0.8, vogelhaus: 0.85, bluetenbogen: 0.85, vogelscheuche: 0.75, schneemann: 0.75, zwerg: 0.75, blumenkuebel: 0.5, kirschbaum: 0.85, pfirsichbaum: 0.85, apfelbaum: 0.85, mandarinenbaum: 0.85, bergherz: 0.72, pokal: 0.6 }[n]!; return k.group([0, 0, 0], tilt(k.group([0, 0, 0], o), 0, 0.3)); }
+  if (n.startsWith('m-')) {
+    // Furniture is shrunk to fill the little square, rugs are tipped towards the eye.
+    const q = PIECES[n.slice(2) as keyof typeof PIECES](k), o = 'root' in q ? q.root : q; if ('root' in q) q.pose?.({ clip: 'idle', t: 0, frame: 0, frames: 1 } as never);
+    const flat = /teppich|laeufer/.test(n), t = tilt(k.group([0, 0, 0], o), 0, flat ? 0.95 : 0.35); t.updateMatrixWorld(true);
+    const b = new THREE.Box3().setFromObject(t), c = b.getCenter(new THREE.Vector3()), z = b.getSize(new THREE.Vector3()), f = 1.95 / Math.max(z.x, z.y), g = k.group([-c.x * f, -c.y * f, -c.z * f], t); g.scale.setScalar(f); return k.group([0, 0, 0], g);
+  }
   if (n === 'angel') { k.mat('#a8703f'); k.mat('#ffffff'); k.mat('#e2574f'); }
   const o = icons[n]; if (!o) throw new Error(`No icon model for ${n}`);
   return o(k);
