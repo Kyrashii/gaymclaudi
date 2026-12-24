@@ -88,7 +88,8 @@ export class World {
     if (from) {
       Object.assign(this, { score: from.score, coins: from.coins, balls: from.balls, no: from.no, mult: from.mult, runDone: [...from.runDone], lost: from.lost, time: from.time });
       Object.assign(this.stats, from.stats);
-      if (from.bossHp !== null) { this.boss.wake(); this.boss.hp = from.bossHp; }
+      if (from.stats.bossWon) { this.boss.gone = true; this.boss.part.on = false; }
+      else if (from.bossHp !== null) { this.boss.wake(); this.boss.hp = from.bossHp; }
     }
     this.nudges = this.nudgeMax;
     this.kicks = this.freshKicks();

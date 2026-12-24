@@ -3,6 +3,18 @@ import { crown, face, squash } from './parts';
 
 const { sin, cos, PI, abs, max } = Math;
 type Live = { root: ReturnType<Kit['group']>; pose(p: Pose): void };
+/** The count and his mirror images differ by the nose alone. */
+function count(k: Kit, noseColor: string): Live {
+    const fur = k.mat('#5a4a86'), cape = k.mat('#3a2c5c'), lining = k.mat('#c8405e'), pale = k.mat('#e6d8f4'), nose = k.mat(noseColor, { weight: 4, glow: 0.5 }), fang = k.mat('#ffffff', { weight: 3, flat: true }), cap = k.mat('#8fb4e8'), pom = k.mat('#fff6e0');
+    const root = k.group(), g = k.group([0, 0.75, 0]);
+    g.add(k.sdf(S.melt(0.14, S.egg(0, 0, 0, 0.52, 0.5, 0.42), S.limb([-0.32, 0.36, 0], [-0.52, 0.82, 0], 0.17, 0.04), S.limb([0.32, 0.36, 0], [0.52, 0.82, 0], 0.17, 0.04)), (_x, y, z) => (z > 0.2 && y < 0.16 ? pale : fur), [[-0.8, -0.7, -0.6], [0.8, 1, 0.6]]));
+    g.add(face(k, { x: 0.2, y: 0.08, z: 0.38, r: 0.115, sleepy: fur }), k.ball(0.1, nose, [0, -0.06, 0.46]));
+    for (const s of [-1, 1]) g.add(k.tube(0.05, 0.005, 0.14, fang, [0.09 * s, -0.17, 0.4], 6)); g.children.slice(-2).forEach((f) => (f.rotation.x = PI));
+    const mouth = k.ball(0.14, k.mat('#7a2a4a', { weight: 2 }), [0, -0.24, 0.37], [1, 1.2, 0.4]); g.add(mouth);
+    const wings = [-1, 1].map((s) => { const w = k.group([0.4 * s, 0.05, -0.05]); w.add(k.sdf(S.cut(S.cut(S.egg(0.52 * s, 0, 0, 0.66, 0.5, 0.07), S.ball(0.36 * s, -0.62, 0, 0.32)), S.ball(0.88 * s, -0.5, 0, 0.3)), (_x, _y, z) => (z > 0 ? lining : cape), [[-1.3, -0.65, -0.15], [1.3, 0.65, 0.15]], 0.045)); g.add(w); return w; });
+    const c = k.group([0, 0.46, 0], k.lathe([[0.4, 0], [0.4, 0.09], [0.28, 0.26], [0.08, 0.5]], (_x, y) => (y < 0.09 ? pom : cap)), k.ball(0.12, pom, [0.1, 0.52, 0])), cr = k.group([-0.12, 0.6, 0.08], crown(k, '#b060ff', 0.2)); g.add(c, cr); root.add(g);
+    return { root, pose: ({ clip, a }) => { g.position.y = 0.75 + sin(a) * 0.1; wings.forEach((w, i) => { w.rotation.y = (i ? -1 : 1) * (clip === 'nap' ? 1 : 0.15 + sin(a) * 0.55); }); mouth.visible = clip === 'act' || clip === 'nap'; mouth.scale.setScalar(0.14 * (clip === 'act' ? 1.5 : 1)); g.rotation.z = clip === 'hurt' ? sin(a * 2) * 0.3 : clip === 'nap' ? 0.1 : 0; cr.position.y = 0.6 + (clip === 'hurt' ? max(0, sin(a)) * 0.4 : 0); } };
+  }
 /** idle, hurt, act and nap for everyone. */
 export const BOSSES: Record<string, (k: Kit) => Live> = {
   maulwurf(k) {
@@ -41,17 +53,8 @@ export const BOSSES: Record<string, (k: Kit) => Live> = {
     const c = k.group([0, 0.36, 0], crown(k, '#ffb02e', 0.22)); b.add(c); root.add(b);
     return { root, pose: ({ clip, a, t }) => { const out = clip === 'idle' || clip === 'hurt'; b.visible = out || clip === 'act'; door.visible = !b.visible; b.position.z = clip === 'act' ? 0.2 + t * 0.4 : 0.55 + sin(a) * 0.06; b.position.y = 1.1 + (out ? abs(sin(a)) * 0.08 : 0); b.rotation.z = clip === 'hurt' ? sin(a * 2) * 0.35 : 0; c.position.y = 0.36 + (clip === 'hurt' ? abs(sin(a)) * 0.3 : 0); h1.rotation.z = -a; h2.rotation.z = -a / 2; root.rotation.z = clip === 'nap' ? sin(a) * 0.03 : 0; } };
   },
-  graf(k) {
-    const fur = k.mat('#5a4a86'), cape = k.mat('#3a2c5c'), lining = k.mat('#c8405e'), pale = k.mat('#e6d8f4'), nose = k.mat('#ff5a6e', { weight: 4, glow: 0.5 }), fang = k.mat('#ffffff', { weight: 3, flat: true }), cap = k.mat('#8fb4e8'), pom = k.mat('#fff6e0');
-    const root = k.group(), g = k.group([0, 0.75, 0]);
-    g.add(k.sdf(S.melt(0.14, S.egg(0, 0, 0, 0.52, 0.5, 0.42), S.limb([-0.32, 0.36, 0], [-0.52, 0.82, 0], 0.17, 0.04), S.limb([0.32, 0.36, 0], [0.52, 0.82, 0], 0.17, 0.04)), (_x, y, z) => (z > 0.2 && y < 0.16 ? pale : fur), [[-0.8, -0.7, -0.6], [0.8, 1, 0.6]]));
-    g.add(face(k, { x: 0.2, y: 0.08, z: 0.38, r: 0.115, sleepy: fur }), k.ball(0.1, nose, [0, -0.06, 0.46]));
-    for (const s of [-1, 1]) g.add(k.tube(0.05, 0.005, 0.14, fang, [0.09 * s, -0.17, 0.4], 6)); g.children.slice(-2).forEach((f) => (f.rotation.x = PI));
-    const mouth = k.ball(0.14, k.mat('#7a2a4a', { weight: 2 }), [0, -0.24, 0.37], [1, 1.2, 0.4]); g.add(mouth);
-    const wings = [-1, 1].map((s) => { const w = k.group([0.4 * s, 0.05, -0.05]); w.add(k.sdf(S.cut(S.cut(S.egg(0.52 * s, 0, 0, 0.66, 0.5, 0.07), S.ball(0.36 * s, -0.62, 0, 0.32)), S.ball(0.88 * s, -0.5, 0, 0.3)), (_x, _y, z) => (z > 0 ? lining : cape), [[-1.3, -0.65, -0.15], [1.3, 0.65, 0.15]], 0.045)); g.add(w); return w; });
-    const c = k.group([0, 0.46, 0], k.lathe([[0.4, 0], [0.4, 0.09], [0.28, 0.26], [0.08, 0.5]], (_x, y) => (y < 0.09 ? pom : cap)), k.ball(0.12, pom, [0.1, 0.52, 0])), cr = k.group([-0.12, 0.6, 0.08], crown(k, '#b060ff', 0.2)); g.add(c, cr); root.add(g);
-    return { root, pose: ({ clip, a }) => { g.position.y = 0.75 + sin(a) * 0.1; wings.forEach((w, i) => { w.rotation.y = (i ? -1 : 1) * (clip === 'nap' ? 1 : 0.15 + sin(a) * 0.55); }); mouth.visible = clip === 'act' || clip === 'nap'; mouth.scale.setScalar(0.14 * (clip === 'act' ? 1.5 : 1)); g.rotation.z = clip === 'hurt' ? sin(a * 2) * 0.3 : clip === 'nap' ? 0.1 : 0; cr.position.y = 0.6 + (clip === 'hurt' ? max(0, sin(a)) * 0.4 : 0); } };
-  },
+  graf: (k) => count(k, '#ff5a6e'),
+  trug: (k) => count(k, '#cfc6ee'),
   drache(k) {
     const skin = k.mat('#e0604e'), dark = k.mat('#a83e50'), belly = k.mat('#ffd79a'), horn = k.mat('#ffeccc', { weight: 1.4 }), spike = k.mat('#f2a04a'), fire = k.mat(['#f0693a', '#ff9d3d', '#ffc95a', '#fff0a8', '#ffffff'], { glow: 1, soft: true }), pearl = k.mat('#fff6ec', { weight: 2 });
     const root = k.group(), g = k.group([0, 0.35, 0]), head = k.group([0, 0.92, 0.4]);
@@ -65,8 +68,8 @@ export const BOSSES: Record<string, (k: Kit) => Live> = {
     return { root, pose: ({ clip, a }) => { head.position.y = 0.92 + sin(a) * 0.05 - (clip === 'nap' ? 0.38 : 0); head.rotation.x = clip === 'act' ? 0.3 : clip === 'nap' ? 0.35 : 0; head.rotation.z = clip === 'hurt' ? sin(a * 2) * 0.28 : clip === 'nap' ? 0.12 : 0; mouth.visible = clip === 'act'; wings.forEach((w, i) => (w.rotation.z = (i ? 1 : -1) * (clip === 'nap' ? -0.7 : sin(a) * 0.32))); squash(g, 1 + cos(a) * 0.025); c.position.y = 0.5 + (clip === 'hurt' ? abs(sin(a)) * 0.35 : 0); } };
   },
 };
-const SCALE: Record<string, number> = { maulwurf: 17, kroete: 16.5, kuckuck: 19, graf: 19, drache: 18 };
+const SCALE: Record<string, number> = { maulwurf: 17, kroete: 16.5, kuckuck: 19, graf: 19, trug: 19, drache: 18 };
 export default Object.entries(BOSSES).flatMap(([name, make]) => [
   sheet({ name, scale: SCALE[name], canvas: 80, pitch: 38, centerY: 0.8, contrast: 0.92, clips: { idle: { frames: 6, fps: 7 }, hurt: { frames: 4, fps: 12 }, act: { frames: 4, fps: 8, loop: false }, nap: { frames: 6, fps: 4 } }, build: (k) => make(k) }),
-  sheet({ name: `boss-${name}`, standalone: true, scale: { kroete: 21, kuckuck: 23, graf: 17.5, drache: 18.5 }[name] ?? 23, canvas: 64, pitch: 15, centerY: 0.98, clips: { idle: { frames: 6, fps: 7 } }, build: (k) => make(k) }),
+  ...(name === 'trug' ? [] : [sheet({ name: `boss-${name}`, standalone: true, scale: { kroete: 21, kuckuck: 23, graf: 17.5, drache: 18.5 }[name] ?? 23, canvas: 64, pitch: 15, centerY: 0.98, clips: { idle: { frames: 6, fps: 7 } }, build: (k) => make(k) })]),
 ]);

@@ -66,7 +66,7 @@ export const INFO: Record<TableId, TableInfo> = {
     ],
   },
   drache: {
-    name: 'Drachenberg', line: 'Heißer Wind, Kristalle und eine Dame mit Feueratem.', host: 'zwerg', hostName: 'Berta Bart', boss: 'drache', bossName: 'Lodernde Lotte', bossLine: 'Fünf Kronenzacken, ein Drache. Rechne selbst, Kügelchen!', bossWon: 'Pff. Na schön. Aber zum Kaffee kommst du wieder, ja?', bossTip: 'Weich ihrem Feuer aus und triff den Kopf, nicht die Flügel.', bossHp: 13, gem: 'Rubin', wicht: 'Funkenteufelchen', item: 'ei',
+    name: 'Drachenberg', line: 'Heißer Wind, Kristalle und eine Dame mit Feueratem.', host: 'zwerg', hostName: 'Berta Bart', boss: 'drache', bossName: 'Lodernde Lotte', bossLine: 'Fünf Kronenzacken, ein Drache. Rechne selbst, Kügelchen!', bossWon: 'Pff. Na schön. Aber zum Kaffee kommst du wieder, ja?', bossTip: 'Weich ihrem Feuer aus und triff sie zwischen den Glutsteinen hindurch.', bossHp: 13, gem: 'Rubin', wicht: 'Funkenteufelchen', item: 'ei',
     missions: [
       { id: 'eier', name: 'Eiersuche', text: 'Lotte vergisst dauernd, wo sie brütet. Bring die Eier ins Warme!', done: 'Eins hat schon gerülpst. Mit Rauch!', time: 100, steps: [collect('Sammle Dracheneier', 'ei', 5)] },
       { id: 'kristalle', name: 'Steinklopfer', text: 'Kristalle machen sich gut im Bart. Klopf mir welche ab.', done: 'Funkelt wie frisch gekämmt!', time: 100, steps: [count('Zerschlag Kristalle', 'kristall', 8)] },

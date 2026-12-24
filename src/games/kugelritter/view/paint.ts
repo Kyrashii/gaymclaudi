@@ -16,6 +16,7 @@ function noise(x: number, y: number, s: number) {
   const a = hash2(xi, yi, s), b = hash2(xi + 1, yi, s), c = hash2(xi, yi + 1, s), d = hash2(xi + 1, yi + 1, s);
   return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
 }
+const clampDepth = (v: number) => Math.max(0, Math.min(1, v));
 const cloud = (x: number, y: number, k: number, s: number) => noise(x / k, y / k, s) * 0.6 + noise((x / k) * 2.3, (y / k) * 2.3, s + 1) * 0.4;
 
 export interface Painting { color: ImageData; normal: ImageData; rails: ImageData; /** Depth inside walls in pixels, for placing plants. */ depth(x: number, y: number): number }
@@ -35,7 +36,7 @@ export function paint(t: Build, id: TableId): Painting {
     }
   };
   t.solids.forEach(fill);
-  for (let y = -TOP; y < H + FOOT; y++) for (let x = -EDGE; x < W + EDGE; x++) if (x < 6 || x >= (y > FLOOR * 2 + 20 ? 204 : 202) || y < 4) solid[py(y) * PW + px(x)] = 1;
+  for (let y = -TOP; y < H + FOOT; y++) for (let x = -EDGE; x < W + EDGE; x++) if (x < 6 || x >= (y > FLOOR * 2 + 20 ? 204 : 202) || y < 4 || (y >= H + 14 && (x < 191 || y >= H + 22))) solid[py(y) * PW + px(x)] = 1;
   /* distance to the nearest edge, by growing outwards */
   const queue: number[] = [];
   for (let y = 1; y < PH - 1; y++) for (let x = 1; x < PW - 1; x++) { const i = y * PW + x; if (solid[i] !== solid[i + 1] || solid[i] !== solid[i - 1] || solid[i] !== solid[i + PW] || solid[i] !== solid[i - PW]) { dist[i] = 0.5; queue.push(i); } }
@@ -71,7 +72,7 @@ export function paint(t: Build, id: TableId): Painting {
         return { c: r < 62 ? mix(c, fleck[2], 0.08) : c };
       }
       case 'spuk': {
-        const s = 18, u = Math.floor((x + y) / s), w = Math.floor((x - y + 2000) / s), fu = (x + y) - u * s, fw = (x - y + 2000) - w * s, hall = Math.abs(x - cx);
+        const s = 18, u = Math.floor((x + y) / s), w = Math.floor((x - y + 2000) / s), fu = (x + y) - u * s, fw = (x - y + 2000) - w * s, hall = Math.abs(x - 104 + 8 * clampDepth((y - 560) / 90));
         if (hall < 31 && y < H) { if (hall > 27) return { c: hex('#d8a45c') }; const c = hex('#7d3660'), o = Math.abs(((y + 900) % 40) - 20) + hall; return { c: o > 15 && o < 18 ? hex('#a84d78') : o < 5 ? hex('#d8a45c') : mix(c, [60, 28, 72], v * 0.5) }; }
         if (fu < 1 || fw < 1) return { c: floor[0] };
         return { c: mix((u + w) % 2 ? floor[1] : floor[3], floor[2], v * 0.8) };
@@ -81,9 +82,9 @@ export function paint(t: Build, id: TableId): Painting {
         let d1 = 99, d2 = 99, idn = 0; const g = 25, xi = Math.floor(x / g), yi = Math.floor(y / g);
         for (let j = -1; j < 2; j++) for (let i = -1; i < 2; i++) { const qx = (xi + i + 0.15 + hash2(xi + i, yi + j, 1) * 0.7) * g, qy = (yi + j + 0.15 + hash2(xi + i, yi + j, 2) * 0.7) * g, d = Math.hypot(x - qx, y - qy); if (d < d1) { d2 = d1; d1 = d; idn = hash2(xi + i, yi + j, 3); } else if (d < d2) d2 = d; }
         const gap = d2 - d1, hot = cloud(x + 90, y, 46, 11);
-        if (gap < 1.9 && hot > 0.52) return { c: gap < 0.8 ? hex('#ffd267') : hex('#f0793a'), glow: 0.9 };
+        if (gap < 1.9 && hot > 0.57) return { c: gap < 0.8 ? hex('#f7a850') : hex('#d8603a'), glow: 0.7 };
         if (gap < 1.9) return { c: hex('#36263c') };
-        if (gap < 3.6 && hot > 0.52) return { c: mix(floor[1], hex('#c0503c'), 0.5), glow: 0.25 };
+        if (gap < 3.6 && hot > 0.57) return { c: mix(floor[1], hex('#c0503c'), 0.5), glow: 0.25 };
         return { c: step(floor, 0.18 + idn * 0.5 + (v - 0.5) * 0.7 + (gap < 3.4 ? 0.22 : 0), x, y) };
       }
     }
@@ -113,11 +114,14 @@ export function paint(t: Build, id: TableId): Painting {
     if (face) { put(i, face === FACE ? mix(side[1], [20, 14, 34], 0.35) : face === 1 ? mix(side[0], rim[0], 0.3) : (id === 'uhr' || id === 'spuk') && tx % 7 === 0 ? side[1] : mix(side[0], side[1], (face - 1) / FACE), 0, -0.75); continue; }
     const g = ground(tx, ty);
     let c = g.c;
+    // The gap between the flippers and the front board is bottomless.
+    const deep = clampDepth((ty - H + 16) / 22);
     // The light stands top left, so walls throw their shadow to the lower right.
     let shade = 0;
     for (let k = 1; k <= 6; k++) { const j = i - (k + FACE) * PW - Math.round(k * 0.7), l = i - Math.round(k * 0.8) - k * PW; if ((j >= 0 && solid[j]) || (l >= 0 && solid[l])) { shade = 1; break; } }
     if (shade) c = mix(c, [22, 16, 48], 0.38); else if (dist[i] < 8) c = mix(c, [22, 16, 48], 0.12);
-    put(i, c, (hash2(tx, ty, 3) - 0.5) * 0.12, 0.62, g.glow ?? 0);
+    if (deep && tx < 187) c = mix(c, [16, 10, 34], Math.min(0.94, Math.floor(deep * 5 + BAYER[(tx & 3) + (ty & 3) * 4] / 16) / 5));
+    put(i, c, (hash2(tx, ty, 3) - 0.5) * 0.12, 0.62, deep ? 0 : (g.glow ?? 0));
   }
   /* flecks: flowers, bubbles, dust */
   for (let k = 0; k < 620; k++) {
