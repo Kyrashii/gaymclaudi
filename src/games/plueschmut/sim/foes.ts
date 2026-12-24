@@ -109,11 +109,11 @@ export const FOES: Record<string, FoeDef> = {
   },
   gabel: {
     name: 'Gabi Gabel', hp: [36, 41], size: 1, line: 'Spitze Zunge, spitze alles andere.',
-    moves: { piksen: { name: 'Piksen', hit: 3, times: 3 }, stechen: { name: 'Aufspießen', hit: 14, you: { naht: 1 } } }, odds: { piksen: [3, 2], stechen: [3, 1] },
+    moves: { piksen: { name: 'Piksen', hit: 3, times: 3 }, stechen: { name: 'Aufspießen', hit: 12, you: { naht: 1 } } }, odds: { piksen: [3, 2], stechen: [3, 1] },
   },
   loeffel: {
     name: 'Lorenz Löffel', hp: [40, 45], size: 1, line: 'Gabis großer Bruder. Steckt für sie ein.',
-    moves: { schirm: { name: 'Vorhalten', blockAll: 11 }, kelle: { name: 'Eine mit der Kelle', hit: 11 }, loben: { name: 'Anfeuern', all: { mumm: 2 } } }, first: ['schirm'], odds: { schirm: [2, 1], kelle: [3, 2], loben: [2, 1] },
+    moves: { schirm: { name: 'Vorhalten', blockAll: 11 }, kelle: { name: 'Eine mit der Kelle', hit: 11 }, loben: { name: 'Anfeuern', all: { mumm: 1 } } }, first: ['schirm'], odds: { schirm: [2, 1], kelle: [3, 2], loben: [2, 1] },
   },
   kanne: {
     name: 'Tante Tee', hp: [48, 54], size: 2, line: 'Meint es gut. Aber nur mit den anderen.',

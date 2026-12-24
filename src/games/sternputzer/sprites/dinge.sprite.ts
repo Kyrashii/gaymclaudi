@@ -1,0 +1,60 @@
+import { S, THREE, sheet, star, type Kit, type Rig } from '@sprites';
+import { PI, abs, atan2, cos, face, hypot, sin } from './parts';
+
+const heart = (k: Kit, m: ReturnType<Kit['mat']>, r = 0.5) => k.sdf(S.melt(0.14, S.mirror(S.limb([0.3 * r * 2, 0.28 * r * 2, 0], [0, -0.42 * r * 2, 0], 0.36 * r * 2, 0.07))), m, [[-1, -1, -0.5], [1, 1, 0.5]], 0.05);
+const soapBar = (k: Kit) => { const a = k.mat('#7fe3d0'), b = k.mat('#e6fff6'), f = k.mat(['#9fc4ea', '#c5def5', '#eaf6ff', '#ffffff', '#ffffff'], { soft: true }), g = k.group(); g.add(k.sdf(S.box(0, 0, 0, 0.62, 0.4, 0.26, 0.17), (x, y, z) => (z > 0.2 && abs(x) < 0.4 && abs(y) < 0.2 ? b : a), [[-0.8, -0.6, -0.45], [0.8, 0.6, 0.45]], 0.045), ...[[-0.45, 0.4, 0.24], [-0.2, 0.5, 0.17], [0.5, -0.36, 0.2], [0.1, 0.46, 0.13]].map(([x, y, r]) => k.ball(r, f, [x, y, 0.15]))); g.rotation.z = 0.25; return g; };
+const spray = (k: Kit) => { const b = k.mat('#6aa8ff'), l = k.mat('#fff0c8'), h = k.mat('#ff7d8c'); return k.group([0, -0.1, 0], k.sdf(S.melt(0.1, S.egg(0, -0.3, 0, 0.44, 0.5, 0.36), S.limb([0, 0, 0], [0, 0.3, 0], 0.17, 0.15)), (_x, y, z) => (z > 0.2 && y < -0.1 && y > -0.5 ? l : b), [[-0.6, -0.95, -0.5], [0.6, 0.55, 0.5]]), k.box(0.55, 0.24, 0.24, h, [-0.1, 0.5, 0]), k.box(0.1, 0.3, 0.14, h, [-0.26, 0.28, 0])); };
+const golden = (k: Kit) => { const m = k.mat(['#d9822b', '#ffb52e', '#ffd84a', '#fff2a0', '#ffffff'], { glow: 0.8 }); return k.group([0, 0, 0], k.cookie(star(5, 0.72, 0.36), 0.24, m, [0, 0, 0], 0.08), face(k, { x: 0.14, y: 0.02, z: 0.2, r: 0.08, blush: '#ff9a6a', shine: '' })); };
+
+const spinning = (name: string, make: (k: Kit) => THREE.Object3D, scale = 13, frames = 6, fps = 9) => sheet({ name, scale, canvas: 48, pitch: 8, centerY: 0, dirs: [0], clips: { move: { frames, fps } }, build: (k): Rig => { const g = make(k); return { root: k.group([0, 0, 0], g), pose: ({ a }) => { g.rotation.y = sin(a) * 0.5; g.scale.setScalar(1 + cos(a) * 0.05); } }; } });
+
+/* pictures for the menus */
+const icon = (k: Kit): THREE.Object3D[] => {
+  const steel = k.mat('#cfdaf0'), red = k.mat('#ff5f7a'), gold = k.mat('#ffcf4a'), blue = k.mat('#58b4ff'), white = k.mat(['#9fc4ea', '#c5def5', '#eaf6ff', '#ffffff', '#ffffff'], { soft: true }), wood = k.mat('#c98a5a'), pink = k.mat('#ff9ec4'), green = k.mat('#7cc95a'), violet = k.mat('#b48af0'), dark = k.mat('#4a4766'), cream = k.mat('#fff0d6');
+  const u = (r: number, at: [number, number, number]) => k.ball(r, white, at);
+  const magnet = k.group([0, 0, 0], k.sdf(S.melt(0.02, S.cut(S.cut(S.ball(0, -0.1, 0, 0.66), S.ball(0, -0.1, 0, 0.36)), S.box(0, 0.6, 0, 1, 0.7, 1)), S.limb([0.51, -0.1, 0], [0.51, 0.45, 0], 0.17), S.limb([-0.51, -0.1, 0], [-0.51, 0.45, 0], 0.17)), (_x, y) => (y > 0.28 ? steel : red), [[-0.9, -0.95, -0.7], [0.9, 0.8, 0.7]], 0.045));
+  const lemon = k.group([0, 0, 0], k.sdf(S.melt(0.12, S.egg(0, 0, 0, 0.62, 0.48, 0.45), S.ball(0.66, 0, 0, 0.12), S.ball(-0.66, 0, 0, 0.12)), gold, [[-0.95, -0.7, -0.6], [0.95, 0.7, 0.6]]), k.ball(0.22, green, [0.4, 0.45, 0], [1.3, 0.6, 0.5])); lemon.rotation.z = 0.35;
+  const lav = k.group([0, 0, 0], k.tube(0.05, 0.05, 1.1, green, [0, -0.85, 0], 8), ...Array.from({ length: 11 }, (_, i) => k.ball(0.17 - i * 0.006, violet, [(i % 2 ? 1 : -1) * 0.13 * (1 - i / 14), -0.05 + i * 0.085, i % 3 ? 0.1 : -0.05])));
+  const mint = k.group([0, 0, 0], ...[-1, 1].map((s) => { const m = k.ball(0.42, green, [0.36 * s, 0.1, 0], [1.1, 0.62, 0.3]); m.rotation.z = 0.6 * s; return m; }), k.ball(0.34, green, [0, 0.42, 0.1], [0.6, 1.1, 0.3]), k.tube(0.05, 0.05, 0.7, green, [0, -0.7, 0], 8));
+  const salt = k.group([0, 0, 0], k.tube(0.42, 0.34, 0.85, blue, [0, -0.65, 0], 20), k.ball(0.35, steel, [0, 0.22, 0], [1, 0.75, 1]), ...[[0.1, 0.42], [-0.12, 0.4], [0, 0.3]].map(([x, y]) => k.ball(0.05, k.mat('#4a4766', { flat: true, weight: 4 }), [x, y, 0.27])), k.box(0.36, 0.32, 0.1, cream, [0, -0.25, 0.38]));
+  const drop = k.sdf(S.melt(0.2, S.ball(0, -0.2, 0, 0.48), S.limb([0, 0, 0], [0, 0.72, 0], 0.27, 0.03)), blue, [[-0.7, -0.8, -0.6], [0.7, 0.9, 0.6]]);
+  const cal = k.group([0, 0, 0], k.box(1.2, 1.1, 0.2, cream), k.box(1.2, 0.34, 0.24, red, [0, 0.42, 0]), k.cookie(star(5, 0.32, 0.15), 0.1, gold, [0, -0.14, 0.14]));
+  const cup = k.group([0, -0.05, 0], k.lathe([[0.05, -0.62], [0.36, -0.6], [0.36, -0.48], [0.1, -0.42], [0.1, -0.2], [0.42, 0.05], [0.5, 0.6], [0.42, 0.6], [0.3, 0.1]], gold), ...[-1, 1].map((s) => k.torus(0.2, 0.07, gold, [0.52 * s, 0.3, 0])));
+  const inf = k.group([0, 0, 0], ...[-1, 1].map((s) => k.torus(0.32, 0.13, blue, [0.36 * s, 0, 0])));
+  const cabinet = k.group([0, 0, 0], k.box(1.15, 1.25, 0.4, wood), k.box(0.48, 1.02, 0.1, cream, [-0.28, 0, 0.2]), k.box(0.48, 1.02, 0.1, cream, [0.28, 0, 0.2]), k.ball(0.07, gold, [-0.1, 0, 0.3]), k.ball(0.07, gold, [0.1, 0, 0.3]));
+  const lock = k.group([0, -0.1, 0], k.box(0.9, 0.72, 0.35, gold, [0, -0.2, 0]), k.torus(0.3, 0.09, steel, [0, 0.24, 0]), k.ball(0.12, k.mat('#5a3a2a', { flat: true, weight: 3 }), [0, -0.18, 0.2]));
+  const book = k.group([0, 0, 0], k.box(1.15, 0.95, 0.28, violet), k.box(1.02, 0.84, 0.32, cream, [0.04, 0, 0]), k.box(0.08, 0.95, 0.36, dark, [0, 0, 0])); book.rotation.x = -0.2;
+  const tub = k.group([0, -0.1, 0], k.lathe([[0, -0.5], [0.5, -0.5], [0.72, 0.15], [0, 0.15]], (_x, y) => (y > 0.05 ? blue : wood)), u(0.26, [-0.35, 0.25, 0.2]), u(0.3, [0.05, 0.32, 0.25]), u(0.24, [0.42, 0.22, 0.2]));
+  const shine = k.group([0, 0, 0], k.cookie(star(4, 0.78, 0.22), 0.16, k.mat(['#4fb6d8', '#7fe3e0', '#b8fff4', '#ffffff', '#ffffff'], { glow: 0.5 })));
+  const kern = k.sdf(S.box(0, 0, 0, 0.6, 0.42, 0.3, 0.1), (x, y, z) => (z > 0.24 && (abs(x) > 0.42 || abs(y) > 0.25) ? wood : z > 0.24 ? cream : pink), [[-0.8, -0.6, -0.5], [0.8, 0.6, 0.5]]);
+  const medal = (m: ReturnType<Kit['mat']>) => k.group([0, 0, 0], k.box(0.5, 0.6, 0.08, red, [0, 0.5, -0.05]), k.ball(0.5, m, [0, -0.2, 0], [1, 1, 0.3]), k.cookie(star(5, 0.28, 0.13), 0.08, cream, [0, -0.2, 0.15]));
+  const foam = k.group([0, 0, 0], u(0.42, [0, -0.1, 0]), u(0.32, [-0.42, -0.25, 0]), u(0.3, [0.44, -0.22, 0]), u(0.26, [0.18, 0.36, 0]), u(0.2, [-0.28, 0.3, 0]));
+  return [heart(k, red), magnet, soapBar(k), foam, shine, drop, lemon, lav, mint, salt, kern, cal, cup, inf, cabinet, lock, book, tub, golden(k), medal(k.mat('#d08a5a')), medal(steel), medal(gold), spray(k), k.cookie(star(5, 0.6, 0.28), 0.16, gold)];
+};
+/** Order of the pictures; ui/icons.ts reads it. */
+const icons = sheet({ name: 'icons', standalone: true, scale: 14, canvas: 28, pitch: 12, centerY: 0, clips: { idle: { frames: 24, fps: 1 } }, build(k) { const list = icon(k), root = k.group([0, 0, 0], ...list); return { root, pose: ({ frame }) => list.forEach((o, i) => (o.visible = i === frame)) }; } });
+
+/* big scenery that drifts by in the distance */
+const deco = (name: string, scale: number, build: (k: Kit) => THREE.Object3D) => sheet({ name, scale, canvas: 130, pitch: 16, centerY: 0, dirs: [0], outline: 'none', clips: { move: { frames: 1, fps: 1 } }, build: (k) => ({ root: build(k) }) });
+const planet = (k: Kit, r: number, a: string, b: string, f: (x: number, y: number, z: number) => boolean) => { const p = k.mat(a), q = k.mat(b); return k.geo(new THREE.SphereGeometry(r, 64, 48), (x, y, z) => (f(x, y, z) ? q : p)); };
+const ringed = (k: Kit, r: number, m: ReturnType<Kit['mat']>, tilt: number) => { const g = k.group([0, 0, 0], ...[1.45, 1.62, 1.85].map((f, i) => { const t = k.torus(r * f, r * (i === 1 ? 0.05 : 0.08), m); t.scale.z = 0.35; return t; })); g.rotation.x = 1.25; g.rotation.y = tilt; return g; };
+const scenery = [
+  deco('deko-staub-0', 28, (k) => { const g = planet(k, 1, '#8d6fc0', '#c3a4e8', (x, y, z) => sin(x * 9 + y * 15 + z * 5) > 0.35), n = k.mat('#e8d9ff'); return k.group([0, 0, 0], g, ...[-1, 1].map((s) => { const t = k.tube(0.06, 0.03, 3, n, [-1.1 * s, -1.2, -0.3], 10); t.rotation.z = -0.8 * s; return t; })); }),
+  deco('deko-staub-1', 30, (k) => { const m = k.mat('#e58a9f'), d = k.mat('#7a3f6a'); return k.group([0, 0, 0], k.sdf(S.cut(S.cut(S.egg(0, 0, 0, 1.1, 1.1, 0.26), S.egg(0, 0, 0.36, 0.78, 0.78, 0.26)), S.melt(0.01, ...[[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([x, y]) => S.limb([x * 0.26, y * 0.26, -1], [x * 0.26, y * 0.26, 1], 0.12))), 0.03), (x, y, z) => (z < 0 ? d : m), [[-1.3, -1.3, -0.45], [1.3, 1.3, 0.45]], 0.05)); }),
+  deco('deko-milch-0', 27, (k) => { const dough = k.mat('#d99a5c'), ice = k.mat('#ff9fc0'), sp = [k.mat('#fff2a0'), k.mat('#8ef0e0'), k.mat('#ffffff')], g = k.group(); const t = k.geo(new THREE.TorusGeometry(0.95, 0.44, 24, 60), (x, y, z) => (z > 0.02 + sin(atan2(y, x) * 7) * 0.09 ? ice : dough)); g.add(t); for (let i = 0; i < 26; i++) { const a = i * 2.4, r = 0.95 + sin(i * 5) * 0.24; const b = k.ball(0.07, sp[i % 3], [cos(a) * r, sin(a) * r, 0.42], [1.7, 0.8, 0.8]); b.rotation.z = i; g.add(b); } g.rotation.x = -0.5; g.rotation.y = 0.35; return g; }),
+  deco('deko-milch-1', 27, (k) => k.group([0, 0, 0], planet(k, 1, '#f3e6d2', '#c98f6a', (x, y, z) => sin(y * 9 + sin(x * 4 + z * 3) * 1.4) > 0.25), ringed(k, 1, k.mat('#fff6e6'), 0.25))),
+  deco('deko-rost-0', 27, (k) => k.group([0, 0, 0], planet(k, 1, '#c9703f', '#8a4636', (x, y, z) => sin(x * 7) * sin(y * 8 + 1) * cos(z * 6) > 0.18), ringed(k, 1, k.mat('#e8b06a'), -0.3))),
+  deco('deko-rost-1', 27, (k) => { const m = k.mat('#8fa0b8'), h = k.mat('#b9774e'), pts: [number, number][] = []; for (let i = 0; i < 40; i++) { const a = (i / 40) * PI * 2, r = Math.floor(i / 2) % 2 ? 1.2 : 0.95; pts.push([cos(a) * r, sin(a) * r]); } const g = k.group([0, 0, 0], k.cookie(pts, 0.35, (x, y) => (hypot(x, y) < 0.72 ? h : m)), k.ball(0.32, k.mat('#3f3a5c'), [0, 0, 0.2], [1, 1, 0.3])); g.rotation.set(-0.35, 0.5, 0.2); return g; }),
+  deco('deko-tinte-0', 24, (k) => { const glass = k.mat('#6a8fe8'), ink = k.mat('#2a2170'), cork = k.mat('#d9a066'), lab = k.mat('#f7edd8'); return k.group([0, -0.2, 0], k.sdf(S.melt(0.12, S.box(0, -0.3, 0, 0.95, 0.72, 0.6, 0.25), S.limb([0, 0.4, 0], [0, 0.75, 0], 0.4, 0.38)), (x, y, z) => (z > 0.5 && abs(x) < 0.55 && abs(y + 0.35) < 0.3 ? lab : y < 0 ? ink : glass), [[-1.2, -1.2, -0.8], [1.2, 1.3, 0.8]], 0.06), k.tube(0.3, 0.34, 0.45, cork, [0, 1.0, 0])); }),
+  deco('deko-tinte-1', 27, (k) => { const wood = k.mat('#ffc857'), tip = k.mat('#f3d3a6'), lead = k.mat('#4a3f8a'), er = k.mat('#ff8fa8'), g = k.group([0, 0, 0], k.tube(0.28, 0.28, 2.3, wood, [0, -0.9, 0], 6), k.tube(0.05, 0.28, 0.6, (_x, y) => (y < 0.2 ? lead : tip), [0, -1.5, 0], 12), k.tube(0.29, 0.29, 0.36, er, [0, 1.4, 0], 12)); g.rotation.z = -0.7; return g; }),
+  deco('deko-kalk-0', 27, (k) => k.group([0, 0, 0], planet(k, 1.1, '#a9d4f5', '#f4fbff', (x, y, z) => y > 0.42 + sin(x * 6 + z * 4) * 0.16 || sin(x * 5 + 2) * sin(y * 6) * cos(z * 5) > 0.35))),
+  deco('deko-kalk-1', 27, (k) => { const ice = k.mat(['#4f86d0', '#7fb6ee', '#b8e0ff', '#e8f7ff', '#ffffff']), g = k.group(); for (let i = 0; i < 7; i++) { const a = (i / 7) * PI * 2, c = k.tube(0.24, 0.03, 1.2 + (i % 3) * 0.25, ice, [0, 0, 0], 6); c.rotation.z = a; g.add(c); } g.add(k.ball(0.45, ice)); return g; }),
+  deco('deko-loch-0', 27, (k) => k.group([0, 0, 0], planet(k, 1, '#ff7d8c', '#fff0dd', (_x, y) => Math.floor(y * 6 + 20) % 2 === 0), ringed(k, 1, k.mat('#6fd0d8'), 0.4))),
+  deco('deko-loch-1', 27, (k) => { const m = k.mat('#ffe7a0'), c = k.mat('#e0b566'); return k.group([0, 0, 0], k.sdf(S.cut(S.ball(0, 0, 0, 1.15), S.ball(0.6, 0.25, 0.35, 1.0), 0.05), (x, y, z) => (sin(x * 6) * sin(y * 5) > 0.55 ? c : m), [[-1.3, -1.3, -1.3], [1.3, 1.3, 1.3]], 0.06)); }),
+];
+
+export default [
+  spinning('seife', soapBar), spinning('herz', (k) => heart(k, k.mat('#ff5f7a', { glow: 0.3 }), 0.55), 11), spinning('schaum', spray, 13), spinning('gold', golden, 12, 8),
+  sheet({ name: 'stern', scale: 7.5, canvas: 24, pitch: 0, centerY: 0, dirs: [0], outline: 'auto', clips: { move: { frames: 6, fps: 10 } }, build: (k) => { const m = k.cookie(star(5, 0.62, 0.32), 0.26, k.mat(['#e0902f', '#ffc23f', '#ffe07a', '#fff6c0', '#ffffff'], { glow: 0.8 }), [0, 0, 0], 0.06); return { root: k.group([0, 0, 0], m), pose: ({ t }) => { m.rotation.y = t * PI; } }; } }),
+  icons, ...scenery,
+];

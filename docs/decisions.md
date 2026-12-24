@@ -110,3 +110,33 @@
 - Dachs & Daune: wrong accusations cost biscuits, never the game; clues that point the right way cost nothing and get an answer of their own.
 - Dachs & Daune: rooms are pictures of 480x288 with a second layer that is drawn over the figures; portraits, rooms and turnable things stay out of the atlas and load when needed.
 - Dachs & Daune: the small puzzles are searched completely before they are shown, so each has exactly one answer; the puzzle of the day follows the local date.
+- Plüschmut: Pim's Schwung is one counter that helps every blow and bursts at ten, so both hoarding and overwinding are worth a deck. The numbers live in `SPRING` and the texts read them.
+- Plüschmut: odd dreams (Wunderträume) are data in `sim/wonders.ts`, give a medal per floor reached and never open an Albtraum. The daily dream moved into the same list to keep the title at three buttons.
+- Kullerputt: cup rivals replay rounds recorded offline (`tools/rivals.mjs`) on a course of their own, tick by tick with the player. No thinking on the phone, and a test proves that every round still ends in the cup.
+- Kullerputt: a lost match only repeats that match, not the whole cup.
+- Kullerputt: own holes are a 5 by 8 board with one byte per tile, so a whole hole fits into the hash of a link. No server, nothing to moderate; names are cut to 20 characters and shown as plain text. Append to `PIECES`, never reorder.
+- Kullerputt: an own hole can be sent only after its builder has holed it, so every shared hole is possible. Any change to it clears the record.
+- The page ignores `popstate` while the address has a hash, because following a link inside the open tab fires it too and looked like the back gesture.
+- Pfützenpolka renders each song sample by sample in a worker into two recordings, band and tune. A miss lowers only the tune, and nothing depends on timers while a song plays.
+- Pfützenpolka judges the time stamp of the touch against the audio clock, minus the output delay the browser reports and a personal offset. The picture runs ahead by its own offset.
+- Until somebody calibrates in Pfützenpolka, every hit pulls the offset a little towards the player, so nobody has to open a settings screen first.
+- After a pause Pfützenpolka starts three beats earlier and counts in; drops before the pause are not judged twice. A song in progress is not saved, it lasts two minutes at most.
+- Failing a song in Pfützenpolka is impossible without a charm; one star (55 %) opens the next song on any level.
+- Mumpeltal: wild creatures walk about in the open and one bumps into them. There are no random fights, so on a phone every fight is a choice.
+- Mumpeltal: a team has four creatures and everyone learns from every fight. Six would not fit on a phone and would need grinding.
+- Mumpeltal: a ring closes on every hit; tapping on the beat strengthens one's own hits and softens the others'. "Takt-Hilfe" in the menu does it alone.
+- Mumpeltal: a story scene is saved as a whole and a fight after every turn. A fight won in a scene that was cut off is not fought again.
+- Mumpeltal: a test plays the scripts and maps from the first bed to the last star, and a bot of modest skill holds the balance along the way.
+- Mumpeltal: small rooms use a closer camera, everything else keeps 216 game pixels.
+- Knopfhausen: Wusel find their own work and walk every good by hand. The player only builds, so a thumb is enough and the village is worth watching.
+- Knopfhausen: paths appear where many walk and make walking a little faster; paved ways are a choice, never a duty.
+- Knopfhausen: a plan starts as a ghost on a good free spot nearby. Most buildings then need a single tap on the check mark.
+- Knopfhausen: nobody dies. Unhappy Wusel move away, but the first six always stay, so no village is ever lost.
+- Knopfhausen: a building bot plays all ten chapters in the tests; numbers may change as long as it still wins each of them.
+- Knopfhausen: demo.json, the village behind the title, is a save of that bot. Make a new one if the shape of a save changes.
+- Sternputzer: the field is a fixed 212 by 372 px on every screen, so patterns, scores and medals mean the same on every phone.
+- Sternputzer: lifting the thumb slows time to a tenth and drains the shine multiplier. It is a rest for the hand, not a way to score.
+- Sternputzer: the ship fires by itself and follows the thumb relatively; the special sits on the left, away from the steering thumb, and also on double tap.
+- Sternputzer: a flight can go on from the last section after the hearts run out, but such a patched flight wins no medal.
+- Sternputzer: medal thresholds come from what a bot scores, and tests hold that every ship can win every stage and every star piece can be won.
+- Sternputzer: the daily flight ignores shelf upgrades, so its scores compare fairly between days.

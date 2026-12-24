@@ -9,6 +9,7 @@ export const TIERS: Tier[] = [
   { at: 60, hero: 'okka', name: 'Okka, die Krake' },
   { at: 150, relics: ['kirschkern', 'papierstern', 'taschenuhr'], name: 'Drei Fundstücke' },
   { at: 270, hero: 'wolke', name: 'Wolke, das Schaf' },
+  { at: 360, hero: 'pim', name: 'Pim, der Aufzieh-Pinguin' },
   { at: 420, cards: ['deckenburg', 'umarmung', 'achtfach', 'tarnung', 'regenbogen', 'mondfall'], name: 'Sechs seltene Karten' },
   { at: 620, relics: ['eiswuerfel', 'seifenblasen', 'teeservice', 'zinnsoldat'], name: 'Vier Fundstücke' },
   { at: 860, cards: ['stolz', 'stichelei', 'nochmal', 'vorlesen', 'frischgestopft'], name: 'Fünf seltene Karten' },
@@ -24,10 +25,10 @@ export const LEVELS = [
 export const FRESH = {
   hero: 'bruno' as HeroId, stars: 0,
   /** Highest Albtraum level that is open, and the one last picked, per hero. */
-  open: { bruno: 0, okka: 0, wolke: 0 } as Record<HeroId, number>, level: { bruno: 0, okka: 0, wolke: 0 } as Record<HeroId, number>,
-  runs: 0, wins: { bruno: 0, okka: 0, wolke: 0 } as Record<HeroId, number>, bestFloor: 0, hits: 0, quickest: 0,
+  open: { bruno: 0, okka: 0, wolke: 0, pim: 0 } as Record<HeroId, number>, level: { bruno: 0, okka: 0, wolke: 0, pim: 0 } as Record<HeroId, number>,
+  runs: 0, wins: { bruno: 0, okka: 0, wolke: 0, pim: 0 } as Record<HeroId, number>, bestFloor: 0, hits: 0, quickest: 0,
   cards: [] as string[], relics: [] as string[], foes: [] as string[],
-  daily: { day: '', score: 0 }, told: [] as string[], fast: false,
+  daily: { day: '', score: 0 }, wonders: {} as Record<string, number>, told: [] as string[], fast: false,
 };
 
 /** Everything that outlives a single run. */
@@ -52,11 +53,14 @@ export class Progress {
     const d = this.data, before = d.stars, won = r.s.screen.k === 'over' && r.s.screen.won, stars = r.score, { hero, level } = r.s;
     d.stars += stars; d.runs++; d.bestFloor = Math.max(d.bestFloor, r.s.act * 13 + r.s.path.length); d.hits = Math.max(d.hits, r.s.tally.best);
     let harder = false;
-    if (won) { d.wins[hero]++; if (!r.s.daily && level === d.open[hero] && level < MAX_LEVEL) { d.open[hero]++; d.level[hero] = d.open[hero]; harder = true; } if (!d.quickest || r.s.tally.seconds < d.quickest) d.quickest = Math.round(r.s.tally.seconds); }
+    if (won) { d.wins[hero]++; if (!r.s.daily && !r.s.wonder && level === d.open[hero] && level < MAX_LEVEL) { d.open[hero]++; d.level[hero] = d.open[hero]; harder = true; } if (!d.quickest || r.s.tally.seconds < d.quickest) d.quickest = Math.round(r.s.tally.seconds); }
+    // Bronze for the first floor, silver for the second, gold for the bed.
+    const medal = r.s.wonder ? (won ? 3 : r.s.act) : 0, better = !!r.s.wonder && medal > (d.wonders[r.s.wonder] ?? 0);
+    if (better) d.wonders[r.s.wonder!] = medal;
     if (r.s.daily) { if (d.daily.day !== r.s.daily) d.daily = { day: r.s.daily, score: 0 }; d.daily.score = Math.max(d.daily.score, stars); }
     const opened = TIERS.filter((t) => before < t.at && d.stars >= t.at);
     this.write();
-    return { stars, before, opened, harder };
+    return { stars, before, opened, harder, medal, better };
   }
 }
 export const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };

@@ -7,11 +7,13 @@ import { ACTS } from './foes';
 import { makeMap, type MapNode, type NodeKind } from './map';
 import { RELICS } from './relics';
 import type { CardInst, HeroId, Party } from './types';
+import { WONDERS } from './wonders';
 
 export const HEROES: Record<HeroId, { name: string; kind: string; line: string; way: string; hp: number; relic: string; deck: string[] }> = {
   bruno: { name: 'Bruno', kind: 'Teddybär', line: 'Innen weich, außen stur.', way: 'Haut kräftig zu und baut Burgen aus Kissen.', hp: 76, relic: 'schleife', deck: [...Array(4).fill('kissenhieb'), ...Array(4).fill('kuschelwall'), 'baerentatze', 'purzelbaum'] },
   okka: { name: 'Okka', kind: 'Krake', line: 'Acht Arme und keine Geduld.', way: 'Kitzelt Gegner müde und spielt viele kleine Karten.', hp: 69, relic: 'muschelkamm', deck: [...Array(4).fill('tentakelpatsch'), ...Array(4).fill('einrollen'), 'kitzelarm', 'tintenwolke'] },
   wolke: { name: 'Wolke', kind: 'Schaf', line: 'Zählt sich selbst zum Einschlafen.', way: 'Ruft Schäfchen, die jede Runde mithelfen.', hp: 74, relic: 'gloeckchen', deck: [...Array(4).fill('wollknuff'), ...Array(4).fill('wolldecke'), 'bockrufen', 'hopp'] },
+  pim: { name: 'Pim', kind: 'Aufzieh-Pinguin', line: 'Tickt nicht ganz richtig, aber pünktlich.', way: 'Zieht sich auf, haut mit Schwung und lässt die Feder springen.', hp: 72, relic: 'schluesselchen', deck: [...Array(4).fill('schnabelpick'), ...Array(4).fill('frackschoss'), 'aufziehen', 'anwatscheln'] },
 };
 
 export interface Goods { cards: { c: CardInst; price: number; sold: boolean; sale?: boolean }[]; relics: { id: string; price: number; sold: boolean }[]; candy: { id: string; price: number; sold: boolean }[]; out: { price: number; sold: boolean } }
@@ -44,27 +46,28 @@ export class Run {
     if (s.battle) this.battle = new Battle(s);
   }
 
-  static start(o: { hero: HeroId; level?: number; seed?: number; locked?: string[]; daily?: string | null }) {
+  static start(o: { hero: HeroId; level?: number; seed?: number; locked?: string[]; daily?: string | null; wonder?: string }) {
     const h = HEROES[o.hero], seed = (o.seed ?? Math.random() * 2 ** 32) >>> 0;
     const s: RunState = {
       hero: o.hero, hp: h.hp, max: h.hp, knoepfe: 80, level: o.level ?? 0, act: 0, deck: [], relics: [], candy: [null, null, null], battle: null,
-      seed, rng: seed, uid: 1, map: [], at: -1, path: [], screen: { k: 'map' }, ask: null, luck: 0, candyLuck: 0, outs: 0, easy: 0, boss: [], past: [], seenRelics: [], seenEvents: [], locked: o.locked ?? [], daily: o.daily ?? null,
+      seed, rng: seed, uid: 1, map: [], at: -1, path: [], screen: { k: 'map' }, ask: null, luck: 0, candyLuck: 0, outs: 0, easy: 0, boss: [], past: [], seenRelics: [], seenEvents: [], locked: o.locked ?? [], daily: o.daily ?? null, wonder: o.wonder ?? null,
       tally: { floors: 0, fights: 0, elites: 0, bosses: 0, turns: 0, seconds: 0, best: 0 },
     };
     const r = new Run(s);
     for (const id of h.deck) r.add(id);
     if (s.level >= 6) r.add('heimweh');
     if (s.level >= 10) r.add('loch');
-    r.gain(h.relic); r.enter(0); r.keep();
+    r.gain(h.relic); r.odd?.start?.(r); r.enter(0); r.keep();
     return r;
   }
 
+  get odd() { return this.s.wonder ? WONDERS[this.s.wonder] : undefined; }
   keep() { this.s.rng = this.rng.state; }
   get node(): MapNode | undefined { return this.s.map[this.s.at]; }
   has(id: string) { return this.s.relics.some((r) => r.id === id); }
   private enter(act: number) {
     const { s } = this;
-    s.act = act; s.at = -1; s.path = []; s.easy = 0; s.map = makeMap(this.rng); s.boss = this.rng.pick(ACTS[act].bosses); s.screen = { k: 'map' };
+    s.act = act; s.at = -1; s.path = []; s.easy = 0; s.map = makeMap(this.rng); for (const n of s.map) n.kind = this.odd?.node?.(n.kind) ?? n.kind; s.boss = this.rng.pick(ACTS[act].bosses); s.screen = { k: 'map' };
   }
 
   /* ------------------------------------------------ belongings */
@@ -111,7 +114,7 @@ export class Run {
     for (let i = 0; i < n; i++) {
       const rare = kind === 'boss' ? 1 : (kind === 'elite' ? 0.1 : 0.03) + s.luck, r = this.rng.next();
       let tier = r < rare ? 3 : r < rare + (kind === 'elite' ? 0.42 : 0.36) ? 2 : 1;
-      const pool = this.rng.chance(0.08) ? POOL('alle') : POOL(s.hero);
+      const pool = this.rng.chance(0.08) ? POOL('alle') : this.odd?.mixed ? POOL(this.rng.pick(Object.keys(HEROES) as HeroId[])) : POOL(s.hero);
       let list: string[] = [];
       for (; tier > 0 && !list.length; tier--) list = pool.filter((id) => CARDS[id].rarity === tier && !out.some((c) => c.id === id) && !s.locked.includes(id) && test(id));
       if (!list.length) list = POOL(s.hero).filter((id) => !out.some((c) => c.id === id) && !s.locked.includes(id) && test(id));
@@ -119,7 +122,7 @@ export class Run {
       const id = this.rng.pick(list), rarity = CARDS[id].rarity;
       s.luck = rarity === 3 ? 0 : Math.min(0.3, s.luck + (rarity === 1 ? 0.01 : 0));
       const sewn = rarity < 3 && this.rng.chance([0, 0.22, 0.42][s.act]), t = CARDS[id].type;
-      out.push(this.card(id, sewn || (t === 'hieb' && this.has('goldfingerhut')) || (t === 'kniff' && this.has('silberfingerhut'))));
+      out.push(this.card(id, sewn || !!this.odd?.sewn || (t === 'hieb' && this.has('goldfingerhut')) || (t === 'kniff' && this.has('silberfingerhut'))));
     }
     return out;
   }
@@ -171,7 +174,7 @@ export class Run {
     if (phase === 'lost') { s.screen = { k: 'over', won: false }; return this.keep(); }
     s.tally[kind === 'fight' ? 'fights' : kind === 'elite' ? 'elites' : 'bosses']++;
     if (kind === 'boss' && s.act === ACTS.length - 1) { s.screen = { k: 'over', won: true }; return this.keep(); }
-    const coins = this.earn((kind === 'fight' ? this.rng.int(12, 20) : kind === 'elite' ? this.rng.int(28, 38) : this.rng.int(85, 105)) * (kind !== 'fight' && s.level >= 1 ? 0.7 : 1));
+    const coins = this.odd?.poor ? 0 : this.earn((kind === 'fight' ? this.rng.int(12, 20) : kind === 'elite' ? this.rng.int(28, 38) : this.rng.int(85, 105)) * (kind !== 'fight' && s.level >= 1 ? 0.7 : 1));
     let candy: string | null = null;
     if (!this.has('naschverbot')) { if (this.rng.chance(0.4 + s.candyLuck)) { candy = this.anyCandy(); s.candyLuck -= 0.1; } else s.candyLuck += 0.1; }
     s.screen = { k: 'reward', knoepfe: coins, cards: this.cards(this.has('kleingedrucktes') ? 2 : 3, kind), relics: kind === 'elite' ? [this.relic()] : [], candy, boss: kind === 'boss' };
