@@ -4,11 +4,11 @@ import atlasJson from './art/atlas.json';
 import colorUrl from './art/atlas.png?url';
 import normalUrl from './art/atlas.n.png?url';
 import { makeArea } from './data/maps';
-import { AFTER, DORNLING_END, ENDING, INTRO, WAKE, news, talk, type Scene } from './data/talk';
+import { AFTER, DORNLING_END, ENDING, GANS_END, INTRO, WAKE, news, talk, type Scene } from './data/talk';
 import { regionAt } from './data/valley';
 import { T, type Gift, type ItemId } from './sim/area';
 import { DREAMS, type DreamId } from './sim/dreams';
-import { BOOK, FRESH, flag, goal, receive, type State } from './sim/state';
+import { BOOK, FRESH, SKY, flag, goal, receive, type State } from './sim/state';
 import { World, type SimEvent } from './sim/world';
 import { SONGS, play, type Tune } from './sound';
 import { PATCH, drawDungeon, drawValley, type Mark } from './ui/map';
@@ -16,7 +16,7 @@ import { Ui } from './ui/ui';
 import { HEALS, View } from './view/view';
 
 const LINDE = { x: 52.5 * T, y: 49 * T };
-const FIRST = new Set<Gift>(['nadel', 'ahorn', 'nuss', 'ranke', 'glut', 'big', 'herzblatt', 'herz', 'honig', 'kreisel', 'hut']);
+const FIRST = new Set<Gift>(['nadel', 'ahorn', 'nuss', 'ranke', 'glut', 'big', 'herzblatt', 'herz', 'honig', 'kreisel', 'hut', 'schirm']);
 
 const create: CreateGame = async (ctx) => {
   const { audio, haptic, input } = ctx;
@@ -48,7 +48,7 @@ const create: CreateGame = async (ctx) => {
     bag: () => { if (mode === 'play') bag(); },
     roll,
     picture: (sheet) => {
-      const c = document.createElement('canvas'), f = atlas.look(sheet, sheet === 'dornling' ? 'offen' : 'move', 0.15, Math.PI / 2 - 0.5).frame, { w, h } = atlas.size(f), j = atlas.json.frames; c.width = w; c.height = h;
+      const c = document.createElement('canvas'), f = atlas.look(sheet, sheet === 'dornling' ? 'offen' : sheet === 'gans' ? 'sitz' : 'move', 0.15, Math.PI / 2 - 0.5).frame, { w, h } = atlas.size(f), j = atlas.json.frames; c.width = w; c.height = h;
       c.getContext('2d')!.drawImage(atlas.color, j[f * 6], j[f * 6 + 1], w, h, 0, 0, w, h); return c;
     },
   }, haptic);
@@ -73,6 +73,7 @@ const create: CreateGame = async (ctx) => {
     if (world.dream) return 'traum';
     if (area.id === 'welt') { const r = regionAt(Math.floor(world.hero.x / T), Math.floor(world.hero.y / T)); return r === 'Schneegipfel' ? 'schnee' : r === 'Haselgrund' ? (flag(save.data, 'ende') ? 'fest' : 'dorf') : 'tal'; }
     if (area.id === 'd4') return 'dorn';
+    if (area.id === 'd5') return 'wolke';
     if (area.id !== 'innen') return 'tief';
     return world.roomDef?.theme === 'hoehle' ? 'tief' : 'dorf';
   }
@@ -117,6 +118,12 @@ const create: CreateGame = async (ctx) => {
         s.flags.ende = 1; view.guests = []; enter('welt', { link: 'd4' }); stage = LINDE; music('linde');
         after = null; wait = { t: 0.9, run: () => scene(ENDING, () => { mode = 'menu'; ui.hud(false); ctx.pausable(false); music('fest'); let left = 0; for (const a of ['welt', 'innen', 'd1', 'd2', 'd3', 'd4']) for (const t of makeArea(a).things) if ((t.k === 'leaf' || (t.s.k === 'chest' && t.s.gives === 'herzblatt')) && !flag(s, t.id)) left++; ui.credits(s, left, () => { stage = null; ui.hud(true); ctx.pausable(true); resume(); store(); }); }) };
       })));
+      return;
+    }
+    // The goose keeps her nest, the egg hatches, and somebody follows Mirle home.
+    if (id === 'd5') {
+      const q = world.roomRect(), x = q.x0 + 104, y = q.y0 + 112; view.guests = [{ sheet: 'gans', clip: 'sitz', x, y: y + 8 }, { sheet: 'gossel', clip: 'idle', x: x - 20, y: y + 15 }];
+      scene(GANS_END, () => give('herz', () => change(() => { view.guests = []; enter('welt', { link: 'd4' }); stage = LINDE; music('linde'); wait = { t: 0.8, run: () => scene(AFTER.d5, () => change(() => { stage = null; enter('welt', { link: 'd5' }); play(audio, 'won'); wait = { t: 0.8, run: () => { ui.toast('Der Regen ist zurück! Und im Dorf piept jemand nach dir.', 3.6); store(); } }; })) }; })));
       return;
     }
     give('herz', () => scene(AFTER[id], () => change(() => { enter('welt', { link: id }); play(audio, 'won'); const names = Object.keys(HEALS).filter((r) => HEALS[r] === id); wait = { t: 0.8, run: () => { ui.toast(`${names.join(' und ')}: Die Farben sind zurück!`, 3.6); store(); } }; })));
@@ -199,7 +206,7 @@ const create: CreateGame = async (ctx) => {
   /* ------------------------------------------------ what happened */
   function hear(e: SimEvent) {
     switch (e.t) {
-      case 'slash': case 'spin': case 'throw': case 'glut': case 'charge': case 'fall': case 'honey': case 'clink': case 'stun': case 'cut': case 'smash': case 'burn': case 'fire': case 'melt': case 'freeze': case 'target': case 'switch': case 'plate': case 'hooked': case 'plop': case 'dash': case 'thud': case 'rumble': case 'land': case 'lid': case 'sleep': case 'roll': case 'smite': case 'comb': case 'shield': case 'chime': play(audio, e.t); if (e.t === 'shield') haptic('bump'); if (e.t === 'sleep' && flag(save.data, `foe:${e.foe.kind}`) === 1 && (BOOK as readonly string[]).includes(e.foe.kind) && !world.dream) ui.toast(`Neu im Käferbuch: ${e.foe.def.name}`); if (e.t === 'land') haptic('thud'); if (e.t === 'honey') { haptic('cheer'); ui.toast('Der Honig hilft dir auf!'); } break;
+      case 'slash': case 'spin': case 'throw': case 'glut': case 'charge': case 'fall': case 'honey': case 'clink': case 'stun': case 'cut': case 'smash': case 'burn': case 'fire': case 'melt': case 'freeze': case 'target': case 'switch': case 'plate': case 'hooked': case 'plop': case 'dash': case 'thud': case 'rumble': case 'land': case 'lid': case 'sleep': case 'roll': case 'smite': case 'comb': case 'shield': case 'chime': case 'glide': case 'gust': case 'flap': case 'zap': case 'crumble': case 'splash': case 'sprout': play(audio, e.t === 'thud' && world.area.theme === 'wolke' ? 'zap' : e.t); if (e.t === 'sprout') haptic('cheer'); if (e.t === 'shield') haptic('bump'); if (e.t === 'sleep' && flag(save.data, `foe:${e.foe.kind}`) === 1 && ([...BOOK, ...SKY] as readonly string[]).includes(e.foe.kind) && !world.dream) ui.toast(`Neu im Käferbuch: ${e.foe.def.name}`); if (e.t === 'land') haptic('thud'); if (e.t === 'honey') { haptic('cheer'); ui.toast('Der Honig hilft dir auf!'); } break;
       case 'hookshot': play(audio, 'hook'); break;
       case 'blub': play(audio, 'plop', -5); break;
       case 'pushed': play(audio, 'push'); break;
@@ -213,7 +220,7 @@ const create: CreateGame = async (ctx) => {
       case 'moos': play(audio, 'moos'); haptic('cheer'); ui.toast(save.data.moos === 1 && !flag(save.data, 'moosmutter') ? 'Ein Moosmännchen! Es läuft heim in den Flüsterwald.' : `Moosmännchen gefunden: ${save.data.moos}`); store(); break;
       case 'bell': play(audio, 'bell'); wait = { t: 0.7, run: () => { ui.toast('Die Brücke ist wieder da!'); store(); } }; break;
       case 'gift': if (e.from === 'chest') play(audio, 'chest'); gift(e.gift); break;
-      case 'talk': scene(talk(e.who, save.data), () => { resume(); store(); }); break;
+      case 'talk': scene(talk(e.who, save.data), () => { resume(); world.sprout(); world.adopt(); store(); }); break;
       case 'read': scene({ who: 'schild', say: [e.text] }, resume); break;
       case 'hole': holes(e.name); break;
       case 'leave': {
@@ -243,6 +250,8 @@ const create: CreateGame = async (ctx) => {
     ['h3', (s) => s.items.nadel, 'Der Pfotenknopf rollt dich unter jedem Angriff durch'],
     ['h2', (s) => s.items.ahorn, 'Items liegen rund um den Nadelknopf'],
     ['h4', (s) => flag(s, 'boss:d1') > 0, 'Drei Hiebe hintereinander: der dritte trifft am härtesten'],
+    ['h5', (s) => flag(s, 'schirm') > 0, 'Rolle über die Kante: die Pusteblume trägt dich drei Felder weit'],
+    ['h6', (s) => flag(s, 'seen:d5:F') > 0, 'Im Wind kannst du jederzeit zur Seite abspringen: mit dem Pfotenknopf'],
   ];
   function hint() { if (wait || world.dream) return; const s = save.data, h = HINTS.find(([k, test]) => !hints.has(k) && !(k !== 'h0' && flag(s, k)) && test(s)); if (!h) return; hints.add(h[0]); if (h[0] !== 'h0') s.flags[h[0]] = 1; ui.toast(h[2], 4); }
 

@@ -7,9 +7,9 @@ import frog from '../art/held-frog.png?url';
 import cat from '../art/held-cat.png?url';
 import owl from '../art/held-owl.png?url';
 import type { Atlas } from '@kit';
-import { FOES, HEROES, LORE, MOONS, MOON_RULES, NIGHT, PASSIVES, PERMS, QUESTS, STAGES, STAGE_ORDER, TOP_LEVEL, WEAPONS, type FoeId, type HeroId, type PermId, type StageId, type WeaponId, type WeaponStats } from '../sim/data';
-import { NOVA_COST, type Offer, type World } from '../sim/world';
-import type { Progress } from '../progress';
+import { DREAMS, FOES, FRIENDS, HEROES, LORE, MOONS, MOON_RULES, NIGHT, NOVAS, PASSIVES, PERMS, QUESTS, STAGES, STAGE_ORDER, TOP_LEVEL, WEAPONS, type FoeId, type HeroId, type PermId, type StageId, type WeaponId, type WeaponStats } from '../sim/data';
+import { NOVA_COST, type Offer, type RunSetup, type World } from '../sim/world';
+import { DAILY_DUST, nightOfTheDay, today, type Progress } from '../progress';
 import { ICONS, type Icon } from './icons';
 
 const PORTRAIT: Record<HeroId, string> = { fox, rabbit, hedgehog, frog, cat, owl };
@@ -25,9 +25,9 @@ const portrait = (id: HeroId, locked = false) => { const p = el('div', `fw-portr
 export const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 const nice = (n: number) => String(Math.round(n * 100) / 100).replace('.', ',');
 
-export function offerIcon(o: Offer): Icon { return o.kind === 'heal' ? 'herz' : o.kind === 'dust' ? 'staub' : (o.id as Icon); }
+export function offerIcon(o: Offer): Icon { return o.kind === 'heal' ? 'herz' : o.kind === 'dust' ? 'staub' : o.kind === 'dream' ? (DREAMS[o.id].icon as Icon) : (o.id as Icon); }
 export function offerName(o: Offer) {
-  return o.kind === 'heal' ? 'Verschnaufpause' : o.kind === 'dust' ? 'Sternenstaub' : o.kind === 'evo' ? WEAPONS[o.id].evo.name : o.kind === 'weapon' ? WEAPONS[o.id].name : PASSIVES[o.id].name;
+  return o.kind === 'heal' ? 'Verschnaufpause' : o.kind === 'dust' ? 'Sternenstaub' : o.kind === 'dream' ? DREAMS[o.id].name : o.kind === 'evo' ? WEAPONS[o.id].evo.name : o.kind === 'weapon' ? WEAPONS[o.id].name : PASSIVES[o.id].name;
 }
 const WORDS: Record<keyof WeaponStats, (a: number, b: number) => string> = {
   dmg: (a, b) => `Schaden ${nice(a)} auf ${nice(b)}`, n: (a, b) => `+${b - a} Stück`, cd: (a, b) => `${Math.round((a / b - 1) * 100)} % schneller bereit`, area: (a, b) => `${Math.round((b / a - 1) * 100)} % größer`,
@@ -37,6 +37,7 @@ const WORDS: Record<keyof WeaponStats, (a: number, b: number) => string> = {
 export function offerText(o: Offer) {
   if (o.kind === 'heal') return 'Heilt 40 Herzkraft';
   if (o.kind === 'dust') return '15 Sternenstaub für die Werkstatt';
+  if (o.kind === 'dream') return DREAMS[o.id].text;
   if (o.kind === 'evo') return WEAPONS[o.id].evo.text;
   if (o.kind === 'passive') return PASSIVES[o.id].text;
   if (o.level === 1) return WEAPONS[o.id].text;
@@ -46,10 +47,11 @@ export function offerText(o: Offer) {
 
 export interface Actions {
   sound(kind: 'tap' | 'back' | 'nope' | 'buy'): void;
-  start(o: { hero: HeroId; stage: StageId; endless: boolean; moon: number }): void;
+  start(o: Omit<RunSetup, 'perms'> & { perms?: RunSetup['perms'] }): void;
   resume(): void;
   look(hero: HeroId, stage: StageId): void;
   buy(id: PermId): boolean;
+  befriend(id: FoeId | null): void;
   nova(): void;
   home(): void;
 }
@@ -82,6 +84,7 @@ export class Ui {
   /* ------------------------------------------------ title */
   title(p: Progress, resumeAt: { time: number; hero: HeroId } | null) {
     const heroes = Object.keys(HEROES) as HeroId[];
+    const played = p.data.daily.day === today();
     let hero = p.data.hero, stage = p.data.stage, endless = false, moon = 0;
     const face = el('div', 'fw-hero'), info = el('div', 'fw-hero-info'), stages = el('div', 'fw-stages'), go = el('div', 'fw-go');
     const turn = (d: number) => { hero = heroes[(heroes.indexOf(hero) + d + heroes.length) % heroes.length]; draw(); if (p.hasHero(hero)) this.act.look(hero, stage); };
@@ -91,7 +94,8 @@ export class Ui {
       info.replaceChildren(
         el('h3', '', open ? H.name : '???'),
         open ? el('p', 'fw-line', H.line) : el('p', 'fw-line', el('span', '', `${quest!.text} (${Math.min(quest!.goal, Math.floor(quest!.read(p.data.totals, p.data.best)))}/${quest!.goal})`)),
-        open ? el('p', 'fw-bonus', icon(H.weapon, 1), ` ${WEAPONS[H.weapon].name}. ${H.bonusText}.`) : null as never);
+        open ? el('p', 'fw-bonus', icon(H.weapon, 1), ` ${WEAPONS[H.weapon].name}. ${H.bonusText}.`) : '',
+        open ? el('p', 'fw-bonus burst', el('b', '', `${NOVAS[hero].name}: `), NOVAS[hero].text) : '');
       stages.replaceChildren(...STAGE_ORDER.map((s, i) => {
         const free = p.hasStage(s), b = this.button([free ? null : icon('schloss', 1), STAGES[s].name], `fw-stage${s === stage ? ' on' : ''}`, () => {
           if (!free) { this.toast(`Beruhige zuerst: ${STAGES[STAGE_ORDER[i - 1]].name}`); return; }
@@ -100,8 +104,8 @@ export class Ui {
         b.setAttribute('aria-pressed', String(s === stage));
         if (!free) b.classList.add('shut');
         return b;
-      }));
-      const start = this.button(resumeAt ? 'Neue Nacht' : 'Los geht’s', `key${resumeAt ? ' quiet' : ''}`, () => this.act.start({ hero, stage, endless, moon }));
+      }), this.button([icon('stern', 1), 'Nacht des Tages', played ? null : el('b', 'fw-badge', '!')], 'fw-stage fw-daily', () => this.daily(p, () => this.title(p, resumeAt))));
+      const start = this.button(resumeAt ? 'Neue Nacht' : 'Los geht’s', `key${resumeAt ? ' quiet' : ''}`, () => this.act.start({ hero, stage, endless, moon, pal: p.data.pal }));
       start.disabled = !open;
       go.replaceChildren(...[
         p.data.best.won.includes(stage) ? el('div', 'fw-modes',
@@ -109,12 +113,15 @@ export class Ui {
           this.button([el('b', 'fw-check', endless ? '✓' : ''), 'Endlos'], `fw-toggle${endless ? ' on' : ''}`, () => { endless = !endless; draw(); })) : el('p', 'fw-line', STAGES[stage].line),
         resumeAt ? el('div', 'fw-pair-keys', this.button(`Weiter wachen (${clock(resumeAt.time)})`, 'key', () => this.act.resume()), start) : start].filter((x) => x !== null));
     };
+    const back0 = () => this.title(p, resumeAt), pal = p.data.pal, near = p.friends().length;
+    const friend = this.button([pal ? this.picture(FOES[pal].sheet, 40) : el('b', '', '+'), el('small', '', pal ? FRIENDS[pal]!.name : 'Freund')], `fw-pal${pal ? '' : ' none'}`, () => this.pals(p, back0));
+    friend.ariaLabel = pal ? `Freund: ${FRIENDS[pal]!.name}` : 'Freund aussuchen'; if (near) friend.append(el('i', '', String(near)));
     const ready = Object.keys(PERMS).filter((id) => p.canBuy(id as PermId)).length, dust = el('span', 'fw-dust', icon('staub', 1), String(p.data.dust));
     const back = el('a', 'fw-back', 'Setzkasten'); back.href = '/';
     const s = el('section', 'fw-title',
       el('header', '', back, dust),
       el('h2', 'fw-logo', ...[...'Funkelwacht'].map((c, i) => { const x = el('span', '', c); x.style.setProperty('--d', String(i)); return x; })),
-      el('div', 'fw-pick', this.button('‹', 'fw-turn', () => turn(-1)), face, this.button('›', 'fw-turn', () => turn(1))), info,
+      el('div', 'fw-pick', this.button('‹', 'fw-turn', () => turn(-1)), face, this.button('›', 'fw-turn', () => turn(1)), friend), info,
       el('div', 'fw-bottom', stages, go, el('nav', 'fw-nav',
         this.button([icon('schein', 1), 'Werkstatt', ready ? el('b', 'fw-badge', String(ready)) : null], 'fw-small', () => this.workshop(p, () => this.title(p, resumeAt))),
         this.button([icon('klee', 1), 'Aufgaben'], 'fw-small', () => this.quests(p, () => this.title(p, resumeAt))),
@@ -138,6 +145,32 @@ export class Ui {
   private panel(name: string, dust: number | null, body: HTMLElement, done: () => void) {
     this.show(el('section', 'fw-panel', el('header', '', el('h2', '', name), dust === null ? null : el('span', 'fw-dust', icon('staub', 1), String(dust))), body, this.button('Zurück', 'key quiet', done, 'back')));
     this.onKey = (k) => { if (k === 'Escape') done(); };
+  }
+
+  /** Everybody who can come along, and how close the others are. */
+  private pals(p: Progress, done: () => void) {
+    const list = el('div', 'fw-list', el('p', 'fw-note', 'Wer oft genug in den Schlaf geleuchtet wurde, wird dein Freund und kommt mit in die Nacht.'));
+    const row = (id: FoeId | null) => {
+      const F = id && FRIENDS[id]!, ok = !id || p.isFriend(id), n = id ? p.data.book[id] ?? 0 : 0, on = p.data.pal === id, bar = el('span', 'fw-bar', el('i'));
+      if (F) (bar.firstChild as HTMLElement).style.width = `${Math.min(1, n / F.need) * 100}%`;
+      const b = this.button([el('span', `fw-face${n || !id ? '' : ' unknown'}`, id ? this.picture(FOES[id].sheet, 48) : el('b', '', '–')), el('span', 'fw-text', el('strong', '', F ? (ok ? F.name : LORE[id!][0]) : 'Allein losziehen'), el('small', '', F ? (ok ? F.text : n ? `Noch ${F.need - n} Mal in den Schlaf leuchten` : 'Noch nie getroffen') : 'Auch schön.'), ok ? null : bar), el('em', '', on ? 'Dabei' : '')], `fw-row${on ? ' can' : ok ? '' : ' shut'}`, () => {
+        if (!ok) { this.toast(F ? `${LORE[id!][0]} kennt dich noch nicht gut genug` : ''); return; }
+        this.act.befriend(id); done();
+      });
+      return b;
+    };
+    list.append(row(null), ...(Object.keys(FRIENDS) as FoeId[]).sort((a, b) => Number(p.isFriend(b)) - Number(p.isFriend(a))).map(row));
+    this.panel('Freunde', null, list, done);
+  }
+
+  /** The night of the day: everything is given, only the walking is yours. */
+  private daily(p: Progress, done: () => void) {
+    const day = today(), n = nightOfTheDay(day, STAGE_ORDER.filter((s) => p.hasStage(s))), d = p.data.daily, played = d.day === day, D = DREAMS[n.daily!.dream], g = n.daily!.gift, W = WEAPONS[HEROES[n.hero].weapon];
+    const line = (i: Icon, a: string, b: string) => el('div', 'fw-row', icon(i, 1.5), el('span', 'fw-text', el('strong', '', a), el('small', '', b)));
+    this.panel('Nacht des Tages', null, el('div', 'fw-list fw-day',
+      el('div', 'fw-day-top', portrait(n.hero), el('div', '', el('h3', '', `${HEROES[n.hero].name} wacht`), el('p', '', STAGES[n.stage].name), el('p', 'fw-bonus', played ? `Heute dein Bestes: ${d.best.toLocaleString('de')} Punkte` : `Erste Runde heute: +${DAILY_DUST} Sternenstaub`), d.row > 1 && (played || d.row) ? el('p', '', `${d.row} Tage hintereinander`) : null)),
+      line(HEROES[n.hero].weapon, W.name, `Damit fängt ${HEROES[n.hero].name} an.`), line(g, `${WEAPONS[g].name}, Stufe 3`, WEAPONS[g].text), line(D.icon as Icon, `Traum: ${D.name}`, D.text),
+      this.button(played ? 'Noch einmal versuchen' : 'Los geht’s', 'key', () => this.act.start({ ...n, pal: p.data.pal }))), done);
   }
 
   private workshop(p: Progress, done: () => void, scroll = 0) {
@@ -176,9 +209,10 @@ export class Ui {
     const met = foes.filter((f) => p.data.book[f]).length;
     const list = el('div', 'fw-list fw-book',
       el('h3', '', `Schläfer ${met}/${foes.length}`),
-      el('div', 'fw-grid', ...foes.map((f) => { const n = p.data.book[f] ?? 0; return cell(n > 0, this.picture(FOES[f].sheet, 60), LORE[f][0], n.toLocaleString('de'), LORE[f][1]); })),
+      el('div', 'fw-grid', ...foes.map((f) => { const n = p.data.book[f] ?? 0; return cell(n > 0, this.picture(FOES[f].sheet, 60), LORE[f][0], n.toLocaleString('de'), LORE[f][1] + (FRIENDS[f] && !p.isFriend(f) ? ` Wird nach ${FRIENDS[f]!.need} Mal dein Freund.` : '')); })),
       el('h3', '', `Erstrahlte Gaben ${p.data.shone.length}/${gifts.length}`),
       el('div', 'fw-grid', ...gifts.map((g) => { const W = WEAPONS[g], on = p.data.shone.includes(g); return cell(on, icon(g, 2), W.evo.name, '', `${W.evo.text} Entsteht aus ${W.name} und ${PASSIVES[W.pair].name}.`); })));
+    list.append(el('h3', '', 'Träume'), el('div', 'fw-grid', ...Object.values(DREAMS).map((D) => cell(true, icon(D.icon as Icon, 2), D.name, '', D.text))));
     this.panel('Traumbuch', null, el('div', 'fw-pages', list, note), done);
   }
 
@@ -204,8 +238,8 @@ export class Ui {
     this.put('dust', String(w.dust), (v) => (b.dust.textContent = v));
     const full = w.nova >= NOVA_COST;
     this.put('nova', String(Math.round((w.nova / NOVA_COST) * 24)), (v) => { b.nova.style.setProperty('--fill', `${(Number(v) / 24) * 100}%`); b.nova.classList.toggle('full', full); });
-    this.put('gifts', JSON.stringify([w.weapons.map((x) => [x.id, x.level]), w.passives]), () => b.gifts.replaceChildren(
-      el('div', '', ...w.weapons.map((x) => { const i = icon(x.id, 0.75); if (x.level > TOP_LEVEL) i.classList.add('evo'); return i; })), el('div', '', ...w.passives.map((x) => icon(x.id, 0.75)))));
+    this.put('gifts', JSON.stringify([w.weapons.map((x) => [x.id, x.level]), w.passives, w.dreams]), () => b.gifts.replaceChildren(
+      el('div', '', ...w.weapons.map((x) => { const i = icon(x.id, 0.75); if (x.level > TOP_LEVEL) i.classList.add('evo'); return i; })), el('div', '', ...w.passives.map((x) => icon(x.id, 0.75))), el('div', 'dreams', ...w.dreams.map((x) => icon(DREAMS[x].icon as Icon, 0.75)))));
     this.put('boss', w.boss ? (Math.max(0, w.boss.hp / w.boss.maxHp) * 100).toFixed(1) : '', (v) => { b.boss.hidden = !v; if (v) (b.boss.lastChild!.firstChild as HTMLElement).style.width = `${v}%`; });
   }
   bossName(name: string) { (this.bits.boss?.firstChild as HTMLElement | null)?.replaceChildren(name); }
@@ -227,7 +261,7 @@ export class Ui {
   private card(o: Offer, w: World, run: (() => void) | null, i: number) {
     const pair = o.kind === 'weapon' ? WEAPONS[o.id].pair : null, own = pair && w.passives.some((p) => p.id === pair);
     const feeds = o.kind === 'passive' ? w.weapons.find((x) => WEAPONS[x.id].pair === o.id && x.level <= TOP_LEVEL) : null;
-    const tag = o.kind === 'evo' ? 'Erstrahlt!' : o.kind === 'heal' || o.kind === 'dust' ? '' : o.level === 1 ? 'Neu' : `Stufe ${o.level}`;
+    const tag = o.kind === 'evo' ? 'Erstrahlt!' : o.kind === 'dream' ? 'Traum' : o.kind === 'heal' || o.kind === 'dust' ? '' : o.level === 1 ? 'Neu' : `Stufe ${o.level}`;
     const hint = o.kind === 'weapon' && pair ? el('span', `fw-pair${own ? ' own' : ''}`, 'Erstrahlt mit', icon(pair, 1)) : feeds ? el('span', 'fw-pair own', 'Lässt erstrahlen:', icon(feeds.id, 1)) : null;
     const kids: Kid[] = [icon(offerIcon(o), 2), el('span', 'fw-text', el('strong', '', offerName(o)), el('small', '', offerText(o)), hint), tag && el('em', '', tag)];
     const c = el(run ? 'button' : 'div', `fw-card ${o.kind}`, ...kids);
@@ -243,7 +277,7 @@ export class Ui {
     const cards = offers.map((o, i) => { const c = this.card(o, w, () => take(o, c), i); return c; });
     const again = this.button([icon('wuerfel', 1), `Neu würfeln (${w.rerolls})`], 'fw-small', () => { if (!done && w.rerolls > 0) { done = true; reroll(); } });
     again.disabled = w.rerolls < 1;
-    const s = el('section', 'fw-choose', el('div', 'fw-choose-top', el('h2', '', w.pending > 1 ? `${w.pending} Geschenke warten` : 'Such dir etwas aus'), el('p', '', `Stufe ${w.level - w.pending + 1}`)), el('div', 'fw-cards', ...cards), again);
+    const dream = offers[0]?.kind === 'dream', s = el('section', `fw-choose${dream ? ' fw-dreaming' : ''}`, el('div', 'fw-choose-top', el('h2', '', dream ? 'Such dir einen Traum aus' : w.pending > 1 ? `${w.pending} Geschenke warten` : 'Such dir etwas aus'), el('p', '', dream ? 'Ein Traum verändert die ganze Nacht' : `Stufe ${w.level - w.pending + 1}`)), el('div', 'fw-cards', ...cards), again);
     this.show(s);
     this.onKey = (k) => { const i = ['Digit1', 'Digit2', 'Digit3'].indexOf(k); if (i >= 0 && offers[i]) take(offers[i], cards[i]); };
   }
@@ -254,20 +288,22 @@ export class Ui {
     this.onKey = (k) => { if (k === 'Enter' || k === 'Space') b.click(); };
   }
 
-  over(w: World, o: { won: boolean; dust: number; quests: string[]; opened: string | null }, again: () => void, home: () => void) {
+  over(w: World, o: { won: boolean; dust: number; quests: string[]; opened: string | null; friends: FoeId[]; daily: { score: number; best: number; record: boolean; row: number } | null }, again: () => void, home: () => void) {
     this.hush();
-    const names: Record<string, string> = { nova: 'Funkelstoß', licht: 'Laternen und Gläser' }, dealt = Object.entries(w.dealt).sort((a, b) => b[1] - a[1]).slice(0, 5), top = dealt[0]?.[1] ?? 1;
+    const names: Record<string, string> = { nova: 'Funkelstoß', licht: 'Laternen und Gläser', freund: w.pal ? FRIENDS[w.pal.kind]!.name : 'Freund', traum: 'Träume' }, dealt = Object.entries(w.dealt).sort((a, b) => b[1] - a[1]).slice(0, 5), top = dealt[0]?.[1] ?? 1;
     const born = performance.now(), guard = (f: () => void) => () => { if (performance.now() - born > 700) f(); };
     const row = (a: string, b: string) => el('div', '', el('dt', '', a), el('dd', '', b));
     this.show(el('section', `fw-over${o.won ? ' won' : ''}`,
       el('div', 'fw-over-top', portrait(w.setup.hero), el('h2', '', o.won ? 'Die Nacht ist hell' : 'Licht aus'), el('p', '', o.won ? `${STAGES[w.setup.stage].name} schläft jetzt friedlich${w.moon ? `, trotz ${MOONS[w.moon]}` : ''}.` : ['Morgen brennt die Laterne wieder.', 'Ein Kakao, und dann noch einmal.', 'Die Grummel winken dir zum Abschied.'][w.sleep % 3])),
       el('p', 'fw-gain', icon('staub', 1.5), `+${o.dust} Sternenstaub`),
+      o.daily ? el('p', 'fw-news day', `${o.daily.score.toLocaleString('de')} Punkte${o.daily.record ? ', dein Bestes heute!' : `. Dein Bestes heute: ${o.daily.best.toLocaleString('de')}`}${o.daily.row > 1 ? ` ${o.daily.row} Tage hintereinander.` : ''}`) : null,
+      ...o.friends.map((f) => el('div', 'fw-news friend', this.picture(FOES[f].sheet, 48), el('span', '', el('strong', '', `${FRIENDS[f]!.name} ist jetzt dein Freund!`), el('small', '', FRIENDS[f]!.text)))),
       o.opened ? el('p', 'fw-news', o.opened) : null,
       ...o.quests.map((q) => el('p', 'fw-news', `${QUESTS[q].text}: geschafft! +${QUESTS[q].dust}${QUESTS[q].hero ? `, ${HEROES[QUESTS[q].hero].name} wacht mit` : ''}`)),
       el('dl', 'fw-tally', row('Gewacht', clock(w.time)), row('Eingeschlafen', String(w.sleep)), row('Laternen', `${w.lit}/6`), row('Stufe', String(w.level))),
       dealt.length ? el('div', 'fw-dealt', ...dealt.map(([id, n]) => {
         const gift = w.weapons.find((x) => x.id === id), W = WEAPONS[id as WeaponId], bar = el('i'); bar.style.width = `${(n / top) * 100}%`;
-        return el('div', '', icon((W ? id : id === 'nova' ? 'funke' : 'schein') as Icon, 1), el('span', '', el('small', '', W ? (gift && gift.level > TOP_LEVEL ? W.evo.name : W.name) : names[id]), bar), el('b', '', n < 10000 ? String(Math.round(n)) : `${Math.round(n / 1000)}k`));
+        return el('div', '', icon((W ? id : ({ nova: 'funke', freund: 'herz', traum: 'mond' } as Record<string, Icon>)[id] ?? 'schein') as Icon, 1), el('span', '', el('small', '', W ? (gift && gift.level > TOP_LEVEL ? W.evo.name : W.name) : names[id]), bar), el('b', '', n < 10000 ? String(Math.round(n)) : `${Math.round(n / 1000)}k`));
       })) : null,
       el('div', 'fw-over-keys', this.button('Noch eine Nacht', 'key', guard(again)), this.button('Zur Übersicht', 'key quiet', guard(home), 'back'))));
   }

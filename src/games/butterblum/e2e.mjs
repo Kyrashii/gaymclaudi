@@ -53,6 +53,17 @@ export default async ({ page, check, drag }) => {
   await page.getByText('Weiter', { exact: true }).tap();
   check((await world('s.day')) === 1 && (await world('JSON.stringify(s.plots)')) === plots, 'the farm is lost after a reload');
 
+  // Home: through the door, put up the chair Aunt Butterblum left, and out again over the mat.
+  await world('(s.x = 9.5, s.y = 28.6, w.jobs = [], d.view.jump(), 0)');
+  await page.waitForFunction(() => document.querySelector('.bb-act').ariaLabel === 'Hinein'); await page.locator('.bb-act').tap();
+  await page.waitForFunction(() => __game.debug.world.stube); await page.waitForTimeout(700);
+  const cozy = await world('w.cozy');
+  await page.getByLabel('Einrichten').tap(); await page.getByLabel('Stuhl, 1').tap();
+  await page.getByText('Hinstellen', { exact: true }).tap(); await page.getByText('Fertig', { exact: true }).tap();
+  check((await world('w.cozy')) === cozy + 2, 'the chair does not stand in the house');
+  await page.keyboard.down('ArrowDown'); await page.waitForFunction(() => !__game.debug.world.stube, null, { timeout: 5000 }).catch(() => check(false, 'the door mat does not lead outside')); await page.keyboard.up('ArrowDown');
+  await page.waitForTimeout(700);
+
   // A whole feast game: from the table over the last second to the card and back onto the farm.
   await world('(s.day = 9, s.minute = 720, s.x = 55, s.y = 36.3, d.menus.site("tafel"), 0)');
   await page.getByText('Spielen', { exact: true }).tap();

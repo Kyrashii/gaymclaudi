@@ -1,6 +1,6 @@
 import type { ThemeId } from './track';
 
-export type RacerId = 'kruemel' | 'pips' | 'bruno' | 'mochi' | 'lotte' | 'frack' | 'wanda' | 'woelkchen';
+export type RacerId = 'kruemel' | 'pips' | 'bruno' | 'mochi' | 'lotte' | 'frack' | 'wanda' | 'woelkchen' | 'quak' | 'hops' | 'stups' | 'fauch';
 export type BodyId = 'seifenkiste' | 'teetasse' | 'eichel' | 'pantoffel' | 'wanne' | 'hoernchen' | 'sardine' | 'komet';
 /** One to five each: top speed, acceleration, handling, weight. */
 export interface Stats { tempo: number; start: number; lenk: number; wucht: number }
@@ -14,6 +14,10 @@ export const RACERS: Record<RacerId, Racer> = {
   frack: { name: 'Frack', animal: 'Pinguin', line: 'Zu fein zum Hupen.', stats: { tempo: 4, start: 2, lenk: 4, wucht: 2 }, cost: 250, color: '#f0b83a' },
   wanda: { name: 'Wanda', animal: 'Waschbär', line: 'Die Räder? Gefunden. Ehrlich.', stats: { tempo: 3, start: 5, lenk: 2, wucht: 3 }, cost: 350, color: '#7cc04e' },
   woelkchen: { name: 'Wölkchen', animal: 'Schaf', line: 'Zählt beim Fahren Zäune.', stats: { tempo: 4, start: 2, lenk: 3, wucht: 4 }, cost: 450, color: '#f08fb5' },
+  quak: { name: 'Quak', animal: 'Frosch', line: 'Hupt nicht. Quakt.', stats: { tempo: 3, start: 4, lenk: 4, wucht: 2 }, cost: 550, color: '#f2803f' },
+  hops: { name: 'Hops', animal: 'Hase', line: 'Hat es eilig, weiß aber nicht wohin.', stats: { tempo: 4, start: 5, lenk: 2, wucht: 1 }, cost: 650, color: '#5a9ee0' },
+  stups: { name: 'Stups', animal: 'Igel', line: 'Drängelt niemand zweimal.', stats: { tempo: 3, start: 2, lenk: 4, wucht: 4 }, cost: 750, color: '#c0564f' },
+  fauch: { name: 'Fauch', animal: 'Drache', line: 'Eigener Antrieb: Schluckauf.', stats: { tempo: 5, start: 3, lenk: 3, wucht: 3 }, cost: 1200, color: '#8a5ad0' },
 };
 export const RACER_IDS = Object.keys(RACERS) as RacerId[];
 
@@ -34,9 +38,9 @@ export const mixStats = (r: RacerId, b: BodyId): Stats => {
   return { tempo: (p.tempo + q.tempo) / 2, start: (p.start + q.start) / 2, lenk: (p.lenk + q.lenk) / 2, wucht: (p.wucht + q.wucht) / 2 };
 };
 
-export type HatId = 'party' | 'bommel' | 'blumen' | 'koch' | 'propeller' | 'pirat' | 'zauberer' | 'eis' | 'flieger' | 'heiligen' | 'krone' | 'drachen';
+export type HatId = 'party' | 'bommel' | 'blumen' | 'koch' | 'propeller' | 'pirat' | 'zauberer' | 'eis' | 'flieger' | 'heiligen' | 'krone' | 'drachen' | 'schleife' | 'astro' | 'pokal';
 /** Just for looks. Either bought or earned with a task. */
-export const HATS: Record<HatId, { name: string; line: string; cost?: number; task?: string }> = {
+export const HATS: Record<HatId, { name: string; line: string; cost?: number; task?: string; /** Stars from the exams. */ stars?: number }> = {
   party: { name: 'Partyhut', line: 'Irgendwer hat immer Geburtstag.', cost: 40 },
   bommel: { name: 'Bommelmütze', line: 'Der Bommel lenkt mit.', cost: 60 },
   blumen: { name: 'Blumenkranz', line: 'Riecht bis zum Ziel nach Wiese.', cost: 90 },
@@ -49,8 +53,17 @@ export const HATS: Record<HatId, { name: string; line: string; cost?: number; ta
   heiligen: { name: 'Heiligenschein', line: 'Hat noch nie jemanden angerempelt.', task: 'sauber' },
   krone: { name: 'Krone', line: 'Schwer, aber das muss so.', task: 'pokale' },
   drachen: { name: 'Drachenkappe', line: 'Die Zähne sind aus Filz.', task: 'drachen' },
+  schleife: { name: 'Schleife', line: 'Mit Auszeichnung bestanden.', stars: 10 },
+  astro: { name: 'Raumhelm', line: 'Atmen geht. Winken auch.', stars: 30 },
+  pokal: { name: 'Pokal', line: 'Passt genau, wenn man ihn umdreht.', stars: 60 },
 };
 export const HAT_IDS = Object.keys(HATS) as HatId[];
+
+/** Light and weather. Drifts charge faster in the rain. */
+export type Sky = 'tag' | 'nacht' | 'regen';
+export const SKIES: Record<Sky, string> = { tag: 'Tag', nacht: 'Nacht', regen: 'Regen' };
+/** What fits a place: no rain indoors or under water, and where it is night anyway it stays night. */
+export const SKY_OF: Record<ThemeId, Sky[]> = { wiese: ['tag', 'nacht', 'regen'], wald: ['tag', 'nacht', 'regen'], strand: ['tag', 'nacht', 'regen'], hafen: ['tag', 'nacht', 'regen'], naschi: ['tag', 'nacht', 'regen'], schnee: ['tag', 'nacht'], laternen: ['tag', 'regen'], sterne: ['tag'], zimmer: ['tag', 'nacht'], riff: ['tag', 'nacht'], vulkan: ['tag', 'nacht'] };
 
 export type ClassId = 'ruhig' | 'flott' | 'rasant' | 'spiegel';
 /** `skill` runs from the slowest to the fastest rival, `wait` is how much they slow down for somebody far behind. */

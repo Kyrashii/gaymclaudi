@@ -18,12 +18,13 @@ function strokes(c: Clay, s: number, w: number, col: string) {
 function eyes(c: Clay, r: number, x: number, y: number, size = 0.115, tall = 1.25, line = INK) {
   c.both((s) => {
     const z = Math.sqrt(Math.max(0.05, r * r - x * x - y * y)) * 0.985;
-    c.at([x * s, y, z], () => {
-      if (mood !== 'calm') return strokes(c, s, size * 1.15, line);
-      c.ball([size, size * tall, size * 0.5], INK);
-      c.glow = 1; c.ball([size * 0.36, size * 0.42, size * 0.2], '#ffffff', [size * 0.3, size * 0.45, size * 0.4]); c.ball(size * 0.17, '#e8e0ff', [-size * 0.35, -size * 0.4, size * 0.42]); c.glow = 0;
-    }, [-(y / r) * 0.9, Math.atan2(x * s, z) * 0.9, 0]);
+    c.at([x * s, y, z], () => button(c, s, size, tall, line), [-(y / r) * 0.9, Math.atan2(x * s, z) * 0.9, 0]);
   });
+}
+function button(c: Clay, s: number, size: number, tall: number, line: string) {
+  if (mood !== 'calm') return strokes(c, s, size * 1.15, line);
+  c.ball([size, size * tall, size * 0.5], INK);
+  c.glow = 1; c.ball([size * 0.36, size * 0.42, size * 0.2], '#ffffff', [size * 0.3, size * 0.45, size * 0.4]); c.ball(size * 0.17, '#e8e0ff', [-size * 0.35, -size * 0.4, size * 0.42]); c.glow = 0;
 }
 const blush = (c: Clay, r: number, x: number, y: number, col = BLUSH, w = 0.1) => c.both((s) => { const z = Math.sqrt(Math.max(0.02, r * r - x * x - y * y)); c.ball([w, w * 0.62, 0.03], col, [x * s, y, z * 0.985], [-y / r, Math.atan2(x * s, z), 0]); });
 /** A little smile: two arcs under the nose. */
@@ -37,6 +38,81 @@ export const NECK = 0.66;
 const HEAD: V3 = [0, 0.42, 0.02];
 
 const FIGURES: Record<RacerId, Build> = {
+  quak: {
+    body(c) {
+      const g = '#74c655', l = '#e4f3b0';
+      c.ball([0.4, 0.4, 0.36], g, [0, 0.31, 0]); c.ball([0.31, 0.33, 0.28], l, [0, 0.29, 0.1]); arms(c, g, '#92d86c', 0.1);
+      // Knees stick out next to the seat, as they do.
+      c.both((s) => { c.ball([0.15, 0.2, 0.24], g, [0.4 * s, 0.17, 0.06], [-0.3, 0.3 * s, 0]); });
+      c.ring(0.28, 0.075, '#f2803f', [0, 0.6, 0.02]); c.both((s) => c.ball([0.13, 0.085, 0.055], '#f2803f', [0.13 * s, 0.55, 0.31], [0, 0, 0.45 * s])); c.ball(0.055, '#ffd35c', [0, 0.55, 0.345]);
+    },
+    head(c) {
+      const g = '#74c655', l = '#e4f3b0', r = 0.56;
+      c.at([0, 0.38, 0.02], () => {
+        c.ball([0.67, 0.46, 0.54], g, [0, 0, 0], undefined, 1.8); c.ball([0.56, 0.3, 0.45], l, [0, -0.15, 0.13], undefined, 1.6);
+        c.both((s) => { c.ball([0.21, 0.22, 0.2], g, [0.29 * s, 0.4, 0.14]); c.at([0.3 * s, 0.43, 0.285], () => { if (mood === 'calm') c.ball([0.15, 0.16, 0.07], WHITE, [0, 0, 0]); c.at([-0.01 * s, 0, 0.055], () => button(c, s, 0.098, 1.25, INK)); }, [-0.1, 0.18 * s, 0]); });
+        c.pipe(Array.from({ length: 11 }, (_, i) => { const u = i / 5 - 1; return [u * 0.36, -0.13 + u * u * 0.1, 0.585 - u * u * 0.13] as V3; }), 0.02, '#4d7f3c', 6);
+        blush(c, r, 0.42, -0.04, '#ff9d8a', 0.09); c.both((s) => { c.ball([0.018, 0.024, 0.014], '#4d7f3c', [0.06 * s, 0.06, 0.538]); }); for (const [x, y, q] of [[0.2, 0.2, 0.11], [-0.24, 0.1, 0.085], [-0.02, 0.32, 0.075], [0.04, -0.06, 0.07]]) c.ball([q, q, 0.05], '#92d86c', [x, y, -0.53 * Math.sqrt(1 - (x / 0.67) ** 2 - (y / 0.46) ** 2)], [y * 1.4, x * -1.2, 0]);
+      });
+    },
+  },
+  hops: {
+    body(c) {
+      const w = '#f6efe8', b = '#5a9ee0';
+      c.ball([0.36, 0.42, 0.33], w, [0, 0.32, 0]); c.ball([0.385, 0.27, 0.35], b, [0, 0.18, 0.005]); c.both((s) => { c.pipe([[0.17 * s, 0.34, 0.31], [0.2 * s, 0.52, 0.22], [0.18 * s, 0.62, 0]], 0.04, b, 6); c.ball(0.045, '#ffd35c', [0.17 * s, 0.36, 0.335]); });
+      c.ball([0.19, 0.17, 0.05], '#78b6ee', [0, 0.27, 0.32], [0.1, 0, 0]); arms(c, w, WHITE); c.ball(0.17, '#ffffff', [0, 0.26, -0.38], undefined, 0.8);
+    },
+    head(c) {
+      const w = '#f6efe8', g = '#cfc3cf', pink = '#ffb9c2', r = 0.55;
+      c.at(HEAD, () => {
+        c.ball([0.56, 0.52, 0.52], w, [0, 0, 0], undefined, 1.8); c.ball([0.36, 0.34, 0.42], g, [-0.2, 0.18, -0.06], undefined, 1.6);
+        // One ear up, one ear that has given up.
+        c.sway = 0.25; c.at([0.2, 0.42, -0.04], () => { c.ball([0.13, 0.4, 0.085], w, [0, 0.32, 0]); c.ball([0.075, 0.3, 0.05], pink, [0, 0.31, 0.055]); }, [-0.12, 0, -0.16]);
+        c.at([-0.2, 0.42, -0.04], () => { c.ball([0.125, 0.25, 0.085], g, [0, 0.19, 0]); c.at([0, 0.38, 0.02], () => { c.ball([0.125, 0.25, 0.08], g, [0, 0.13, 0.02]); c.ball([0.07, 0.19, 0.045], pink, [0, 0.13, 0.075]); }, [0.55, 0, 1.75]); }, [-0.1, 0, 0.2]); c.sway = 0;
+        eyes(c, r, 0.235, 0.03, 0.11); blush(c, r, 0.4, -0.13);
+        c.ball([0.17, 0.115, 0.11], WHITE, [0, -0.14, 0.45]); c.ball([0.055, 0.04, 0.04], '#ef7f8d', [0, -0.07, 0.555]); mouth(c, -0.12, 0.555);
+        c.box(0.105, 0.1, 0.035, '#ffffff', [0, -0.205, 0.545], [0.1, 0, 0], 0.015); c.box(0.01, 0.09, 0.01, '#d8cfd8', [0, -0.21, 0.565], [0.1, 0, 0], 0.002);
+      });
+    },
+  },
+  stups: {
+    body(c) {
+      const q = '#7d5b4c', f = '#f0d3ae';
+      c.ball([0.39, 0.42, 0.33], f, [0, 0.31, 0.05]); c.ball([0.42, 0.44, 0.34], q, [0, 0.34, -0.09]); arms(c, f, '#e2bd92', 0.105);
+      for (let i = 0; i < 24; i++) { const v = (i + 0.5) / 24, a = i * 2.4, y = 0.62 - v * 0.55, side = sin(a) * 0.95; c.at([side * 0.38, y, -0.1 - Math.abs(cos(a)) * 0.3], () => c.lathe([[0.075, 0], [0, 0.24]], i % 3 ? '#94705d' : '#c9a888', [0, 0, 0], undefined, 5), [-1.9, -side * 1.1, 0]); }
+      c.ring(0.29, 0.07, '#c0564f', [0, 0.6, 0.04]); c.lathe([[0.2, 0], [0, 0.26]], '#c0564f', [0, 0.6, 0.29], [PI - 0.25, 0, 0], 3);
+    },
+    head(c) {
+      const q = '#7d5b4c', f = '#f5dcb8', r = 0.53;
+      c.at(HEAD, () => {
+        c.ball([0.55, 0.5, 0.5], f, [0, -0.02, 0.04], undefined, 1.8); c.ball([0.6, 0.54, 0.5], q, [0, 0.06, -0.1], undefined, 1.6);
+        for (let i = 0; i < 58; i++) { const y = 1 - (i + 0.5) / 42, a = i * 2.4, k = Math.sqrt(Math.max(0, 1 - y * y)), x = cos(a) * k, z = sin(a) * k; if (z > 0.42 + y * 0.12) continue; c.at([x * 0.55, 0.06 + y * 0.49, -0.1 + z * 0.45], () => c.lathe([[0.085, 0], [0, 0.27]], ['#94705d', '#a9826b', '#d8b795'][i % 3], [0, 0, 0], undefined, 5), [Math.atan2(hypot(x, z - 0.35), y + 0.3), Math.atan2(x, z - 0.35), 0]); }
+        c.both((s) => { c.ball([0.13, 0.13, 0.07], f, [0.42 * s, 0.32, 0.17], [0, 0.4 * s, 0]); c.ball([0.075, 0.075, 0.04], '#e79a83', [0.43 * s, 0.32, 0.225], [0, 0.4 * s, 0]); });
+        c.ball([0.17, 0.14, 0.24], f, [0, -0.09, 0.47]); c.ball([0.08, 0.07, 0.065], INK, [0, -0.045, 0.71]); c.ball([0.026, 0.016, 0.016], '#8d7a94', [-0.02, -0.01, 0.765]); mouth(c, -0.16, 0.655, 0.05);
+        eyes(c, r, 0.225, 0.05, 0.1); blush(c, r, 0.37, -0.12, '#f2977c');
+      });
+    },
+  },
+  fauch: {
+    body(c) {
+      const d = '#f2705a', l = '#ffe3b0';
+      c.ball([0.41, 0.44, 0.37], d, [0, 0.32, 0]); c.ball([0.31, 0.37, 0.27], l, [0, 0.3, 0.12]); for (let i = 0; i < 3; i++) c.ring(0.24 - i * 0.02, 0.014, '#f0bd85', [0, 0.2 + i * 0.13, 0.19 - i * 0.015], [0, 0, 0], 0.5, 12);
+      arms(c, d, '#ff8b70', 0.115);
+      c.sway = 0.35; c.both((s) => c.at([0.24 * s, 0.48, -0.32], () => { c.cookie([[0, 0], [0.18 * s, 0.4], [0.62 * s, 0.46], [0.5 * s, 0.2], [0.56 * s, 0], [0.32 * s, 0.03], [0.24 * s, -0.14]], 0.05, '#ffb35c'); c.pipe([[0, 0, 0], [0.18 * s, 0.4, 0], [0.62 * s, 0.46, 0]], 0.045, d, 6); }, [0.2, 0.45 * s, 0])); c.sway = 0;
+      c.pipe([[0, 0.14, -0.3], [0.12, 0.12, -0.6], [0.1, 0.34, -0.82], [-0.02, 0.56, -0.8]], (t) => 0.15 - t * 0.09, d); c.glow = 0.7; c.ball([0.1, 0.17, 0.1], '#ffc23c', [-0.03, 0.68, -0.79]); c.ball([0.055, 0.1, 0.055], '#fff3b0', [-0.03, 0.66, -0.74]); c.glow = 0;
+    },
+    head(c) {
+      const d = '#f2705a', l = '#ffe3b0', horn = '#fff0c8', r = 0.55;
+      c.at(HEAD, () => {
+        c.ball([0.58, 0.51, 0.53], d, [0, 0, 0], undefined, 1.8);
+        c.both((s) => { c.pipe([[0.25 * s, 0.4, -0.08], [0.33 * s, 0.6, -0.16], [0.28 * s, 0.78, -0.13]], (t) => 0.085 * (1 - t * 0.85), horn, 8); c.at([0.5 * s, 0.13, -0.08], () => { c.cookie([[0, -0.13], [0.34 * s, 0.02], [0.27 * s, 0.13], [0.32 * s, 0.26], [0, 0.13]], 0.05, '#ffb35c'); }, [0, 0.5 * s, 0.1 * s]); });
+        for (let i = 0; i < 5; i++) { const a = -0.05 + i * 0.46; c.lathe([[0.1, 0], [0, 0.22 - i * 0.02]], '#ffb35c', [0, cos(a) * 0.48, -sin(a) * 0.5], [-a, 0, 0], 6); }
+        c.ball([0.28, 0.19, 0.2], l, [0, -0.13, 0.44]); c.both((s) => c.ball([0.03, 0.022, 0.02], '#c9655a', [0.09 * s, -0.03, 0.605])); mouth(c, -0.135, 0.635, 0.07);
+        c.both((s) => c.lathe([[0.03, 0], [0, 0.07]], '#ffffff', [0.13 * s, -0.165, 0.6], [PI, 0, 0], 6));
+        eyes(c, r, 0.245, 0.09, 0.115); blush(c, r, 0.43, -0.09, '#ffb08a');
+      });
+    },
+  },
   kruemel: {
     body(c) {
       const cream = '#fff1dc', orange = '#f2994f', brown = '#8a5a48';
@@ -307,10 +383,11 @@ export function buildBody(id: RacerId, detail = 1) { const c = new Clay(); c.det
 export function buildHead(id: RacerId, detail = 1, look: Mood = 'calm', noHat = false) { const c = new Clay(); c.detail = detail; mood = look; bare = noHat; FIGURES[id].head(c); mood = 'calm'; bare = false; return c.ground(-0.15, 0.5, 0.18).build(); }
 export function buildChassis(id: BodyId, racer: RacerId, detail = 1) { const c = new Clay(); c.detail = detail; CHASSIS[id].build(c, RACERS[racer].color); return c.ground(0.15, 0.8, 0.38).build(); }
 /** Radius 1, lies on the x axis; scaled per axle. */
-export function buildWheel(id: BodyId) {
+export function buildWheel(id: BodyId, detail = 1) {
   const c = new Clay(), rim = wheelRim[id];
+  c.detail = detail;
   c.at([0, 0, 0], () => {
-    c.lathe([[0.55, -0.42], [0.86, -0.42], [1, -0.26], [1, 0.26], [0.86, 0.42], [0.55, 0.42]], '#4b3f58', [0, 0, 0], undefined, 18);
+    c.lathe([[0.55, -0.42], [0.86, -0.42], [1, -0.26], [1, 0.26], [0.86, 0.42], [0.55, 0.42]], '#4b3f58', [0, 0, 0], undefined, Math.round(18 * detail));
     c.both((s) => { c.ball([0.6, 0.14, 0.6], rim, [0, 0.33 * s, 0]); c.ball([0.2, 0.12, 0.2], '#7a5a70', [0, 0.43 * s, 0]); for (let i = 0; i < 5; i++) { const a = (i / 5) * PI * 2; c.ball([0.09, 0.05, 0.09], '#a8839a', [cos(a) * 0.38, 0.44 * s, sin(a) * 0.38], undefined, 0.6); } });
   }, [0, 0, PI / 2]);
   return c.build();

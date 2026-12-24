@@ -1,9 +1,9 @@
 import { clamp } from '@kit/math';
 import type { World } from './world';
 
-export type FoeId = 'tropf' | 'distel' | 'kaefer' | 'blume' | 'fledder' | 'krabbe' | 'assel' | 'flocke' | 'wicht';
-export type BossId = 'knurz' | 'klapp' | 'widder' | 'dornling';
-export type How = 'nadel' | 'wirbel' | 'ahorn' | 'nuss' | 'ranke' | 'glut' | 'spiegel' | 'rolle';
+export type FoeId = 'tropf' | 'distel' | 'kaefer' | 'blume' | 'fledder' | 'krabbe' | 'assel' | 'flocke' | 'wicht' | 'schaf' | 'donner' | 'nebel' | 'nebelkind';
+export type BossId = 'knurz' | 'klapp' | 'widder' | 'dornling' | 'gans';
+export type How = 'nadel' | 'wirbel' | 'ahorn' | 'nuss' | 'ranke' | 'glut' | 'spiegel' | 'rolle' | 'blitz';
 
 export interface FoeDef { name: string; hp: number; dmg: number; r: number; speed: number; /** Pushed by hits: 0 is immovable. */ light: number; fly?: boolean }
 export const FOES: Record<FoeId | BossId, FoeDef> = {
@@ -16,10 +16,15 @@ export const FOES: Record<FoeId | BossId, FoeDef> = {
   assel: { name: 'Rollassel', hp: 4, dmg: 2, r: 8, speed: 135, light: 0.7 },
   flocke: { name: 'Flöckling', hp: 3, dmg: 1, r: 7, speed: 40, light: 1, fly: true },
   wicht: { name: 'Dornwicht', hp: 5, dmg: 2, r: 7, speed: 70, light: 0.8 },
+  schaf: { name: 'Pusteschäfchen', hp: 5, dmg: 1, r: 9, speed: 30, light: 0.8, fly: true },
+  donner: { name: 'Donnerchen', hp: 5, dmg: 1, r: 8, speed: 52, light: 0.9, fly: true },
+  nebel: { name: 'Nebling', hp: 6, dmg: 1, r: 9, speed: 34, light: 0.9, fly: true },
+  nebelkind: { name: 'Neblingskind', hp: 2, dmg: 1, r: 6, speed: 58, light: 1.4, fly: true },
   knurz: { name: 'Knurz, der Knollenkönig', hp: 22, dmg: 2, r: 17, speed: 62, light: 0 },
   klapp: { name: 'Klapp, die Mühlenkrabbe', hp: 34, dmg: 2, r: 18, speed: 70, light: 0 },
   widder: { name: 'Der Frostwidder', hp: 44, dmg: 2, r: 17, speed: 215, light: 0 },
   dornling: { name: 'Dornling', hp: 54, dmg: 2, r: 15, speed: 50, light: 0 },
+  gans: { name: 'Plustra, die Wolkengans', hp: 56, dmg: 2, r: 17, speed: 150, light: 0, fly: true },
 };
 
 export interface Foe {
@@ -113,7 +118,31 @@ export const BRAINS: Record<FoeId, (f: Foe, w: World, dt: number) => void> = {
     else if (f.mode === 2) { f.z = Math.sin(clamp(f.t / 0.4) * Math.PI) * 14; if (f.t > 0.4) { f.z = 0; next(f, 3); } }
     else { f.vx = f.vy = 0; if (f.t > 0.6) next(f, 0); }
   },
+  // Takes a deep breath and blows. The wind does not hurt, but the edge is close.
+  schaf(f, w, dt) {
+    f.z = 5 + Math.sin(f.age * 2.4) * 2;
+    const a = to(f, w), d = near(f, w), turn = Math.atan2(Math.sin(a - f.heading), Math.cos(a - f.heading));
+    if (f.mode === 0) { f.heading = a; const v = d > 74 && d < 170 ? f.def.speed : d < 44 ? -f.def.speed : 0; f.vx = Math.cos(a) * v; f.vy = Math.sin(a) * v; if (f.t > 1.6 && d < 105) next(f, 1); }
+    else if (f.mode === 1) { f.vx = f.vy = 0; f.heading = a; if (f.t > 0.7) { w.emit({ t: 'gust', x: f.x, y: f.y }); next(f, 2); } }
+    else { f.vx = f.vy = 0; f.heading += clamp(turn, -0.7 * dt, 0.7 * dt); if (d < 118 && gap(a, f.heading) < 0.45) w.blow(Math.cos(f.heading), Math.sin(f.heading), dt); if (f.t > 1.3) next(f, 0); }
+  },
+  // Hovers until it is right above the hero, holds still and lets go.
+  donner(f, w, dt) {
+    f.z = 22 + Math.sin(f.age * 3) * 2;
+    const a = to(f, w), d = near(f, w), v = f.mode === 0 && d < 190 ? f.def.speed * clamp(d / 24, 0.2, 1) : 0;
+    f.vx += (Math.cos(a) * v - f.vx) * 3 * dt; f.vy += (Math.sin(a) * v - f.vy) * 3 * dt; f.heading = a;
+    if (f.mode === 0) { if (f.t > 1.3 && d < 15) { w.warn(f.x, f.y, 17, 0.7, 'blitz'); next(f, 1); } }
+    else { f.vx = f.vy = 0; if (f.t > 1.1) next(f, 0); }
+  },
+  // Drifts along. A strike does not end it, it only makes two of it.
+  nebel(f, w, dt) { drift(f, w, dt); },
+  nebelkind(f, w, dt) { drift(f, w, dt); },
 };
+function drift(f: Foe, w: World, dt: number) {
+  f.z = 3 + Math.sin(f.age * 3 + f.id) * 2;
+  const a = near(f, w) < 150 ? to(f, w) + Math.sin(f.age * 1.7 + f.id * 2) * 0.9 : f.id + f.age * 0.4, v = f.def.speed * (0.7 + Math.sin(f.age * 4 + f.id) * 0.4);
+  f.vx += (Math.cos(a) * v - f.vx) * 3 * dt; f.vy += (Math.sin(a) * v - f.vy) * 3 * dt; f.heading = a;
+}
 
 /** What a hit does, before bosses get their say. */
 export function blocks(f: Foe, how: How, fromX: number, fromY: number): boolean {

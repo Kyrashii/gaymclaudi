@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { openSave } from '@kit/save';
-import { FRESH, Progress } from '../progress';
+import { FRESH, Progress, nightOfTheDay } from '../progress';
 import { pick, steer } from './bot';
-import { STAGE_ORDER, WEAPONS, type WeaponId } from './data';
+import { FRIENDS, HEROES, STAGE_ORDER, WEAPONS, type FoeId, type HeroId, type WeaponId } from './data';
 import { World, type RunSetup, type Snapshot } from './world';
 
 const setup = (o: Partial<RunSetup> = {}): RunSetup => ({ hero: 'fox', stage: 'garten', endless: false, perms: {}, seed: 5, ...o });
@@ -27,6 +27,49 @@ describe('gifts', () => {
       expect(foes.reduce((s, f) => s + f.maxHp - f.hp, 0), `level ${level}`).toBeGreaterThan(20);
     }
   });
+});
+
+/** Hurt dealt under one name while the hero stands among sturdy snails. */
+function dealt(o: Partial<RunSetup>, by: 'nova' | 'freund', seconds: number, act?: (w: World) => void) {
+  const w = new World(setup(o)); w.weapons = [];
+  for (let i = 0; i < 6; i++) { const f = w.addFoe('schnecke', 45 + i * 9, i * 12 - 30); f.hp = f.maxHp = 1e6; }
+  w.step(1 / 60, 0, 0); act?.(w);
+  for (let i = 0; i < 60 * seconds; i++) { w.hero.hp = w.hero.maxHp; w.step(1 / 60, 0, 0); }
+  return w.dealt[by] ?? 0;
+}
+it.each(Object.keys(HEROES) as HeroId[])('the light burst of %s does more than its first push', (hero) => {
+  const push = dealt({ hero }, 'nova', 0, (w) => { w.nova = 45; w.releaseNova(); });
+  expect(dealt({ hero }, 'nova', 5, (w) => { w.nova = 45; w.releaseNova(); })).toBeGreaterThan(push * 1.4);
+});
+it.each((Object.keys(FRIENDS) as FoeId[]).filter((f) => !['fetch', 'dig', 'heal', 'steal'].includes(FRIENDS[f]!.work)))('%s helps as a friend', (pal) => {
+  expect(dealt({ pal }, 'freund', 14)).toBeGreaterThan(40);
+});
+
+it('every second lantern brings a dream, also after a reload in between', () => {
+  const w = new World(setup()), light = () => { const l = w.lanterns.find((x) => !x.lit)!; l.progress = 1.5; w.step(1 / 60, 0, 0); };
+  light(); expect(w.phase).toBe('play');
+  light(); expect(w.phase).toBe('choose');
+  const b = new World(w.setup, JSON.parse(JSON.stringify(w.snapshot()))), offers = b.offers();
+  expect(offers.map((o) => o.kind)).toEqual(['dream', 'dream', 'dream']);
+  b.choose(offers[0]);
+  expect([b.phase, b.dreams.length]).toEqual(['play', 1]);
+});
+
+it('the night of the day is the same all day, stays on open places and counts once', () => {
+  expect(nightOfTheDay('2026-12-24', ['garten'])).toEqual(nightOfTheDay('2026-12-24', ['garten']));
+  expect(nightOfTheDay('2026-12-24', ['garten']).stage).toBe('garten');
+  const p = new Progress({ data: structuredClone(FRESH), write() {}, reset() {} });
+  const play = (day: string, sleep: number) => { const w = new World(nightOfTheDay(day, ['garten'])); w.sleep = sleep; w.phase = 'dead'; return p.finish(w).daily!; };
+  expect(play('2026-12-31', 100).row).toBe(1);
+  expect(play('2026-12-31', 50)).toMatchObject({ row: 1, record: false });
+  expect(play('2027-01-01', 10)).toMatchObject({ row: 2, record: true });
+  expect(play('2027-01-03', 10).row).toBe(1);
+  expect(p.data.totals.dailies).toBe(3);
+});
+
+it('Grummel put to bed before there were friends already count', () => {
+  const p = new Progress(openSave('x', FRESH, {}, { getItem: () => JSON.stringify({ v: 1, d: { book: { grummel: 3000, motte: 12 } } }), setItem() {}, removeItem() {} }));
+  expect(p.friends()).toEqual(['grummel']); expect(p.data.pal).toBeNull();
 });
 
 it('a level-up always offers at least two different cards, even with everything maxed', () => {

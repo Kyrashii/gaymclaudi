@@ -42,6 +42,9 @@ export const DISHES = {
   schnuppe: { name: 'Schnuppentorte', station: 'ofen', price: 31, time: 7.5, tags: ['zauber', 'creme'], tops: ['sterne', 'beeren', 'sahne'], level: 20, place: 'sterne', cost: 1500, text: 'Wünsch dir was, bevor du hineinbeißt.' },
   kirsch: { name: 'Kirschblütenrolle', station: 'ofen', price: 40, time: 6.5, tags: ['frucht', 'creme'], tops: ['blueten', 'sahne', 'beeren'], level: 25, place: 'blueten', cost: 6400, text: 'Eingerollt wie ein schlafendes Schneckenkind.' },
 
+  /** Designed by the player; haus.ts fills in name, price and tags. */
+  haus: { name: 'Haustorte', station: 'ofen', price: 12, time: 6, tags: ['frucht', 'creme'], tops: [], level: 5, place: 'wald', cost: 250, text: 'Dein eigenes Rezept: Form, Guss, Krönung und Name.' },
+
   waffel: { name: 'Herzwaffel', station: 'eisen', price: 13, time: 3, tags: ['warm', 'knusper'], tops: ['sahne', 'beeren', 'schoko', 'zimt'], level: 3, place: 'wald', cost: 0, text: 'Kommt mit dem Eisen zusammen.' },
   pfann: { name: 'Pfannkuchenturm', station: 'eisen', price: 14, time: 3.4, tags: ['warm', 'creme'], tops: ['honig', 'beeren', 'schoko'], level: 5, place: 'wald', cost: 210, text: 'Drei Stockwerke, Honig läuft bis unten.' },
   fisch: { name: 'Fischwaffel', station: 'eisen', price: 18, time: 3.2, tags: ['knusper', 'creme'], tops: ['schoko', 'honig', 'sahne'], level: 10, place: 'stadt', cost: 480, text: 'Kein Fisch drin. Ehrenwort.' },
@@ -189,6 +192,12 @@ export const FURNITURE = {
   karussell: { name: 'Spieluhrkarussell', at: 'floor', w: 1, d: 1, cosy: 16, cost: 0, level: 1, gift: true, light: ['#ffd98a', 70, 18] },
   zuckerturm: { name: 'Hochzeitstorte', at: 'floor', w: 1, d: 1, cosy: 26, cost: 0, level: 1, gift: true, light: ['#ffd0e0', 80, 22] },
 
+  pokal_wald: { name: 'Pilzpokal', at: 'floor', w: 1, d: 1, cosy: 10, cost: 0, level: 1, gift: true },
+  pokal_bucht: { name: 'Muschelpokal', at: 'floor', w: 1, d: 1, cosy: 11, cost: 0, level: 1, gift: true },
+  pokal_stadt: { name: 'Laternenpokal', at: 'floor', w: 1, d: 1, cosy: 12, cost: 0, level: 1, gift: true, light: ['#ffb45a', 70, 14] },
+  pokal_berg: { name: 'Gipfelpokal', at: 'floor', w: 1, d: 1, cosy: 13, cost: 0, level: 1, gift: true },
+  pokal_sterne: { name: 'Sternenpokal', at: 'floor', w: 1, d: 1, cosy: 14, cost: 0, level: 1, gift: true, light: ['#cbbcff', 70, 14] },
+  pokal_blueten: { name: 'Blütenpokal', at: 'floor', w: 1, d: 1, cosy: 15, cost: 0, level: 1, gift: true },
   goldzimta: { name: 'Goldene Zimta', at: 'floor', w: 1, d: 1, cosy: 30, cost: 15000, level: 24, place: 'sterne', light: ['#ffd76e', 80, 14] },
   brunnen: { name: 'Kakaobrunnen', at: 'floor', w: 2, d: 2, cosy: 45, cost: 40000, level: 25, place: 'sterne' },
 

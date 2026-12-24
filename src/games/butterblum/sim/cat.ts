@@ -5,7 +5,7 @@ import type { World } from './world';
 
 /** Krümel trots after Pip on Pip's own trail, naps when nothing happens and now and then smells something in the ground. */
 export class Cat {
-  x: number; y: number; face = Math.PI / 2; moving = false; t = 0; mood: 'folgt' | 'sitzt' | 'schläft' | 'buddelt' = 'sitzt';
+  x: number; y: number; face = Math.PI / 2; moving = false; t = 0; /** How high she sits, in pixels. */ up = 0; mood: 'folgt' | 'sitzt' | 'schläft' | 'buddelt' = 'sitzt';
   /** Where she is digging something up. */
   dig: { x: number; y: number; t: number } | null = null;
   private trail: [number, number][] = []; private still = 0; private nose = 16; private way: [number, number][] = [];
@@ -17,6 +17,9 @@ export class Cat {
     const { w } = this, s = w.s;
     if (w.cave) this.hunt(dt);
     this.t += dt;
+    // At home her tree is hers.
+    const tree = w.stube?.at('katzenbaum'); if (tree) { const [x, y] = w.stube!.front(...tree); this.x = x; this.y = y; this.moving = false; this.up = 21; this.mood = Math.hypot(s.x - x, s.y - y) < 1.6 ? 'sitzt' : 'schläft'; this.face = Math.PI / 2; this.dig = null; return; }
+    this.up = 0;
     const last = this.trail.at(-1);
     if (!last || Math.hypot(last[0] - s.x, last[1] - s.y) > 0.4) { this.trail.push([s.x, s.y]); if (this.trail.length > 40) this.trail.shift(); }
     const far = Math.hypot(s.x - this.x, s.y - this.y);
@@ -32,7 +35,7 @@ export class Cat {
       for (let i = this.trail.length - 1; i > 0; i--) if (Math.hypot(this.trail[i][0] - this.x, this.trail[i][1] - this.y) < 0.45) { this.trail.splice(0, i); break; }
       this.go(this.trail, (far > 4 ? 7 : w.speed * 1.02) * dt);
     } else { this.moving = false; this.still += dt; this.mood = this.still > 14 ? 'schläft' : 'sitzt'; if (this.still < 0.3) this.face = Math.atan2(s.y - this.y, s.x - this.x); }
-    if (!w.cave && w.moving && !isYard(s.x, s.y) && (s.daily.nase ?? 0) < this.most && (this.nose -= dt) < 0) { this.nose = 22 + w.rng.next() * 20; this.sniff(); }
+    if (!w.inside && w.moving && !isYard(s.x, s.y) && (s.daily.nase ?? 0) < this.most && (this.nose -= dt) < 0) { this.nose = 22 + w.rng.next() * 20; this.sniff(); }
   }
   private go(way: [number, number][], v: number) {
     const [x, y] = way[0], dx = x - this.x, dy = y - this.y, l = Math.hypot(dx, dy);

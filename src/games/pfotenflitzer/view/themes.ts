@@ -1,4 +1,6 @@
+import { SKY_OF, type Sky } from '../sim/data';
 import type { ThemeId } from '../sim/track';
+import { mixHex } from './clay';
 import type { MoreMark } from './adventure';
 
 export interface Theme {
@@ -21,6 +23,10 @@ export interface Theme {
   tunnel?: [string, string, string, light: string];
   /** Light dances over the ground, as it does under water. */
   wet?: boolean;
+  /** Headlights are on and lanterns hang from the fences. */
+  dark?: boolean;
+  /** Drops in the air, puddles on the road. */
+  rain?: boolean;
 }
 
 export const THEMES: Record<ThemeId, Theme> = {
@@ -57,7 +63,7 @@ export const THEMES: Record<ThemeId, Theme> = {
   laternen: {
     sky: ['#1c1c4e', '#3b3580', '#8a5aa6'], sun: [-0.4, 0.75, -0.3], light: '#cfd0ff', shade: '#5a55a0', bounce: '#3a2848', fog: '#4a3f86', fogNear: 60, fogFar: 240,
     ground: ['#4f8a80', '#457c7a', '#6aa287'], cliff: '#6d5a86', shore: '#8a7f9a', road: '#9088b4', road2: '#827aa8', line: '#ffe3b0', curb: ['#e2566a', '#ffe9c4'], style: 0, plank: ['#8f5f6a', '#784d5e'],
-    water: ['#2c3b86', '#5a66b8', '#cfc8ff'], stars: true, clouds: '#6a5aa8', cloudShade: '#463f86', air: 'firefly', airColors: ['#ffd88a', '#ffb37a'],
+    water: ['#2c3b86', '#5a66b8', '#cfc8ff'], stars: true, dark: true, clouds: '#6a5aa8', cloudShade: '#463f86', air: 'firefly', airColors: ['#ffd88a', '#ffb37a'],
   },
   sterne: {
     sky: ['#171243', '#4a2f8a', '#e07ab4'], sun: [0.4, 0.8, 0.3], light: '#ffeaff', shade: '#8a7fd0', bounce: '#4a3470', fog: '#8d55a8', fogNear: 90, fogFar: 330,
@@ -80,6 +86,24 @@ export const THEMES: Record<ThemeId, Theme> = {
     water: ['#f2562a', '#ffa436', '#fff0a0'], clouds: '#a86a80', cloudShade: '#6a4268', air: 'ember', airColors: ['#ffb340', '#ff7a3c', '#ffe08a'], tunnel: ['#5a4462', '#6e5474', '#ff9a4a', '#ff9040'],
   },
 };
+
+const skies = new Map<string, Theme>();
+/** The same place at another time of day, or the plain one where that would not fit. */
+export function themeOf(id: ThemeId, sky: Sky = 'tag'): Theme {
+  const t = THEMES[id]; if (sky === 'tag' || !SKY_OF[id].includes(sky)) return t;
+  const key = id + sky, old = skies.get(key); if (old) return old;
+  const all = <T extends readonly string[]>(l: T, to: string, k: number) => l.map((c) => mixHex(c, to, k)) as unknown as T;
+  const made: Theme = sky === 'nacht' ? {
+    ...t, dark: true, stars: true, sky: [mixHex(t.sky[0], '#0c1036', 0.86), mixHex(t.sky[1], '#262a72', 0.8), mixHex(t.sky[2], '#6d58ae', 0.72)], sun: [-t.sun[0], Math.min(0.62, t.sun[1]), t.sun[2]],
+    light: mixHex(t.light, '#93a2f2', 0.82), shade: mixHex(t.shade, '#363b86', 0.8), bounce: mixHex(t.bounce, '#1c1c40', 0.5), fog: mixHex(t.fog, '#343a86', 0.8), water: t.water && (id === 'vulkan' ? t.water : all(t.water, '#27307e', 0.5)),
+    clouds: mixHex(t.clouds, '#4c4f9c', 0.78), cloudShade: mixHex(t.cloudShade, '#2c2f74', 0.8), ...(t.air === 'none' || t.air === 'petal' ? { air: 'firefly' as const, airColors: ['#fff2a0', '#ffd76e'] } : {}),
+  } : {
+    ...t, rain: true, sky: id === 'laternen' ? ['#1a1c44', '#363670', '#6d5a94'] : [mixHex(t.sky[0], '#5f7396', 0.75), mixHex(t.sky[1], '#93a6c2', 0.75), mixHex(t.sky[2], '#c9d3de', 0.7)],
+    light: mixHex(t.light, '#ccd6ea', 0.55), shade: mixHex(t.shade, '#7d88b8', 0.5), fog: mixHex(t.fog, id === 'laternen' ? '#474684' : '#a9b9cc', 0.7), fogNear: t.fogNear * 0.75, fogFar: t.fogFar * 0.88,
+    ground: all(t.ground, '#3f6a72', 0.16), water: t.water && all(t.water, '#5f7ea6', 0.3), clouds: mixHex(t.clouds, '#a9b4ca', 0.7), cloudShade: mixHex(t.cloudShade, '#75819f', 0.75), air: 'none', airColors: [],
+  };
+  skies.set(key, made); return made;
+}
 
 /** What makes a place that place: where water runs and what stands around. Coordinates as in tracks.ts. */
 export interface Place {

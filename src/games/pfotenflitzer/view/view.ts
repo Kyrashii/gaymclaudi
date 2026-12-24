@@ -14,7 +14,8 @@ import { WALKERS } from './props';
 import { buildChassis, buildHead, buildWheel, CHASSIS } from './racers';
 import { clayMaterial, plainMaterial, setColor, world } from './shade';
 import { buildWorld, type World } from './world';
-import { PLACES, THEMES, type Theme } from './themes';
+import { PLACES, themeOf, type Theme } from './themes';
+import { gateShape, type GateLook } from './gates';
 
 export interface Spot { x: number; y: number; z: number; a: number }
 export type Shot = 'chase' | 'demo' | 'finish' | 'garage' | 'podium';
@@ -36,6 +37,7 @@ export class View {
   drivers: Driver[] = [];
   private prev: Spot[] = []; private now: Spot[] = [];
   private stuff = new Group(); private walkers: Mesh[] = []; private ents = new Map<number, Mesh>(); private spare = new Map<string, Mesh[]>();
+  private gates: Mesh[] = [];
   private coins!: InstancedMesh; private boxes!: InstancedMesh;
   private matte = clayMaterial({ gloss: 0.6 }); private soft = clayMaterial({ gloss: 0.15 });
   readonly dots = new Particles(); readonly skids = new Skids();
@@ -70,20 +72,21 @@ export class View {
 
   /* ------------------------------------------------ setting the stage */
   load(race: Race, hat: HatId | '' = '') {
-    const key = `${race.setup.track}${race.track.mirror}`;
-    if (key !== this.worldKey) { if (this.world) { this.scene.remove(this.world.group); this.world.dispose(); } this.world = buildWorld(race.track); this.scene.add(this.world.group); this.worldKey = key; }
+    const key = `${race.setup.track}${race.track.mirror}${race.setup.sky ?? 'tag'}`;
+    if (key !== this.worldKey) { if (this.world) { this.scene.remove(this.world.group); this.world.dispose(); } this.world = buildWorld(race.track, race.setup.sky); this.scene.add(this.world.group); this.worldKey = key; }
     this.light();
-    this.drivers.forEach((d) => d.dispose()); this.drivers = race.karts.map((k) => new Driver(k.racer, k.body, k.id === 0 ? 0.95 : 0.62, false, k.id === 0 ? hat : rivalHat(k.racer, race.setup.track))); this.drivers.forEach((d) => d.add(this.scene));
+    this.drivers.forEach((d) => d.dispose()); this.drivers = race.karts.map((k) => new Driver(k.racer, k.body, k.id === 0 ? 0.95 : 0.62, false, k.id === 0 ? hat : (race.job?.mission.boss?.hat ?? rivalHat(k.racer, race.setup.track)))); this.drivers.forEach((d) => d.add(this.scene));
     this.ghost?.driver.dispose(); this.ghost = null;
     this.stuff.clear(); this.ents.clear(); this.spare.clear(); this.dots.clear(); this.skids.clear();
     const inst = (g: BufferGeometry, m: ShaderMaterial, n: number) => { const i = new InstancedMesh(g, m, Math.max(1, n)); i.instanceMatrix.setUsage(DynamicDrawUsage); i.frustumCulled = false; i.count = n; this.stuff.add(i); return i; };
     this.coins = inst(coinShape(), this.matte, race.track.coins.length); this.boxes = inst(boxShape(), this.matte, race.solo ? 0 : race.track.boxes.length);
     const w = WALKERS[race.track.def.theme], c = new Clay(); c.detail = 0.8; w.build(c); const g = c.build();
     this.walkers = race.track.critters.map(() => { const m = new Mesh(g, this.soft); m.frustumCulled = false; this.stuff.add(m); return m; });
+    this.gates = (race.job?.gates ?? []).map((q) => { const m = new Mesh(gateShape('wait'), this.soft), at = race.track.main.place(q.s, q.lat); m.position.set(at.x, at.y, at.z); m.rotation.y = at.a; this.stuff.add(m); return m; });
     this.keep(race); this.keep(race);
     this.yaw = race.me.a; this.high = race.me.y; this.swing = 0; this.shake = 0;
   }
-  private light() { const t = this.world!.theme; setColor(world.uLight, t.light); setColor(world.uShade, t.shade); setColor(world.uBounce, t.bounce); setColor(world.uFog, t.fog); world.uFogNear.value = t.fogNear; world.uFogFar.value = t.fogFar; world.uBend.value = 0.00075; }
+  private light() { const t = this.world!.theme; setColor(world.uLight, t.light); setColor(world.uShade, t.shade); setColor(world.uBounce, t.bounce); setColor(world.uFog, t.fog); world.uLampOn.value = t.dark ? 1 : 0; world.uFogNear.value = t.fogNear; world.uFogFar.value = t.fogFar; world.uBend.value = 0.00075; }
 
   /** Call after every step, so frames between two steps can be blended. */
   keep(race: Race) { this.prev = this.now; this.now = race.karts.map(({ x, y, z, a }) => ({ x, y, z, a })); if (this.prev.length !== this.now.length) this.prev = this.now; }
@@ -105,6 +108,7 @@ export class View {
       case 'land': d!.kick('land'); burst(6, 'puff', [this.dust(race, k!)], k!.x, k!.y + 0.1, k!.z, { v: 4, up: 1, size: 0.4, life: 0.4, pull: 0, grow: 0.8 }); if (k!.human) this.shake = Math.min(0.4, (e.n ?? 8) * 0.018); break;
       case 'turbo': case 'draft': case 'pad': case 'rocketstart': d!.kick('boost'); burst(6, 'spark', ['#ffd070', '#ff9f6e', '#fff6c0'], k!.x - sin(k!.a) * 1.4, k!.y + 0.5, k!.z - cos(k!.a) * 1.4, { v: 3, up: 2, size: 0.5, life: 0.35, light: 1, pull: 0 }); break;
       case 'drift': d!.kick('hop'); break;
+      case 'gate': if (e.ok) { d!.glad(0.8); burst(12, 'star', ['#ffe27a', '#b9f0b0', '#ffffff'], e.x, e.y + 1.6, e.z, { v: 5, up: 5, size: 0.34, light: 1 }); } else burst(5, 'puff', ['#d9cfe6'], e.x, e.y + 1, e.z, { v: 3, up: 2, size: 0.4, life: 0.5, pull: 0 }); break;
       case 'jump': d!.kick('trick'); burst(8, 'star', ['#ffe27a', '#ff9fd8', '#9fd8ff'], k!.x, k!.y + 1, k!.z, { v: 4, up: 3, size: 0.34, light: 1 }); break;
       case 'trick': d!.kick('boost'); d!.glad(); break;
       case 'tier': { const c = ['#fff', '#6fd4ff', '#ffb03c', '#ff7fd8'][e.n ?? 1]; for (const s of [-1, 1]) this.dots.emit({ dot: 'ring', x: k!.x - sin(k!.a) + cos(k!.a) * s * 0.8, y: k!.y + 0.3, z: k!.z - cos(k!.a) - sin(k!.a) * s * 0.8, size: 0.3, grow: 4, life: 0.25, color: c === '#fff' ? '#ffffff' : c, light: 1 }); break; }
@@ -116,10 +120,10 @@ export class View {
       case 'finish': if (k!.human) for (let i = 0; i < 50; i++) this.dots.emit({ dot: i % 3 ? 'petal' : 'star', x: k!.x + (R() - 0.5) * 9, y: k!.y + 5 + R() * 5, z: k!.z + (R() - 0.5) * 9 + cos(k!.a) * 6, vx: (R() - 0.5) * 4 + sin(k!.a) * 9, vy: -1.4 - R(), vz: (R() - 0.5) * 4 + cos(k!.a) * 9, size: 0.2 + R() * 0.16, life: 2.2 + R(), color: ['#ff86b0', '#ffe27a', '#9fd8ff', '#b9f0b0', '#ffffff'][i % 5], spin: (R() - 0.5) * 9, drag: 0.4 }); break;
     }
   }
-  private dust(race: Race, k: Kart) { const t = THEMES[race.track.def.theme]; return t.style === 4 ? '#e8c8ff' : k.rough > 0.2 ? t.ground[1] : t.road; }
+  private dust(race: Race, k: Kart) { const t = this.world!.theme; if (t.rain) return '#cfe0f2'; return t.style === 4 ? '#e8c8ff' : k.rough > 0.2 ? t.ground[1] : t.road; }
 
   private trails(race: Race, dt: number) {
-    const chance = (perSecond: number) => R() < perSecond * dt;
+    const chance = (perSecond: number) => R() < perSecond * dt, t0 = this.world!.theme;
     race.karts.forEach((k, i) => {
       const at = this.now[i], d2 = (k.x - race.me.x) ** 2 + (k.z - race.me.z) ** 2;
       if (d2 > 3600 || k.rescue > 0) { this.skids.draw(i * 2, false, 0, 0, 0, 0, 0); this.skids.draw(i * 2 + 1, false, 0, 0, 0, 0, 0); return; }
@@ -131,6 +135,7 @@ export class View {
           if (chance(34 * rate)) this.dots.emit({ dot: tierOf(k.charge) === 3 ? 'star' : 'spark', x: wx, y: at.y + 0.15, z: wz, vx: -fx * 3 + fz * s * (2 + R() * 3) + (R() - 0.5) * 2, vz: -fz * 3 - fx * s * (2 + R() * 3) + (R() - 0.5) * 2, vy: 2 + R() * 3, size: 0.16 + tierOf(k.charge) * 0.05, life: 0.32, color: Driver.spark(k), light: 1, pull: 10 });
           if (chance(9 * rate)) this.dots.emit({ dot: 'puff', x: wx, y: at.y + 0.2, z: wz, vx: -fx, vz: -fz, vy: 0.7, size: 0.2, grow: 0.9, life: 0.4, color: '#ffffff', alpha: 0.45 });
         }
+        if (t0.rain && ground && k.v > 9 && chance(20 * rate)) this.dots.emit({ dot: 'drop', x: wx, y: at.y + 0.15, z: wz, vx: -fx * 2 + fz * s * (1 + R() * 2), vz: -fz * 2 - fx * s * (1 + R() * 2), vy: 2.5 + R() * 2, size: 0.1 + R() * 0.08, life: 0.4, color: '#dcecff', pull: 12, alpha: 0.7 });
         if (k.rough > 0.2 && ground && k.v > 6 && chance(16 * rate)) this.dots.emit({ dot: 'puff', x: wx, y: at.y + 0.1, z: wz, vx: -fx * 2 + (R() - 0.5) * 3, vz: -fz * 2 + (R() - 0.5) * 3, vy: 2 + R() * 2, size: 0.14 + R() * 0.12, life: 0.45, color: this.dust(race, k), pull: 8 });
         if ((k.boost > 0 || k.rocket > 0) && chance(40 * rate)) { const c = R(); this.dots.emit({ dot: 'spark', x: at.x - fx * 1.5 + fz * s * 0.42, y: at.y + 0.55, z: at.z - fz * 1.5 - fx * s * 0.42, vx: fx * k.v * 0.45, vz: fz * k.v * 0.45, vy: 0.5, size: 0.42, grow: -0.9, life: 0.24, color: c < 0.4 ? '#fff0a0' : c < 0.75 ? '#ffb03c' : '#ff7f6e', light: 1 }); }
       }
@@ -162,7 +167,8 @@ export class View {
     this.film(race, at, dt);
     // Nobody blocks the lens.
     const e = this.camera.position; const star = at[this.shot === 'demo' ? this.lead(race).id : 0], lx = star.x - e.x, lz = star.z - e.z, far = Math.hypot(lx, lz);
-    this.drivers.forEach((d, i) => { const dx = at[i].x - e.x, dz = at[i].z - e.z, along = (dx * lx + dz * lz) / far; d.root.visible &&= dx * dx + dz * dz > 9; if (at[i] !== star) d.fade(along < far - 1.2 && Math.abs(dx * lz - dz * lx) / far < 2.6 ? clamp((along - 2) / far, 0.12, 0.42) : 1, dt); });
+    this.drivers.forEach((d, i) => { const dx = at[i].x - e.x, dz = at[i].z - e.z, along = (dx * lx + dz * lz) / far; d.root.visible &&= dx * dx + dz * dz > 9; d.far(dx * dx + dz * dz > 34 * 34); if (at[i] !== star) d.fade(along < far - 1.2 && Math.abs(dx * lz - dz * lx) / far < 2.6 ? clamp((along - 2) / far, 0.12, 0.42) : 1, dt); });
+    { const p = at[this.shot === 'demo' ? this.lead(race).id : 0]; (world.uLamp.value as Vector3).set(p.x, p.y, p.z); (world.uLampDir.value as Vector3).set(sin(p.a), 0, cos(p.a)); }
     this.world!.update(this.time, e);
     if (this.flash > 0) this.flash -= dt;
     this.gl.render(this.scene, this.camera);
@@ -172,6 +178,7 @@ export class View {
     const m = new Matrix4(), q = new Quaternion(), up = new Vector3(0, 1, 0), p = new Vector3(), s = new Vector3(), t = race.track;
     t.coins.forEach((c, i) => { const at = t.paths[c.path].place(c.s, c.lat), gone = race.coins[i], k = gone > 0 ? (gone < 0.35 ? 1 - gone / 0.35 : 0) : 1; m.compose(p.set(at.x, at.y + 0.85 + sin(this.time * 3 + i * 0.6) * 0.1, at.z), q.setFromAxisAngle(up, this.time * 2.6 + i * 0.35), s.setScalar(Math.max(0.0001, k * 1.15))); this.coins.setMatrixAt(i, m); }); this.coins.instanceMatrix.needsUpdate = true;
     if (!race.solo) { t.boxes.forEach((b, i) => { const at = t.main.place(b.s, b.lat), gone = race.boxes[i], k = gone > 0 ? (gone < 0.4 ? ease.back(1 - gone / 0.4) : 0) : 1; m.compose(p.set(at.x, at.y + 1.15 + sin(this.time * 2.4 + i) * 0.14, at.z), q.setFromAxisAngle(up, this.time * 1.5 + i), s.setScalar(Math.max(0.0001, k))); this.boxes.setMatrixAt(i, m); }); this.boxes.instanceMatrix.needsUpdate = true; }
+    race.job?.gates.forEach((q, i) => { const look: GateLook = q.state ? (q.state === 1 ? 'ok' : 'miss') : i === race.job!.next ? 'next' : 'wait'; this.gates[i].geometry = gateShape(look); this.gates[i].scale.setScalar(look === 'next' ? 1.04 + sin(this.time * 7) * 0.05 : 1); });
     const w = WALKERS[t.def.theme];
     this.walkers.forEach((o, i) => { const c = t.critters[i], { lat, dir } = race.walker(i), at = t.main.place(c.s, lat), gone = race.critters[i]; o.visible = gone <= 0 || gone > 4.2; const fly = gone > 0 ? (5 - gone) * 14 : 0; o.position.set(at.x, at.y + (w.roll ? 0.95 : 0) + (w.fly ? w.fly + sin(this.time * 3 + i) * 0.15 : w.roll ? 0 : Math.abs(sin(this.time * 9)) * 0.12) + fly, at.z); const turn = at.a + (dir > 0 ? -PI / 2 : PI / 2) - PI / 2; o.rotation.order = 'YXZ'; o.rotation.set(0, turn + fly, w.roll ? -(lat / 0.95) * dir : sin(this.time * 9) * 0.06); o.scale.setScalar(gone > 0 ? 1 : 1.1); });
     const seen = new Set<number>();
@@ -181,7 +188,7 @@ export class View {
       o.rotation.order = 'YXZ';
       if (e.kind === 'biene') { o.position.set(e.x, e.y + sin(this.time * 12) * 0.12, e.z); o.rotation.set(0, e.a, sin(this.time * 9) * 0.15); if (R() < dt * 20) this.dots.emit({ dot: 'spark', x: e.x, y: e.y, z: e.z, size: 0.16, life: 0.4, color: '#ffd24a', light: 1 }); }
       else if (e.kind === 'knaeuel') { o.position.set(e.x, e.y + 0.6, e.z); o.rotation.set((e.age * e.v) / 0.6, e.a, 0); }
-      else { const g = Math.min(1, e.age * 5); o.position.set(e.x, e.y + 0.04, e.z); o.rotation.set(0, e.a + PI, 0); o.scale.setScalar(ease.back(g) * 1.05); }
+      else { const g = e.age < 0 ? 1 : Math.min(1, e.age * 5); o.position.set(e.x, e.y + 0.04, e.z); o.rotation.set(0, e.a + PI, 0); o.scale.setScalar(ease.back(g) * 1.05); }
     }
     for (const [id, o] of this.ents) if (!seen.has(id)) { this.ents.delete(id); this.stuff.remove(o); const kind = o.userData.kind as string; if (!this.spare.has(kind)) this.spare.set(kind, []); this.spare.get(kind)!.push(o); }
   }
@@ -232,7 +239,7 @@ export class View {
   /** Where the turntable stands, as a share of the screen height from the top. */
   standAt = 0.36;
   private drawGarage(dt: number) {
-    setColor(world.uLight, '#fff8ea'); setColor(world.uShade, '#b3abdc'); setColor(world.uBounce, '#4a3a40'); world.uFogNear.value = 900; world.uFogFar.value = 1000; world.uBend.value = 0;
+    setColor(world.uLight, '#fff8ea'); setColor(world.uShade, '#b3abdc'); setColor(world.uBounce, '#4a3a40'); world.uFogNear.value = 900; world.uFogFar.value = 1000; world.uBend.value = 0; world.uLampOn.value = 0;
     if (this.spinning) this.turn += dt * 0.5; this.pop = Math.min(1, this.pop + dt * 3.2);
     const c = this.camera, wide = c.aspect > 1, cheer = this.shot === 'podium';
     const far = cheer ? Math.max(wide ? 17 : 13.4, 4.6 / (0.306 * c.aspect)) : wide ? 12 : 15.5; c.fov = cheer ? 34 : 32; c.position.set(0, cheer ? 1.7 + far * 0.22 : 4.4, far); c.lookAt(0, cheer ? 1.7 : 0.75, 0);
@@ -250,13 +257,13 @@ export class View {
   /** Icons for menus and HUD, taken from the real models. */
   pictures() {
     const S = 144, scene = new Scene(), cam = new PerspectiveCamera(26, 1, 0.1, 50), out = { racer: {} as Record<RacerId, string>, body: {} as Record<BodyId, string>, item: {} as Record<ItemId, string>, hat: {} as Record<HatId, string>, coin: '' };
-    setColor(world.uLight, '#fffaf0'); setColor(world.uShade, '#b3abdc'); world.uFogNear.value = 900; world.uFogFar.value = 1000; world.uBend.value = 0;
+    setColor(world.uLight, '#fffaf0'); setColor(world.uShade, '#b3abdc'); world.uFogNear.value = 900; world.uFogFar.value = 1000; world.uBend.value = 0; world.uLampOn.value = 0;
     this.gl.setSize(S, S, false); this.gl.setClearColor(0, 0);
     const snap = (parts: [BufferGeometry, ShaderMaterial, [number, number, number], number?][], turn: number, look: number, far: number, tilt = 0.18) => { const g = new Group(); g.rotation.set(tilt, turn, 0); for (const [geo, mat, at, s] of parts) { const m = new Mesh(geo, mat); m.position.set(...at); if (s) m.scale.setScalar(s); g.add(m); } scene.add(g); cam.position.set(0, look, far); cam.lookAt(0, look, 0); this.gl.render(scene, cam); scene.remove(g); return this.gl.domElement.toDataURL('image/png'); };
     for (const r of RACER_IDS) out.racer[r] = snap([[buildHead(r, 0.9), this.soft, [0, 0, 0]]], -0.32, 0.42, r === 'lotte' ? 4.6 : 3.7);
     for (const b of BODY_IDS) { const C = CHASSIS[b], w = buildWheel(b); out.body[b] = snap([[buildChassis(b, 'kruemel', 0.9), this.matte, [0, 0, 0]], ...[C.front, C.rear].flatMap(([x, r, z]) => [1, -1].map((s) => [w, this.soft, [x * s, r, z], r] as [BufferGeometry, ShaderMaterial, [number, number, number], number]))], -0.7, 0.55, 7.2, 0.3); }
     for (const i of ITEM_IDS) out.item[i] = snap([[itemShape(i), this.soft, [0, 0, 0]]], i === 'biene' ? -0.6 : -0.25, 0, i === 'troete' ? 4.6 : 4, 0.12);
-    for (const h of HAT_IDS) out.hat[h] = snap([[buildHat(h), this.soft, [0, 0, 0]]], h === 'flieger' || h === 'drachen' ? -0.5 : -0.25, h === 'flieger' || h === 'drachen' || h === 'blumen' ? 0.05 : 0.27, h === 'zauberer' || h === 'flieger' || h === 'drachen' ? 2.6 : 2.3, 0.25);
+    for (const h of HAT_IDS) out.hat[h] = snap([[buildHat(h), this.soft, [0, 0, 0]]], h === 'flieger' || h === 'drachen' || h === 'astro' ? -0.5 : -0.25, h === 'flieger' || h === 'drachen' || h === 'blumen' || h === 'astro' || h === 'schleife' ? 0.05 : 0.27, h === 'zauberer' || h === 'pokal' || h === 'flieger' || h === 'drachen' || h === 'astro' ? 2.8 : 2.3, 0.25);
     out.coin = snap([[coinShape(), this.matte, [0, 0, 0]]], 0.5, 0, 2.8);
     this.gl.setClearColor(0, 1); this.size();
     return out;

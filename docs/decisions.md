@@ -19,11 +19,16 @@
 - Mondkalb's moon and ending still count the first eight worlds only. Worlds nine and ten are extra, so older saves keep their full moon.
 - Mondkalb's clovers buy hats instead of unlocking levels, so nobody has to collect them to go on.
 - Mondkalb's puzzle of the day comes from 53 fixed weeks of boards in the player's own time zone, needs no server, and past days stay open; making them up counts for the streak.
+- Mondkalb's stars unlock furniture for the moon garden: stars had no use before, and the garden is decoration only, so nobody needs them to go on.
+- Home-made Mondkalb puzzles live entirely in their link: no server, no names and no free text, so there is nothing to moderate. They earn no marks.
 - Kullerputt draws live 3D at about a third of the screen resolution instead of sprites, because balls roll, courses tilt and the camera pans. Holes are plain data (`sim/holes`), physics is a pure 240 Hz simulation without a library.
 - Kullerputt stores one known way round every hole in `sim/solutions.json`. The solver prefers putts that still drop when slightly off. The tests replay it, the tip button and the title screen show it. After changing a hole or the physics run `node src/games/kullerputt/tools/solve.mjs [hole]`.
 - Kullerputt's cover comes from the game's own renderer (`tools/cover.mjs`), so it is not part of `npm run sprites`.
 - Kullerputt counts a stroke the moment it is played, and a closed tab puts the ball back where it lay.
 - Butterblum has no indoor maps. A door opens a window, which saves walking and works better with a thumb.
+- Butterblum's house is a real room now. It borrows a corner of the valley's grid like the mine, so walking, tapping and path finding stay the same code.
+- Furniture may stand anywhere as long as the door and every usable piece can still be reached; the game checks this instead of the player finding out later.
+- Cosiness counts each kind of piece once, so variety pays and ten chairs do not. It gives a little breath per level and lets neighbours visit in the afternoon.
 - Butterblum picks the tool itself. One button and a tap always do the obvious thing, holding does a whole row.
 - Butterblum stops the clock in every window and never punishes: tired mice get carried home, animals only get shy.
 - Butterblum keeps the bag without a limit, because sorting is no fun on a small screen.
@@ -32,6 +37,8 @@
 - The pudding in Kuchenschlacht is the only device that stands on the road, and only three fit: more would close the road for good.
 - The dish of the day in Kuchenschlacht comes from the date alone, so it needs no server. It is stored once seen, so winning a map does not change it.
 - In Kuchenschlacht a device goes back for its full price for six seconds, or until the first wave. That replaces a confirmation when building with a thumb.
+- Cooks in Kuchenschlacht are sent with two taps, face then place, instead of being dragged: a drag already moves the map on small phones.
+- Pushing and freezing the same guest works a little less each time in Kuchenschlacht. Otherwise a full kitchen keeps endless mode going for ever.
 - Its maps are 9 by 13 tiles and lie down on wide screens, so tiles stay thumb-sized in both directions.
 - Stars buy recipes and can be handed back at any time, so no choice in the recipe book is ever wrong.
 - Café Zimtschnecke saves the whole day as plain data every few seconds, so a killed tab resumes mid-order.
@@ -46,6 +53,9 @@
 - Moosherz has a roll that goes where the thumb points, never at the foe Mirle just hit. The test bot does not roll, so its boss wins are a lower bound.
 - Badges in Moosherz replace the chests that only held money. Saves that opened those chests already get the badge when they load.
 - Boss rematches and endless waves in Moosherz happen in dreams: they cost no hearts, no honey and change nothing in the valley.
+- The fifth dungeon of Moosherz opens after the ending, so old saves that are finished have a reason to come back.
+- Gliding in Moosherz sits on the roll button: roll over an edge and the dandelion opens. A press up to 0.18 seconds late still counts.
+- The sky foes of Moosherz have pages in the beetle book but do not count for the professor's reward, so a finished book stays finished.
 - Pfotenflitzer is live 3D with three.js. Every model is built in code from painted clay shapes, so there are no model files to load.
 - Pfotenflitzer accelerates by itself. One thumb steers, pulls far out to drift and taps for items; buttons for a second thumb are optional.
 - Pfotenflitzer lowers its resolution by itself when frames get slow, before anything stutters.
@@ -69,6 +79,9 @@
 - Funkelwacht's trails, ponds and groves come from the seed, and the view paints them in small tiles ahead of the camera. Nothing about the land is stored.
 - Every lantern in Funkelwacht has its own colour and blessing, so the order of lighting them is a choice. Nights stored before that get colours in a fixed order.
 - Something visits a Funkelwacht night every minute (star, lost lights, moon circle, thief), because the lanterns are usually all lit by minute three.
+- Every second lantern in Funkelwacht brings a dream, which bends a rule. Gifts stay about numbers, so the two choices feel different.
+- Friends in Funkelwacht come from the counts the dream book already kept, so long-time players have some at once.
+- The night of the day uses fixed upgrades and lends a hero, so it is fair and lets people try heroes they lack. It has no server and compares only with your own best.
 - Winning a Funkelwacht place opens moon phases that stack one harder rule each, instead of a difficulty menu.
 - Hits on the same Grummel add up to one number, otherwise late nights cannot be read on a phone.
 - Pfotenflitzer's steering help only acts when a kart is about to leave the road, so good lines and drifts stay as fast as without it.
@@ -80,3 +93,16 @@
 - Every feast in Butterblum has its own 45-second game. All four share one engine and one rule (walk into it), so there is nothing to learn. The clock of the day stands still meanwhile.
 - Feasts come every twelve days, too rare for something this playful, so a feast game Pip knows can be replayed for fun at the notice board on any day. Money is paid only on the feast itself.
 - Bots with different patience set the medal goals in Butterblum: an idle one gets nothing, a slow one a medal, a keen one gold.
+- Pfiffikus' piping bags fire on their own after half a second. Only the swinging ones wait for a tap, because there the moment is the puzzle.
+- Baronin Baiser can only be hit out of a piping bag, so the boss asks for what her world taught.
+- The boss feast keeps one set of hearts and gives one back per boss. The teas on the shelf count, since the record is only against yourself.
+- The house cake of Café Zimtschnecke is drawn from two layers (glazed body and crown), so 384 cakes need 112 small pictures. Its parts are where coins go late in the game.
+- Café feasts replace a normal day and cost a fee. Wishes rest on that day, since some of them cannot come true there. Bots with different skill set the medals.
+- Quick plates in a row (café combos) only add tips, so careful slow players lose nothing.
+- The exams in Pfotenflitzer look the same every time (fixed seed), so they can be learned. Star limits come from bots that aim well and badly.
+- Whoever loses a duel in Pfotenflitzer joins the player for free, and the price in the garage stays as the other way.
+- Night and rain in Pfotenflitzer recolour a world instead of being new ones. Rain only makes drifts charge faster, and best times in the rain are kept apart.
+- Plüschmut: the rules finish every action at once and report events; the screen plays them back. Saves therefore never catch a half-shown fight.
+- Plüschmut: a small card shows only its key number, the full text stands in a strip above the hand. Full card text is unreadable at 84 px.
+- Plüschmut: aimed cards can be dragged onto a foe or tapped and then the foe tapped; both ways do the same on every phone.
+- Plüschmut: balance is held by a bot that looks one card ahead; it should win some runs, but less than half.

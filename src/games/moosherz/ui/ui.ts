@@ -6,7 +6,7 @@ import { PAGES } from '../data/book';
 import type { Gift, ItemId } from '../sim/area';
 import { FOES } from '../sim/foes';
 import { PINS, PIN_TEXT, ownsPin, pinRoom, togglePin } from '../sim/pins';
-import { BOOK, GIFTS, ITEM_ORDER, MOOS_ALL, goal, wishes, type State } from '../sim/state';
+import { BOOK, SKY, GIFTS, ITEM_ORDER, MOOS_ALL, goal, wishes, type State } from '../sim/state';
 import { REST, type World } from '../sim/world';
 import { ICONS, type Icon } from './icons';
 
@@ -185,6 +185,7 @@ export class Ui {
     const note = el('p', 'mh-note', el('b', '', 'Als Nächstes: '), g.text);
     if (s.items.nadel) add('nadel', ['', 'Grasnadel.', 'Geschliffene Nadel.', 'Sternenstahl.'][s.needle], s.spin ? 'Halten und loslassen gibt einen Wirbel.' : 'Hilft gegen Büsche und schlechte Laune.');
     for (const id of ITEM_ORDER) if (s.items[id]) add(id, `${ITEM_NAMES[id]}.`, GIFTS[id].text);
+    if (s.flags.schirm) add('schirm', 'Pusteblume.', GIFTS.schirm.text);
     if (s.flags.kreisel && !s.flags.kreiselzurueck) add('kreisel', 'Bunter Kreisel.', GIFTS.kreisel.text);
     if (s.flags.hut && !s.flags.hutzurueck) add('hut', 'Nasser Hut.', GIFTS.hut.text);
     page.append(el('div', 'mh-map', map), note, items,
@@ -206,18 +207,18 @@ export class Ui {
       }, null);
       b.ariaLabel = own ? PIN_TEXT[p].name : 'Unbekannter Anstecker'; return b;
     }));
-    note.append(PINS.some((p) => ownsPin(s, p)) ? 'Antippen steckt einen Anstecker an oder nimmt ihn ab.' : 'Dein Umhang hat Platz für Anstecker. Im Tal liegen zwölf Stück herum.');
+    note.append(PINS.some((p) => ownsPin(s, p)) ? 'Antippen steckt einen Anstecker an oder nimmt ihn ab.' : 'Dein Umhang hat Platz für Anstecker. Im Tal liegen vierzehn Stück herum.');
     page.append(slots, note, grid);
     if (all < 4) page.append(el('p', 'mh-small', `Mehr Haken gibt es ${[!s.flags['boss:d2'] && 'nach der Tropfenmühle', !s.flags.haken && 'für ein volles Käferbuch'].filter(Boolean).join(' und ')}.`));
     draw();
   }
   private bookPage(page: HTMLElement, s: State) {
-    const bosses = [['knurz', 'd1'], ['klapp', 'd2'], ['widder', 'd3'], ['dornling', 'd4']] as const, note = el('p', 'mh-note'), grid = el('div', 'mh-book');
+    const bosses = [['knurz', 'd1'], ['klapp', 'd2'], ['widder', 'd3'], ['dornling', 'd4'], ...(s.flags.ende ? [['gans', 'd5'] as const] : [])] as const, note = el('p', 'mh-note'), grid = el('div', 'mh-book');
     const card = (kind: keyof typeof PAGES, n: number, boss: boolean) => {
       const b = this.button([this.act.picture(kind), el('small', '', n ? (boss ? 'Schläft' : `${n}×`) : '?')], `mh-bug${n ? '' : ' shut'}`, () => { for (const o of grid.children) o.setAttribute('aria-pressed', String(o === b)); note.replaceChildren(el('b', '', n ? `${FOES[kind].name}. ` : 'Noch nicht getroffen. '), n ? PAGES[kind].text : 'Mirle hat nur einen Umriss gezeichnet.', ...(n ? [el('span', 'mh-tip', PAGES[kind].tip)] : [])); });
       b.ariaLabel = n ? FOES[kind].name : 'Unbekannt'; return b;
     };
-    grid.append(...BOOK.map((k) => card(k, s.flags[`foe:${k}`] ?? 0, false)), ...bosses.map(([k, d]) => card(k, s.flags[`boss:${d}`] ?? 0, true)));
+    grid.append(...[...BOOK, ...(s.flags.ende ? SKY : [])].map((k) => card(k, s.flags[`foe:${k}`] ?? 0, false)), ...bosses.map(([k, d]) => card(k, s.flags[`boss:${d}`] ?? 0, true)));
     const n = BOOK.filter((k) => s.flags[`foe:${k}`]).length;
     note.append(n < BOOK.length ? `${n} von ${BOOK.length} Arten. Professor Uhlenspiegel wartet sehnsüchtig auf ein volles Buch.` : s.flags.haken ? 'Alle Arten beschrieben. Die Wissenschaft verneigt sich.' : 'Alle Arten beschrieben! Zeig es Professor Uhlenspiegel.');
     page.append(note, grid);

@@ -36,6 +36,8 @@ export interface Kart {
   rescue: number; back: number;
   /** Seconds since a balloon carried this kart off, in the knockout. */
   gone?: number;
+  /** The other one in a duel. */
+  big?: boolean;
   item: ItemId | null; count: number; roll: number;
   coins: number;
   /** Seconds in the wrong direction. */
@@ -145,7 +147,7 @@ export function drive(k: Kart, d: Drive, t: Track, base: number, assist: boolean
   if (k.drift) {
     const into = steer * k.drift, was = tierOf(k.charge);
     want = k.drift * (DRIFT_BASE + DRIFT_SPAN * into) * grip;
-    k.charge += dt * (0.72 + 0.5 * Math.max(0, into)) * (ice ? 1.3 : 1);
+    k.charge += dt * (0.72 + 0.5 * Math.max(0, into)) * (ice ? 1.3 : t.wet ? 1.2 : 1);
     if (tierOf(k.charge) > was) say('tier', was + 1);
   } else want = steer * TURN * grip * (1 + 0.25 * clamp(1 - k.v / base)) * (ice ? 0.92 : 1);
   k.slip = damp(k.slip, k.drift * (ice ? 0.2 : 0.13), 6, dt);

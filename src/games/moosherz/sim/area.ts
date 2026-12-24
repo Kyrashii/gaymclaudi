@@ -6,10 +6,10 @@ export const T = 16;
 /** Size of one dungeon cell in tiles; rooms are one or more cells. */
 export const CW = 13, CH = 15;
 
-export type Theme = 'welt' | 'wurzel' | 'muehle' | 'frost' | 'dorn' | 'haus' | 'hoehle' | 'traum';
+export type Theme = 'welt' | 'wurzel' | 'muehle' | 'frost' | 'dorn' | 'haus' | 'hoehle' | 'traum' | 'wolke';
 export type ItemId = 'nadel' | 'ahorn' | 'nuss' | 'ranke' | 'glut';
 /** What a chest or a person can hand over. */
-export type Gift = ItemId | 'key' | 'big' | 'map' | 'herzblatt' | 'herz' | 'honig' | 'kreisel' | 'hut' | `taler:${number}` | `pin:${PinId}`;
+export type Gift = ItemId | 'key' | 'big' | 'map' | 'herzblatt' | 'herz' | 'honig' | 'kreisel' | 'hut' | 'schirm' | `taler:${number}` | `pin:${PinId}`;
 
 export type Spec =
   | { k: 'tree'; look: string } | { k: 'deco'; look: string; solid?: boolean } | { k: 'house'; look: string; w: number; h: number }
@@ -17,7 +17,7 @@ export type Spec =
   | { k: 'torch'; lit: boolean } | { k: 'block' } | { k: 'pillar' } | { k: 'plate' } | { k: 'target' } | { k: 'switch' } | { k: 'peg'; blue: boolean }
   | { k: 'chest'; gives: Gift; hidden?: boolean } | { k: 'door'; lock: 'key' | 'big' | 'shut' | 'crack' | 'cage'; side: boolean } | { k: 'portal'; link: string; look?: string }
   | { k: 'sign'; text: string } | { k: 'npc'; who: string } | { k: 'leaf' } | { k: 'moos' } | { k: 'hole'; name: string } | { k: 'bell'; opens: string }
-  | { k: 'foe'; foe: FoeId; big?: boolean } | { k: 'boss' } | { k: 'roller'; dx: number; dy: number };
+  | { k: 'foe'; foe: FoeId; big?: boolean } | { k: 'boss' } | { k: 'puff' } | { k: 'roller'; dx: number; dy: number };
 export type Kind = Spec['k'];
 
 export interface Thing {
@@ -55,7 +55,9 @@ export interface AreaDef { id: string; name: string; theme: Theme; layout: strin
 const FOE_CHARS: Record<string, FoeId> = { 1: 'tropf', 2: 'distel', 3: 'kaefer', 4: 'blume', 5: 'fledder', 6: 'krabbe', 7: 'assel', 8: 'flocke', 9: 'wicht' };
 const SOLID: ReadonlySet<Kind> = new Set(['tree', 'house', 'bush', 'pot', 'boulder', 'thorn', 'ice', 'post', 'torch', 'block', 'pillar', 'target', 'switch', 'chest', 'door', 'sign', 'npc', 'bell']);
 /** Terrain letters of room maps. Everything else is an object standing on some ground. */
-const TERRAIN = '.:s~#=fOe^v<>+ w';
+const TERRAIN = '.:s~#=fOe^v<>+ w{}AV';
+/** Winds that blow over the open sky and carry whoever glides: left, right, up, down. */
+export const STREAM: Record<string, readonly [number, number]> = { '{': [-1, 0], '}': [1, 0], A: [0, -1], V: [0, 1] };
 
 /** A map: terrain letters plus the things on it. */
 export class Area {
@@ -97,7 +99,7 @@ export class Area {
       if (c === '+') { this.ground[y][x] = line[i - 1] === '~' || line[i + 1] === '~' ? '~' : 'O'; this.bridges.push({ x, y, room: this.rooms.indexOf(r) }); return; }
       if (TERRAIN.includes(c)) { this.ground[y][x] = c; return; }
       this.ground[y][x] = '.';
-      if (def.more?.[c]) { this.add(x, y, def.more[c]); return; }
+      if (def.more?.[c]) { if (def.more[c].k === 'puff') this.ground[y][x] = 'O'; this.add(x, y, def.more[c]); return; }
       const side = i === 0 || i === w - 1;
       if (rim && 'LBSC'.includes(c)) {
         // Doors in a south wall are built into the visible face of the wall below.
@@ -148,5 +150,6 @@ export class Area {
   wall(tx: number, ty: number) { const c = this.g(tx, ty); return c === '#' || c === 'W' || c === ' '; }
   /** Water holds walkers back, a pit swallows them. Whatever flies passes both. */
   water(tx: number, ty: number) { return this.g(tx, ty) === '~'; }
-  pit(tx: number, ty: number) { return this.g(tx, ty) === 'O'; }
+  pit(tx: number, ty: number) { const c = this.g(tx, ty); return c === 'O' || c in STREAM; }
+  stream(tx: number, ty: number) { return STREAM[this.g(tx, ty)]; }
 }
