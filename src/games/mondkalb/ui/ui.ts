@@ -6,8 +6,16 @@ import hatsUrl from '../art/garderobe.png?url';
 import homeUrl from '../art/zuhause.png?url';
 import { HATS, type Hat } from '../hats';
 import { CLOVER, HOME, PAR, TO_OPEN, type Progress } from '../progress';
+import shelfUrl from '../art/moebel.png?url';
+import bricksUrl from '../art/bausteine.png?url';
+import mamaUrl from '../art/mama-bild.png?url';
+import { ITEMS, type Item } from '../garden';
+import { LETTERS } from '../letters';
+import { BRICKS } from './bricks';
+import { BH, BW, decode } from '../workshop';
+import { LOOKS } from '../view/worlds';
 import { FIRST, dateOf, dayName, monthName, today, weekday } from '../levels/daily';
-import { MAIN, PER_WORLD, WORLDS, type LevelRef } from '../levels/index';
+import { MAIN, OWN, PER_WORLD, WORLDS, type LevelRef } from '../levels/index';
 import { ICONS, type Icon } from './icons';
 
 type Kid = Node | string | null | false | undefined;
@@ -16,16 +24,18 @@ const icon = (name: Icon, size = 1) => { const i = el('i', 'mk-icon'); i.style.s
 const moon = (n: number, size = 40) => { const m = el('i', 'mk-moon'); m.style.setProperty('--i', String(n)); m.style.setProperty('--s', `${size}px`); return m; };
 /** The calf with hat number i, or bare for -1. */
 const dressed = (i: number, size = 84) => { const e = el('i', 'mk-hat'); e.style.setProperty('--i', String(i + 1)); e.style.setProperty('--s', `${size}px`); return e; };
+const strip = (cls: string, i: number, n: number) => { const e = el('i', cls); e.style.backgroundPositionX = `${(i / (n - 1)) * 100}%`; e.style.backgroundSize = `${n * 100}% 100%`; return e; };
 const marks = (got: number) => el('span', 'mk-marks', ...([[HOME, 'mond'], [CLOVER, 'klee'], [PAR, 'stern']] as const).map(([bit, name]) => { const i = icon(name, 0.75); if (!(got & bit)) i.classList.add('off'); return i; }));
 
 export interface Actions {
   sound(k: 'tap' | 'back'): void;
-  play(r: LevelRef): void; home(): void; worlds(world?: number): void; calendar(): void; hats(): void; wear(h: Hat | null): void;
+  play(r: LevelRef): void; home(): void; worlds(world?: number): void; calendar(): void; hats(): void; wear(h: Hat | null): void; garden(): void; furnish(id: string): void; workshop(): void; letter(world: number): void;
+  build(slot: number): void; tryBoard(): void; share(): void; drop(slot: number): void; scenery(): void;
   turn(by: 1 | -1 | 0): void; undo(): void; restart(): void; hint(): void;
   /** Quarter turns the finger has dragged the sun, or null when it lets go. */
   drag(q: number | null): void;
 }
-export interface Result { now: number; fresh: number; all: number; turns: number; par: number; best: number; next: LevelRef | null; opened: number; moon: number; full: boolean; hat: (typeof HATS)[number] | null; clovers: number; streak: number }
+export interface Result { now: number; fresh: number; all: number; turns: number; par: number; best: number; next: LevelRef | null; opened: number; moon: number; full: boolean; hat: (typeof HATS)[number] | null; clovers: number; streak: number; item: Item | null; own: boolean }
 
 export class Ui {
   private screen: HTMLElement | null = null; private hudEl: HTMLElement | null = null;
@@ -33,7 +43,7 @@ export class Ui {
   private toastEl = el('p', 'mk-toast'); private toastTimer = 0;
 
   constructor(private root: HTMLElement, private act: Actions, private haptic: (k: 'tick') => void) {
-    for (const [k, v] of [['--icons', iconsUrl], ['--moons', moonsUrl], ['--sun', sunUrl], ['--home', homeUrl], ['--hats', hatsUrl]]) root.style.setProperty(k, `url(${v})`);
+    for (const [k, v] of [['--icons', iconsUrl], ['--moons', moonsUrl], ['--sun', sunUrl], ['--home', homeUrl], ['--hats', hatsUrl], ['--shelf', shelfUrl], ['--bricks', bricksUrl], ['--mama', mamaUrl]]) root.style.setProperty(k, `url(${v})`);
     root.style.setProperty('--icon-count', String(ICONS.length)); root.style.setProperty('--hat-count', String(HATS.length + 1));
     this.toastEl.setAttribute('role', 'status'); root.append(this.toastEl);
   }
@@ -53,7 +63,7 @@ export class Ui {
     this.show(el('div', 'mk-title', el('header', '', back, el('span', 'mk-sum', icon('mond'), `${p.marks()}/${WORLDS.length * PER_WORLD * 3}`)),
       el('h2', 'mk-logo', ...[...'Mondkalb'].map((c, i) => { const s = el('span', '', c); s.style.setProperty('--d', String(i)); return s; })), el('p', 'mk-claim', 'Dreh die Sonne, bleib im Schatten'), el('div', 'mk-gap'),
       el('div', 'mk-bottom', el('div', 'mk-phase', moon(p.moon(), 60), el('p', '', p.moon() === MAIN ? 'Der Mond ist voll. Willkommen daheim!' : fresh ? 'Es ist vom Mond gefallen und will nach Hause.' : `${p.moon()} von ${MAIN} Welten ganz gelöst`)),
-        this.button(fresh ? 'Los geht’s' : `Weiter: ${at.world + 1}-${at.n + 1}`, 'key', () => this.act.play(at)), el('div', 'mk-tabs', some('karte', 'Welten', () => this.act.worlds(), false), some('tag', 'Tagesrätsel', () => this.act.calendar(), !fresh && !(p.got({ world: -1, n: day }) & HOME)), some('hut', 'Hüte', () => this.act.hats(), p.hats() > p.data.hatsSeen)))));
+        this.button(fresh ? 'Los geht’s' : `Weiter: ${at.world + 1}-${at.n + 1}`, 'key', () => this.act.play(at)), el('div', 'mk-tabs', some('karte', 'Welten', () => this.act.worlds(), false), some('tag', 'Tagesrätsel', () => this.act.calendar(), !fresh && !(p.got({ world: -1, n: day }) & HOME)), some('garten', 'Mondgarten', () => this.act.garden(), p.items() > p.data.itemsSeen || p.hats() > p.data.hatsSeen), some('bauen', 'Werkstatt', () => this.act.workshop(), false)))));
   }
 
   worlds(p: Progress, focus = p.data.at.world) {
@@ -61,7 +71,7 @@ export class Ui {
     const list = el('div', 'mk-list');
     WORLDS.forEach((w, i) => {
       const open = p.open(i), card = el('section', `mk-world w${i}${open ? '' : ' shut'}`);
-      card.append(el('div', 'mk-world-top', moon(p.homes(i) === PER_WORLD ? Math.min(i + 1, MAIN) : 0, 40), el('div', '', el('h3', '', w.name), el('p', '', open ? w.idea : `Öffnet sich nach ${TO_OPEN} Rätseln davor`)), open ? el('span', 'mk-sum', `${p.marks(i)}/${PER_WORLD * 3}`) : icon('schloss')));
+      card.append(el('div', 'mk-world-top', moon(p.homes(i) === PER_WORLD ? Math.min(i + 1, MAIN) : 0, 40), el('div', '', el('h3', '', w.name), el('p', '', open ? w.idea : `Öffnet sich nach ${TO_OPEN} Rätseln davor`)), open ? el('span', 'mk-sum', p.data.letters & (1 << i) ? this.button(icon('brief'), 'mk-key small', () => this.act.letter(i), 'tap', `Mamas Brief: ${w.name}`) : null, `${p.marks(i)}/${PER_WORLD * 3}`) : icon('schloss')));
       if (open) card.append(el('div', 'mk-grid', ...w.levels.map((l, n) => { const r = { world: i, n }, can = p.playable(r), b = this.button([el('strong', '', String(n + 1)), can ? marks(p.got(r)) : icon('schloss', 0.75)], `mk-cell${p.got(r) & HOME ? ' done' : ''}${p.data.at.world === i && p.data.at.n === n ? ' here' : ''}`, () => this.act.play(r), 'tap', `${n + 1}: ${l.name}`); b.disabled = !can; return b; })));
       list.append(card);
     });
@@ -84,6 +94,60 @@ export class Ui {
     grid.querySelector('.here')?.scrollIntoView({ block: 'nearest' });
   }
 
+  /** Mama's letter for a world, over whatever is on screen. */
+  letter(world: number, then: (() => void) | null) {
+    const card = el('div', 'mk-letter', el('div', 'mk-paper', el('i', 'mk-mama'), el('p', '', LETTERS[world]), el('p', 'mk-sign', 'Deine Mama'), this.button(then ? 'Los!' : 'Zurück', 'key', () => { card.remove(); then?.(); })));
+    this.root.append(card);
+  }
+
+  /* ---- the moon garden */
+  garden(p: Progress) {
+    const top = el('div', 'mk-top', this.button('‹', 'mk-key small mk-flip', () => this.act.home(), 'back', 'Zurück'), el('div', '', el('strong', '', 'Mondgarten'), el('span', 'mk-count', icon('stern', 0.75), ` ${p.stars()}`)), this.button([icon('hut'), 'Hüte'], 'mk-hatkey', () => this.act.hats()));
+    if (p.hats() > p.data.hatsSeen) top.lastElementChild!.append(el('i', 'mk-new'));
+    this.hud(null); this.hudEl = el('div', 'mk-hud', top, el('div', 'mk-controls', el('p', 'mk-word'), el('div', 'mk-shelf'))); this.root.append(this.hudEl);
+    this.shelf(p); p.data.itemsSeen = p.items(); p.write();
+  }
+  shelf(p: Progress) {
+    const box = this.hudEl?.querySelector('.mk-shelf'), have = p.stars(), next = ITEMS.find((i) => i.at > have); if (!box) return;
+    this.hudEl!.querySelector('.mk-word')!.textContent = have < ITEMS[0].at ? 'Löse Rätsel sparsam. Jeder Stern bringt dich zu neuen Möbeln.' : !Object.keys(p.data.garden).length ? 'Tipp ein Möbelstück an, dann schieb es, wohin du magst.' : next ? `Noch ${next.at - have} ${next.at - have === 1 ? 'Stern' : 'Sterne'} bis zum nächsten Stück` : 'Alles da. Ein richtiges Zuhause!';
+    const at = box.scrollLeft; box.replaceChildren(...ITEMS.map((it, i) => {
+      const can = it.at <= have, on = p.data.garden[it.id] !== undefined, b = this.button([strip('mk-piece', i, ITEMS.length), can ? el('span', '', it.name) : el('span', 'mk-sum', icon('stern', 0.75), String(it.at))], `mk-ware${on ? ' on' : ''}${can ? '' : ' shut'}`, () => this.act.furnish(it.id), null, can ? it.name : `Ab ${it.at} Sternen`);
+      b.disabled = !can; if (can && i >= p.data.itemsSeen) b.append(el('i', 'mk-new')); return b;
+    })); box.scrollLeft = at;
+  }
+
+  /* ---- the workshop */
+  brick = '2';
+  workshop(boards: string[]) {
+    this.hud(null);
+    const list = el('div', 'mk-list', el('p', 'mk-note', boards.length ? 'Tipp ein Rätsel an, um weiterzubauen.' : 'Bau deine eigenen Rätsel und verschick sie an Freunde. Ein Link reicht.'), el('div', 'mk-boards', ...boards.map((code, i) => {
+      const b = this.button(this.preview(code), 'mk-board', () => this.act.build(i), 'tap', `Rätsel ${i + 1}`), del = this.button('×', 'mk-del', () => { if (del.classList.contains('sure')) this.act.drop(i); else { del.classList.add('sure'); del.textContent = 'Weg?'; setTimeout(() => { del.classList.remove('sure'); del.textContent = '×'; }, 2500); } }, 'back', `Rätsel ${i + 1} löschen`);
+      return el('div', 'mk-slot', b, del);
+    })));
+    const add = this.button('Neues Rätsel', 'key', () => this.act.build(-1)); add.disabled = boards.length >= 24;
+    this.show(el('div', 'mk-panel', el('header', '', el('h2', '', 'Werkstatt')), list, add, this.button('Zurück', 'key quiet', () => this.act.home(), 'back')));
+  }
+  /** A tiny map of a board. */
+  private preview(code: string) {
+    const cv = document.createElement('canvas'), b = decode(code), g = cv.getContext('2d')!; cv.width = BW * 6; cv.height = BH * 6; if (!b) return cv;
+    const look = LOOKS[b.look], tint: Record<string, string> = { '~': look.water[0], '=': '#6a6296', s: '#e9a94c', m: '#8d86c9', h: '#3f63a8', x: '#7a6aa8' }, dot: Record<string, string> = { '@': '#ffffff', x: '#d8f3ff', '*': '#4fcf86', 1: '#5e8f6a', 2: '#4a7a70', 3: '#355c66', a: '#a86a42', b: '#a9b6dc', f: '#ffc83d', o: '#3f8f45', c: '#e08f4c', Z: '#74aee6', N: '#74aee6' };
+    b.cells.forEach((ch, c) => { const x = (c % BW) * 6, y = Math.floor(c / BW) * 6; if (ch === ' ') return; g.fillStyle = tint[ch] ?? look.ground[((c % BW) + Math.floor(c / BW)) % 2]; g.fillRect(x, y, 6, 6); if (dot[ch]) { g.fillStyle = dot[ch]; const z = ch === '1' || ch === 'x' ? 1 : 0; g.fillRect(x + 1 + z, y + 1 + z, 4 - z, 4 - z); } });
+    return cv;
+  }
+  build() {
+    const word = el('span', 'mk-count'), palette = el('div', 'mk-shelf mk-bricks'), pick = () => palette.querySelectorAll('button').forEach((b, i) => { b.classList.toggle('on', BRICKS[i].ch === this.brick); });
+    palette.append(...BRICKS.map((b, i) => this.button([strip('mk-brick', i, BRICKS.length), el('span', '', b.name)], 'mk-ware', () => { this.brick = b.ch; pick(); }))); pick();
+    this.hud(null);
+    this.hudEl = el('div', 'mk-hud', el('div', 'mk-top', this.button('‹', 'mk-key small mk-flip', () => this.act.workshop(), 'back', 'Zur Werkstatt'), el('div', '', el('strong', '', 'Werkstatt'), word)),
+      el('div', 'mk-controls', palette, el('div', 'mk-row', this.button(icon('links', 1.25), 'mk-key', () => this.act.turn(-1), 'tap', 'Sonne gegen den Uhrzeiger'), this.button(icon('rechts', 1.25), 'mk-key', () => this.act.turn(1), 'tap', 'Sonne im Uhrzeiger'), this.button(icon('karte'), 'mk-key', () => this.act.scenery(), 'tap', 'Andere Landschaft'), this.button('Spielen', 'key mk-try', () => this.act.tryBoard()), this.button(icon('teilen'), 'key mk-send', () => this.act.share(), 'tap', 'Teilen'))));
+    this.root.append(this.hudEl);
+  }
+  verdict(v: 'wait' | 'ok' | 'stuck' | 'bright' | 'hole', par = 0) {
+    const w = this.hudEl?.querySelector('.mk-count'); if (!w) return;
+    if (v !== 'wait') w.textContent = { ok: par ? `Lösbar, ${par}× Sonne` : 'Lösbar ohne Drehen', stuck: 'Noch kein Weg nach Hause', bright: 'Das Kalb steht in der Sonne', hole: 'Es fehlt das zweite Mondloch' }[v];
+    this.hudEl!.querySelectorAll<HTMLButtonElement>('.mk-try, .mk-send').forEach((b) => (b.disabled = v !== 'ok' && v !== 'wait'));
+  }
+
   hats(p: Progress) {
     this.hud(null);
     const have = p.clovers(), list = el('div', 'mk-hats'), next = HATS.find((h) => h.at > have);
@@ -93,7 +157,7 @@ export class Ui {
       b.disabled = !can; b.setAttribute('aria-pressed', String((h?.id ?? null) === p.data.hat)); return b;
     }));
     fill();
-    this.show(el('div', 'mk-panel', el('header', '', el('h2', '', 'Hüte'), el('span', 'mk-sum', icon('klee'), String(have))), el('div', 'mk-list', el('p', 'mk-note', next ? `Noch ${next.at - have} Mondklee bis zum nächsten Hut.` : 'Alle Hüte gefunden. Was für ein schickes Kalb!'), list), this.button('Zurück', 'key quiet', () => this.act.home(), 'back')));
+    this.show(el('div', 'mk-panel', el('header', '', el('h2', '', 'Hüte'), el('span', 'mk-sum', icon('klee'), String(have))), el('div', 'mk-list', el('p', 'mk-note', next ? `Noch ${next.at - have} Mondklee bis zum nächsten Hut.` : 'Alle Hüte gefunden. Was für ein schickes Kalb!'), list), this.button('Zurück', 'key quiet', () => this.act.garden(), 'back')));
   }
 
   /** Builds the controls of a level, or takes them away. */
@@ -105,7 +169,7 @@ export class Ui {
     this.count = el('span', 'mk-count');
     this.undoKey = this.button(icon('zurueck'), 'mk-key', () => { if (!this.rewound) this.act.undo(); this.rewound = false; }, null, 'Einen Zug zurück'); this.wireRewind(this.undoKey); this.hintKey = this.button(icon('tipp'), 'mk-key', () => this.act.hint(), null, 'Tipp');
     this.low = o.dusk ? this.button([icon('tief'), el('span', '', 'Sonne senken')], 'mk-low', () => this.act.turn(0), null) : null;
-    this.hudEl = el('div', 'mk-hud', el('div', 'mk-top', this.button(icon('karte'), 'mk-key small', () => o.ref.world < 0 ? this.act.calendar() : this.act.worlds(o.ref.world), 'back', o.ref.world < 0 ? 'Zum Kalender' : 'Zu den Welten'), el('div', '', el('strong', '', o.ref.world < 0 ? o.name : `${o.ref.world + 1}-${o.ref.n + 1} ${o.name}`), this.count)), o.tip ? el('p', 'mk-tip', o.tip) : null,
+    this.hudEl = el('div', 'mk-hud', el('div', 'mk-top', this.button(icon('karte'), 'mk-key small', () => o.ref.world === OWN ? this.act.workshop() : o.ref.world < 0 ? this.act.calendar() : this.act.worlds(o.ref.world), 'back', o.ref.world === OWN ? 'Zur Werkstatt' : o.ref.world < 0 ? 'Zum Kalender' : 'Zu den Welten'), el('div', '', el('strong', '', o.ref.world < 0 ? o.name : `${o.ref.world + 1}-${o.ref.n + 1} ${o.name}`), this.count)), o.tip ? el('p', 'mk-tip', o.tip) : null,
       el('div', 'mk-controls', this.low, el('div', 'mk-row', this.undoKey, this.button(icon('links', 1.25), 'mk-key turn', () => this.act.turn(-1), null, 'Sonne gegen den Uhrzeiger'), dial, this.button(icon('rechts', 1.25), 'mk-key turn', () => this.act.turn(1), null, 'Sonne im Uhrzeiger'), this.hintKey)));
     this.root.append(this.hudEl);
   }
@@ -150,13 +214,13 @@ export class Ui {
     const best = r.turns <= r.par ? 'Sparsam' : `Sparsam: ${r.par}×`;
     this.hudEl?.classList.add('away');
     this.show(el('div', 'mk-done', el('div', 'mk-card', el('h2', '', r.now === 7 ? 'Perfekt!' : 'Zu Hause!'), el('div', 'mk-row3', row(HOME, 'mond', 'Daheim'), row(CLOVER, 'klee', 'Mondklee'), row(PAR, 'stern', best)),
-      el('p', '', `Sonne ${r.turns}× bewegt, Bestwert ${r.best}×`), r.moon ? el('p', 'mk-news', moon(r.moon, 40), 'Der Mond nimmt zu!') : null, r.opened >= 0 ? el('p', 'mk-news', `Neue Welt: ${WORLDS[r.opened].name}`) : null, r.streak > 1 ? el('p', 'mk-news', icon('stern'), `${r.streak} Tage in Folge!`) : null, this.hatNews(r),
-      r.next ? this.button(['Weiter', icon('vor')], 'key', o.next) : this.button(r.streak ? 'Zum Kalender' : 'Zu den Welten', 'key', o.leave), el('div', 'mk-two', this.button('Nochmal', 'mk-small', o.again), this.button('Welten', 'mk-small', () => this.act.worlds())))));
+      el('p', '', `Sonne ${r.turns}× bewegt, Bestwert ${r.best}×`), r.moon ? el('p', 'mk-news', moon(r.moon, 40), 'Der Mond nimmt zu!') : null, r.opened >= 0 ? el('p', 'mk-news', `Neue Welt: ${WORLDS[r.opened].name}`) : null, r.streak > 1 ? el('p', 'mk-news', icon('stern'), `${r.streak} Tage in Folge!`) : null, this.hatNews(r), r.item ? el('p', 'mk-news', strip('mk-piece', ITEMS.findIndex((i) => i.id === r.item!.id), ITEMS.length), `Neu im Mondgarten: ${r.item.name}`) : null,
+      r.next ? this.button(['Weiter', icon('vor')], 'key', o.next) : this.button(r.own ? 'Zur Werkstatt' : r.streak ? 'Zum Kalender' : 'Zu den Welten', 'key', o.leave), el('div', 'mk-two', this.button('Nochmal', 'mk-small', o.again), this.button('Welten', 'mk-small', () => this.act.worlds())))));
   }
   private hatNews(r: Result) {
     const { hat } = r, next = HATS.find((h) => h.at > r.clovers);
     if (hat) { const b = this.button([dressed(HATS.indexOf(hat), 56), el('span', '', `Neuer Hut: ${hat.name}`), el('b', '', 'Aufsetzen')], 'mk-news mk-gift', () => { this.act.wear(hat.id); b.disabled = true; b.lastChild!.textContent = 'Steht dir!'; }, null); return b; }
     return r.fresh & CLOVER && next ? el('p', 'mk-soon', icon('klee', 0.75), `Noch ${next.at - r.clovers} bis zum nächsten Hut`) : null;
   }
-  ending(done: () => void) { this.hud(null); this.show(el('div', 'mk-ending', el('div', 'mk-home'), el('h2', '', 'Der Mond ist wieder voll'), el('p', '', 'Acht Welten, sechsundneunzig Schatten, und jetzt endlich Schlafenszeit. Gute Nacht, kleines Mondkalb.'), this.button('Gute Nacht', 'key', done))); }
+  ending(done: () => void) { this.hud(null); this.show(el('div', 'mk-ending', el('div', 'mk-home'), el('h2', '', 'Der Mond ist wieder voll'), el('p', '', 'Acht Welten, sechsundneunzig Schatten, und jetzt endlich wieder bei Mama. Sie wartet ab heute auch im Mondgarten auf dich.'), this.button('Gute Nacht', 'key', done))); }
 }

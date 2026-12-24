@@ -43,6 +43,9 @@ describe('dailies, hats and old saves', () => {
     expect(load({ got: { ...day(now), ...day(now - 1), ...day(now - 2) } }).streak(now)).toBe(3);
     expect(load({ got: day(now - 2) }).streak(now)).toBe(0);
   });
+  it('never counts a home-made puzzle, however often it is solved', () => {
+    const p = load({}); expect(p.finish({ world: -2, n: 0 }, 0, 0, true)).toMatchObject({ now: 7, fresh: 0, hat: null, item: null }); expect(p.data.got).toEqual({}); expect(p.stars()).toBe(0);
+  });
   it('does not move the place in the worlds when a puzzle of the day is solved', () => {
     const p = load({ got: solved(1), at: { world: 1, n: 3 } }); p.finish({ world: -1, n: FIRST }, 5, 5, true);
     expect(p.data.at).toEqual({ world: 1, n: 3 }); expect(p.marks()).toBe(36);
