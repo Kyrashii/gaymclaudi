@@ -9,6 +9,7 @@ import {
   type DishId, type EventId, type HelperId, type Kind, type PlaceId, type StationId, type ToppingId, type UpgradeId,
 } from './data';
 import { FEASTS, FEAST_LENGTH } from './feste';
+import { freshNight, offerCharms, platePoints, roundPlan, twistOf, type CharmId, type NightState } from './nacht';
 import { blockedTiles, cosiness, doorX, findPath, seatsOf, type Room, type SeatSpot } from './room';
 
 export interface DaySetup {
@@ -17,6 +18,8 @@ export interface DaySetup {
   craving?: DishId;
   /** The feast of this place instead of a normal day. */
   feast?: boolean;
+  /** The endless midnight café: rounds, lives and charms instead of a day and money. */
+  night?: boolean;
   menu: DishId[]; toppings: ToppingId[];
   served: Partial<Record<DishId, number>>;
   room: Room; up: Record<UpgradeId, number>; team: [HelperId, number][];
@@ -64,6 +67,7 @@ export interface DayState {
   stats: DayStats;
   /** Missing in days that were saved before the post came. */
   parcel?: Parcel | null; post?: number[]; combo?: { n: number; left: number }; last?: { wave: number; dish: DishId; tops: ToppingId[] };
+  night?: NightState;
 }
 
 export type DayEvent =
@@ -73,7 +77,8 @@ export type DayEvent =
   | { t: 'top'; top: ToppingId; tray: number; by?: HelperId } | { t: 'serve'; guest: number; tray: number; plate: Plate; by?: HelperId } | { t: 'served'; guest: number; pay: number; q: Quality; mood: number }
   | { t: 'pay'; seat: number; coins: number } | { t: 'collect'; seat: number; coins: number; by?: HelperId } | { t: 'angry'; guest: number } | { t: 'turned'; guest: number }
   | { t: 'magic' | 'magicReady' | 'magicEnd' | 'closing' | 'over' } | { t: 'toss'; tray: number }
-  | { t: 'parcel' | 'parcelLost' } | { t: 'pack'; tray: number; item: number; plate: Plate } | { t: 'packed'; pay: number; q: Quality } | { t: 'streak'; n: number } | { t: 'greet' | 'lit'; guest: number } | { t: 'combo'; n: number; guest: number };
+  | { t: 'parcel' | 'parcelLost' } | { t: 'pack'; tray: number; item: number; plate: Plate } | { t: 'packed'; pay: number; q: Quality } | { t: 'streak'; n: number } | { t: 'greet' | 'lit'; guest: number } | { t: 'combo'; n: number; guest: number }
+  | { t: 'round' | 'breath' } | { t: 'life'; left: number; guest: number } | { t: 'dozed'; guest: number };
 
 /** Seconds in which the next plate still counts as the same swing. */
 export const COMBO = 1.6;
@@ -94,7 +99,7 @@ export const CUP_LINE = 0.78;
 export const stationOpen = (up: Record<UpgradeId, number>, st: StationId) => st === 'tasse' || st === 'ofen' || (st === 'eisen' ? up.eisen > 0 : up.schuessel > 0);
 
 export class Day {
-  readonly seats: SeatSpot[]; readonly k: ReturnType<typeof kitchen>; readonly cosy: number;
+  readonly seats: SeatSpot[]; k: ReturnType<typeof kitchen>; readonly cosy: number;
   readonly door: number;
   events: DayEvent[] = [];
   s: DayState;
@@ -110,17 +115,53 @@ export class Day {
     this.blocked = blockedTiles(setup.room);
     this.helper = Object.fromEntries(setup.team);
     this.rng = new Rng(setup.seed);
-    if (from) { this.s = structuredClone(from); this.rng.state = from.rng; if (this.s.cup) this.s.cup.held = false; return; }
-    const length = this.feast ? FEAST_LENGTH : setup.day === 1 ? 75 : Math.min(165, 105 + setup.level * 3);
+    if (from) { this.s = structuredClone(from); this.rng.state = from.rng; if (this.s.cup) this.s.cup.held = false; this.tune(); return; }
+    const length = setup.night ? 1e9 : this.feast ? FEAST_LENGTH : setup.day === 1 ? 75 : Math.min(165, 105 + setup.level * 3);
     this.s = {
-      time: 0, length, over: false, nextId: 1, rng: 0, plan: this.plan(length), guests: [], coins: this.seats.map(() => 0),
+      time: 0, length, over: false, nextId: 1, rng: 0, plan: setup.night ? this.crowd(freshNight(), 0) : this.plan(length), guests: [], coins: this.seats.map(() => 0),
       cup: null, oven: Array(this.k.ovens).fill(null), iron: Array(this.k.irons).fill(null), bowl: null, tray: Array(this.k.tray).fill(null),
       streak: 0, flow: 0, magic: 0, parcel: null, post: this.post(length), waiter: null, timers: {},
       stats: { served: 0, perfect: 0, angry: 0, tops: 0, magic: 0, best: 0, tags: {}, dishes: {}, friends: {}, sales: 0, tips: 0, goods: 0, rep: 0 },
+      ...(setup.night ? { night: freshNight() } : {}),
     };
     if (this.helper.kellner) { const h = this.home(); this.s.waiter = { x: h[0], y: h[1], path: [], i: 0, job: null, rest: 1, heading: Math.PI / 2 }; }
   }
   snapshot(): DayState { return structuredClone({ ...this.s, rng: this.rng.state }); }
+
+  /* ------------------------------------------------ midnight */
+  /** What holds right now: the rule of the feast, or of this round of the night. */
+  get rule(): { patience: number; eat: number; dark?: boolean; flow?: number } | null { const { night } = this.s; return this.feast ?? (night ? twistOf(night.round) : null); }
+  private has(id: CharmId) { return this.s.night?.charms[id] ?? 0; }
+  /** The kitchen with all charms of this night. */
+  private tune() {
+    if (!this.setup.night) return;
+    const k = kitchen(this.setup.up), wide = this.has('glut') ? 2 : 1, spread = (w: typeof k.oven) => ({ perfect: w.perfect * wide, good: w.good * wide, burnt: this.has('engel') ? 1e9 : w.burnt * wide });
+    this.k = { ...k, tray: k.tray + this.has('theke'), band: k.band * (1 + this.has('kanne') * 0.3), magic: k.magic + this.has('mond') * 4, oven: spread(k.oven), iron: spread(k.iron) };
+    while (this.s.tray.length < this.k.tray) this.s.tray.push(null);
+  }
+  private crowd(n: NightState, from: number): DayState['plan'] {
+    const { rng } = this, { guests, span } = roundPlan(n.round, this.seats.length), t = twistOf(n.round), size = Math.min(t?.wave ?? 0, this.seats.length), kinds = KINDS.filter((k) => k !== 'schnecki');
+    if (!size) return Array.from({ length: guests }, (_, i) => ({ t: from + 1.2 + ((i + rng.range(0, 0.8)) / guests) * span, kind: rng.pick(kinds) }));
+    const waves = Math.max(1, Math.ceil(guests / size));
+    return Array.from({ length: waves }, (_, w) => { const kind = rng.pick(kinds); return Array.from({ length: size }, (_, i) => ({ t: from + 1.2 + (w / waves) * span + i * 0.5, kind, like: t?.same ? n.round * 100 + w : undefined })); }).flat();
+  }
+  /** A guest left without eating. */
+  private lose(g: Guest) {
+    const n = this.s.night;
+    if (!n || n.lives <= 0) return;
+    if (this.has('muetze') && !n.dozed) { n.dozed = true; this.events.push({ t: 'dozed', guest: g.id }); return; }
+    n.lives--; n.lost++; this.events.push({ t: 'life', left: n.lives, guest: g.id });
+    if (!n.lives) { this.s.over = true; this.events.push({ t: 'over' }); }
+  }
+  /** Takes one of the offered charms and opens the door again. */
+  pick(id: CharmId): boolean {
+    const { s } = this, n = s.night;
+    if (!n?.offer?.includes(id)) return false;
+    n.charms[id] = (n.charms[id] ?? 0) + 1; if (id === 'herz') n.lives++; if (id === 'schnuppe') n.score += 250;
+    n.offer = null; n.round++; n.dozed = false; this.tune();
+    s.plan = this.crowd(n, s.time); this.events.push({ t: 'round' });
+    return true;
+  }
 
   /* ------------------------------------------------ who comes */
 
@@ -150,7 +191,7 @@ export class Day {
   /** When the pigeon comes. */
   private post(length: number): number[] {
     const { day, level } = this.setup;
-    if (day < 4 || level < 3 || this.setup.feast) return [];
+    if (day < 4 || level < 3 || this.setup.feast || this.setup.night) return [];
     return level < 11 ? [length * 0.42] : [length * 0.24, length * 0.66];
   }
   private newParcel(): Parcel {
@@ -169,7 +210,7 @@ export class Day {
     });
   }
   private order(g: Guest, fixed?: DishId, wave?: number) {
-    const f = this.feast, st = this.s.stats;
+    const f = this.rule, st = this.s.stats;
     st.due = (st.due ?? 0) + 1; g.lit = 5;
     const { setup: u, rng } = this, sp = SPECIES[g.kind];
     g.dish = fixed ?? this.choose(g.kind, g.friend);
@@ -178,7 +219,7 @@ export class Day {
     g.tops = rng.shuffle([...can]).slice(0, n);
     if (wave !== undefined) { const l = this.s.last; if (l?.wave === wave) { g.dish = l.dish; g.tops = [...l.tops]; } else this.s.last = { wave, dish: g.dish, tops: [...g.tops] }; }
     const base = u.day === 1 ? 90 : Math.max(29, 44 - u.level * 0.55);
-    g.max = g.left = base * sp.patience * (1 + Math.min(0.3, this.cosy * 0.002)) * (u.event === 'regen' ? 1.25 : 1) * (g.friend ? 1.2 : 1) * (f?.patience ?? 1) + (g.tops.length + (DISHES[g.dish].station === 'tasse' ? 0 : 2)) * 2;
+    g.max = g.left = base * sp.patience * (1 + Math.min(0.3, this.cosy * 0.002)) * (u.event === 'regen' ? 1.25 : 1) * (g.friend ? 1.2 : 1) * (this.s.night ? roundPlan(this.s.night.round, this.seats.length).patience * (1 + this.has('kissen') * 0.2) : f?.patience ?? 1) + (g.tops.length + (DISHES[g.dish].station === 'tasse' ? 0 : 2)) * 2;
   }
 
   private home(): [number, number] {
@@ -238,7 +279,7 @@ export class Day {
     }
     if (st === 'schuessel') {
       if (s.bowl) { this.events.push({ t: 'nope', why: 'busy', st }); return false; }
-      s.bowl = { dish: id, turns: 0, need: dish(id).time - (this.k.turnsOff ? 1 : 0), since: 0 };
+      s.bowl = { dish: id, turns: 0, need: (dish(id).time - (this.k.turnsOff ? 1 : 0)) / (this.has('loeffel') ? 2 : 1), since: 0 };
       this.begin(st, 0, id);
       return true;
     }
@@ -317,7 +358,7 @@ export class Day {
     this.s.tray[i] = null;
     // Plates that leave right after each other earn a little extra.
     const c = this.s.combo, n = c && c.left > 0 ? c.n + 1 : 1;
-    this.s.combo = { n, left: COMBO }; g.combo = n;
+    this.s.combo = { n, left: COMBO + (this.has('schwung') ? 1.2 : 0) }; g.combo = n;
     this.s.stats.combo = Math.max(this.s.stats.combo ?? 0, n);
     if (n > 1) this.events.push({ t: 'combo', n, guest: g.id });
     this.hand(g, p, i);
@@ -353,12 +394,12 @@ export class Day {
   greet(id: number): boolean {
     const g = this.s.guests.find((x) => x.id === id && (x.phase === 'wait' || x.phase === 'eat' || x.phase === 'think'));
     if (!g || g.greeted) return false;
-    g.greeted = true; g.left = Math.min(g.max, g.left + g.max * 0.12); this.s.stats.greeted = (this.s.stats.greeted ?? 0) + 1;
+    g.greeted = true; g.left = Math.min(g.max, g.left + g.max * (this.has('worte') ? 0.5 : 0.12)); this.s.stats.greeted = (this.s.stats.greeted ?? 0) + 1;
     this.events.push({ t: 'greet', guest: id });
     return true;
   }
   /** Is this order still readable? Only the lantern night hides them. */
-  readable(g: Guest) { return !this.feast?.dark || (g.lit ?? 0) > 0 || this.s.magic > 0; }
+  readable(g: Guest) { return !this.rule?.dark || (g.lit ?? 0) > 0 || this.s.magic > 0; }
   light(id: number): boolean {
     const g = this.s.guests.find((x) => x.id === id && x.phase === 'wait');
     if (!g || this.readable(g)) return false;
@@ -405,7 +446,9 @@ export class Day {
     if (q === 3 && s.streak % 10 === 0) { this.addFlow(0.2); this.events.push({ t: 'streak', n: s.streak }); }
     const share2 = sp.picky ? (q === 3 ? 0.5 : 0) : [0, 0, 0.14, 0.36][q];
     const tip = Math.round(price * share2 * sp.tip * (0.55 + 0.75 * share) * (1 + Math.min(0.8, this.cosy * 0.004)) * (1 + Math.min(0.5, s.streak * 0.025)) * (u.event === 'hitze' ? 1.35 : 1) + price * Math.min(0.4, ((g.combo ?? 1) - 1) * 0.08));
-    g.pays += price + tip; st.sales += price; st.tips += tip;
+    // At midnight nobody pays. Points count instead.
+    const n = s.night, points = n ? platePoints(n, { q, quick: share > 0.5, combo: g.combo ?? 1, tops: g.tops.length, streak: s.streak }) : 0;
+    if (n) { n.score += points; n.plates++; } else { g.pays += price + tip; st.sales += price; st.tips += tip; }
     st.points = (st.points ?? 0) + q + Number(share > 0.5);
     st.served++; if (q === 3) st.perfect++;
     st.dishes[g.dish] = (st.dishes[g.dish] ?? 0) + 1;
@@ -413,14 +456,14 @@ export class Day {
     st.rep += g.mood + (g.critic ? (q === 3 ? 12 : -4) : 0);
     if (g.friend && g.mood > 1) st.friends[g.kind] = (st.friends[g.kind] ?? 0) + (loved && q === 3 ? 2 : 1) * (u.event === 'geburtstag' ? 2 : 1);
     this.addFlow(q === 3 ? 0.085 : q === 2 ? 0.04 : 0);
-    g.phase = 'eat'; g.t = 4.6 * sp.eat * (this.feast?.eat ?? 1);
-    this.events.push({ t: 'served', guest: g.id, pay: price + tip, q, mood: g.mood });
+    g.phase = 'eat'; g.t = 4.6 * sp.eat * (this.rule?.eat ?? 1);
+    this.events.push({ t: 'served', guest: g.id, pay: n ? points : price + tip, q, mood: g.mood });
   }
   private addFlow(n: number) {
     const { s } = this;
     if (s.magic > 0) return;
     const was = s.flow;
-    s.flow = clamp(s.flow + n * (n > 0 ? this.feast?.flow ?? 1 : 1));
+    s.flow = clamp(s.flow + n * (n > 0 ? (this.feast?.flow ?? 1) * (1 + this.has('zimt') * 0.5) : 1));
     if (was < 1 && s.flow >= 1) this.events.push({ t: 'magicReady' });
   }
 
@@ -428,7 +471,7 @@ export class Day {
 
   step(dt: number) {
     const { s } = this;
-    if (s.over) return;
+    if (s.over || s.night?.offer) return;
     const before = s.time;
     s.time += dt;
     if (before < s.length && s.time >= s.length) this.events.push({ t: 'closing' });
@@ -439,6 +482,9 @@ export class Day {
     for (const g of s.guests) this.live(g, dt);
     s.guests = s.guests.filter((g) => g.phase !== 'gone');
     this.help(dt);
+    if (s.over) return;
+    // Everybody is fed: time for a breath and a charm.
+    if (s.night && !s.plan.length && !s.guests.length) { s.night.score += s.night.round * 20; s.night.offer = offerCharms(this.rng, s.night, { bowl: this.k.bowl, tops: this.setup.toppings.length > 0, tray: this.k.tray }); this.release(); this.events.push({ t: 'breath' }); return; }
     // Nobody left and nothing to pick up: lock the door.
     if (!s.plan.length && !s.guests.length && !s.parcel && (s.time > s.length || this.setup.day === 1) && s.coins.every((c) => !c)) { s.over = true; this.events.push({ t: 'over' }); }
     // Forgotten coins must not keep the café open all night.
@@ -453,8 +499,8 @@ export class Day {
 
   private arrive(p: DayState['plan'][number]) {
     const { s } = this;
-    if (s.guests.filter((g) => g.phase === 'queue').length >= 4) return;
-    const g: Guest = { id: s.nextId++, kind: p.kind, friend: !!p.friend, critic: !!p.critic, seat: -1, phase: 'queue', t: 26 * SPECIES[p.kind].patience, x: this.door, y: -0.75, step: 0, heading: Math.PI / 2, dish: this.setup.menu[0], tops: [], left: 1, max: 1, rounds: this.feast?.kids ? 3 : SPECIES[p.kind].rounds && this.setup.day > 1 ? 2 : 1, mood: 0, q: 0, pays: 0 };
+    if (s.guests.filter((g) => g.phase === 'queue').length >= (s.night ? 9 : 4)) return;
+    const g: Guest = { id: s.nextId++, kind: p.kind, friend: !!p.friend, critic: !!p.critic, seat: -1, phase: 'queue', t: 26 * SPECIES[p.kind].patience, x: this.door, y: -0.75, step: 0, heading: Math.PI / 2, dish: this.setup.menu[0], tops: [], left: 1, max: 1, rounds: this.feast?.kids ? 3 : SPECIES[p.kind].rounds && this.setup.day > 1 && !s.night ? 2 : 1, mood: 0, q: 0, pays: 0 };
     this.order(g, p.dish, p.like);
     s.guests.push(g);
     this.events.push({ t: 'door', guest: g.id });
@@ -483,7 +529,7 @@ export class Day {
         if (first) this.walk(g, [this.door, -0.3], speed, dt);
         const seat = first ? this.freeSeat() : -1;
         if (seat >= 0) { g.seat = seat; g.phase = 'in'; g.step = 0; }
-        else if ((g.t -= dt) <= 0) { g.phase = 'gone'; this.events.push({ t: 'turned', guest: g.id }); }
+        else if ((g.t -= dt) <= 0) { g.phase = 'gone'; this.events.push({ t: 'turned', guest: g.id }); this.lose(g); }
         break;
       }
       case 'in': {
@@ -495,7 +541,7 @@ export class Day {
       case 'wait':
         if (g.lit) g.lit = Math.max(0, g.lit - dt);
         if (s.magic <= 0) g.left -= dt * (1 - (this.helper.musik ? HELPERS.musik.pace[this.helper.musik - 1] : 0));
-        if (g.left <= 0) { g.mood = 0; g.phase = 'out'; g.step = this.seats[g.seat].path.length - 1; s.stats.angry++; s.stats.rep -= g.critic ? 6 : 2; s.streak = 0; this.addFlow(-0.25); this.leaveCoins(g); this.events.push({ t: 'angry', guest: g.id }); }
+        if (g.left <= 0) { g.mood = 0; g.phase = 'out'; g.step = this.seats[g.seat].path.length - 1; s.stats.angry++; s.stats.rep -= g.critic ? 6 : 2; s.streak = 0; this.addFlow(-0.25); this.leaveCoins(g); this.events.push({ t: 'angry', guest: g.id }); this.lose(g); }
         break;
       case 'served': if ((g.t -= dt) <= 0) this.enjoy(g); break;
       case 'eat':
@@ -519,7 +565,7 @@ export class Day {
     if (magic && (s.magic -= dt) <= 0) { s.magic = 0; this.events.push({ t: 'magicEnd' }); }
     if (s.cup?.held) {
       const c = s.cup, was = c.fill;
-      c.fill += dt / dish(c.dish).time;
+      c.fill += (dt / dish(c.dish).time) * (1 + this.has('kanne') * 0.25);
       if (magic && c.fill > CUP_LINE + k.band * 0.5) c.fill = CUP_LINE + k.band * 0.5;
       if (was < 1.12 && c.fill >= 1.12) this.events.push({ t: 'spill' });
       if (c.fill >= 1.2) { c.fill = 1.2; c.held = false; this.finishCup(); }
@@ -527,7 +573,7 @@ export class Day {
     for (const [row, st] of [[s.oven, 'ofen'], [s.iron, 'eisen']] as const) row.forEach((o, i) => {
       if (!o) return;
       const { time } = dish(o.dish), was = o.t;
-      o.t += dt * (magic && o.t < time ? 3 : 1);
+      o.t += dt * (magic && o.t < time ? 3 : o.t < time ? 1 + this.has('kohlen') * 0.35 : 1);
       if (magic) o.t = Math.min(o.t, time + 0.05);
       const burnt = time + (st === 'ofen' ? k.oven : k.iron).burnt;
       if (was < time && o.t >= time) this.events.push({ t: 'golden', st, slot: i });
