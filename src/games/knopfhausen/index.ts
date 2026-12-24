@@ -97,7 +97,7 @@ const create: CreateGame = async (ctx) => {
     if (!ghost) return; check(); if (!ghost.ok) { sound('nope'); haptic('tick'); return; }
     const { p, id, x, y } = ghost;
     if (id) { const h = world.house(id); if (h) world.move(h, x, y); sound('place'); haptic('bump'); cancel(); return; }
-    world.place(p, x, y); sound('place'); haptic('bump'); if (Object.keys(bau(p).cost).some((g) => world.stock(g as never) < 1)) tip('material', 'Fehlt noch Material? Die Wusel bringen es, sobald es da ist.', 'zweige');
+    world.place(p, x, y); ui.hush(); sound('place'); haptic('bump'); if (Object.keys(bau(p).cost).some((g) => world.stock(g as never) < 1)) tip('material', 'Fehlt noch Material? Die Wusel bringen es, sobald es da ist.', 'zweige');
     if (bau(p).kind === 'schmuck' && world.affordable(p)) { const [a, b] = spot(p, x + 1, y); ghost.x = a; ghost.y = b; check(); } else cancel();
   }
   function paintWith(p: WayId | 'radierer' | null) { if (!p) { cancel(); return; } clear(); ui.hush(); brush = p; ui.brushing(p); }

@@ -40,5 +40,5 @@ export default async ({ page, check, drag }) => {
   await page.getByText('Fertig').tap();
 
   const pop = await get('w.s.houses.length'); await page.evaluate(() => __game.debug.store()); await page.waitForTimeout(100); await page.reload(); await page.waitForSelector('[data-ready]');
-  await page.getByText('Weiter', { exact: true }).tap(); check((await get('w.s.houses.length')) === pop, 'the village is gone after a reload');
+  await page.getByRole('button', { name: /^Weiter / }).tap(); check((await get('w.s.houses.length')) === pop, 'the village is gone after a reload');
 };

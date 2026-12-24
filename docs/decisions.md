@@ -112,3 +112,9 @@
 - Mumpeltal: a story scene is saved as a whole and a fight after every turn. A fight won in a scene that was cut off is not fought again.
 - Mumpeltal: a test plays the scripts and maps from the first bed to the last star, and a bot of modest skill holds the balance along the way.
 - Mumpeltal: small rooms use a closer camera, everything else keeps 216 game pixels.
+- Knopfhausen: Wusel find their own work and walk every good by hand. The player only builds, so a thumb is enough and the village is worth watching.
+- Knopfhausen: paths appear where many walk and make walking a little faster; paved ways are a choice, never a duty.
+- Knopfhausen: a plan starts as a ghost on a good free spot nearby. Most buildings then need a single tap on the check mark.
+- Knopfhausen: nobody dies. Unhappy Wusel move away, but the first six always stay, so no village is ever lost.
+- Knopfhausen: a building bot plays all ten chapters in the tests; numbers may change as long as it still wins each of them.
+- Knopfhausen: demo.json, the village behind the title, is a save of that bot. Make a new one if the shape of a save changes.
