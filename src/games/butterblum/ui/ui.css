@@ -39,6 +39,13 @@
 .bb-breath.low i { background: linear-gradient(#ffc36b 45%, #ea8a3a 45%); }
 .bb-goal { position: absolute; left: calc(env(safe-area-inset-left) + 8px); top: calc(env(safe-area-inset-top) + 82px); max-width: min(74%, 330px); min-height: 40px; border: 0; border-radius: 12px; background: #2f4a3ce0; color: var(--cream); padding: 4px 12px 4px 6px; display: flex; align-items: center; gap: 6px; text-align: left; line-height: 1.05; }
 .bb-goal b { color: #ffe27a; white-space: nowrap; }
+.plays > :not(.bb-party):not(.bb-count) { display: none; }
+.bb-party { position: absolute; left: calc(env(safe-area-inset-left) + 11px); top: calc(env(safe-area-inset-top) + 11px); width: 236px; padding: 6px 12px 10px; border-radius: 16px; background: var(--paper); box-shadow: 0 0 0 3px var(--line), 0 6px 0 3px #3a254644; color: var(--line); }
+.bb-party > div:first-child { display: flex; align-items: center; gap: 8px; } .bb-party b { font-size: 34px; line-height: 1; min-width: 44px; } .bb-party b.hop { animation: bb-pop 0.3s; }
+.bb-marks { margin-left: auto; display: flex; align-items: center; } .bb-marks small { width: 40px; text-align: right; white-space: nowrap; }
+.bb-rest { height: 10px; margin-top: 6px; border-radius: 5px; background: #d9c39a; overflow: hidden; } .bb-rest i { display: block; height: 100%; background: linear-gradient(#a6dd6a 50%, #6fb552 50%); } .late .bb-rest i { background: linear-gradient(#ff9a8a 50%, #e2574f 50%); } .bb-party.late { animation: bb-late 0.5s infinite; } @keyframes bb-late { 50% { box-shadow: 0 0 0 3px #e2574f, 0 6px 0 3px #3a254644; } }
+.bb-count { position: absolute; left: 0; right: 0; top: 26%; text-align: center; font-size: 96px; line-height: 1; color: #fff6d8; text-shadow: 0 4px 0 #3a2546, 4px 0 0 #3a2546, -4px 0 0 #3a2546, 0 -4px 0 #3a2546; pointer-events: none; opacity: 0; } .bb-count.small { font-size: 34px; top: 96px; }
+.bb-count.go { animation: bb-go 0.9s cubic-bezier(0.2, 1.6, 0.4, 1) both; } @keyframes bb-go { 0% { transform: scale(0.3); opacity: 0; } 35% { transform: scale(1); opacity: 1; } 75% { opacity: 1; } 100% { opacity: 0; } }
 .bb-goal.new { animation: bb-pop 0.5s cubic-bezier(0.2, 1.5, 0.5, 1); }
 .bb-act {
   position: absolute; right: calc(env(safe-area-inset-right) + 14px); bottom: calc(env(safe-area-inset-bottom) + 20px); width: 88px; height: 88px; border: 0; border-radius: 50%; padding: 0 0 6px;

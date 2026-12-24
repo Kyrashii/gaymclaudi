@@ -5,6 +5,7 @@ import { GROWN, type Ev, type Target, type World } from '../sim/world';
 import { ICONS } from '../ui/icons';
 import { ROOM, drawCave, oreColor, paintCave } from './cave';
 import { paintGround } from './ground';
+import { CONFETTI, drawParty } from './party';
 
 interface Bit { x: number; y: number; z: number; vx: number; vy: number; vz: number; g: number; t: number; life: number; c: Rgb; size: number; icon?: number; text?: string; kind?: 'heart' | 'spark' | 'smoke' | 'leaf' | 'ring' | 'zzz' }
 interface Thing { y: number; draw(): void }
@@ -77,6 +78,7 @@ export class View {
       case 'aua': this.jolt = 0.3; this.burst(e.x, e.y - 0.6, [C.white, C.gold], 10, { up: 70, wide: 40 }); break;
       case 'truhe': this.sparkle(e.x, e.y - 0.7, 26); this.cheer = 1.2; break;
       case 'feuer': this.sparkle(e.x, e.y - 0.7, 12); break;
+      case 'fang': this.burst(e.x, e.y - 0.3, e.gold ? C.gold : CONFETTI[e.game], 14, { up: 80, wide: 40 }); this.sparkle(e.x, e.y - 0.6, e.gold ? 16 : 7); this.bit({ x: e.x * TILE, y: e.y * TILE - 22, vy: -24, c: e.n > 1 ? C.gold : C.white, text: `+${e.n}`, life: 0.9 }); break;
       case 'schnurr': this.purr = 1.1; for (let i = 0; i < 3; i++) this.bit({ x: e.x * TILE + (i - 1) * 6, y: e.y * TILE - 15 - (i % 2) * 5, vy: -20, c: C.pink, kind: 'heart', life: 0.9 }); break;
       case 'idee': this.sparkle(w.s.x, w.s.y - 1.4, 10); break;
       case 'splash': case 'cast': this.burst(e.x!, e.y!, C.water, 10, { up: 50 }); break;
@@ -108,7 +110,7 @@ export class View {
     if (w.cave) { drawCave(this, w, dt, o, cx, cy); return; }
     const x0 = Math.floor(cx / TILE) - 1, y0 = Math.floor(cy / TILE) - 1, x1 = Math.ceil((cx + vw) / TILE) + 1, y1 = Math.ceil((cy + vh) / TILE) + 1, sees = (x: number, y: number, up = 1, m = 1) => x > x0 - m && x < x1 + m && y > y0 && y < y1 + up;
     const things: Thing[] = [], add = (y: number, draw: () => void) => things.push({ y, draw });
-    const night = clamp((w.hour - 18.6) / 2) + clamp((6.6 - w.hour) / 1), dark = Math.min(1, night);
+    const night = clamp((w.light - 18.6) / 2) + clamp((6.6 - w.light) / 1), dark = Math.min(1, night);
     const still = (sheet: string, frame = 0) => { const c = Object.values(r.atlas.json.sheets[sheet].clips)[0].frames[0]; return c[Math.min(c.length - 1, frame)]; };
     const pose = (x: number, y: number, sheet: string, o2: { frame?: number; key?: string; dx?: number; shade?: [number, number]; sort?: number; glow?: number } = {}) => {
       const f = o2.frame ?? still(sheet), px = x * TILE + (o2.dx ?? 0), py = y * TILE;
@@ -173,7 +175,7 @@ export class View {
       if (b.id === 'baum') lit(b.x, b.y - 2.4, 110, 0.25 + w.wishes() * 0.12, C.gold);
       if (b.id === 'absperrung') { lit(b.x - 1.2, b.y - 0.9, 40, 0.7); lit(b.x + 1.2, b.y - 0.9, 40, 0.7); }
       const sm = SMOKE[b.id]; if (sm && Math.random() < dt * 1.7) this.bit({ x: (b.x + sm[0]) * TILE, y: b.y * TILE - sm[1] * TILE, vy: -13, vx: w.weather === 'wind' ? 18 : 4, c: C.white, kind: 'smoke', life: 2.4, size: 3 });
-      const sign = this.sign(b, w); if (sign) this.bubble(things, b.x, b.y - ({ haus: 4.2, muehle: 4.4, bienenstock: 1.5, brunnen: 2.3, brett: 1.9, baum: 6.4 }[b.id] ?? 1.75), sign, b.y + 0.02);
+      const sign = w.party ? null : this.sign(b, w); if (sign) this.bubble(things, b.x, b.y - ({ haus: 4.2, muehle: 4.4, bienenstock: 1.5, brunnen: 2.3, brett: 1.9, baum: 6.4 }[b.id] ?? 1.75), sign, b.y + 0.02);
     }
     if (w.wished('laternen')) for (const [x, y] of lamps) if (sees(x, y, 3)) { pose(x, y, `laterne${snow ? '-winter' : ''}`); lit(x, y - 1.2, 74, 1.15); }
     if (s.built.huehnerstall) for (const t of fence) { const x = (t % W) + 0.5, y = Math.floor(t / W) + 0.7; if (sees(x, y, 2)) pose(x, y, `${t % W === 22 && Math.floor(t / W) < 28 ? 'gatter-seite' : 'gatter'}${snow ? '-winter' : ''}`); }
@@ -199,20 +201,21 @@ export class View {
     }
     for (const p of w.people) {
       if (p.home || !sees(p.x, p.y, 2)) continue;
-      const l = this.frame(p.id, p.moving ? 'walk' : 'idle', p.t, p.face), b = s.people[p.id], hop = w.feastOpen ? Math.abs(Math.sin(this.t * 4 + p.x)) * 3 : 0;
+      const l = this.frame(p.id, p.moving ? 'walk' : 'idle', p.t, p.face), b = s.people[p.id], hop = w.feastOpen || w.party ? Math.abs(Math.sin(this.t * 4 + p.x)) * 3 : 0;
       r.disc(p.x * TILE, p.y * TILE - 1, 9, 3.5, SHADOW, 0.26);
       add(p.y, () => r.sprite(l.frame, p.x * TILE, p.y * TILE - hop, { flip: l.flip }));
       const rq = w.requestOf(p.id), sign = !b.met ? 'frage' : b.seen < w.hearts(p.id) ? 'herz' : rq && w.has(rq.item) >= rq.n ? 'haken' : rq ? 'zettel' : null;
-      if (sign) this.bubble(things, p.x, p.y - 2.35, sign, p.y + 0.01);
+      if (sign && !w.party) this.bubble(things, p.x, p.y - 2.35, sign, p.y + 0.01);
     }
     if (w.cat && sees(w.cat.x, w.cat.y)) this.cat(w, dt, things, snow);
+    if (w.party) drawParty(this, w, dt, things, cx, cy);
     if (!o.title) { this.pip(w, dt, things); lit(s.x, s.y - 0.5, 70, 0.6); }
     things.sort((a, b) => a.y - b.y);
     for (const t of things) t.draw();
     this.particles(dt);
 
     /* insects: butterflies by day, fireflies by night */
-    if (season !== 'winter' && w.weather !== 'regen') for (const [i, b] of this.bugs.entries()) {
+    if (season !== 'winter' && w.weather !== 'regen' && !w.party) for (const [i, b] of this.bugs.entries()) {
       if (!b.on || Math.abs(b.x - cx - vw / 2) > vw || Math.abs(b.y - cy - vh / 2) > vh) { b.x = cx + Math.random() * vw; b.y = cy + Math.random() * vh; b.on = true; }
       const fly = dark > 0.4; if (!fly && i > 4) continue;
       b.a += (Math.random() - 0.5) * dt * 9; b.x += Math.cos(b.a) * dt * (fly ? 9 : 20); b.y += Math.sin(b.a) * dt * (fly ? 6 : 13);
@@ -220,7 +223,7 @@ export class View {
       else { const q = Math.abs(Math.sin(this.t * 13 + i)), c = [C.pink, C.white, C.gold, C.water, C.violet][i]; const y = b.y - 10 + Math.sin(this.t * 3 + i) * 3; r.rect(b.x - 1 - q * 1.4, y, 1 + q * 2, 3, c); r.rect(b.x + 1 + q * 1.4, y, 1 + q * 2, 3, c); r.rect(b.x, y, 1, 3, C.ink); }
     }
     r.onTop(() => this.top(w, dt, o, cx, cy, vw, vh, dark));
-    const c = tint(w.hour), wet = w.weather === 'regen' ? [0.8, 0.86, 0.97] : w.weather === 'schnee' ? [0.95, 0.98, 1.04] : [1, 1, 1];
+    const c = tint(w.light), wet = w.weather === 'regen' ? [0.8, 0.86, 0.97] : w.weather === 'schnee' ? [0.95, 0.98, 1.04] : [1, 1, 1];
     r.end({ ambient: [c[0] * wet[0], c[1] * wet[1], c[2] * wet[2]], haze: [0.05, 0.03, 0.02], vignette: 0.12 + dark * 0.3, fade: this.curtain, fadeTo: [0.05, 0.03, 0.08] });
   }
   cat(w: World, dt: number, things: Thing[], snow: boolean) {

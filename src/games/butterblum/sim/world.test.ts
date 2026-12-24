@@ -1,9 +1,10 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, test } from 'vitest';
 import { Rng } from '@kit/math';
-import { BUILDS, CROPS, CROP_IDS, ITEMS, MEALS, SEASONS, WILD, WISHES, WISH_IDS, build, crop, meal, wish, type BuildId, type Season, type WishId } from './data';
+import { BUILDS, CROPS, CROP_IDS, FEAST_DAY, ITEMS, MEALS, SEASONS, WILD, WISHES, WISH_IDS, build, crop, meal, wish, type BuildId, type Season, type WishId } from './data';
 import { Catch } from './fishing';
 import { FIELDS, SEA_BRIDGE, SITES, SPOTS, START, W, at, fieldAt, nodes, wildSpots } from './map';
+import { PARTIES } from './party';
 import { route } from './path';
 import { PEOPLE, PERSON_IDS, person } from './people';
 import { World, type Target } from './world';
@@ -243,5 +244,34 @@ describe('the mine', () => {
     expect(k.mood).toBe('froh');
     for (let i = 0; i < 600; i++) w.step(DT, 0, 0);
     expect(w.s.energy).toBeGreaterThanOrEqual(e - 14);
+  });
+});
+
+describe('feast games', () => {
+  /** Runs for the nearest thing it can see, thinks again four times a second, and sometimes dawdles. */
+  const round = (kind: Season, seed: number, lazy: number) => {
+    const w = new World({ ...new World(null, seed).snapshot(), day: 40, party: { [kind]: 0 } }, seed), rng = new Rng(seed); expect(w.startParty(kind)).toBe(true);
+    const p = w.party!; let m: [number, number] = [0, 0];
+    for (let i = 0; i < 60 * 60 && !p.done; i++) {
+      if (i % 15 === 0) {
+        const { x, y } = w.s, see = p.prey.filter((q) => (kind === 'fruehling' ? q.up > 0 || q.id % 3 === Math.floor(i / 90) % 3 : true)).sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y))[0], way = see && route(w.block, x, y, (t) => Math.hypot((t % W) + 0.5 - see.x, Math.floor(t / W) + 0.5 - see.y) < 0.9);
+        if (!see || rng.chance(lazy)) m = [0, 0]; else { const [a, b] = way?.[0] ?? [see.x, see.y], l = Math.hypot(a - x, b - y) || 1; m = l < 0.15 ? [0, 0] : [(a - x) / l, (b - y) / l]; }
+      }
+      w.step(DT, ...m); w.events = [];
+    }
+    return { score: p.score, w };
+  };
+  test.each(SEASONS)('%s: an idle player gets nothing much, a keen one gold, a slow one still a medal', (kind) => {
+    const goals = PARTIES[kind].goals, mean = (lazy: number) => { let n = 0; for (let s = 1; s <= 8; s++) n += round(kind, s, lazy).score; return n / 8; }, keen = mean(0), slow = mean(0.55), idle = mean(1);
+    expect(idle).toBeLessThan(goals[0]); expect(slow).toBeGreaterThan(goals[0]); expect(slow).toBeLessThan(goals[2]); expect(keen).toBeGreaterThan(goals[2]);
+  });
+  test('the first gold brings a cup, and the feast day pays every medal only once', () => {
+    const day = FEAST_DAY - 1, w = new World({ ...new World(null, 4).snapshot(), day, minute: 720 });
+    expect(w.games()).toEqual(['fruehling']);
+    const play = (score: number) => { w.startParty('fruehling'); w.party!.score = score; w.party!.done = true; const m = w.s.minute, r = w.prize(); expect(w.s.minute).toBe(m); return r; };
+    expect(play(9).money).toBe(60); expect(play(9).money).toBe(0); expect(play(17).money).toBe(100);
+    const gold = play(30); expect(gold.money).toBe(160); expect(w.has('pokal')).toBe(1);
+    expect(play(40)).toMatchObject({ money: 0, record: true }); expect(w.has('pokal')).toBe(1);
+    w.s.day = day + 1; expect(w.games()).toEqual(['fruehling']); expect(play(41)).toMatchObject({ money: 0, real: false });
   });
 });

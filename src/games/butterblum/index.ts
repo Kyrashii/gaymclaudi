@@ -2,7 +2,7 @@ import { Atlas, FloatingStick, Renderer, pixelFont, type AtlasJson, type CreateG
 import atlasJson from './art/atlas.json';
 import normalUrl from './art/atlas.n.png?url';
 import colorUrl from './art/atlas.png?url';
-import { ITEMS, LAYERS, SEASON_NAME, SKILLS, WISH_IDS, type DecorId, type WishId } from './sim/data';
+import { ITEMS, LAYERS, SEASON_NAME, SKILLS, WISH_IDS, type DecorId, type Season, type WishId } from './sim/data';
 import { T, W, at, isYard, terrain } from './sim/map';
 import { PERSON_IDS, person } from './sim/people';
 import { DAWN, World, type Ev, type State, type Target, type Work } from './sim/world';
@@ -32,6 +32,7 @@ const create: CreateGame = async (ctx) => {
     sleep: () => sleep(false), toast: (t, s) => ui.toast(t, s),
     travel(id) { mode = 'play'; const deep = !!world.cave, go = () => { world.travel(id); view.prepare(world); view.jump(); tune(); }; if (deep) dive(go); else go(); sound('open'); },
     mine(n) { mode = 'play'; sound('leiter'); dive(() => (n ? world.descend(n) : world.surface())); },
+    party,
     place(id) { mode = 'place'; ghost = { id, tile: at(world.s.x, world.s.y + 1) }; hud.root.hidden = true; bar(); },
     wished(id) { const last = world.wishes() === WISH_IDS.length; view.prepare(world); store(); mode = 'menu'; view.sparkle(55, 28, 26); menus.wishDone(id, last, () => { if (last && !world.s.seenEnd) { world.s.seenEnd = 1; menus.ending(store); } }); },
   });
@@ -48,6 +49,7 @@ const create: CreateGame = async (ctx) => {
   /** A short dip into the dark between two floors. */
   let dip: { t: number; run: (() => void) | null } | null = null;
   function dive(run: () => void) { if (!dip) { dip = { t: 0, run }; input.release(); held = false; brush = null; } }
+  function party(kind: Season) { mode = 'play'; dive(() => { world.startParty(kind); }); }
   function put() {
     if (!ghost?.id) return;
     if (!world.place(ghost.id, ghost.tile)) { sound('nope'); ui.toast(isYard(ghost.tile % W, Math.floor(ghost.tile / W)) ? 'Hier ist kein Platz dafür.' : 'Das gehört auf deinen Hof.', 'haus'); return; }
@@ -78,8 +80,8 @@ const create: CreateGame = async (ctx) => {
       mode = 'play'; tune(); menus.report(r, () => { if (world.feast) ui.toast('Heute wird gefeiert!', 'stern'); });
     });
   }
-  function tune() { audio.play(SONGS[world.cave ? 'stollen' : world.feastOpen ? 'fest' : world.hour >= 20 ? 'nacht' : world.season]); }
-  function goals() { for (const g of world.checkGoals()) { ui.prize(g.text, 'haken', g.gift, g.money); sound('goal'); view.on({ t: 'goal' }, world); } }
+  function tune() { audio.play(SONGS[world.cave ? 'stollen' : world.party || world.feastOpen ? 'fest' : world.hour >= 20 ? 'nacht' : world.season]); }
+  function goals() { if (world.party) return; for (const g of world.checkGoals()) { ui.prize(g.text, 'haken', g.gift, g.money); sound('goal'); view.on({ t: 'goal' }, world); } }
 
   /* ------------------------------------------------ what happens */
   function hear(e: Ev) {
@@ -94,6 +96,8 @@ const create: CreateGame = async (ctx) => {
       case 'landed': sound('landed'); haptic('cheer'); if (world.s.album[e.id!] === 1) ui.toast(`Neu im Album: ${ITEMS[e.id!].name}!`, e.id); break;
       case 'riese': sound('hauruck'); haptic(e.down ? 'cheer' : 'thud'); if (e.down) sound('wish'); break;
       case 'miau': sound('miau'); break;
+      case 'fang': sound(e.gold ? 'fund' : 'gain', Math.min(12, e.chain - 1)); if (e.game === 'herbst') call(audio, 'schwein', true); haptic(e.gold ? 'cheer' : 'bump'); break;
+      case 'zaehl': if (e.n === 0) { sound('glocke'); haptic('thud'); } else { sound('tap', e.n === 9 ? 7 : 0); haptic('tick'); } break;
       case 'schnurr': sound('schnurr'); haptic('bump'); break;
       case 'idee': sound('idee'); ui.toast(`Eine Idee für den Herd: ${ITEMS[e.id].name}!`, e.id, 4); break;
       case 'klopf': sound(!e.down ? 'clink' : e.id === 'stein' ? 'crumble' : 'erz', e.down ? 0 : 2); haptic(e.down ? 'bump' : 'tick'); break;
@@ -109,7 +113,7 @@ const create: CreateGame = async (ctx) => {
       case 'heart': sound('heart'); haptic('cheer'); ui.toast(`${person(e.id).name} mag dich: ${e.n} ${e.n === 1 ? 'Herz' : 'Herzen'}`, 'herz'); break;
       case 'say': ui.toast(e.text, 'puste', 4); break;
       case 'step': { const t = terrain[at(world.s.x, world.s.y)]; sound(world.cave ? 'step' : t === T.Steg ? 'plank' : world.season === 'winter' ? 'snow' : 'step'); break; }
-      case 'open': if (e.what === 'site') menus.site(e.id); else if (e.what === 'person') { sound('open'); menus.talk(e.id as never); } else if (e.what === 'katze') menus.kruemel(); else if (e.what === 'aufzug') { if (e.id) { sound('leiter'); dive(() => world.descend(world.cave!.floor + 1)); } else menus.leave(); } else { sound('page'); menus.seeds(Number(e.id) as never, () => { const t = world.look(); if (t?.kind === 'beet' && t.work === 'saeen') world.press(); }); } break;
+      case 'open': if (e.what === 'site') menus.site(e.id); else if (e.what === 'person') { sound('open'); menus.talk(e.id as never); } else if (e.what === 'katze') menus.kruemel(); else if (e.what === 'party') { mode = 'menu'; input.release(); const r = world.prize(); tune(); store(); menus.partyOver(r, () => party(r.kind)); if (r.rank) view.on({ t: 'goal' }, world); } else if (e.what === 'aufzug') { if (e.id) { sound('leiter'); dive(() => world.descend(world.cave!.floor + 1)); } else menus.leave(); } else { sound('page'); menus.seeds(Number(e.id) as never, () => { const t = world.look(); if (t?.kind === 'beet' && t.work === 'saeen') world.press(); }); } break;
     }
   }
   function drain(loud: boolean) {
@@ -136,7 +140,7 @@ const create: CreateGame = async (ctx) => {
     }),
     input.on('key', (k) => {
       if (menus.isOpen) { if (k === 'Backspace') menus.onBack?.(); return; }
-      if (mode !== 'play') return;
+      if (mode !== 'play' || world.party) return;
       if (k === 'Space' || k === 'KeyE' || k === 'Enter') { const t = world.look(); heldWork = kindOf(t); if (world.line) world.hook(); else world.press(); }
       if (k === 'KeyI' || k === 'KeyB') menus.bag(); if (k === 'KeyN' || k === 'KeyM') menus.book(k === 'KeyM' ? 'karte' : 'ziele'); if (k === 'KeyQ') menus.seeds(null, () => {});
     }),
@@ -187,7 +191,7 @@ const create: CreateGame = async (ctx) => {
       drain(true); if (mode !== 'play') return;
       hud.tick(world, target, news() !== seen && news() > seen);
       if (Math.floor(clock) !== Math.floor(clock - dt)) { tune(); view.prepare(world); }
-      ambience(dt);
+      if (!world.party) ambience(dt);
       if ((saveIn -= dt) < 0) store();
     },
     render(_alpha, dt) {
