@@ -114,12 +114,50 @@ export function wolke(k: Kit): Doll {
   return { root, act };
 }
 let k1: Mat;
-const DOLLS = { bruno, okka, wolke };
+
+export function pim(k: Kit): Doll {
+  const tin = k.mat('#4a63a8'), deep = k.mat('#34467f'), white = k.mat('#fff8ec'), gold = k.mat('#ffc83d', { weight: 1.5 }), beak = k.mat('#ff9a3d', { weight: 1.6 }), foot = k.mat('#f28a35'), red = k.mat('#e8566a', { weight: 1.4 }), pale = k.mat('#ffd7dc', { weight: 1.3 }), rivet = k.mat('#ffe08a', { flat: true, weight: 1.6 });
+  const body = k.group([0, 0.62, 0]);
+  body.add(k.sdf(S.melt(0.16, S.egg(0, -0.06, 0, 0.54, 0.54, 0.47), S.egg(0, 0.28, 0, 0.42, 0.36, 0.38)), (x, y, z) => (z > 0.1 && Math.hypot(x * 1.02, (y + 0.08) * 0.82) < 0.38 ? white : y < -0.42 ? deep : tin), [[-0.75, -0.8, -0.7], [0.75, 0.85, 0.7]], 0.04));
+  // Tin toy: a seam of rivets down both sides and a painted heart on the belly.
+  for (const s of [-1, 1]) for (const [y, z, x] of [[0.2, 0.22, 0.41], [0, 0.24, 0.47], [-0.2, 0.24, 0.48]]) body.add(k.ball(0.036, rivet, [x * s, y, z]));
+  body.add(k.ball(0.075, red, [-0.055, -0.12, 0.475], [1, 1, 0.4]), k.ball(0.075, red, [0.055, -0.12, 0.475], [1, 1, 0.4]), k.ball(0.075, red, [0, -0.185, 0.475], [1.05, 1.1, 0.4]));
+  const tail = k.sdf(S.limb([0, -0.3, -0.38], [0, -0.38, -0.62], 0.16, 0.07), deep, [[-0.3, -0.6, -0.8], [0.3, 0, -0.1]], 0.04); body.add(tail);
+  const head = k.group([0, 1.4, 0.03]);
+  head.add(k.sdf(S.egg(0, 0, 0, 0.58, 0.52, 0.51), (x, y, z) => (z > 0.12 && (Math.hypot(abs(x) - 0.2, y + 0.02) < 0.26 || Math.hypot(x, y + 0.2) < 0.27) ? white : tin), [[-0.75, -0.7, -0.7], [0.75, 0.7, 0.7]], 0.035));
+  head.add(face(k, { x: 0.23, y: 0.0, z: 0.46, r: 0.105, blush: '#ff9aa8' }));
+  const beaks = k.group([0, -0.12, 0.47], k.sdf(S.melt(0.05, S.limb([0, 0, 0], [0, -0.03, 0.2], 0.12, 0.05), S.egg(0, -0.02, 0.03, 0.16, 0.08, 0.1)), beak, [[-0.3, -0.25, -0.2], [0.3, 0.25, 0.4]], 0.03)); head.add(beaks);
+  // Three stiff tin feathers on top.
+  for (const [x, r] of [[-0.07, 0.5], [0, 0], [0.07, -0.5]]) { const f = k.sdf(S.limb([0, 0, 0], [0, 0.22, -0.03], 0.055, 0.03), deep, [[-0.15, -0.12, -0.15], [0.15, 0.35, 0.15]], 0.025, [x, 0.48, 0]); f.rotation.z = r; head.add(f); }
+  const scarf = k.group([0, 1.02, 0.02], k.geo(new THREE.TorusGeometry(0.37, 0.105, 10, 34), (x, y) => (Math.floor(Math.atan2(y, x) * 3.2 + 20) % 2 ? red : pale), [0, 0, 0])); scarf.children[0].rotation.x = PI / 2;
+  const end = k.group([-0.24, -0.04, 0.35], k.sdf(S.box(0, -0.2, 0.03, 0.09, 0.2, 0.035, 0.03), (_x, y) => (Math.floor((y + 1) * 8) % 2 ? red : pale), [[-0.2, -0.5, -0.12], [0.2, 0.1, 0.18]], 0.03)); end.rotation.set(-0.2, 0, -0.15); scarf.add(end);
+  const wing = (s: number) => k.group([0.47 * s, 0.92, 0], k.sdf(S.melt(0.06, S.limb([0, 0, 0], [0.13 * s, -0.42, 0.02], 0.12, 0.13), S.ball(0.13 * s, -0.5, 0.03, 0.09)), (x) => (x * s < 0.04 ? white : tin), [[-0.42, -0.75, -0.25], [0.42, 0.25, 0.25]], 0.035));
+  const wings = [wing(-1), wing(1)]; wings.forEach((w) => w.scale.set(1, 1, 0.7));
+  const legs = [-1, 1].map((s) => k.group([0.22 * s, 0.1, 0.12], k.sdf(S.melt(0.05, S.limb([0, 0, -0.04], [0, -0.02, 0.2], 0.1, 0.09), S.ball(-0.1, -0.02, 0.22, 0.075), S.ball(0.1, -0.02, 0.22, 0.075)), foot, [[-0.3, -0.2, -0.25], [0.3, 0.2, 0.42]], 0.03)));
+  // The key: big enough to show past his shoulder from the front.
+  const key = k.group([0, 0.82, -0.42]), shaft = k.tube(0.07, 0.07, 0.42, gold, [0, 0, 0], 12); shaft.rotation.x = -PI / 2; key.add(shaft);
+  const bow = k.group([0, 0, -0.46], k.ball(0.13, gold, [0, 0, 0]));
+  for (const s of [-1, 1]) bow.add(k.geo(new THREE.TorusGeometry(0.31, 0.105, 10, 26), gold, [0.42 * s, 0, 0]));
+  key.add(bow);
+  const upper = k.group([0, 0, 0], body, head, scarf, key, ...wings), root = k.group([0, 0, 0], upper, ...legs);
+  function act({ clip, a }: Pose, u: number) {
+    const s = sin(a), c = cos(a);
+    root.rotation.set(0, 0, 0); root.position.set(0, 0, 0); upper.rotation.set(0, 0, 0); upper.position.set(0, 0, 0); head.rotation.set(0, 0, 0); head.position.set(0, 1.4, 0.03); body.scale.set(1, 1, 1); end.rotation.x = -0.2;
+    wings.forEach((w, i) => w.rotation.set(0, 0, (i ? 1 : -1) * 0.2)); legs.forEach((l) => l.rotation.set(0, 0, 0)); bow.rotation.z = 0.5;
+    if (clip === 'idle') { bow.rotation.z = 0.5 + a / 2; upper.rotation.z = s * 0.045; head.rotation.z = -s * 0.06; head.position.y = 1.4 - abs(c) * 0.02; wings.forEach((w, i) => (w.rotation.z = (i ? 1 : -1) * (0.24 + c * 0.1))); legs.forEach((l, i) => (l.rotation.x = -max(0, i ? s : -s) * 0.3)); }
+    if (clip === 'hit') { upper.rotation.x = u * 0.34; head.rotation.x = u < 0 ? u * 0.5 : u * 0.06; head.position.z = 0.03 + max(0, u) * 0.12; root.position.z = u * 0.42; wings.forEach((w, i) => w.rotation.set(u * 1.1, 0, (i ? 1 : -1) * (0.3 + max(0, u) * 0.7))); bow.rotation.z = 0.5 + u * 1.6; }
+    if (clip === 'ouch') { upper.rotation.x = -u * 0.42; root.position.z = -u * 0.2; head.rotation.set(-u * 0.15, 0, u * 0.25); wings.forEach((w, i) => (w.rotation.z = (i ? 1 : -1) * (0.2 + u * 1.4))); legs.forEach((l) => (l.rotation.x = -u * 0.7)); }
+    if (clip === 'win') { root.position.y = max(0, s) * 0.3; root.rotation.z = c * 0.08; wings.forEach((w, i) => (w.rotation.z = (i ? 1 : -1) * (1.9 + c * 0.5))); head.rotation.z = -c * 0.1; bow.rotation.z = 0.5 + a; }
+    if (clip === 'down') { root.rotation.x = 1.3; root.position.set(0, 0.42, -0.6); head.rotation.x = -0.75; head.position.set(0, 1.42, 0.02); wings.forEach((w, i) => (w.rotation.z = (i ? 1 : -1) * 1.3)); }
+  }
+  return { root, act };
+}
+const DOLLS = { bruno, okka, wolke, pim };
 export function doll(k: Kit, name: keyof typeof DOLLS): Doll { mats(k); k1 = k.mat('#5b6cc4', { weight: 1.3 }); return DOLLS[name](k); }
 
 const pose = (d: Doll) => (p: Pose) => d.act(p, p.clip === 'hit' ? HIT[p.frame] : p.clip === 'ouch' ? OUCH[p.frame] : 0);
 const sheets: SheetDef[] = (Object.keys(DOLLS) as (keyof typeof DOLLS)[]).flatMap((n) => [
   sheet({ name: n, scale: 27, canvas: 100, pitch: 16, centerY: 1.0, dirs: [38], clips, contrast: 0.92, build(k) { const d = doll(k, n); return { root: k.group([0, 0, 0], d.root), pose: pose(d) }; } }),
-  sheet({ name: `held-${n}`, standalone: true, scale: n === 'wolke' ? 37 : 40, canvas: 104, pitch: 10, centerY: n === 'wolke' ? 1.32 : 1.12, dirs: [12], clips: { idle: { frames: 8, fps: 8 } }, build(k) { const d = doll(k, n); return { root: k.group([0, 0, 0], d.root), pose: pose(d) }; } }),
+  sheet({ name: `held-${n}`, standalone: true, scale: n === 'wolke' ? 37 : 40, canvas: 104, pitch: 10, centerY: n === 'wolke' ? 1.32 : 1.12, dirs: [n === 'pim' ? 30 : 12], clips: { idle: { frames: 8, fps: 8 } }, build(k) { const d = doll(k, n); return { root: k.group([0, 0, 0], d.root), pose: pose(d) }; } }),
 ]);
 export default sheets;

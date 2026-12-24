@@ -106,6 +106,17 @@
 - Plüschmut: a small card shows only its key number, the full text stands in a strip above the hand. Full card text is unreadable at 84 px.
 - Plüschmut: aimed cards can be dragged onto a foe or tapped and then the foe tapped; both ways do the same on every phone.
 - Plüschmut: balance is held by a bot that looks one card ahead; it should win some runs, but less than half.
+- Kissenburg: the forecast is the real rule run on a copy of the battle, so it can never promise something else than what happens.
+- Kissenburg: no dice at all, and undo is free within a round. Losing offers to go back two rounds, because a lost quarter of an hour helps nobody.
+- Kissenburg: a bot plays the whole campaign in the tests; it wins every mission, but not always with three stars.
+- Kissenburg: experience stays after a loss, and whoever sits on the bench catches up with the mission level.
+- Otterglück: fishing is one thumb in three beats: steer the bait, touch at the "!", hold to reel and lean against dashes. Nothing asks for a second finger.
+- Otterglück: nobody is eaten. The catch moves into a fish hotel that pays a finder's fee and daily tips, which is the whole economy.
+- Otterglück: every lost guardian fight makes the rod a little stronger for the next try against that guardian, so nobody gets stuck. It is not announced.
+- Otterglück: small fish leave the bait alone while a guardian is around, otherwise they snatch it away every time.
+- Otterglück: a bot plays the whole story on paper (real fishing, sailing as distance over speed). It sets prices and strength and catches dead ends.
+- Plüschmut: Pim's Schwung is one counter that helps every blow and bursts at ten, so both hoarding and overwinding are worth a deck. The numbers live in `SPRING` and the texts read them.
+- Plüschmut: odd dreams (Wunderträume) are data in `sim/wonders.ts`, give a medal per floor reached and never open an Albtraum. The daily dream moved into the same list to keep the title at three buttons.
 - Kullerputt: cup rivals replay rounds recorded offline (`tools/rivals.mjs`) on a course of their own, tick by tick with the player. No thinking on the phone, and a test proves that every round still ends in the cup.
 - Kullerputt: a lost match only repeats that match, not the whole cup.
 - Kullerputt: own holes are a 5 by 8 board with one byte per tile, so a whole hole fits into the hash of a link. No server, nothing to moderate; names are cut to 20 characters and shown as plain text. Append to `PIECES`, never reorder.
@@ -134,3 +145,6 @@
 - Sternputzer: a flight can go on from the last section after the hearts run out, but such a patched flight wins no medal.
 - Sternputzer: medal thresholds come from what a bot scores, and tests hold that every ship can win every stage and every star piece can be won.
 - Sternputzer: the daily flight ignores shelf upgrades, so its scores compare fairly between days.
+- The midnight café counts points instead of coins and costs no day, so it can be played endlessly without upsetting the balance. Presents come once, for the round reached.
+- At midnight the helpers sleep. The charms decide how the kitchen plays, and records stay comparable.
+- Café stories after closing time come at most one per evening and never on an evening with a new friendship heart.
