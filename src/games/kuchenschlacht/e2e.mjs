@@ -40,6 +40,15 @@ export default async ({ page, check, drag }) => {
   await page.waitForTimeout(200);
   check(Math.abs((await world('w.time')) - t) < 2 && (await world('w.towers[0].level')) === 4, 'the game does not resume where it stopped');
 
+  // Pulling a thing off the shelf carries it to its tile; just put up, it goes back for its full price.
+  await world('w.coins = 300');
+  await tile(3, 5);
+  const shelf = await page.getByLabel('Toaster', { exact: true }).boundingBox(), size = page.viewportSize(), goal = await page.evaluate(() => { const v = __game.debug.view, s = v.screen(5 * 24 + 12, 7 * 24 + 12), k = document.querySelector('canvas').getBoundingClientRect().width / v.r.width; return [s.x * k, s.y * k + 42]; });
+  const spot = await world('w.canStand(5, 7)');
+  await drag([[(shelf.x + 20) / size.width, (shelf.y + 30) / size.height], [goal[0] / size.width, goal[1] / size.height]]);
+  await page.waitForTimeout(300);
+  check(spot && (await world('!!w.towerAt(5, 7) && w.coins')) === 240, 'a toaster pulled off the shelf does not land under the finger');
+
   // With the browser's bars on a small phone the map is taller than the screen and is dragged into view.
   await page.setViewportSize({ width: 320, height: 480 });
   await page.waitForTimeout(400);
