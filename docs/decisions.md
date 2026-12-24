@@ -19,6 +19,8 @@
 - Mondkalb's moon and ending still count the first eight worlds only. Worlds nine and ten are extra, so older saves keep their full moon.
 - Mondkalb's clovers buy hats instead of unlocking levels, so nobody has to collect them to go on.
 - Mondkalb's puzzle of the day comes from 53 fixed weeks of boards in the player's own time zone, needs no server, and past days stay open; making them up counts for the streak.
+- Mondkalb's stars unlock furniture for the moon garden: stars had no use before, and the garden is decoration only, so nobody needs them to go on.
+- Home-made Mondkalb puzzles live entirely in their link: no server, no names and no free text, so there is nothing to moderate. They earn no marks.
 - Kullerputt draws live 3D at about a third of the screen resolution instead of sprites, because balls roll, courses tilt and the camera pans. Holes are plain data (`sim/holes`), physics is a pure 240 Hz simulation without a library.
 - Kullerputt stores one known way round every hole in `sim/solutions.json`. The solver prefers putts that still drop when slightly off. The tests replay it, the tip button and the title screen show it. After changing a hole or the physics run `node src/games/kullerputt/tools/solve.mjs [hole]`.
 - Kullerputt's cover comes from the game's own renderer (`tools/cover.mjs`), so it is not part of `npm run sprites`.
@@ -83,3 +85,10 @@
 - The house cake of Café Zimtschnecke is drawn from two layers (glazed body and crown), so 384 cakes need 112 small pictures. Its parts are where coins go late in the game.
 - Café feasts replace a normal day and cost a fee. Wishes rest on that day, since some of them cannot come true there. Bots with different skill set the medals.
 - Quick plates in a row (café combos) only add tips, so careful slow players lose nothing.
+- The exams in Pfotenflitzer look the same every time (fixed seed), so they can be learned. Star limits come from bots that aim well and badly.
+- Whoever loses a duel in Pfotenflitzer joins the player for free, and the price in the garage stays as the other way.
+- Night and rain in Pfotenflitzer recolour a world instead of being new ones. Rain only makes drifts charge faster, and best times in the rain are kept apart.
+- Plüschmut: the rules finish every action at once and report events; the screen plays them back. Saves therefore never catch a half-shown fight.
+- Plüschmut: a small card shows only its key number, the full text stands in a strip above the hand. Full card text is unreadable at 84 px.
+- Plüschmut: aimed cards can be dragged onto a foe or tapped and then the foe tapped; both ways do the same on every phone.
+- Plüschmut: balance is held by a bot that looks one card ahead; it should win some runs, but less than half.

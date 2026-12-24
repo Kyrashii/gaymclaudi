@@ -3,13 +3,15 @@ import atlasJson from './art/atlas.json';
 import colorUrl from './art/atlas.png?url';
 import normalUrl from './art/atlas.n.png?url';
 import { today } from './levels/daily';
-import { WORLDS, levelId, lookOf, sketchOf, type LevelRef } from './levels/index';
+import { Gardener } from './gardener';
+import { OWN, WORLDS, levelId, lookOf, sketchOf, type LevelRef } from './levels/index';
 import { FRESH, Progress, type RunData } from './progress';
 import { look, move, next, path, won, type Dir, type Level, type Move, type State } from './sim/rules';
-import { parse } from './sim/parse';
+import { parse, read } from './sim/parse';
 import { replay, solve } from './sim/solver';
-import { TUNES, play, tune, type Sound } from './sound';
+import { JUKEBOX, TUNES, play, tune, type Sound } from './sound';
 import { Ui } from './ui/ui';
+import { LOOK_COUNT, blank, decode, encode, put, setCurrent, toSketch, type Board } from './workshop';
 import { CH, CW, Stage } from './view/gl';
 import { Scene, WARP } from './view/scene';
 import { LOOKS } from './view/worlds';
@@ -19,18 +21,19 @@ const HISTORY = 400;
 const create: CreateGame = async (ctx) => {
   const { audio, haptic, input, view } = ctx;
   const atlas = await Atlas.load(atlasJson as AtlasJson, colorUrl, normalUrl), scene = new Scene(new Stage(ctx.canvas, atlas));
-  const progress = new Progress(ctx.save('fortschritt', FRESH)), run = ctx.save<RunData>('lauf', { ref: null, map: '', history: [], turns: [] });
+  const progress = new Progress(ctx.save('fortschritt', FRESH)), run = ctx.save<RunData>('lauf', { ref: null, map: '', history: [], turns: [] }), shop = ctx.save<{ boards: string[] }>('werkstatt', { boards: [] });
   const sound = (k: Sound, pitch = 0) => play(audio, k, pitch);
 
-  let mode: 'title' | 'menu' | 'play' | 'leave' | 'done' = 'title', ref: LevelRef = { world: 0, n: 0 }, level!: Level, state!: State, par = 1, turns = 0;
+  let mode: 'title' | 'menu' | 'letter' | 'garden' | 'build' | 'play' | 'leave' | 'done' = 'title', ref: LevelRef = { world: 0, n: 0 }, level!: Level, state!: State, par = 1, turns = 0;
   /** Every state so far with the sun count, for undo. */
   let past: { s: State; turns: number }[] = [];
   let queue: Move[] = [], wait = 0, hint: { at: number; dir: number | null } | null = null, demo: Move[] = [], demoWait = 0, dragged = 0, idle = 0;
 
   const ui = new Ui(ctx.ui, {
-    sound: (k) => sound(k), play: open, home: title, worlds, calendar, hats,
+    sound: (k) => sound(k), play: open, home: title, worlds, calendar, hats, garden, workshop, build, letter: (w) => ui.letter(w, null),
+    furnish: (id) => gardener?.toggle(id), tryBoard, share, drop: (i) => { shop.data.boards.splice(i, 1); shop.write(); workshop(); }, scenery: () => { board = { ...board, look: (board.look + 1) % LOOK_COUNT }; rebuild(); },
     wear: (h) => { progress.data.hat = scene.hat = h; progress.write(); sound('hat'); },
-    turn: (by) => { queue = [{ t: 'turn', by }]; }, undo, restart, hint: showHint, drag,
+    turn: (by) => { if (mode === 'build') { if (by) { board = { ...board, sun: 'nesw'[('nesw'.indexOf(board.sun) + by + 4) % 4] as Board['sun'] }; rebuild(); } return; } queue = [{ t: 'turn', by }]; }, undo, restart, hint: showHint, drag,
   }, haptic);
   const pausing = [ctx.pauseAction('Rätsel neu beginnen', () => { if (mode === 'play') restart(); }), ctx.pauseAction('Zu den Welten', () => leave())];
   scene.hat = progress.data.hat;
@@ -41,8 +44,56 @@ const create: CreateGame = async (ctx) => {
   function worlds(world?: number) { menu(); ui.worlds(progress, world); }
   function calendar(day = today()) { menu(); ui.calendar(progress, today(), day); }
   function hats() { menu(); ui.hats(progress); }
+  /* the calf's own island */
+  let gardener: Gardener | null = null;
+  function garden() {
+    if (mode === 'play') store(); mode = 'garden'; ctx.pausable(false); ui.close(); tune(audio, 'mond');
+    const { data } = progress; let song = 0;
+    gardener = new Gardener(scene, data.garden, { mama: data.ended, save: () => progress.write(), sound: (k) => sound(k), music: () => tune(audio, JUKEBOX[song++ % JUKEBOX.length]), changed: () => ui.shelf(progress) });
+    level = scene.level; state = scene.state; ui.garden(progress); ui.night(true); fit(); input.release();
+  }
+
+  /* building puzzles */
+  let board = blank(), slot = -1, checked: { ok: boolean; par: number } | null = null, checkIn = 0;
+  function workshop() { menu(); ui.workshop(shop.data.boards); }
+  /** Opens a saved board, or a new one for -1. */
+  function build(i: number) {
+    board = (i >= 0 && decode(shop.data.boards[i])) || blank(); slot = i; if (i < 0) { shop.data.boards.push(encode(board)); slot = shop.data.boards.length - 1; shop.write(); }
+    mode = 'build'; ctx.pausable(false); ui.close(); ui.build(); tune(audio, 'dorf'); rebuild(); fit(); input.release();
+  }
+  function rebuild() {
+    const sketch = toSketch(board); level = read(sketch); state = level.start; scene.load(level, state, board.look, 5, false); scene.grid = true; ui.night(!!LOOKS[board.look].night);
+    // A board with a single hole can be looked at but not be saved as a link.
+    const code = encode(board); if (decode(code)) { shop.data.boards[slot] = code; shop.write(); }
+    checked = null; checkIn = 0.35; ui.verdict('wait');
+  }
+  function check() {
+    const f = look(level, state);
+    if (!decode(encode(board))) return ui.verdict('hole');
+    if (!f.shade[state.hero]) return ui.verdict('bright');
+    const s = solve(level, state, { cheap: true, limit: 9000 }); checked = { ok: !!s, par: s?.turns ?? 0 }; ui.verdict(s ? 'ok' : 'stuck', checked.par);
+  }
+  function brush(px: number, py: number, fresh: boolean) {
+    const c = scene.cellAt(px, py); if (c < 0 || (!fresh && c === brushed)) return; brushed = c;
+    const old = board.cells[c], ch = ui.brick; if (!fresh && old === ch) return;
+    const to = put(board, c, ch); if (to === board) return; board = to; rebuild(); const [x, y] = [(c % level.w) + 0.5, Math.floor(c / level.w) + 0.5]; scene.dust(x, y); sound('place'); haptic('tick');
+  }
+  let brushed = -1;
+  function tryBoard() { if (checkIn > 0) { checkIn = 0; check(); } if (!checked?.ok) return; setCurrent(board, 'Eigenes Rätsel', checked.par); open({ world: OWN, n: 0 }); }
+  async function share() {
+    if (checkIn > 0) { checkIn = 0; check(); } if (!checked?.ok) return;
+    const url = `${location.origin}${location.pathname}#r=${encode(board)}`;
+    try { if (navigator.share && matchMedia('(pointer: coarse)').matches) await navigator.share({ title: 'Mondkalb', text: 'Ich habe ein Mondkalb-Rätsel für dich gebaut:', url }); else { await navigator.clipboard.writeText(url); ui.toast('Link kopiert'); } } catch (e) { if ((e as Error).name !== 'AbortError') ui.toast('Teilen klappt hier leider nicht'); }
+  }
+  /** A link with a puzzle in it opens straight away, but only if it can be solved. */
+  function visitor() {
+    const b = decode(new URLSearchParams(location.hash.slice(1)).get('r') ?? ''); if (!location.hash) return false;
+    history.replaceState(null, '', location.pathname + location.search); if (!b) return false;
+    try { const l = parse(toSketch(b)), s = solve(l, l.start, { cheap: true, limit: 60000 }); if (!s) return false; setCurrent(b, 'Rätsel für dich', s.turns); open({ world: OWN, n: 0 }); return true; } catch { return false; }
+  }
+
   /** Back to the list this level came from. */
-  function leave() { if (ref.world < 0) calendar(ref.n); else worlds(ref.world); }
+  function leave() { if (ref.world === OWN) workshop(); else if (ref.world < 0) calendar(ref.n); else worlds(ref.world); }
   /** Behind the title the calf solves puzzles on its own. */
   function attract() {
     const w = Math.floor(Math.random() * (1 + Math.max(...WORLDS.map((_, i) => (progress.open(i) ? i : 0))))), n = Math.floor(Math.random() * 5);
@@ -55,11 +106,13 @@ const create: CreateGame = async (ctx) => {
     level = parse(sketch); state = level.start; par = sketch.par; turns = 0; past = []; queue = []; hint = null; idle = 0; mode = 'play';
     const d = run.data;
     if (d.ref && levelId(d.ref) === levelId(r) && d.history.length && d.map === sketch.map) { past = d.history.map((s, i) => ({ s, turns: d.turns[i] })); const last = past.pop()!; state = last.s; turns = last.turns; }
-    if (r.world >= 0) { progress.data.at = r; progress.write(); }
+    const news = r.world >= 0 && !(progress.data.letters & (1 << r.world));
+    if (r.world >= 0) { progress.data.at = r; progress.data.letters |= 1 << r.world; progress.write(); }
     ui.close(); ui.hud({ ref: r, name: sketch.name, par, dusk: level.dusk, tip: sketch.tip });
     scene.load(level, state, place, place * 40 + r.n, !past.length); ui.night(!!LOOKS[place].night); fit(); input.release(); ctx.pausable(true); tune(audio, TUNES[place]);
+    if (news) { mode = 'letter'; ctx.pausable(false); sound('letter'); ui.letter(r.world, () => { mode = 'play'; ctx.pausable(true); }); }
   }
-  function store() { const keep = [...past, { s: state, turns }].slice(-HISTORY); run.data.ref = past.length ? ref : null; run.data.map = sketchOf(ref).map; run.data.history = past.length ? keep.map((p) => p.s) : []; run.data.turns = past.length ? keep.map((p) => p.turns) : []; run.write(); }
+  function store() { if (ref.world === OWN) return; const keep = [...past, { s: state, turns }].slice(-HISTORY); run.data.ref = past.length ? ref : null; run.data.map = sketchOf(ref).map; run.data.history = past.length ? keep.map((p) => p.s) : []; run.data.turns = past.length ? keep.map((p) => p.turns) : []; run.write(); }
 
   /** Picks the largest whole pixel size that fits the board, then centres it. */
   function fit() {
@@ -131,9 +184,11 @@ const create: CreateGame = async (ctx) => {
 
   /* fingers and keys on the board */
   let grip: { id: number; x: number; y: number; used: boolean } | null = null;
+  const onBoard = (t: { x: number; y: number }): [number, number] => [(t.x - scene.stage.origin[0]) / CW, (t.y - scene.stage.origin[1]) / CH];
   const offs = [
-    input.on('down', (t) => { grip ??= { id: t.id, x: t.x, y: t.y, used: false }; }),
+    input.on('down', (t) => { if (mode === 'garden') gardener!.down(...onBoard(t)); else if (mode === 'build') brush(t.x, t.y, true); grip ??= { id: t.id, x: t.x, y: t.y, used: false }; }),
     input.on('move', (t) => {
+      if (mode === 'garden' && grip?.id === t.id) gardener!.move(...onBoard(t)); else if (mode === 'build' && grip?.id === t.id) brush(t.x, t.y, false);
       if (mode !== 'play' || grip?.id !== t.id) return;
       const far = 26 / view.css; let dx = t.x - grip.x, dy = t.y - grip.y;
       while (Math.max(Math.abs(dx), Math.abs(dy)) > far) {
@@ -143,8 +198,8 @@ const create: CreateGame = async (ctx) => {
         dx = t.x - grip.x; dy = t.y - grip.y;
       }
     }),
-    input.on('up', (t) => { if (grip?.id === t.id) setTimeout(() => { grip = null; }); }),
-    input.on('tap', (t) => { if (mode === 'play' && !grip?.used) tapped(scene.cellAt(t.x, t.y)); }),
+    input.on('up', (t) => { if (grip?.id === t.id && mode === 'garden' && gardener!.up(...onBoard(t))) grip.used = true; if (grip?.id === t.id) setTimeout(() => { grip = null; }); }),
+    input.on('tap', (t) => { if (mode === 'garden' && !grip?.used) gardener!.tap(...onBoard(t)); if (mode === 'play' && !grip?.used) tapped(scene.cellAt(t.x, t.y)); }),
     input.on('key', (k) => {
       if (mode === 'done' && (k === 'Enter' || k === 'Space')) return;
       if (mode !== 'play') return;
@@ -170,11 +225,12 @@ const create: CreateGame = async (ctx) => {
     const r = progress.finish(ref, turns, par, state.star), after = ref.world < 0 ? null : progress.after(ref);
     run.data.ref = null; run.data.history = []; run.data.turns = []; run.write();
     sound(r.moon ? 'moon' : 'won'); haptic('cheer'); for (let i = 0; i < 3; i++) if (r.fresh & (1 << i)) setTimeout(() => sound('mark', i * 3), 420 + i * 180);
-    ui.done({ ...r, turns, par, best: progress.best(ref)!, next: after, clovers: progress.clovers(), streak: ref.world < 0 ? progress.streak(today()) : 0 }, { again: () => open(ref), leave, next: () => { if (r.full) ui.ending(title); else open(after!); } });
+    ui.done({ ...r, turns, par, best: progress.best(ref)!, next: after, clovers: progress.clovers(), own: ref.world === OWN, streak: ref.world === -1 ? progress.streak(today()) : 0 }, { again: () => open(ref), leave, next: () => { if (r.full) ui.ending(title); else open(after!); } });
   }
 
+  addEventListener('hashchange', visitor);
   const offView = view.onResize(() => fit());
-  title();
+  title(); visitor();
 
   const game: Game & { debug?: unknown } = {
     update(dt) {
@@ -187,6 +243,8 @@ const create: CreateGame = async (ctx) => {
         else if (!scene.gone) { scene.dive(); demoWait = 1.6; } else attract();
         return;
       }
+      if (mode === 'garden') { gardener!.update(dt); state = scene.state; return; }
+      if (mode === 'build') { if (checkIn > 0 && (checkIn -= dt) <= 0) check(); return; }
       if (mode === 'leave') { if (wait <= 0) { if (!scene.gone) { scene.dive(); sound('dive'); wait = 1.05; } else finish(); } return; }
       if (mode !== 'play') return;
       if ((idle += dt) > 45) ui.nudgeHint();
@@ -195,9 +253,9 @@ const create: CreateGame = async (ctx) => {
     },
     render(_a, dt) { scene.draw(Math.min(dt, 0.05), { dots: mode === 'play', hint }); },
     pause() { if (mode === 'play') store(); },
-    destroy() { offs.forEach((f) => f()); pausing.forEach((f) => f()); offView(); scene.stage.destroy(); },
+    destroy() { removeEventListener('hashchange', visitor); offs.forEach((f) => f()); pausing.forEach((f) => f()); offView(); scene.stage.destroy(); },
   };
-  if (ctx.debug) Object.assign(game, { debug: { scene, progress, open, act: (m: Move) => act(m), get mode() { return mode; }, get level() { return level; }, get state() { return state; }, get turns() { return turns; }, solve: (star?: boolean) => { const s = solve(level, state, { cheap: true, star }); return s && replay(level, state, s); } } });
+  if (ctx.debug) Object.assign(game, { debug: { scene, progress, open, act: (m: Move) => act(m), garden, build, get gardener() { return gardener; }, get board() { return encode(board); }, get mode() { return mode; }, get level() { return level; }, get state() { return state; }, get turns() { return turns; }, solve: (star?: boolean) => { const s = solve(level, state, { cheap: true, star }); return s && replay(level, state, s); } } });
   return game;
 };
 export default create;
