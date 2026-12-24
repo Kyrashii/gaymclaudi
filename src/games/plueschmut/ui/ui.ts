@@ -32,7 +32,7 @@ const LABEL: Record<Ask['kind'], [title: string, go: string]> = { naehen: ['Welc
 export class Ui {
   readonly root: HTMLElement;
   private hud = h('header.pm-hud'); private screen: HTMLElement | null = null; private scene: HTMLElement | null = null; private overs: { el: HTMLElement; shut: () => void }[] = [];
-  private hpEl = h('b'); private coinEl = h('b'); private candies = h('div.pm-candies'); private relics = h('div.pm-relics'); private deckN = h('b'); private coins = 0; private roof = h('div.pm-roof');
+  private hpEl = h('b'); private coinEl = h('b'); private candies = h('div.pm-candies'); private relics = h('div.pm-relics'); private deckN = h('b'); private coins = 0; private watch = new ResizeObserver(() => this.place()); private roof = h('div.pm-roof');
   private run: Run | null = null;
   constructor(private app: App) {
     this.root = app.layer;
@@ -44,7 +44,7 @@ export class Ui {
   /* ------------------------------------------------ frame */
   private show(cls: string, ...kids: (Node | string | null | false)[]) {
     this.leave(); this.screen = h(`section.pm-screen.${cls}` as 'section', null, ...kids); this.root.append(this.screen);
-    this.scene = this.screen.querySelector('.pm-scene'); this.place();
+    this.scene = this.screen.querySelector('.pm-scene'); this.place(); this.watch.disconnect(); if (this.scene) this.watch.observe(this.scene);
     return this.screen;
   }
   /** Takes the current screen and everything on top of it away. */
@@ -56,8 +56,10 @@ export class Ui {
     const { view, stage } = this.app, el = this.scene;
     if (!el) return;
     const r = el.getBoundingClientRect(), css = view.css, top = r.top / css, bottom = r.bottom / css, x = (r.left + r.width / 2) / css;
-    Object.assign(stage, { field: { top, bottom, left: r.left / css, right: r.right / css }, floor: Math.round(bottom - 16) });
-    stage.actors.forEach((a) => { a.tx = Math.round(x + (Number(a.pop) || 0)); a.ty = stage.floor + 5; a.x = a.tx; a.y = a.ty; });
+    Object.assign(stage, { field: { top, bottom, left: r.left / css, right: r.right / css } });
+    const feet = Math.round(bottom - 11 - Math.max(0, bottom - top - 130) * 0.16);
+    stage.floor = Math.round(Math.max(feet - 64, Math.min(feet - 5, 215 + top * 0.5)));
+    stage.actors.forEach((a) => { a.tx = Math.round(x + (Number(a.pop) || 0)); a.ty = feet; a.x = a.tx; a.y = a.ty; });
   }
   /** Room and figures behind a menu; `dx` counts from the middle. */
   private people(room: Room, list: [who: string, sheet: string, dx: number, dir?: number][], pop = false) { const { stage } = this.app; stage.clear(); stage.go(room); for (const [who, sheet, dx, dir] of list) { const a = stage.add(who, sheet, 0, 0, pop ? 'pop' : 'none', dir ?? 1); a.pop = dx; } }
@@ -68,6 +70,7 @@ export class Ui {
     this.overs.push(mine); this.root.append(el);
     return { el, box, shut };
   }
+  destroy() { this.watch.disconnect(); }
   /** Escape or the like: closes the top sheet. */
   back() { const o = this.overs.at(-1); if (!o || o.el.classList.contains('must')) return false; this.app.sound('back'); o.shut(); return true; }
   toast(text: string, icon?: string) { const el = h('div.pm-toast', null, icon ? mark(icon) : null, text); this.root.querySelectorAll('.pm-toast').forEach((x) => x.remove()); this.root.append(el); setTimeout(() => el.remove(), 2600); }
@@ -95,7 +98,7 @@ export class Ui {
     s.relics.forEach((r) => { const el = this.relics.querySelector(`[data-id="${r.id}"] small`); if (el) el.textContent = String(r.n); });
   }
   health(hp: number, max: number) { this.hpEl.textContent = `${Math.max(0, hp)}/${max}`; this.hpEl.parentElement!.classList.toggle('low', hp < max * 0.3); }
-  pulse(id: string) { const el = this.relics.querySelector<HTMLElement>(`[data-id="${id}"]`); if (!el) return; el.scrollIntoView({ inline: 'center', block: 'nearest' }); el.classList.remove('go'); void el.offsetWidth; el.classList.add('go'); }
+  pulse(id: string) { const el = this.relics.querySelector<HTMLElement>(`[data-id="${id}"]`); if (!el) return; this.relics.scrollLeft = el.offsetLeft - this.relics.clientWidth / 2; el.classList.remove('go'); void el.offsetWidth; el.classList.add('go'); }
   private tellFloor() { const { s } = this.run!, a = ACTS[s.act]; this.app.sound('tap'); this.explain(a.name, a.line, [{ mark: 'watte', name: 'Watte', text: 'Ist sie alle, ist der Traum vorbei. In der Kuschelecke füllst du sie auf.' }, { mark: 'tuer', name: `Schritt ${s.path.length} von ${ROWS + 1}`, text: `Teil ${s.act + 1} von ${ACTS.length}.` }, ...(s.level ? [{ mark: 'schlaf', name: `Albtraum ${s.level}`, text: LEVELS.slice(1, s.level + 1).join(' ') }] : [])]); }
   private tapCandy(i: number) {
     const run = this.run!, id = run.s.candy[i]!;
@@ -152,19 +155,21 @@ export class Ui {
       const max = d.open[id], now = Math.min(d.level[id], max), set = (n: number) => { d.level[id] = Math.max(0, Math.min(max, n)); progress.write(); this.app.sound('tap'); draw(); };
       level.hidden = !open || !max;
       if (max) level.replaceChildren(button('−', () => set(now - 1), 'pm-round', { disabled: !now, 'aria-label': 'Leichter' }), h('div', null, h('strong', null, now ? `Albtraum ${now}` : 'Süße Träume'), h('small', null, LEVELS[now])), button('+', () => set(now + 1), 'pm-round', { disabled: now >= max, 'aria-label': 'Schwerer' }));
-      const fresh = () => { if (saved) { const o = this.over([h('h2', null, 'Neu anfangen?'), h('p.pm-sub', null, `Dein Traum mit ${HEROES[saved.hero].name} ist dann vorbei.`), h('div.pm-actions', null, button('Neu anfangen', () => { o.shut(false); this.app.begin({ hero: id, level: now }); }), button('Lieber nicht', () => o.shut(true), 'key quiet'))]); } else this.app.begin({ hero: id, level: now }); };
+      const fresh = () => { if (saved) this.confirm('Neu anfangen?', `Dein Traum mit ${HEROES[saved.hero].name} ist dann vorbei.`, 'Neu anfangen', () => this.app.begin({ hero: id, level: now })); else this.app.begin({ hero: id, level: now }); };
       acts.replaceChildren(...[saved ? button(`Weiterträumen (${HEROES[saved.hero].name}, ${ACTS[saved.act].name})`, () => this.app.resume(), 'key pm-main') : null, button(saved ? 'Neuer Traum' : 'Los geht’s', fresh, saved ? 'key quiet' : 'key pm-main', { disabled: !open })].filter((x) => x !== null));
     };
     const turn = (by: number) => { d.hero = ORDER[(ORDER.indexOf(d.hero) + by + 3) % 3]; progress.write(); this.app.sound('schritt'); draw(); pic.animate([{ translate: `${by * 40}px`, opacity: 0 }, { translate: '0', opacity: 1 }], { duration: 180, easing: 'ease-out' }); };
     const next = progress.next, last = [...TIERS].reverse().find((t) => d.stars >= t.at)?.at ?? 0;
     const track = h('button.pm-track', { type: 'button', onclick: () => { this.app.sound('tap'); this.explain('Sterne', 'Jeder Traum bringt Sterne, auch wenn er schiefgeht.', TIERS.map((t) => ({ mark: d.stars >= t.at ? 'stern' : 'kiste', name: `${t.at} Sterne${d.stars >= t.at ? ', geschafft' : ''}`, text: t.name }))); } }, mark('stern'), h('span', null, h('b', null, String(d.stars)), next ? ` Sterne, bei ${next.at}: ${next.name}` : ' Sterne. Alles gefunden!'), h('i', { '--k': next ? (d.stars - last) / (next.at - last) : 1 }));
-    const daily = d.daily.day === today() && d.daily.score ? `Traum des Tages: ${d.daily.score}` : 'Traum des Tages';
+    const daily = d.daily.day === today() && d.daily.score ? `Tagestraum: ${d.daily.score}` : 'Tagestraum';
     const el = this.show('pm-title', h('h1', null, 'Plüsch', h('span', null, 'mut')), h('div.pm-stagey', null, button('‹', () => turn(-1), 'pm-arrow-key', { 'aria-label': 'Vorheriges Kuscheltier' }), pic, button('›', () => turn(1), 'pm-arrow-key', { 'aria-label': 'Nächstes Kuscheltier' })), h('div.pm-panel', null, dots, name, line, way, level, acts,
-      h('div.pm-small', null, button([mark('traum'), daily], () => { if (progress.hasHero(d.hero)) { const start = () => this.app.begin({ hero: d.hero, level: 0, daily: true }); const o = this.over([h('h2', null, 'Traum des Tages'), h('p.pm-sub', null, `Heute träumen alle denselben Traum: gleiche Wege, gleiche Gegner.${saved ? ' Dein laufender Traum endet dann.' : ''}`), h('div.pm-actions', null, button('Träumen', () => { o.shut(false); start(); }), button('Zurück', () => o.shut(true), 'key quiet'))]); this.app.sound('tap'); } }, 'pm-chipkey'), button([mark('album'), 'Album'], () => this.album(), 'pm-chipkey'), button([mark('frage'), 'So geht’s'], () => this.help(), 'pm-chipkey')), track));
+      h('div.pm-small', null, button([mark('traum'), daily], () => { if (progress.hasHero(d.hero)) { const start = () => this.app.begin({ hero: d.hero, level: 0, daily: true }); const o = this.over([h('h2', null, 'Der Tagestraum'), h('p.pm-sub', null, `Heute träumen alle denselben Traum: gleiche Wege, gleiche Gegner.${saved ? ' Dein laufender Traum endet dann.' : ''}`), h('div.pm-actions', null, button('Träumen', () => { o.shut(false); start(); }), button('Zurück', () => o.shut(true), 'key quiet'))]); this.app.sound('tap'); } }, 'pm-chipkey'), button([mark('album'), 'Album'], () => this.album(), 'pm-chipkey'), button([mark('frage'), 'So geht’s'], () => this.help(), 'pm-chipkey')), track));
     let x0 = 0; const stagey = el.querySelector<HTMLElement>('.pm-stagey')!; stagey.addEventListener('pointerdown', (e) => { x0 = e.clientX; }); stagey.addEventListener('pointerup', (e) => { if (Math.abs(e.clientX - x0) > 40) turn(e.clientX < x0 ? 1 : -1); });
     this.people('stube', []); const { stage, view } = this.app; stage.floor = Math.round(Math.min(view.height * 0.5, 224)); stage.field = { top: 0, bottom: view.height, left: 0, right: view.width };
     draw();
   }
+  /** Asks before something is lost. */
+  confirm(title: string, text: string, yes: string, run: () => void) { const o = this.over([h('h2', null, title), h('p.pm-sub', null, text), h('div.pm-actions', null, button(yes, () => { o.shut(false); run(); }), button('Lieber nicht', () => o.shut(true), 'key quiet'))]); }
   help() {
     this.app.sound('tap');
     this.explain('So geht’s', 'Du bist in den Wäscheschacht gefallen. Dein Bett ist drei Stockwerke weiter oben.', [
@@ -184,7 +189,7 @@ export class Ui {
     ];
     const keys = tabs.map(([n, a, b], i) => button([n, h('small', null, `${a}/${b}`)], () => { this.app.sound('nehmen'); open(i); }, 'pm-tab')), open = (i: number) => { keys.forEach((k, j) => k.classList.toggle('on', i === j)); body.replaceChildren(tabs[i][3]()); body.scrollTop = 0; };
     const wins = ORDER.reduce((n, k) => n + d.wins[k], 0);
-    const o = this.over([h('h2', null, 'Album'), h('p.pm-sub', null, `${d.runs} Träume, ${wins}-mal im Bett angekommen${d.hits ? `, bester Schlag ${d.hits}` : ''}.`), h('div.pm-tabs', null, ...keys), body, button('Zurück', () => o.shut(true), 'key quiet')], { cls: 'tall' });
+    const o = this.over([h('h2', null, 'Album'), h('p.pm-sub', null, `${d.runs === 1 ? 'Ein Traum' : `${d.runs} Träume`}, ${wins}-mal im Bett angekommen${d.hits ? `, bester Schlag ${d.hits}` : ''}.`), h('div.pm-tabs', null, ...keys), body, button('Zurück', () => o.shut(true), 'key quiet')], { cls: 'tall' });
     open(0);
   }
 

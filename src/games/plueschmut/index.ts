@@ -61,7 +61,7 @@ const create: CreateGame = async (ctx) => {
       case 'treasure': ui.treasure(run); break;
       case 'rest': song('schlaflied'); ui.rest(run); break;
       case 'shop': ui.shop(run); break;
-      case 'event': stage.clear(); stage.go(act.room); stage.floor = Math.round(view.height * 0.4); ui.event(run); break;
+      case 'event': stage.clear(); stage.go(act.room); stage.floor = Math.round(view.height * (view.width > view.height ? 0.7 : 0.4)); ui.event(run); break;
       case 'over': finish(); break;
     }
   }
@@ -73,7 +73,7 @@ const create: CreateGame = async (ctx) => {
   }
   function home() { fightUi.close(); run = null; ctx.pausable(false); song('schlaflied'); ui.title(); }
 
-  ctx.pauseAction('Traum abbrechen', () => { if (!run) return; const s = run.s; fightUi.close(); s.battle = null; run.battle = null; s.screen = { k: 'over', won: false }; next(); });
+  ctx.pauseAction('Traum abbrechen', () => ui.confirm('Traum abbrechen?', 'Du wachst auf. Die gesammelten Sterne behältst du.', 'Aufwachen', () => { if (!run) return; const { s } = run; fightUi.close(); s.battle = null; run.battle = null; s.screen = { k: 'over', won: false }; next(); }));
   // The pause sheet offers actions, so the switch for the tempo says what a tap would do.
   let tempo = () => {}; const setTempo = () => { tempo(); tempo = ctx.pauseAction(progress.data.fast ? 'Kämpfe: flott' : 'Kämpfe: gemütlich', () => { progress.data.fast = !progress.data.fast; progress.write(); setTempo(); }); }; setTempo();
   input.on('key', (k) => { if (k === 'Backspace') ui.back(); });
@@ -84,7 +84,7 @@ const create: CreateGame = async (ctx) => {
     update(dt) { if (run) run.s.tally.seconds += dt; stage.update(dt); fightUi.update(dt); },
     render() { stage.draw(); ui.shade(); },
     pause: save,
-    destroy() { offView(); fightUi.destroy(); stage.r.destroy(); },
+    destroy() { offView(); ui.destroy(); fightUi.destroy(); stage.r.destroy(); },
   };
   if (ctx.debug) Object.assign(game, { debug: { get run() { return run; }, set run(r: Run | null) { run = r; }, progress, stage, ui, fightUi, next, home, app, fight, save } });
   return game;

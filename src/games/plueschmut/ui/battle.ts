@@ -37,7 +37,7 @@ export class BattleUi {
   private puste = h('span'); private drawN = h('b'); private dropN = h('b'); private goneN = h('b'); private end!: HTMLButtonElement; private goneB!: HTMLButtonElement;
   private tags = new Map<Who, Tag>(); private faces = new Map<Who, Face>();
   private cards: { c: CardInst; el: HTMLElement; x: number; y: number }[] = [];
-  private queue: (() => number)[] = []; private wait = 0; private locked = false; private closing = false; private dirty = true; private stale = true; private hot = false;
+  private queue: (() => number)[] = []; private wait = 0; private locked = false; private closing = false; private dirty = true; private stale = true; private beat = 7; private hot = false;
   private sel: Sel = null; private drag: { id: number; x: number; y: number; on: boolean; was: boolean; moved: boolean; px: number; py: number } | null = null; private target: number | null = null;
   private run!: Run; private b!: Battle; private flock: string[] = []; private stop = new AbortController(); private tip = '';
 
@@ -97,7 +97,7 @@ export class BattleUi {
     for (const [who, t] of this.tags) {
       const a = stage.actor(who);
       if (!a) continue;
-      const w = Math.max(62, Math.min(112, a.w * css * 0.95)), x = Math.max(w / 2 + 3, Math.min(r.width - w / 2 - 3, a.tx * css - r.left)), y = a.ty * css - r.top;
+      const w = Math.max(58, Math.min(112, a.w * css * 0.95)), x = Math.max(w / 2 + 3, Math.min(r.width - w / 2 - 3, a.tx * css - r.left)), y = a.ty * css - r.top;
       t.el.style.cssText = `left:${x}px;top:${y + 5}px;width:${w}px`;
       t.zone.style.cssText = `left:${a.tx * css - r.left}px;top:${y + 34}px;width:${Math.max(54, a.w * css * 0.9)}px;height:${Math.max(70, a.h * css + 40)}px`;
       if (t.plan) t.plan.style.cssText = `left:${x}px;top:${Math.max(2, y - a.h * css - 34)}px`;
@@ -206,7 +206,7 @@ export class BattleUi {
     else sound('dumpf');
     if (e.lost > 0) {
       stage.hurt(p.a, heavy); if (e.kind !== 'kitzel') { stage.bang(p.x + (hero ? 8 : -8), p.y, 0.8 + heavy * 0.7); stage.burst('watte', p.x, p.y, 2 + Math.round(heavy * 6), 60 + heavy * 50); }
-      stage.label(String(e.lost), p.x, p.y - 8, hero ? '#ff8f8f' : e.kind === 'kitzel' ? '#ff9fd0' : '#fff3b0', heavy > 0.5 ? 2 : 1.5);
+      stage.label(String(e.lost), p.x + (this.beat = -this.beat), p.y - 8 + this.beat * 0.6, hero ? '#ff8f8f' : e.kind === 'kitzel' ? '#ff9fd0' : '#fff3b0', heavy > 0.5 ? 2 : 1.5);
       if (hero) haptic(heavy > 0.5 ? 'thud' : 'bump'); else if (heavy > 0.5) haptic('bump');
     }
     if (soft > 0) { stage.burst('feder', p.x, p.y, 3, 50); if (!e.lost) { p.a.shake = 2; stage.label('Geblockt', p.x, p.y - 8, '#a9dcff', 1); } }
@@ -304,6 +304,7 @@ export class BattleUi {
   }
   private layoutHand() {
     const n = this.cards.length, W = this.hand.clientWidth, w = this.cards[0]?.el.offsetWidth ?? 84, sel = this.chosen(), step = n > 1 ? Math.min(w + 5, (W - w - 32) / (n - 1)) : 0, x0 = (W - w - step * (n - 1)) / 2, at = this.cards.findIndex((k) => k.c.u === sel?.u), tight = Math.max(0, w - step);
+    this.hand.classList.toggle('tight', tight > 16);
     this.cards.forEach((k, i) => {
       if (this.drag?.on && k.c.u === sel?.u && !CARDS[k.c.id].aim) return;
       const m = i - (n - 1) / 2, on = i === at;

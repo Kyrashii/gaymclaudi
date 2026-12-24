@@ -105,7 +105,7 @@ export const plain = (c: CardInst) => { const d = CARDS[c.id]; return `${c.up &&
 
 /** Small card: picture, name, cost and its key numbers. */
 export function mini(c: CardInst, b?: Battle | null, foe?: Foe | null) {
-  const d = CARDS[c.id], el = h('div.pm-card', { 'data-type': d.type, 'data-rarity': d.rarity, 'data-sewn': c.up || null, 'data-u': c.u });
+  const d = CARDS[c.id], el = h('div.pm-card', { 'data-type': d.type, 'data-rarity': d.rarity, 'data-sewn': c.up || null, 'data-u': c.u, 'data-long': d.name.length > 13 || null });
   el.append(art(c.id), h('span.pm-cost', null, costOf(c, b)), h('span.pm-name', null, cardName(c)), h('span.pm-chips', null, ...chips(c, b, foe)));
   if (d.cost === -2) el.dataset.stuck = '';
   return el;
@@ -117,6 +117,7 @@ export function chips(c: CardInst, b?: Battle | null, foe?: Foe | null): Node[] 
   if ('d' in now && text.includes('{d}')) { const n = /\{n\}-mal/.test(text) ? now.n : /zweimal/.test(text) ? 2 : /für jede/.test(text) ? now.n : 1; add('hieb', n !== 1 ? `${now.d}×${n}` : now.d); }
   if ('k' in now) add('kissen', now.k);
   for (const [k, word, m] of [['n', 'Kitzel', 'kitzel'], ['n', 'Mumm', 'mumm'], ['n', 'Müde', 'muede'], ['n', 'Offene Naht', 'naht'], ['n', 'Flausch', 'flausch'], ['n', 'Polster', 'polster'], ['n', 'Puste', 'puste'], ['n', 'Watte', 'watte'], ['n', 'Imprägniert', 'impraegniert'], ['n', 'Zählkunst', 'zaehlkunst'], ['n', 'Kleckse?', 'tintenpatrone']] as const) if (out.length < 2 && new RegExp(`\\{${k}\\} ${word}`).test(text)) { add(effectMark(m), now[k]); break; }
+  if (!out.length && d.cost !== -2) out.push(mark(/Schäf|spring|Schaf/.test(text) ? 'schaf' : /[Zz]ieh/.test(text) ? 'karten' : /näh/i.test(text) ? 'naehen' : d.type));
   return out;
 }
 /** Wide card with everything on it. */
