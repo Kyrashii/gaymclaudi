@@ -23,6 +23,7 @@ const create: CreateGame = async (ctx) => {
   const world = new World(st, {
     exit: (e) => void story.exit(e), spot: (s) => void story.run(() => s.run(story)), wild: (r) => void story.wild(r), trainer: (a) => void story.run(() => story.trainer(a, true)), use: (t) => void story.use(t),
     step: (k) => play(audio, k === 'eis' || k.startsWith('strom') ? 'rutsch' : world.map.tall[Math.floor(world.y / 16) * world.map.w + Math.floor(world.x / 16)] ? 'rascheln' : k === 'steg' || k === 'holz' ? 'planke' : 'schritt'),
+    gold: (b) => void story.gold(b), hatch: () => void story.hatch(), fetched: (m, x, y) => story.fetched(m, x, y), bounce: () => play(audio, 'ball'),
     burnt: () => { play(audio, 'zisch'); haptic('thud'); view.shake = 3; view.puff(world.x, world.y - 8, 'fx-staub', 8); ui.toast('Heiß, heiß, heiß!'); },
   });
   const ui = new Ui(ctx, st, new Pictures(atlas), {
@@ -30,12 +31,13 @@ const create: CreateGame = async (ctx) => {
     start: (name, look) => { st.fresh(name, look); begin(true); },
     resume: () => begin(false),
     menu: (open) => { world.busy = open; input.release(); ui.showHud(!open); if (!open) story.save(); },
-    act: () => { if (world.target && !world.busy) { play(audio, 'tap'); void story.use(world.target); } },
+    act: () => { if (playful()) throwBall(); else if (world.target && !world.busy) { play(audio, 'tap'); void story.use(world.target); } },
     changed: () => { story.save(); if (world.map.id === 'mumpelwiese') world.graze(); },
     evolve: (m) => story.evolveNow(m), travel: (to) => void story.fly(to),
   });
   const story = new Director(ctx, st, world, view, scene, ui);
 
+  const playful = () => mode === 'play' && !world.busy && !world.target && !world.ball && world.map.id === 'mumpelwiese' && !!st.lead, throwBall = () => { play(audio, 'wurf'); haptic('tick'); world.throwBall(); };
   function place() { const { at } = st.d; world.load(at.map, at.x, at.y, at.face); view.enter(world); }
   function title() {
     mode = 'title'; ctx.pausable(false); world.busy = true;
@@ -49,7 +51,7 @@ const create: CreateGame = async (ctx) => {
   }
   input.on('down', () => hit());
   input.on('tap', (t) => { if (mode === 'play' && !world.busy && !scene.on) world.tap(t.x + renderer.camX, t.y + renderer.camY); });
-  input.on('key', (k) => { if (k === 'Space' || k === 'Enter') { if (hit()) return; if (mode === 'play' && !world.busy && world.target) void story.use(world.target); } if (k === 'KeyM' && mode === 'play' && !world.busy) ui.menu(); });
+  input.on('key', (k) => { if (k === 'Space' || k === 'Enter') { if (hit()) return; if (playful()) throwBall(); else if (mode === 'play' && !world.busy && world.target) void story.use(world.target); } if (k === 'KeyM' && mode === 'play' && !world.busy) ui.menu(); });
   // During a fight a tap counts wherever it lands, on the text as well.
   const anywhere = () => hit(); ctx.ui.addEventListener('pointerdown', anywhere);
   function hit() { if (!scene.ringing) return false; const b = scene.tap(); if (b === 0) play(audio, 'daneben'); return b !== null; }
@@ -59,6 +61,7 @@ const create: CreateGame = async (ctx) => {
     ['laufen', () => true, 'Zieh irgendwo, um zu laufen. Oder tippe auf einen Ort.'],
     ['gras', () => world.map.wild.length > 0, 'Im hohen Gras leben wilde Mumpel. Lauf eins an!'],
     ['streicheln', () => st.d.team.length > 0 && !world.map.biome.indoor && st.d.time > 240, 'Tippe auf dein Mumpel, um es zu streicheln.'],
+    ['wunsch', () => !!st.d.flags.rivale1 && st.d.time > 90, 'Wer eine Herzblase über dem Kopf hat, wünscht sich etwas von dir.'],
     ['menue', () => st.d.team.length > 1, 'Im Menü oben siehst du dein Team und dein nächstes Ziel.'],
   ];
   title();
@@ -68,20 +71,22 @@ const create: CreateGame = async (ctx) => {
       if (scene.on) { scene.step(dt); world.t += dt; return; }
       const m = mode === 'play' ? stick.read() : { x: 0, y: 0 }; world.step(dt, m.x, m.y);
       if (mode !== 'play' || world.busy) { ui.setAct(null); return; }
-      ui.setAct(world.target ? LABEL(world.target) : null);
+      ui.setAct(world.target ? LABEL(world.target) : playful() ? 'Ball werfen' : null);
       if ((hints += dt) > 6) { hints = 0; const h = HINTS.find(([k, when]) => !st.d.told.includes(k) && when()); if (h) { st.d.told.push(h[0]); ui.toast(h[2]); } }
     },
     render(_alpha, dt) {
       // Small rooms move closer to the camera, fights always use the full stage.
       const { map } = world, short = scene.on ? meta.view!.short! : clamp((ctx.canvas.width < ctx.canvas.height ? map.w : map.h) * 16 + 4, 140, meta.view!.short!);
       if (short !== near) { near = short; ctx.view.configure({ short }); }
-      const d = Math.min(dt, 0.05);
-      if (scene.on) { const { biome } = world.map, l = biome.indoor ? (biome.dark ? ([0.8, 0.78, 0.95] as const) : ([0.98, 0.95, 0.95] as const)) : daylight(clock(st.d.time)); scene.draw([0.3 + l[0] * 0.7, 0.3 + l[1] * 0.7, 0.35 + l[2] * 0.65], biome.look === 'innen' || biome.look === 'hoehle' ? [] : [0, 1, 2, 3, 4, 5, 6].map((i) => biome.trees[i % biome.trees.length]), biome.indoor ? [] : [...biome.flowers, biome.tall, biome.tall]); }
+      const d = Math.min(dt, 0.05), z = scene.on && scene.cam.z > 0.004 ? scene.cam.z : 0, move = z ? `scale(${(1 + z).toFixed(3)})` : '';
+      if (ctx.canvas.style.transform !== move) ctx.canvas.style.transform = move;
+      if (z) ctx.canvas.style.transformOrigin = `${(scene.cam.x * ctx.view.css).toFixed(1)}px ${(scene.cam.y * ctx.view.css).toFixed(1)}px`;
+      if (scene.on) { const { biome } = world.map, l = biome.indoor ? (biome.dark ? ([0.8, 0.78, 0.95] as const) : ([0.98, 0.95, 0.95] as const)) : daylight(clock(st.d.time)); scene.draw([0.3 + l[0] * 0.7, 0.3 + l[1] * 0.7, 0.35 + l[2] * 0.65], biome.look === 'innen' || biome.look === 'hoehle' ? [] : [0, 1, 2, 3, 4, 5, 6].map((i) => biome.trees[i % biome.trees.length]), biome.indoor ? [] : [...biome.flowers, biome.tall, biome.tall], (w, h) => view.weather(biome.look, d, w, h, biome.indoor ? 0 : clamp((0.95 - (l[0] + l[1]) / 2) * 1.9))); }
       else view.draw(world, d, { stick: mode === 'play' && !world.busy && Math.hypot(stick.x, stick.y) > 0 ? stick.base : null });
     },
     pause: () => { if (mode === 'play' && !scene.on && !world.busy) story.save(); /* A scene is saved as a whole, a fight after every turn. */ },
     resume: () => { if (mode === 'play' && !scene.on && !world.busy) story.song(); },
-    destroy() { offView(); stick.destroy(); renderer.destroy(); ctx.ui.removeEventListener('pointerdown', anywhere); },
+    destroy() { ctx.canvas.style.transform = ''; offView(); stick.destroy(); renderer.destroy(); ctx.ui.removeEventListener('pointerdown', anywhere); },
   };
   if (ctx.debug) Object.assign(game, { debug: { st, world, view, scene, ui, story, get mode() { return mode; } } });
   return game;

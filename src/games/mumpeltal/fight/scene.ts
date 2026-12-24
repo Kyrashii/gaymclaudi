@@ -25,10 +25,15 @@ export class Scene {
   private ring: { who: Who; t: number; hit: Beat | null; done: (b: Beat) => void; auto: boolean } | null = null;
   private shake = 0; private dark = 0; private darkTo = 0; private key = ''; private solo = false; private map!: GameMap;
   private horizon = 0; private light: { x: number; y: number; r: number; c: Rgb; t: number } | null = null;
+  /** Moves the whole picture closer to one point; the page scales the canvas by it. */
+  readonly cam = { z: 0, x: 108, y: 108 }; private camTo = { z: 0, x: 108, y: 108 };
+  private stop = 0; private slow = 0; private lines: { x: number; y: number; t: number } | null = null;
+  private beam: { x0: number; y0: number; x1: number; y1: number; w: number; c: Rgb; a: number } | null = null;
+  private banner: { mon: Mon; who: Who; name: string; c: Rgb; d: Rgb; k: number } | null = null;
   constructor(readonly r: Renderer) { const b = (): Body => ({ mon: null, x: 0, y: 0, dx: 0, dy: 0, sx: 1, sy: 1, alpha: 1, flash: 0, act: 0, rot: 0, t: 0, shield: 0 }); this.bodies = { me: b(), foe: b() }; }
 
   /** `solo` puts a single spot in the middle of a darkened stage, for a change of shape. */
-  open(map: GameMap, solo = false) { this.map = map; this.solo = solo; this.on = true; this.bits = []; this.pops = []; this.jobs = []; this.trainer = null; this.ribbon = null; this.ring = null; this.dark = this.darkTo = 0; for (const w of ['me', 'foe'] as Who[]) { this.bodies[w].mon = null; this.reset(w); } if (solo) this.dark = this.darkTo = 0.62; this.layout(true); }
+  open(map: GameMap, solo = false) { this.map = map; this.solo = solo; this.on = true; this.bits = []; this.pops = []; this.jobs = []; this.trainer = null; this.ribbon = null; this.ring = null; this.dark = this.darkTo = 0; this.stop = this.slow = this.cam.z = this.camTo.z = 0; this.lines = this.beam = this.banner = null; for (const w of ['me', 'foe'] as Who[]) { this.bodies[w].mon = null; this.reset(w); } if (solo) this.dark = this.darkTo = 0.62; this.layout(true); }
   close() { this.on = false; this.r.dropImage('stage'); this.key = ''; for (const j of this.jobs) j.done(); this.jobs = []; }
   /** The free part of the screen: above the buttons, or beside them when the phone lies on its side. */
   get area() { const W = this.r.gl.canvas.width, H = this.r.gl.canvas.height, wide = W > H * 1.15; return { W, H, wide, w: wide ? Math.round(W * 0.56) : W, h: wide ? H : Math.round(H * 0.57) }; }
@@ -45,6 +50,10 @@ export class Scene {
   tween(time: number, f: (k: number) => void) { return new Promise<void>((done) => { this.jobs.push({ t: 0, time: Math.max(0.001, time), f, done }); f(0); }); }
   wait(s: number) { return this.tween(s, () => {}); }
   step(dt: number) {
+    this.cam.z = damp(this.cam.z, this.camTo.z, 9, dt); const q = this.cam.z < 0.01 ? 60 : 8; this.cam.x = damp(this.cam.x, this.camTo.x, q, dt); this.cam.y = damp(this.cam.y, this.camTo.y, q, dt);
+    if (this.lines && (this.lines.t -= dt) < 0) this.lines = null;
+    if ((this.stop -= dt) > 0) return;
+    if ((this.slow -= dt) > 0) dt *= 0.32;
     dt *= this.speed; this.time += dt; this.shake = Math.max(0, this.shake - dt * 14); this.dark = damp(this.dark, this.darkTo, 8, dt);
     for (const j of [...this.jobs]) { j.t += dt; j.f(Math.min(1, j.t / j.time)); if (j.t >= j.time) { const i = this.jobs.indexOf(j); if (i >= 0) this.jobs.splice(i, 1); j.done(); } }
     for (const w of ['me', 'foe'] as Who[]) { const b = this.bodies[w]; b.t += dt; b.flash = Math.max(0, b.flash - dt * 5); b.act = Math.max(0, b.act - dt); }
@@ -63,6 +72,15 @@ export class Scene {
   burst(x: number, y: number, sheet: string, n: number, v = 60, o: Partial<Bit> = {}) { for (let i = 0; i < n; i++) { const a = (i / n) * TAU + Math.random() * 0.8, q = v * (0.5 + Math.random() * 0.7); this.bits.push({ x, y, vx: Math.cos(a) * q, vy: Math.sin(a) * q - 20, g: 90, t: 0, life: 0.5 + Math.random() * 0.35, sheet, s: 0.8 + Math.random() * 0.4, spin: (Math.random() - 0.5) * 8, glow: 0.6, drag: 1.5, ...o }); } }
   pop(w: Who, text: string, color: Rgb = WHITE, scale = 1) { const [x, y] = this.chest(w); this.pops.push({ x: x + (Math.random() - 0.5) * 14, y: y - 16, t: 0, text, color, scale }); }
   shine(w: Who, c: Rgb, r = 90, t = 0.3) { const [x, y] = this.chest(w); this.light = { x, y, r, c, t }; }
+  /** Closer to one of the two; 0 goes back to the whole stage. */
+  zoom(w: Who | null, z = 0) { this.camTo.z = z; if (w) { const [x, y] = this.chest(w); this.camTo.x = x; this.camTo.y = y; } }
+  /** A hit that counts holds its breath, the last one of all runs slowly. */
+  impact(w: Who, last: boolean) { const [x, y] = this.chest(w); this.lines = { x, y, t: last ? 0.5 : 0.24 }; this.stop = last ? 0.12 : 0.07; if (last) { this.slow = 0.75; this.zoom(w, 0.42); } }
+  /** The big ones get an entrance: a coloured band with the one who attacks. */
+  async entrance(who: Who, id: MoveId) {
+    const mon = this.bodies[who].mon; if (!mon) return; const t = TYPE_INFO[MOVES[id].type], b = (this.banner = { mon, who, name: MOVES[id].name, c: rgb(t.color), d: rgb(t.dark), k: 0 });
+    this.darkTo = 0.45; await this.tween(1.05, (k) => { b.k = k; }); this.banner = null; this.darkTo = 0;
+  }
   rumble(n: number) { this.shake = Math.max(this.shake, n); }
   private bit(type: Type, i = 0) { const l = BITS[type]; return l[i % l.length]; }
 
@@ -71,6 +89,7 @@ export class Scene {
     const mv = MOVES[id], to: Who = from === 'me' ? 'foe' : 'me', a = this.bodies[from], b = this.bodies[to], [ax, ay] = this.chest(from), [bx, by] = this.chest(to), dir = Math.sign(b.x - a.x), col = rgb(TYPE_INFO[mv.type].color), n = mv.power > 80 ? 2 : 1, ty = mv.type;
     const windup = async (t: number) => { a.act = 0.5; await this.tween(t, (k) => { a.sy = 1 - Math.sin(k * Math.PI) * 0.14; a.sx = 1 + Math.sin(k * Math.PI) * 0.1; }); };
     const rest = Math.max(0.12, lead); // time from now until it lands
+    const z = mv.power > 80 ? 0.34 : mv.power > 45 ? 0.24 : 0.16, land = hit; this.zoom(from, mv.power ? z * 0.6 : 0.2); if (mv.power) hit = () => { this.zoom(to, z); land(); };
     switch (mv.fx) {
       case 'hieb': case 'sprung': {
         const high = mv.fx === 'sprung' ? 46 : 8, travel = Math.min(rest, 0.24); if (rest > travel) await windup(rest - travel);
@@ -91,8 +110,9 @@ export class Scene {
       }
       case 'strahl': {
         const grow = Math.min(rest, 0.3); if (rest > grow) await windup(rest - grow); a.act = 0.5;
-        await this.tween(grow, (k) => { for (let i = 0; i < 3; i++) { const q = k * (1 - i * 0.08); this.bits.push({ x: lerp(ax, bx, q), y: lerp(ay, by, q) + (Math.random() - 0.5) * 7, vx: 0, vy: 0, g: 0, t: 0, life: 0.24, sheet: this.bit(ty, i), s: 0.9 * n, spin: 0, glow: 1, drag: 0 }); } });
-        hit(); this.burst(bx, by, this.bit(ty), 10 * n, 70); this.shine(to, col, 110); break;
+        const ray = (this.beam = { x0: ax, y0: ay, x1: ax, y1: ay, w: 5 + 4 * n, c: col, a: 1 });
+        await this.tween(grow, (k) => { const q = ease.inOut(k); ray.x1 = lerp(ax, bx, q); ray.y1 = lerp(ay, by, q); if (Math.random() < 0.7) this.bits.push({ x: lerp(ax, ray.x1, Math.random()), y: lerp(ay, ray.y1, Math.random()), vx: (Math.random() - 0.5) * 40, vy: (Math.random() - 0.5) * 60, g: 0, t: 0, life: 0.4, sheet: this.bit(ty, Math.floor(k * 9)), s: 0.7, spin: 4, glow: 1, drag: 1 }); });
+        hit(); this.burst(bx, by, this.bit(ty), 10 * n, 90); this.shine(to, col, 130); await this.tween(0.22, (k) => { ray.a = 1 - k; ray.x0 = lerp(ax, bx, k * 0.6); ray.y0 = lerp(ay, by, k * 0.6); }); this.beam = null; break;
       }
       case 'woge': {
         const roll = Math.min(rest, 0.5); if (rest > roll) await windup(rest - roll); a.act = 0.5;
@@ -124,7 +144,7 @@ export class Scene {
         a.sy = 1; this.shine(from, heal ? [0.6, 1, 0.6] : col, 80); hit(); break;
       }
     }
-    a.sx = a.sy = 1;
+    a.sx = a.sy = 1; if (this.slow <= 0) this.zoom(null);
   }
   async knock(w: Who, strong: boolean) { const b = this.bodies[w], dir = w === 'me' ? -1 : 1; b.flash = 1; if (strong) this.rumble(5); await this.tween(0.22, (k) => { b.dx = dir * Math.sin(k * Math.PI) * (strong ? 13 : 7); b.sx = 1 + Math.sin(k * Math.PI) * 0.12; b.sy = 1 - Math.sin(k * Math.PI) * 0.12; }); b.dx = 0; b.sx = b.sy = 1; }
   async faint(w: Who) { const b = this.bodies[w]; await this.tween(0.55, (k) => { b.dy = k * 10; b.sy = 1 - k * 0.55; b.sx = 1 + k * 0.2; b.alpha = 1 - clamp(k * 1.6 - 0.6); }); this.burst(b.x, b.y - 8, 'fx-staub', 8, 40); b.mon = null; this.reset(w); }
@@ -143,7 +163,7 @@ export class Scene {
   }
 
   /* ---------------------------------------------- picture */
-  draw(tint: Rgb, trees: string[], plants: string[]) {
+  draw(tint: Rgb, trees: string[], plants: string[], air?: (w: number, h: number) => void) {
     const { r } = this, { atlas } = r, { W, w, h, wide } = this.area; this.layout();
     r.begin(Math.sin(this.time * 90) * this.shake, Math.cos(this.time * 77) * this.shake * 0.7);
     r.imageAt('stage', 0, 0, W, r.gl.canvas.height, 0, 0, {});
@@ -152,7 +172,7 @@ export class Scene {
       // Spread evenly, but never under the two who fight.
       const x = ((i * 0.7549 + 0.2) % 1) * W, y = this.horizon + 14 + (i / 24) * (h - this.horizon - 8), { foe, me } = this.bodies;
       if ([foe, me].some((b) => Math.hypot(x - b.x, (y - b.y) * 2.9) < (b === me ? 64 : this.solo ? 68 : 53))) continue;
-      r.sprite(atlas.look(plants[i % plants.length], 'idle', this.time * 0.5 + i).frame, x, y, { flip: i % 2 > 0 });
+      r.sprite(atlas.look(plants[i % plants.length], 'idle', this.time * 0.5 + i).frame, x, y, { flip: i % 2 > 0, rot: Math.sin(this.time * 1.6 + x * 0.06) * 0.07 });
     }
     if (this.trainer) { const t = this.trainer, x = lerp(w + 30, t.x, ease.out(t.k)), l = atlas.look(t.sheet, t.k < 1 && t.k > 0 ? 'walk' : 'idle', this.time, Math.PI * 0.75); r.disc(x, this.bodies.foe.y - 10, 12, 5, [0.1, 0.08, 0.2], 0.3); r.sprite(l.frame, x, this.bodies.foe.y - 10, { flip: l.flip, sx: 1.6, sy: 1.6 }); }
     for (const who of ['foe', 'me'] as Who[]) {
@@ -171,14 +191,30 @@ export class Scene {
     }
     if (this.ribbon) { const b = this.ribbon, l = atlas.look(b.sheet, 'idle', b.tied ? 0 : this.time); r.sprite(l.frame, b.x, b.y, { rot: b.rot, sx: b.s, sy: b.s, glow: 0.5 }); }
     for (const b of this.bits) r.sprite(atlas.look(b.sheet, 'idle', b.t).frame, b.x, b.y, { sx: b.s, sy: b.s, rot: b.spin * b.t, alpha: clamp((1 - b.t / b.life) * 3), glow: b.glow });
+    if (!this.solo) air?.(W, r.gl.canvas.height);
+    if (this.beam) { const b = this.beam, l = Math.hypot(b.x1 - b.x0, b.y1 - b.y0), rot = Math.atan2(b.y1 - b.y0, b.x1 - b.x0), x = (b.x0 + b.x1) / 2, y = (b.y0 + b.y1) / 2, w = b.w * (1 + Math.sin(this.time * 60) * 0.14); r.onTop(() => { r.rect(x, y, l, w * 1.7, b.c, 0.35 * b.a, rot); r.rect(x, y, l, w, b.c, 0.9 * b.a, rot); r.rect(x, y, l, w * 0.45, WHITE, b.a, rot); r.disc(b.x1, b.y1, w, w, WHITE, 0.8 * b.a); r.disc(b.x0, b.y0, w * 0.8, w * 0.8, WHITE, 0.6 * b.a); }); r.light(x, y, l * 0.8, b.c, b.a, 0.6); }
     if (this.solo) r.light(this.bodies.foe.x, this.bodies.foe.y - 26, 120, [1, 0.92, 0.72], 0.9, 0.5);
     if (this.light) r.light(this.light.x, this.light.y, this.light.r, this.light.c, 1.1 * clamp(this.light.t * 5), 0.6);
     const g = this.ring;
+    if (this.lines) { const q = this.lines, k = clamp(q.t * 5); r.onTop(() => { for (let i = 0; i < 22; i++) { const a = (i / 22) * TAU + hash2(i, 61) * 0.2, d = 62 + hash2(i, 62) * 34 + (1 - k) * 26, l = 120; r.rect(q.x + Math.cos(a) * (d + l / 2), q.y + Math.sin(a) * (d + l / 2), l, 1 + hash2(i, 63) * 3, WHITE, 0.75 * k, a); } }); }
+    if (this.banner) this.drawBanner(W, w, h);
     r.onTop(() => {
       if (g && !g.auto) { const [x, y] = this.chest(g.who), k = g.t / RING, rad = Math.max(3, lerp(58, 19, k)), near = Math.abs(g.t - RING) < GOOD; r.ring(x, y, 19, 19, WHITE, 0.55, 2); r.ring(x, y, rad, rad, near ? [1, 0.88, 0.35] : [1, 0.6, 0.75], clamp(k * 3), near ? 4 : 3); }
       for (const p of this.pops) { const k = p.t; r.text(p.text, p.x, p.y - ease.out(clamp(k * 2)) * 16, { color: p.color, alpha: clamp((1 - k) * 4), scale: p.scale * (k < 0.12 ? 1.35 : 1) }); }
     });
     const n = 1 - this.dark; r.end({ ambient: [tint[0] * n, tint[1] * n, tint[2] * (0.4 + 0.6 * n)], vignette: 0.18, fade: this.fade, fadeTo: [0.1, 0.07, 0.16] });
+  }
+  private drawBanner(W: number, w: number, h: number) {
+    const b = this.banner!, { r } = this, me = b.who === 'me', dir = me ? 1 : -1, open = ease.out(clamp(b.k * 7)) * (1 - ease.inOut(clamp((b.k - 0.86) / 0.14))), y = h * 0.5, H = 74 * open, tilt = -0.09 * dir;
+    // It races in, drifts, and races out again.
+    const slide = b.k < 0.2 ? lerp(-0.8, -0.04, ease.out(b.k / 0.2)) : b.k < 0.82 ? lerp(-0.04, 0.05, (b.k - 0.2) / 0.62) : lerp(0.05, 1, ease.inOut((b.k - 0.82) / 0.18)), x = w * (me ? 0.32 : 0.68) + slide * dir * W;
+    const sheet = `m-${b.mon.id}`, look = this.facing(sheet, 'foe', { ...this.bodies[b.who], act: b.k > 0.3 ? 0.2 : 0 }), size = this.r.atlas.size(look.frame), s = Math.min(2.1, 128 / size.h);
+    r.onTop(() => {
+      r.rect(W / 2, y, W * 1.6, H + 10, WHITE, 0.95, tilt); r.rect(W / 2, y, W * 1.6, H + 4, b.d, 1, tilt);
+      for (let i = 0; i < 16; i++) { const q = (((hash2(i, 71) + b.k * (1.4 + hash2(i, 72)) * dir) % 1) + 1) % 1, px = (q * 1.4 - 0.2) * W, off = (hash2(i, 73) - 0.5) * H * 0.92; r.rect(px, y + (px - W / 2) * Math.tan(tilt) + off, 46 + hash2(i, 74) * 60, 1 + hash2(i, 75) * 4 * open, b.c, 0.65, tilt); }
+      r.sprite(look.frame, x, y + size.h * s * 0.46, { flip: !me, sx: s, sy: s, tint: b.mon.gold ? GOLD : undefined });
+      r.text(b.name, w * (me ? 0.95 : 0.05), y + 22 + (me ? -8 : -4), { color: WHITE, scale: b.name.length > 11 ? 1.4 : 1.8, align: me ? 1 : 0, alpha: clamp(b.k * 9 - 1) * clamp((0.95 - b.k) * 12), shadow: [0.12, 0.06, 0.2] });
+    });
   }
   /** Sheets are drawn for one side; pick the view that looks at the other one. */
   private facing(sheet: string, who: Who, b: Body) {

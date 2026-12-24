@@ -32,6 +32,8 @@ export interface TrainerDef {
   lost: string;
   after: string[];
   sight?: number;
+  /** Talks for as long as one likes once it is beaten, instead of `after`. */
+  then?: (s: Story) => Promise<void>;
   /** Runs after the victory. */
   won?: (s: Story) => Promise<void> | void;
   boss?: boolean;
