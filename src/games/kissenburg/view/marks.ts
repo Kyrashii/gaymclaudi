@@ -4,8 +4,8 @@ import { TH, TW } from './ground';
 export const MARKS = ['weg', 'ziel', 'flaeche', 'hilfe', 'gefahr', 'pfote', 'droht', 'wahl', 'neu'] as const;
 export type Mark = (typeof MARKS)[number];
 const LOOK: Record<Mark, { fill: string; line: string; a: number }> = {
-  weg: { fill: '#7fe3d6', line: '#e9fffb', a: 0.36 }, ziel: { fill: '#ff7a78', line: '#ffe3d6', a: 0.55 }, flaeche: { fill: '#ffd166', line: '#fff6d6', a: 0.5 }, hilfe: { fill: '#8fe08a', line: '#f0ffe6', a: 0.5 },
-  gefahr: { fill: '#f2415e', line: '#ffc2c2', a: 0.44 }, pfote: { fill: '#f08a3c', line: '#ffe3b8', a: 0.4 }, droht: { fill: '#c04a9a', line: '#f0a0d8', a: 0.4 }, wahl: { fill: '#ffffff', line: '#fff3c4', a: 0 }, neu: { fill: '#8a7ad8', line: '#dcd2ff', a: 0.2 },
+  weg: { fill: '#7fe3d6', line: '#e9fffb', a: 0.36 }, ziel: { fill: '#ff4a5c', line: '#fff0e0', a: 0.72 }, flaeche: { fill: '#ffd166', line: '#fff6d6', a: 0.5 }, hilfe: { fill: '#8fe08a', line: '#f0ffe6', a: 0.5 },
+  gefahr: { fill: '#f2415e', line: '#ffd2c8', a: 0.6 }, pfote: { fill: '#f08a3c', line: '#ffe3b8', a: 0.4 }, droht: { fill: '#c04a9a', line: '#f0a0d8', a: 0.4 }, wahl: { fill: '#ffffff', line: '#fff3c4', a: 0 }, neu: { fill: '#8a7ad8', line: '#dcd2ff', a: 0.2 },
 };
 const hex = (s: string) => { const n = parseInt(s.slice(1), 16); return [n >> 16, (n >> 8) & 255, n & 255]; };
 
@@ -22,7 +22,7 @@ export function paintMarks() {
       if (e < 1 || (ex < 3 && ey < 3 && ex + ey < 4)) continue;
       const rim = e === 1 || (ex + ey === 4 && e < 3), seam = e === 3 && ((ex === 3 ? v : u) + step * 2) % 4 < 2;
       let a = rim ? 0.9 : l.a, c = rim ? line : fill;
-      if (m === 'gefahr' && !rim && (u + v + step * 4) % 8 < 4) a = 0.68;
+      if (m === 'gefahr' && !rim && (u + v + step * 4) % 8 < 4) a = 0.85;
       if (m === 'droht' && !rim) a = (u + v) % 6 < 2 ? 0.55 : 0.22;
       if (m === 'neu' && !rim) a = (u - v + 40 + step * 3) % 6 < 2 ? 0.6 : 0.2;
       if (m === 'pfote') { const px = u - 12.5, py = v - 13; if ((px / 5) ** 2 + ((py - 1) / 4) ** 2 < 1 || [[-6, -4], [-2.2, -7], [2.2, -7], [6, -4]].some(([a2, b]) => (px - a2) ** 2 + (py - b) ** 2 < 4.4)) { c = line; a = 0.85; } }

@@ -1,7 +1,7 @@
 import { Renderer, damp, hash2, rgb, type Rgb } from '@kit';
 import type { HeroId } from '../sim/data';
 
-const W = 720, H = 760, FLOOR = 430;
+const W = 1080, H = 760, FLOOR = 430;
 const hex = (s: string) => { const n = parseInt(s.slice(1), 16); return [n >> 16, (n >> 8) & 255, n & 255]; };
 /** The nursery at night: wallpaper with stars, a window with the moon, floorboards and a rug. */
 function paintRoom() {
@@ -44,13 +44,13 @@ export class Room {
   constructor(private r: Renderer) { const p = paintRoom(); r.setImage('zimmer', p.color, p.normal); }
   /** Someone in the fort is glad about a tap. */
   tap(sx: number, sy: number, team: HeroId[]) { for (const [i, h] of team.entries()) { const [x, y] = SEATS[i]; if (Math.abs(sx + this.r.camX - (W / 2 + x)) < 14 && Math.abs(sy + this.r.camY - (532 + y - 12)) < 18) { this.hop.set(h, this.time); return h; } } return null; }
-  draw(dt: number, team: HeroId[], extra: boolean, o: { mid: number; fade?: number }) {
+  draw(dt: number, team: HeroId[], extra: boolean, o: { mid: number; shift?: number }) {
     const { r } = this, t = (this.time += dt), at = r.atlas, cx = W / 2, look = (n: string, time = t, head?: number) => at.look(n, 'idle', time, head), want = 512 - o.mid;
     this.y = this.first ? want : damp(this.y, want, 6, dt); this.first = false;
-    r.begin(cx - r.width / 2, Math.max(0, Math.min(H - r.height, this.y)));
+    r.begin(cx - r.width / 2 + (o.shift ?? 0), Math.max(0, Math.min(H - r.height, this.y)));
     r.image('zimmer', 0, 0, W, H, 0, 0);
     // A string of lights
-    for (let i = 0; i <= 26; i++) { const x = cx - 182 + i * 14, s = ((i % 9) / 8) * Math.PI, y = 196 + Math.sin(s) * 16, c = LAMPS[i % 5], on = 0.75 + Math.sin(t * 1.6 + i * 1.7) * 0.25; r.rect(x + 3, y - 3, 14, 1, rgb('#2c2c5c'), 0.7, Math.cos(s) * 0.4); r.onTop(() => { r.disc(x, y, 2.6, 3.2, c, on); r.disc(x, y, 6, 6, c, 0.13 * on); }); if (i % 3 === 0) r.light(x, y + 8, 40, c, 0.35 * on, 0.6); }
+    for (let i = 0; i <= 74; i++) { const x = cx - 518 + i * 14, s = ((i % 9) / 8) * Math.PI, y = 346 + Math.sin(s) * 16, c = LAMPS[i % 5], on = 0.75 + Math.sin(t * 1.6 + i * 1.7) * 0.25; r.rect(x + 3, y - 3, 14, 1, rgb('#2c2c5c'), 0.7, Math.cos(s) * 0.4); r.onTop(() => { r.disc(x, y, 2.6, 3.2, c, on); r.disc(x, y, 6, 6, c, 0.13 * on); }); if (i % 3 === 0) r.light(x, y + 8, 40, c, 0.35 * on, 0.6); }
     r.disc(cx, 536, 60, 12, rgb('#120c26'), 0.35); r.sprite(look('burg').frame, cx, 534);
     r.light(cx, 516, 92, rgb('#ffcf8a'), 0.95 + Math.sin(t * 2.3) * 0.04, 0.6); r.light(cx + 74, 300, 150, rgb('#a9c4ff'), 0.7, 0.7); r.light(cx, 470, 230, rgb('#ffcf9a'), 0.55, 1);
     const list = team.map((h, i) => ({ h: h as string, x: cx + SEATS[i][0], y: 532 + SEATS[i][1], head: SEATS[i][2], i }));
@@ -61,7 +61,7 @@ export class Room {
       if (a.h === 'luna') r.light(a.x, a.y - 14, 60, rgb('#ffe08a'), 0.8, 0.6);
       if (since < 0.8) r.onTop(() => r.sprite(look('herzchen').frame, a.x, a.y - 34 - since * 18, { alpha: 1 - since }));
     }
-    for (let i = 0; i < 16; i++) { const x = cx - r.width / 2 + ((hash2(i, 1, 2) * 500 + t * (4 + i % 3)) % r.width), y = r.camY + ((hash2(i, 2, 2) * 900 + t * 6) % r.height); r.onTop(() => r.rect(x, y, 1, 1, rgb('#ffe9b8'), 0.3 + Math.sin(t + i) * 0.2)); }
-    r.end({ ambient: [0.56, 0.54, 0.84], haze: [0.03, 0.02, 0.01], vignette: 0.3, fade: o.fade ?? 0, clear: rgb('#1d1838') });
+    for (let i = 0; i < 16; i++) { const x = r.camX + ((hash2(i, 1, 2) * 500 + t * (4 + i % 3)) % r.width), y = r.camY + ((hash2(i, 2, 2) * 900 + t * 6) % r.height); r.onTop(() => r.rect(x, y, 1, 1, rgb('#ffe9b8'), 0.3 + Math.sin(t + i) * 0.2)); }
+    r.end({ ambient: [0.56, 0.54, 0.84], haze: [0.03, 0.02, 0.01], vignette: 0.3, clear: rgb('#1d1838') });
   }
 }

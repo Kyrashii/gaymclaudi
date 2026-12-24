@@ -29,11 +29,11 @@ export interface Look {
 export const emptyLook = (): Look => ({ inset: { top: 0, right: 0, bottom: 0, left: 0 }, pick: null, walk: null, targets: [], good: false, area: [], threat: null, ghost: null, path: [], cursor: null, forecast: null, soon: [], hint: null, focus: null });
 
 const MOOD: Record<ChapterId, { ambient: Rgb; haze: Rgb; vignette: number; lamp: Rgb; clear: Rgb; mote: Rgb }> = {
-  zimmer: { ambient: [0.66, 0.62, 0.86], haze: [0.03, 0.02, 0.01], vignette: 0.22, lamp: rgb('#ffcf8a'), clear: rgb('#1d1838'), mote: rgb('#ffe9b8') },
-  bett: { ambient: [0.6, 0.58, 0.86], haze: [0.03, 0.02, 0.03], vignette: 0.3, lamp: rgb('#c9b6ff'), clear: rgb('#171330'), mote: rgb('#cfc4ea') },
-  bad: { ambient: [0.66, 0.74, 0.9], haze: [0.01, 0.03, 0.04], vignette: 0.2, lamp: rgb('#d5f2ff'), clear: rgb('#1a2440'), mote: rgb('#e6fbff') },
-  tisch: { ambient: [0.68, 0.6, 0.78], haze: [0.04, 0.03, 0.01], vignette: 0.24, lamp: rgb('#ffdc9a'), clear: rgb('#1d1838'), mote: rgb('#ffe9b8') },
-  dach: { ambient: [0.62, 0.56, 0.84], haze: [0.03, 0.02, 0.03], vignette: 0.3, lamp: rgb('#b9c9ff'), clear: rgb('#17122b'), mote: rgb('#d6dcff') },
+  zimmer: { ambient: [0.82, 0.77, 0.96], haze: [0.03, 0.02, 0.01], vignette: 0.22, lamp: rgb('#ffcf8a'), clear: rgb('#1d1838'), mote: rgb('#ffe9b8') },
+  bett: { ambient: [0.75, 0.72, 0.98], haze: [0.03, 0.02, 0.03], vignette: 0.3, lamp: rgb('#c9b6ff'), clear: rgb('#171330'), mote: rgb('#cfc4ea') },
+  bad: { ambient: [0.78, 0.84, 0.97], haze: [0.01, 0.03, 0.04], vignette: 0.2, lamp: rgb('#d5f2ff'), clear: rgb('#1a2440'), mote: rgb('#e6fbff') },
+  tisch: { ambient: [0.84, 0.76, 0.9], haze: [0.04, 0.03, 0.01], vignette: 0.24, lamp: rgb('#ffdc9a'), clear: rgb('#1d1838'), mote: rgb('#ffe9b8') },
+  dach: { ambient: [0.78, 0.72, 0.96], haze: [0.03, 0.02, 0.03], vignette: 0.3, lamp: rgb('#b9c9ff'), clear: rgb('#17122b'), mote: rgb('#d6dcff') },
 };
 const C = {
   white: rgb('#ffffff'), cream: rgb('#fff3dc'), butter: rgb('#ffe08a'), gold: rgb('#ffcf4f'), coral: rgb('#ff8f7a'), red: rgb('#f2415e'), teal: rgb('#5fd3c6'), mint: rgb('#a6f0b0'), leaf: rgb('#7fd36f'), sky: rgb('#9fdcff'), blue: rgb('#6aa8ff'), lilac: rgb('#c9b6ff'), violet: rgb('#8a5fc9'),
@@ -63,6 +63,8 @@ export class View {
     this.b = b; this.chapter = chapter; this.art = paint(b, chapter); this.upload(); this.snap = true; this.pan = { x: 0, y: 0 }; this.eye = null;
     this.bits = []; this.labels = []; this.waves = []; this.shows = []; this.shake = 0;
     this.sync(b);
+    // The first look goes to the own side of the map.
+    const own = b.heroes; if (own.length) this.eye = this.foot(own.reduce((n, u) => n + u.c, 0) / own.length, Math.max(...own.map((u) => u.r)));
   }
   private upload() { const { floor, blocks } = this.art; this.r.setImage('floor', floor.color, floor.normal); this.r.setImage('blocks', blocks.color, blocks.normal); }
   /** Jumps to the state of the rules. */
@@ -83,7 +85,7 @@ export class View {
 
   /* ------------------------------------------------------------- places */
   private ground(i: number) { return this.b.s.h[i] * LIFT + (this.tiles[i] === 'kissen' ? 3 : 0); }
-  foot(c: number, r: number, size = 1) { return size === 2 ? { x: (c + 1) * TW, y: (r + 1.62) * TH, h: 0 } : { x: (c + 0.5) * TW, y: (r + 0.74) * TH, h: this.ground(this.b.i(c, r)) }; }
+  foot(c: number, r: number, size = 1) { return size === 2 ? { x: (c + 1) * TW, y: (r + 1.62) * TH, h: 0 } : { x: (c + 0.5) * TW, y: (r + 0.74) * TH, h: this.ground(this.b.i(Math.round(c), r)) }; }
   place(i: number) { return this.foot(i % this.b.s.cols, Math.floor(i / this.b.s.cols)); }
   /** Screen position in game pixels, of a tile's middle. */
   screen(i: number) { const c = i % this.b.s.cols, r = Math.floor(i / this.b.s.cols); return { x: (c + 0.5) * TW - this.r.camX, y: (r + 0.5) * TH - this.b.s.h[i] * LIFT - this.r.camY }; }
@@ -238,7 +240,7 @@ export class View {
     if (!self && d > 2) a.face = Math.abs(nx) > Math.abs(ny) ? (nx > 0 ? 0 : 2) : ny > 0 ? 1 : 3;
     if (a.side === 'hero') a.done = this.b.unit(a.id)?.acted ?? true;
     this.eye = { x: (a.x + t.x) / 2, y: (a.y + t.y) / 2 };
-    if (k.cd || a.side === 'foe' && u && u.skills[0] !== id) this.say(a.x, a.y - a.h - (TALL[a.kind] ?? 27) - 10, k.name, a.side === 'foe' ? C.coral : C.cream, 1);
+    if (k.cd || a.side === 'foe' && u && u.skills[0] !== id) this.say(a.x, a.y - a.h + 20, k.name, a.side === 'foe' ? C.coral : C.cream, 1.1);
     this.clip(a, 'hit'); this.tween(0.42, () => {}, () => { if (a.clip === 'hit') this.clip(a, 'idle'); });
     const hitAll = (c: Rgb | Rgb[], n = 7) => { for (const i of cells) { const p = this.place(i); this.burst(p.x, p.y - p.h - 6, n, c, 50, 2, 0.45); } };
     const later = (s: number, f: () => void) => this.tween(0.01, () => {}, f, s);
@@ -295,7 +297,7 @@ export class View {
       case 'staub': each((x, y, n) => later(n * 0.02, () => this.burst(x, y - 4, 6, [C.dust, C.dust2], 46, 3, 0.7, 20))); this.ring(p.x, p.y, 46, C.dust2, 0.4, 0.3); this.cue('puff'); this.shake = 5; return 0.26;
       case 'arm': {
         const a = this.place(o.cells[0]), z = this.place(o.cells[o.cells.length - 1]), n = Math.ceil(Math.hypot(z.x - a.x, z.y - a.y) / 5); this.cue('welle');
-        this.show(0.6, (k) => { const grow = clamp(k * 4), fade = clamp((1 - k) * 4); for (let i = 0; i <= n * grow; i++) { const s = i / n, x = lerp(a.x, z.x, s), y = lerp(a.y, z.y, s) - 6 - Math.abs(Math.sin(s * 3 + k * 5)) * 5 * (1 - k), w = 9 - s * 4; r.disc(x, y + 3, w, w * 0.8, C.violet, fade); r.disc(x, y, w, w * 0.8, C.tent, fade); if (i % 3 === 0) r.disc(x, y - 1, 2, 1.6, C.tent2, fade); } }, { top: true });
+        this.show(0.6, (k) => { const grow = clamp(k * 4), fade = clamp((1 - k) * 4); for (let i = 0; i <= n * grow; i++) { const s = i / n, x = lerp(a.x, z.x, s), y = lerp(a.y, z.y, s) - 6 - Math.abs(Math.sin(s * 3 + k * 5)) * 9 * (1 - k * 0.6), w = 12 - s * 7; r.disc(x, y + 4, w, w * 0.8, C.violet, fade); r.disc(x, y, w, w * 0.8, C.tent, fade); if (i % 2 === 0) r.disc(x, y + 3, 2.4 - s, 2 - s * 0.8, C.tent2, fade); } }, { top: true });
         each((x, y, m) => later(0.05 + m * 0.012, () => this.burst(x, y, 4, [C.water, C.white], 60, 2, 0.5))); later(0.15, () => { this.shake = 7; this.cue('wumms'); }); return 0.24;
       }
       case 'sturm': this.cue('sturm'); each((x, y, n) => later(n * 0.02, () => this.burst(x, y, 4, C.cream, 50, 2, 0.4))); this.shake = 6; return 0.14;
@@ -379,7 +381,7 @@ export class View {
     const { r } = this, still = a.fx.schlaf || a.stuck, f = r.atlas.look(a.kind, a.clip, a.clip === 'idle' ? (still ? 0 : t + a.phase) : a.since, a.big || a.kind === 'stecker' || a.kind === 'spieluhr' ? undefined : (a.face * Math.PI) / 2), hover = FLOATS.has(a.kind), x = a.x + a.dx, y = a.y + a.dy - a.h, planned = look.pick === a.at && look.ghost !== null && look.ghost !== look.pick;
     r.disc(x, y + 1, (a.big ? 24 : hover ? 7 : 9) * a.scale, (a.big ? 10 : hover ? 3 : 4) * a.scale, C.shade, 0.34 * a.alpha * (a.z > 0 ? 0.7 : 1));
     if (a.fx.wurzel) this.sprite('netz', x, y + 3);
-    const breath = still ? Math.sin(t * 2) * 0.04 : 0, s = a.squash + breath, dim = a.done && a.side === 'hero' && !a.leaving, tint: Rgb = a.flash > 0 ? a.tint : dim ? [0.55, 0.55, 0.72] : a.fx.nass ? [0.82, 0.93, 1.1] : C.white;
+    const breath = still ? Math.sin(t * 2) * 0.04 : 0, s = a.squash + breath, dim = a.done && a.side === 'hero' && !a.leaving, tint: Rgb = a.flash > 0 ? a.tint : dim ? [0.66, 0.66, 0.8] : a.fx.nass ? [0.82, 0.93, 1.1] : C.white;
     r.sprite(f.frame, x, y - a.z + 1, { flip: f.flip, sx: a.scale * (1 + s), sy: a.scale * (1 - s), rot: a.rot + (still && !a.big ? 0.12 : 0), alpha: a.alpha * (planned ? 0.4 : 1), tint, flash: a.flash > 0 ? Math.min(0.85, a.flash) : 0, glow: a.kind === 'luna' ? 0.5 : 0 });
     if (a.loot) { const it = a.loot; r.onTop(() => this.sprite(it, x, y - a.z - 24, {}, t)); }
     if (a.shield > 0) r.onTop(() => { r.ring(x, y - a.z - 12, 15, 15, C.sky, 0.5 + Math.sin(t * 3) * 0.1, 2); r.disc(x, y - a.z - 12, 14, 14, C.sky, 0.1); r.disc(x - 6, y - a.z - 18, 2, 2, C.white, 0.7); });
@@ -390,7 +392,7 @@ export class View {
   /** Watte bar and little signs above a figure. */
   private badge(a: Actor, t: number, look: Look) {
     if (a.leaving || a.scale < 0.5) return;
-    const { r } = this, x = Math.round(a.x + a.dx), top = a.y + a.dy - a.h - a.z - (TALL[a.kind] ?? 27), w = a.big ? 34 : a.boss ? 26 : 18, y = Math.round(top - 3), f = look.forecast?.get(a.id), px = (v: number) => clamp(Math.round((v / a.max) * w), v > 0 ? 1 : 0, w);
+    const { r } = this, g = look.ghost !== null && look.pick === a.at ? this.place(look.ghost) : null, x = Math.round(g ? g.x : a.x + a.dx), top = (g ? g.y - g.h : a.y + a.dy - a.h - a.z) - (TALL[a.kind] ?? 27), w = a.big ? 34 : a.boss ? 26 : 18, y = Math.round(top - 3), f = look.forecast?.get(a.id), px = (v: number) => clamp(Math.round((v / a.max) * w), v > 0 ? 1 : 0, w);
     a.shownHp = Math.abs(a.shownHp - a.hp) < 0.3 ? a.hp : damp(a.shownHp, a.hp, 7, 1 / 60);
     if (a.kind !== 'stecker' || a.hp < a.max || f) {
       r.rect(x, y, w + 2, 5, C.ink, 0.92); r.rect(x - w / 2 + px(a.shownHp) / 2, y, px(a.shownHp), 3, C.white, 0.9);
@@ -398,6 +400,7 @@ export class View {
       if (f) { const now = px(a.hp), then = px(f.hp), lo = Math.min(now, then), d = Math.abs(now - then); if (d) r.rect(x - w / 2 + lo + d / 2, y, d, 3, f.hp < a.hp ? C.white : C.mint, 0.55 + Math.sin(t * 9) * 0.4); }
     }
     if (f) { const d = f.hp - a.hp, out = f.hp <= 0; if (d || out) r.text(out ? (a.side === 'foe' ? 'Weg!' : 'K. o.!') : d > 0 ? `+${d}` : String(d), x, y - 9 + Math.sin(t * 5) * 1, { color: d > 0 ? C.mint : a.side === 'foe' ? C.butter : C.coral }); if (f.to !== null) { const p = this.place(f.to); r.ring(p.x, p.y - p.h - 1, 9, 5, C.white, 0.6 + Math.sin(t * 6) * 0.3, 2); const q = { x: a.x, y: a.y - a.h - 2 }; for (let k = 0; k < 4; k++) { const s = (k + (t * 3) % 1) / 4; r.rect(lerp(q.x, p.x, s), lerp(q.y, p.y - p.h - 1, s), 2, 2, C.white, 0.9); } } return; }
+    if (!look.good && !look.area.length && look.targets.includes(a.at) && a.side !== 'hero') { const q = y - 7 - Math.abs(Math.sin(t * 4)) * 3; for (let k = 0; k < 7; k++) r.rect(x, q - k, Math.min(3 + k * 2, 11), 1, C.ink, 1); for (let k = 0; k < 5; k++) r.rect(x, q - 1 - k, 1 + k * 2, 1, k > 3 ? C.cream : C.red, 1); }
     if (a.fx.schlaf || a.stuck) for (let k = 0; k < 2; k++) { const s = (t * 0.6 + k * 0.5) % 1; if (a.stuck) this.sprite('sternchen', x + Math.cos(t * 4 + k * 3) * 11, top + Math.sin(t * 4 + k * 3) * 3); else this.sprite('zzz', x + 6 + s * 8, top - s * 14, { alpha: Math.sin(s * Math.PI), sx: 0.6 + s * 0.4, sy: 0.6 + s * 0.4 }); }
     let n = 0; const sign = (d: (sx: number, sy: number) => void) => { d(x + w / 2 + 5 + n * 7, y); n++; };
     const arrow = (sx: number, sy: number, up: boolean, c: Rgb) => { for (let k = 0; k < 3; k++) r.rect(sx, sy + (up ? k - 2 : 2 - k), 1 + k * 2, 1, c, 1); r.rect(sx, sy + (up ? 2 : -2), 1, 3, c, 1); };

@@ -48,13 +48,13 @@ export class Ui {
     this.place = 'title'; this.hideHud(); this.card(null);
     const p = this.progress, back = el('a', 'kb-back', 'Alle Spiele'); back.href = '/';
     const talent = p.team.some((h) => p.pending(h) >= 0), shop = p.shelf().some((x) => x.open && !x.mine && x.cost <= p.data.buttons);
-    const nav = (name: string, pic: string, go: () => void, dot = false, shut = false) => named(button(`kb-nav${shut ? ' shut' : ''}`, this.tap(go, shut ? 'nein' : 'blaettern'), icon(shut ? 'schloss' : pic, 33), el('span', '', name), dot && !shut && el('b', 'kb-dot')), name + (dot ? ', neu' : ''));
+    const nav = (name: string, pic: string, go: () => void, dot = false, shut = false) => named(button(`kb-nav${shut ? ' shut' : ''}`, this.tap(go, shut ? 'nein' : 'blaettern'), icon(shut ? 'schloss' : pic, 33), el('span', '', name), dot && !shut && el('b', 'kb-dot')), name.replace('\u00AD', '') + (dot ? ', neu' : ''));
     const logo = el('h1', 'kb-logo', ...'Kissenburg'.split('').map((c, i) => { const s = el('span', '', c); s.style.setProperty('--n', String(i)); return s; })); logo.setAttribute('aria-label', 'Kissenburg');
     const next = p.next, label = run ? (run.kind === 'karte' ? missionOf(run.id).name : `Traumturm, Etage ${run.floor}`) : p.finished ? 'Alle Karten' : next.name;
     this.show(el('div', 'kb-title', el('header', '', back), logo, el('div', 'kb-gap'),
       el('div', 'kb-foot',
         el('div', 'kb-main-keys', this.key(el('span', 'kb-two', el('small', '', run ? 'Weiterspielen' : p.done ? (p.finished ? 'Schnuffel ist wieder da' : 'Nächstes Abenteuer') : 'Das Abenteuer beginnt'), label), () => (run ? this.hooks.resume() : p.done ? this.map(p.finished ? undefined : next.id) : this.hooks.start('z1', false, ['oskar', 'lotte'])), 'big'), run && this.key('Karte', () => this.map(), 'quiet')),
-        el('nav', 'kb-navs', !run && nav('Karte', 'krone', () => this.map()), nav('Truppe', 'tatze', () => this.team(), talent), nav('Näh-Ecke', 'nadel', () => this.shop(), shop), nav('Traumturm', 'turm', () => (p.towerOpen ? this.towerPage() : this.toast('Öffnet nach Rappel, dem Wecker')), false, !p.towerOpen), nav('Buch', 'buch', () => this.book())))));
+        el('nav', 'kb-navs', !run && nav('Karte', 'krone', () => this.map()), nav('Truppe', 'tatze', () => this.team(), talent), nav('Näh-Ecke', 'nadel', () => this.shop(), shop), nav('Traum\u00ADturm', 'turm', () => (p.towerOpen ? this.towerPage() : this.toast('Öffnet nach Rappel, dem Wecker')), false, !p.towerOpen), nav('Buch', 'buch', () => this.book())))));
   }
   private show(e: HTMLElement) { this.layers.page.replaceChildren(e); }
   private page(title: string, side: Kid, ...kids: Kid[]) {
@@ -202,7 +202,7 @@ export class Ui {
   /** Edges the panels cover, in CSS pixels. */
   edges(wide: boolean) {
     const r = this.root.getBoundingClientRect(), panel = this.root.querySelector('.kb-panel')?.getBoundingClientRect(), top = this.parts.top?.getBoundingClientRect(); if (!panel || !top) return { top: 0, right: 0, bottom: 0, left: 0 };
-    return wide ? { top: 0, right: r.right - panel.left, bottom: 0, left: 0 } : { top: top.bottom - r.top, right: 0, bottom: r.bottom - panel.top, left: 0 };
+    return wide ? { top: 0, right: r.right - panel.left, bottom: 0, left: 0 } : { top: Math.max(top.bottom, this.parts.boss.getBoundingClientRect().bottom) - r.top, right: 0, bottom: r.bottom - panel.top, left: 0 };
   }
   hud(h: Hud) {
     if (!this.parts.top) return;
@@ -214,7 +214,7 @@ export class Ui {
       this.parts.top.replaceChildren(button('kb-chip kb-goalchip', this.tap(() => this.toast(goalText(b.m))), icon('haken', 22), goalChip(b)), named(el('span', `kb-chip${s.round > b.m.par ? ' late' : ''}`, icon('uhr', 22), `${s.round}/${b.m.par}`), `Runde ${s.round}, drei Sterne bis Runde ${b.m.par}`), s.got.knopf ? el('span', 'kb-chip', icon('knopf', 22), s.got.knopf) : '');
       this.parts.boss.replaceChildren(...(boss ? [face(boss.kind, 37.3), el('span', '', el('small', '', nameOf(boss.kind)), bar(boss.hp / boss.max, 'boss'))] : [])); this.parts.boss.classList.toggle('on', !!boss);
       this.parts.row.replaceChildren(el('div', 'kb-heads', ...units.map((u) => { const low = u.hp / u.max < 0.35, x = named(button(`kb-head${u.id === h.hero?.id ? ' on' : ''}${u.acted ? ' done' : ''}`, this.tap(() => this.hooks.hero(u.id), 'wahl'), face(u.kind, 46.7), bar(u.hp / u.max, low ? 'low' : '')), `${nameOf(u.kind)}, ${u.hp} von ${u.max} Watte${u.acted ? ', fertig' : ''}`); return x; })),
-        button(`key kb-end${free ? '' : ' ready'}${h.point === 'end' ? ' point' : ''}`, this.tap(this.hooks.endRound), h.busy && s.phase !== 'hero' ? '…' : 'Runde beenden'));
+        button(`key kb-end${free || h.busy ? '' : ' ready'}${h.point === 'end' ? ' point' : ''}`, this.tap(this.hooks.endRound), h.busy && s.phase !== 'hero' ? '…' : 'Runde beenden'));
       (this.parts.row.querySelector('.kb-end') as HTMLButtonElement).disabled = h.busy;
     }
     if (key === this.hudKey) return;

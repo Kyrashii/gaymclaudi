@@ -5,7 +5,7 @@ import normalUrl from './art/atlas.n.png?url';
 import { FRESH, Progress, starsOf, type Saved } from './progress';
 import { Battle, copyState, stars, type Reach, type Recruit, type State, type Unit } from './sim/battle';
 import { danger, play as bot, think } from './sim/ai';
-import { HERO_ORDER, isFoe, isHero, type FoeId, type HeroId, type SkillId } from './sim/data';
+import { HERO_ORDER, isFoe, type FoeId, type HeroId, type SkillId } from './sim/data';
 import { MISSIONS, missionIndex, missionOf, type ChapterId } from './sim/maps';
 import { BOONS, offers, towerFloor } from './sim/tower';
 import { SONGS, cue } from './sound';
@@ -25,6 +25,7 @@ const create: CreateGame = async (ctx) => {
   const progress = new Progress(ctx.save('fortschritt', FRESH)), { data } = progress, store = ctx.save<{ run: Saved | null }>('kampf', { run: null });
 
   let mode: 'home' | 'battle' = 'home', run: Saved | null = null, battle: Battle | null = null, plan: Plan | null = null, info: number | null = null, tile: number | null = null, busy = false, talking = false, over = false, wide = false, picked: number[] = [], undo: { state: State; picked: number[] }[] = [], rounds: { state: State; picked: number[] }[] = [], order: number[] = [], threatened: Set<number> | null = null, tension = 0, dragged = false, press = 0;
+  let last = { x: 0, y: 0 }, short = SHORT;
   const look = emptyLook();
 
   const ui = new Ui(ctx.ui, {
@@ -39,6 +40,9 @@ const create: CreateGame = async (ctx) => {
   /* ------------------------------------------------------------- screen */
   function layout() {
     const w = ctx.ui.clientWidth, h = ctx.ui.clientHeight; if (!w || !h) return;
+    // Phones fill the width and pan; where there is room the whole board fits.
+    const tall = (battle?.s.rows ?? 12) * 24 + 20, fit = w > h * 1.08 ? (h >= 620 ? h / tall : 0) : w > 520 ? (h - 230) / tall : 0, want = fit ? Math.max(SHORT, Math.ceil(Math.min(w, h) / fit)) : SHORT;
+    if (want !== short) { short = want; ctx.view.configure({ short }); }
     wide = w > h * 1.08; ctx.ui.classList.toggle('wide', wide); ctx.ui.firstElementChild?.classList.toggle('wide', wide);
     const e = ui.edges(wide), k = 1 / ctx.view.css; look.inset = { top: e.top * k, right: e.right * k, bottom: e.bottom * k, left: e.left * k };
   }
@@ -250,6 +254,7 @@ const create: CreateGame = async (ctx) => {
     });
     if (!order.length) order = b.heroes.map((h) => h.id); for (const h of b.heroes) if (!order.includes(h.id)) order.push(h.id);
     ui.hud({ b, busy: quiet, speed: data.speed, threat: data.threat, undo: undo.length > 0, squadOut: b.s.downs.length, hero: u, skill: plan?.skill ?? null, targets: g?.size ?? 0, forecast: out?.list ?? null, planned: look.ghost !== null, info: foe, tile, tip: t?.text ?? null, point: t?.point ?? null, order, tag });
+    layout();
   }
 
   /* --------------------------------------------------------------- input */
@@ -264,20 +269,11 @@ const create: CreateGame = async (ctx) => {
     }),
     input.on('key', (k) => { if (!idle()) return; if (k === 'Enter') { if (plan?.to != null) go(); else endRound(); } else if (k === 'Backspace' || k === 'KeyZ') back(); else if (k === 'Tab') { const l = battle!.idle, i = l.findIndex((x) => x.id === plan?.id); if (l.length) select(l[(i + 1) % l.length]); } else if (/^Digit[1-4]$/.test(k)) { const u = hero(), id = u?.skills[Number(k[5]) - 1]; if (u && id && battle!.ready(u, id)) choose(u, id); } }),
   ];
-  let last = { x: 0, y: 0 };
-
   home();
-  if (ctx.debug) Object.assign((globalThis as { __game?: Record<string, unknown> }).__game ??= {}, { debug: {
-    get state() { return { mode, place: ui.place, busy, over, plan, info, picked, run: run && { ...run, state: undefined }, battle: battle?.s, data, tally: battle?.tally(), covered: ui.covered }; },
-    screen: (i: number) => { const p = view.screen(i); return { x: p.x * ctx.view.css, y: p.y * ctx.view.css }; }, get b() { return battle; },
-    /** The bot plays the rest of this round. */ auto: () => { if (!battle || busy || battle.ended) return; bot(battle); after(); }, fast: (n: number) => { view.pace = n; }, start: startMission, turm: startTower, home, ui, progress, end: endRound,
-    unlock: (n = 20) => { for (const m of MISSIONS.slice(0, n)) { data.stars[m.id] = 7; data.told.push(m.id); if (m.joins) data.heroes[m.joins] ??= { level: 1, xp: 0, talents: [], patches: [] }; } data.tips = ['figur', 'laufen', 'angriff', 'zweite', 'runde', 'zange', 'kunst', 'los', 'kiste', 'turm', 'rot', 'gefahr']; for (const h of progress.team) progress.hero(h).level = MISSIONS[Math.min(19, n)].level; data.buttons = 30; progress.write(); home(); },
-  } });
-
   const game: Game = {
     update() {},
     render(_a, dt) {
-      if (mode === 'home') { const e = ctx.view, mid = ui.place === 'title' ? (wide ? e.height * 0.62 : e.height * 0.56) : e.height * 0.5; room.draw(dt, progress.team, progress.finished, { mid }); return; }
+      if (mode === 'home') { const e = ctx.view, mid = ui.place === 'title' ? (wide ? e.height * 0.62 : e.height * 0.56) : e.height * 0.5; room.draw(dt, progress.team, progress.finished, { mid, shift: wide && ui.place === 'title' ? e.width * 0.24 : 0 }); return; }
       view.draw(dt, look); const b = battle!;
       if (busy && !view.busy) settled();
       // The drums come in when the two sides get close.
@@ -286,7 +282,12 @@ const create: CreateGame = async (ctx) => {
     pause() { if (mode === 'battle' && !over) save(); progress.write(); },
     destroy() { offs.forEach((f) => f()); offInput.forEach((f) => f()); offView(); renderer.destroy(); },
   };
-  void isHero; void isFoe;
+  if (ctx.debug) Object.assign(game, { debug: {
+    get state() { return { mode, place: ui.place, busy, over, plan, info, picked, run: run && { ...run, state: undefined }, battle: battle?.s, data, tally: battle?.tally(), covered: ui.covered }; },
+    screen: (i: number) => { const p = view.screen(i); return { x: p.x * ctx.view.css, y: p.y * ctx.view.css }; }, get b() { return battle; },
+    /** The bot plays the rest of this round. */ auto: () => { if (!battle || busy || battle.ended) return; bot(battle); after(); }, fast: (n: number) => { view.pace = n; }, start: startMission, turm: startTower, home, ui, progress, end: endRound,
+    unlock: (n = 20) => { for (const m of MISSIONS.slice(0, n)) { data.stars[m.id] = 7; data.told.push(m.id); if (m.joins) data.heroes[m.joins] ??= { level: 1, xp: 0, talents: [], patches: [] }; } data.tips = ['figur', 'laufen', 'angriff', 'zweite', 'runde', 'zange', 'kunst', 'los', 'kiste', 'turm', 'rot', 'gefahr']; for (const h of progress.team) progress.hero(h).level = MISSIONS[Math.min(19, n)].level; data.buttons = 30; progress.write(); home(); },
+  } });
   return game;
 };
 export default create;
