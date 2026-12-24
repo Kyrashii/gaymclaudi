@@ -81,7 +81,7 @@ export class Deep {
   }
   private hookUp(f: Fish, quick: boolean) {
     f.mood = 'hooked'; this.on = f; this.phase = 'fight'; this.t = 0; this.grace = 0.55;
-    this.fight = new Fight(f.c, f.cm, { rod: this.kit.rod * (f.c.rarity === 4 ? 1 + 0.09 * Math.min(6, this.kit.tries ?? 0) : 1), reel: this.kit.reel }, this.hook.x, this.hook.y, this.rng);
+    this.fight = new Fight(f.c, f.cm, { rod: this.kit.rod * (f.c.rarity === 4 ? 1 + 0.16 * Math.min(8, this.kit.tries ?? 0) : 1), reel: this.kit.reel }, this.hook.x, this.hook.y, this.rng);
     if (quick) this.fight.stamina *= 0.8;
     for (const o of this.fish) if (o !== f && Math.hypot(o.x - f.x, o.y - f.y) < 90) { o.mood = 'flee'; o.t = 0; }
     this.events.push({ t: 'hook', fish: f });
@@ -167,14 +167,16 @@ export class Deep {
       if (Math.abs(away) < 6 || f.t > 7) { f.hx = clamp(f.x + rng.range(-90, 90), -HALF + 12, HALF - 12); f.t = 0; if (!f.c.ground) f.hy = clamp(f.hy + rng.range(-14, 14), Math.max(24, f.c.depth[0] * PPM - 8), Math.min(f.c.depth[1] * PPM, this.floor - 14)); }
       vx = Math.sign(away) * 20 * slow; vy = clamp((f.hy - f.y) * 0.8 + Math.sin(this.time * 1.3 + f.seed) * 4, -14, 14) * (f.c.ground ? 0.2 : 1);
       if (Math.abs(vx) > 4) f.dir = vx > 0 ? 1 : -1;
-      if (live && this.tempted(f, d)) { f.mood = 'curious'; f.t = 0; f.nibbles = this.patience(f); this.events.push({ t: 'notice', fish: f }); }
+      // Big ones also notice what lands on their back.
+      if (live && this.tempted(f, giant ? Math.min(d, Math.hypot(hook.x - f.x, dy)) : d)) { f.mood = 'curious'; f.t = 0; f.nibbles = this.patience(f); this.events.push({ t: 'notice', fish: f }); }
       else if (live && f.c.temper === 'scheu' && this.speed > 62 && d < 46) { f.mood = 'flee'; f.t = 0; }
     } else if (f.mood === 'curious') {
-      const want = f.c.temper === 'gierig' ? 118 : f.c.temper === 'traege' ? 16 : f.c.temper === 'scheu' ? 32 : 48;
-      f.dir = dx > 2 ? 1 : dx < -2 && Math.abs(hook.x - f.x) > half * 0.6 ? -1 : f.dir;
+      const want = giant ? 40 : f.c.temper === 'gierig' ? 118 : f.c.temper === 'traege' ? 16 : f.c.temper === 'scheu' ? 32 : 48;
+      // By the middle of the body, not by the mouth: otherwise big ones keep turning on the spot.
+      if (Math.abs(hook.x - f.x) > half * 0.6) f.dir = hook.x > f.x ? 1 : -1;
       const tx = hook.x - f.dir * half * 0.85 - f.x, l = Math.hypot(tx, dy) || 1;
       vx = (tx / l) * Math.min(want, l * 6); vy = (dy / l) * Math.min(want * 0.9, l * 6) * (f.c.ground ? 0.15 : 1); rate = 4;
-      if (!live || d > 120 || f.t > 9) { f.mood = 'swim'; f.cool = 1.5; f.t = 0; }
+      if (!live || d > 120 || f.t > (giant ? 18 : 9)) { f.mood = 'swim'; f.cool = 1.5; f.t = 0; }
       else if (f.c.temper === 'scheu' && this.speed > 58) { f.mood = 'flee'; f.t = 0; }
       else if (d < (f.c.ground ? 15 : 8) && !this.fish.some((o) => o !== f && o.mood === 'nibble')) { f.mood = 'nibble'; f.t = 0; }
     } else if (f.mood === 'nibble') {
@@ -199,6 +201,8 @@ export class Deep {
   window(f: Fish) { return (f.c.temper === 'gierig' ? 0.62 : 0.95) + (this.loves(f) ? 0.3 : 0) + (f.c.rarity === 4 ? 0.4 : 0); }
   private patience(f: Fish) { return f.c.temper === 'gierig' ? 0 : f.c.temper === 'traege' ? 1 : this.loves(f) ? this.rng.int(0, 1) : this.rng.int(1, 2); }
   private tempted(f: Fish, d: number) {
+    // Nobody snatches the bait from under a guardian's nose.
+    if (f.c.rarity < 4 && this.fish.some((o) => o.c.rarity === 4)) return false;
     const r = { neugierig: 58, scheu: 52, traege: 24, gierig: 82, verspielt: 60 }[f.c.temper] * (this.loves(f) ? 1.6 : f.c.rarity === 3 ? 0.75 : 1) + (f.c.rarity === 4 ? 40 : 0);
     if (d > r) return false;
     if (f.c.temper === 'scheu') return this.speed < 30;

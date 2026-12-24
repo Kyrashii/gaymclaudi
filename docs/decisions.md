@@ -95,3 +95,8 @@
 - Plüschmut: a small card shows only its key number, the full text stands in a strip above the hand. Full card text is unreadable at 84 px.
 - Plüschmut: aimed cards can be dragged onto a foe or tapped and then the foe tapped; both ways do the same on every phone.
 - Plüschmut: balance is held by a bot that looks one card ahead; it should win some runs, but less than half.
+- Otterglück: fishing is one thumb in three beats: steer the bait, touch at the "!", hold to reel and lean against dashes. Nothing asks for a second finger.
+- Otterglück: nobody is eaten. The catch moves into a fish hotel that pays a finder's fee and daily tips, which is the whole economy.
+- Otterglück: every lost guardian fight makes the rod a little stronger for the next try against that guardian, so nobody gets stuck. It is not announced.
+- Otterglück: small fish leave the bait alone while a guardian is around, otherwise they snatch it away every time.
+- Otterglück: a bot plays the whole story on paper (real fishing, sailing as distance over speed). It sets prices and strength and catches dead ends.

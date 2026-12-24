@@ -17,7 +17,7 @@ const LAMP: Rgb = [1, 0.84, 0.56], EDGE = 62, WALL = 96;
 export interface DeepLook { tier: number; light: number; lure: LureId; known(id: string): boolean; dark: number; dusk: number; rain: boolean; lean: number; stick: FloatingStick['base']; css: number }
 
 export class DeepView {
-  time = 0; private camX = 0; private camY = 0; private shake = 0; private bits: Bit[] = []; private region: RegionId = 'heimat'; private height = 0; private act = 0; private actT = 0; private tension = 0; private bubbleIn = 0; private flash = 0;
+  time = 0; private camX = 0; private camY = 0; private shake = 0; private bits: Bit[] = []; private region: RegionId = 'heimat'; private height = 0; private act = 0; private actT = 0; private tension = 0; private bubbleIn = 0; private flash = 0; private gloom = 0;
   constructor(readonly r: Renderer) {}
 
   enter(d: Deep) {
@@ -95,7 +95,7 @@ export class DeepView {
     /* light: the deeper, the darker, and the lamp on the hook does the rest */
     const m = Math.max(0, hook.y) / PPM, deep = above ? 0 : clamp((m - 7) / 42) * 0.8, dim = this.act && this.region === 'nebel' ? clamp(1 - Math.abs(this.actT - 1.6) / 1.6) : 0, star = this.region === 'stern';
     const night = clamp(Math.max(deep, o.dark * (star ? 0.55 : 0.72)) + deep * o.dark * 0.12 + dim * 0.3, 0, 0.96);
-    const L = o.light * (1 - dim * 0.5);
+    this.gloom = night; const L = o.light * (1 - dim * 0.5);
     if (!above) { r.light(hook.x, hook.y - 2, L * 1.35, LAMP, night * 1.1, 0.75); r.light(hook.x, hook.y - 2, L * 0.6, LAMP, night * 0.4, 0.8); }
     this.specials(d, x0, y0, W, H, t, dt);
     r.onTop(() => { if (!above) drawStick(r, o.stick, o.css); this.over(d, t, x0, y0, o); });
@@ -142,6 +142,7 @@ export class DeepView {
     if (!front) {
       for (let i = 0; i < 16; i++) { const h = (n: number) => hash2(d.spot.seed % 9973, i, n), x = -190 + (i + h(1) * 0.8) * 24, name = `u${Math.floor(h(2) * 4)}-${this.region}`; r.sprite(r.atlas.look(name, 'idle', t + i).frame, x, y - 2 + h(3) * 3, { flip: h(4) < 0.5, tint: i % 2 ? [0.72, 0.78, 0.9] : C.white, sx: i % 2 ? 0.8 : 1, sy: i % 2 ? 0.8 : 1 }); }
       for (let x = Math.floor(x0 / GROUND) * GROUND; x < x0 + W; x += GROUND) r.image('grund', 0, 0, GROUND, 90, x, y - 9);
+      if (y + 81 < y0 + H) r.rectAt(0, y + 80 - y0, W, H, rgb(LOOK[this.region].floor[2] ?? LOOK[this.region].floor[1]), 1);
     } else for (let i = 0; i < 7; i++) { const h = (n: number) => hash2(d.spot.seed % 9973, i, n + 9), x = -180 + (i + h(1)) * 54; r.sprite(r.atlas.look(`u${Math.floor(h(2) * 4)}-${this.region}`, 'idle', t + i * 2).frame, x, y + 20 + h(3) * 12, { flip: h(4) < 0.5 }); }
   }
 
@@ -153,7 +154,8 @@ export class DeepView {
     let rot = ground ? 0 : clamp(f.vy / 90, -0.4, 0.4) * f.dir, x = f.x, y = f.y;
     if (hooked) { const pull = d.fight!, up = big ? 0.5 : 1; rot = -f.dir * (pull.phase === 'rush' ? (pull.dir ? 0.25 : -0.5) : 1) * up + Math.sin(f.wiggle * 2.4) * (pull.phase === 'tired' ? 0.05 : 0.16); x = f.x - f.dir * half * 0.75 * Math.cos(rot); y = d.hook.y + (big ? half * 0.35 : -f.dir * Math.sin(rot) * half * 0.8); }
     if (f.mood === 'nibble') x += Math.sin(t * 40) * 0.6;
-    const shadow = mix(rgb(LOOK[this.region].deep[2]), C.dark, 0.55);
+    // In bright water they are darker than the sea, in the dark they stand out paler.
+    const shadow = mix(mix(rgb(LOOK[this.region].deep[2]), C.dark, 0.55), mix(rgb(LOOK[this.region].deep[0]), C.white, 0.12), clamp(this.gloom * 1.3 - 0.35));
     r.sprite(frame, x, y, { flip: f.dir < 0, rot, sx: s, sy: s, tint: seen ? shadow : f.shiny ? [1.15, 1, 0.62] : C.white, flash: seen, alpha: seen > 0.4 ? 0.88 : 1, glow: f.shiny ? 0.5 : 0 });
     if (f.shiny) { r.light(x, y, 40, C.gold, 0.6); for (let i = 0; i < 3; i++) if (Math.sin(t * 4 + i * 2) > 0.2) r.sprite(this.f('funkel'), x + Math.cos(t + i * 2.1) * half, y + Math.sin(t * 1.3 + i * 2.1) * half * 0.7, { tint: C.gold }); }
     if (big && f.c.id === 'luma') { if (d.phase !== 'leap' && !o.known('luma')) r.sprite(this.f('netz'), x, y + 48, { flip: f.dir < 0, rot, alpha: 0.9 }); r.light(x, y, 150, [0.7, 0.75, 1], 0.55 + Math.sin(t * 2) * 0.1); }
@@ -178,7 +180,7 @@ export class DeepView {
   /** What a guardian does when it gets its second wind. */
   private specials(d: Deep, x0: number, y0: number, W: number, H: number, t: number, dt: number) {
     if (!this.act) return; this.actT += dt; const { r } = this, k = clamp(Math.min(this.actT * 3, (3.4 - this.actT) * 1.2)); if (this.actT > 3.4) { this.act = 0; return; }
-    if (this.region === 'koralle') r.onTop(() => { for (let i = 0; i < 16; i++) { const x = x0 + hash2(i, 1) * W + Math.sin(t + i) * 8, y = y0 + H * 0.2 + hash2(i, 2) * H * 0.55, q = 20 + hash2(i, 3) * 26; if (Math.hypot(x - d.hook.x, y - d.hook.y) > q + 24) r.disc(x, y, q * k, q * 0.8 * k, [0.32, 0.14, 0.42], 0.86); } });
+    if (this.region === 'koralle') r.onTop(() => { for (let i = 0; i < 16; i++) { const x = x0 + hash2(i, 1) * W + Math.sin(t + i) * 8, y = y0 + H * 0.2 + hash2(i, 2) * H * 0.55, q = 20 + hash2(i, 3) * 26; if (Math.hypot(x - d.hook.x, y - d.hook.y) > q + 24) r.disc(x, y, q * k, q * 0.8 * k, [0.3, 0.13, 0.4], 0.62); } });
     if (this.region === 'eis') r.onTop(() => { for (let i = 0; i < 18; i++) { const y = y0 + mod(hash2(i, 2) * H + this.actT * 150, H + 40) - 20, x = x0 + hash2(i, 1) * W; r.rect(x, y, 5 + (i % 3) * 3, 5 + (i % 3) * 3, i % 2 ? C.white : [0.7, 0.88, 1], 0.85 * k, t * 2 + i); } });
     if (this.region === 'glut' || this.region === 'heimat') { if (this.region === 'glut') r.light(d.hook.x, d.hook.y + 40, 180, [1, 0.42, 0.2], k * (0.7 + Math.sin(t * 20) * 0.15)); for (let i = 0; i < 26; i++) { const y = y0 + H - mod(hash2(i, 2) * H + this.actT * (120 + (i % 4) * 30), H + 40), x = x0 + hash2(i, 1) * W + Math.sin(t * 3 + i) * 5; r.ring(x, y, 3 + (i % 4) * 2, 3 + (i % 4) * 2, this.region === 'glut' ? C.orange : C.foam, 0.8 * k, 1); } }
     if (this.region === 'stern') for (let i = 0; i < 4; i++) { const q = mod(this.actT * 0.7 + i / 4, 1); r.ring(d.hook.x, d.hook.y + 30, q * 200, q * 200, [0.8, 0.8, 1], (1 - q) * k, 2); }
@@ -200,9 +202,10 @@ export class DeepView {
     bar(px(w.tension) - 2 + jig, px(w.tension) + 2 + jig, 11, -3, C.ink); bar(px(w.tension) - 1 + jig, px(w.tension) + 1 + jig, 9, -2, C.white);
     if (w.c) { const n = clamp(w.stamina / w.full); bar(x, x + bw, 2, 8, C.ink, 0.8); bar(x, x + bw * n, 2, 8, w.phase === 'tired' ? C.green : [0.55, 0.85, 1]); }
     if (w.strain > 0) r.text('Lockerlassen!', hook.x, y - 12, { color: C.pink, alpha: 0.6 + 0.4 * Math.sin(t * 30) });
+    const boss = w.c?.rarity === 4;
     if (w.phase === 'warn' || w.phase === 'rush') {
       const hot = w.phase === 'warn' ? 0.5 + 0.5 * Math.sin(t * 34) : 1;
-      if (w.dir) { const good = Math.sign(o.lean) === -w.dir && Math.abs(o.lean) > 0.35, a = w.dir > 0 ? Math.PI : 0; for (let i = 0; i < 3; i++) r.sprite(this.f('pfeil'), hook.x - w.dir * (26 + i * 11 + ((t * 26) % 11)), hook.y + 4, { rot: a, alpha: hot * (1 - i * 0.28), sx: 1.25, sy: 1.25, tint: good ? C.green : C.white, flash: good ? 0.7 : 0 }); }
+      if (w.dir) { const good = Math.sign(o.lean) === -w.dir && Math.abs(o.lean) > 0.35, a = w.dir > 0 ? Math.PI : 0; for (let i = 0; i < 3; i++) r.sprite(this.f('pfeil'), hook.x - w.dir * ((boss ? 46 : 26) + i * 11 + ((t * 26) % 11)), boss ? y + 2 : hook.y + 4, { rot: a, alpha: hot * (1 - i * 0.28), sx: 1.25, sy: 1.25, tint: good ? C.green : C.white, flash: good ? 0.7 : 0 }); }
       else for (let i = 0; i < 2; i++) r.sprite(this.f('pfeil'), hook.x, hook.y + 26 + i * 11 + ((t * 26) % 11), { rot: Math.PI / 2, alpha: hot * (1 - i * 0.3), tint: C.pink, flash: 0.8 });
     }
 

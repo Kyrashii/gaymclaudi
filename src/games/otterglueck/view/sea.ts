@@ -20,8 +20,8 @@ export function furnish(i: Island): Prop[] {
     if (i.mark !== 'vulkan') { put(`haus-${i.region}`, -r * 0.42, back * 0.44, 16, { light: [LAMP, 46, 10] }); put(`haus-${i.region}`, r * 0.44, back * 0.4, 16, { light: [LAMP, 46, 10] }); }
     out.push({ name: 'steg', x: 0, y: coast(i, Math.PI / 2) * SQUASH + 6, light: [LAMP, 56, 14] });
   }
-  if (i.who) put(`p-${i.who}`, i.harbor ? 17 : 19, r * SQUASH * (i.harbor ? 0.42 : 0.46), 9, { who: i.who });
-  if (i.harbor) { put('p-kropf', -r * 0.5 + 28, r * SQUASH * 0.36, 8, { who: 'kropf' }); put('p-flint', r * 0.5 - 26, r * SQUASH * 0.38, 8, { who: 'flint' }); }
+  if (i.who) put(`p-${i.who}`, i.harbor ? 15 : 19, r * SQUASH * (i.harbor ? 0.6 : 0.46), 9, { who: i.who });
+  if (i.harbor) { put('p-kropf', -r * 0.5 + 28, r * SQUASH * 0.36, 8, { who: 'kropf' }); put('p-flint', r * 0.5 - 12, r * SQUASH * 0.38, 8, { who: 'flint' }); }
   const h = (n: number) => hash2(i.seed, n, 41);
   for (let n = 0; n < 60 && out.length < (i.harbor ? 22 : 17); n++) {
     const a = h(n * 3) * TAU, q = Math.sqrt(h(n * 3 + 1)) * (coast(i, a) - 24), x = Math.cos(a) * q, y = Math.sin(a) * q * SQUASH, k = h(n * 3 + 2), kind = k < 0.4 ? 0 : k < 0.75 ? 1 : 2, size = kind === 0 ? 12 : 8;

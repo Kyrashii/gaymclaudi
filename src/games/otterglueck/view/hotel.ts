@@ -24,7 +24,7 @@ export class HotelView {
   draw(dt: number, top: number, bottom: number) {
     const { r } = this, region = this.region!, l = LOOK[region], t = (this.time += dt), W = (this.W = r.gl.canvas.width), H = (this.H = r.gl.canvas.height), floor = H - bottom - 14;
     r.begin(0, 0);
-    for (let y = 0; y < H; y += 256) for (let x = 0; x < W; x += 32) r.imageAt('h-saeule', 0, 0, 32, 256, x, y, { sy: Math.max(1, H / 256) });
+    for (let x = 0; x < W; x += 32) r.imageAt('h-saeule', 0, 0, 32, 256, x, 0, { sy: H / 256 });
     for (let i = 0; i < 6; i++) r.rect(-30 + i * 56 + Math.sin(t * 0.25 + i) * 12, H * 0.32, 13 + (i % 3) * 8, H * 0.9, C.white, 0.07, 0.3);
     // Portholes to the corridor keep it a hotel.
     for (let i = 0; i < 4; i++) { const x = W * (0.14 + i * 0.24), y = top + 26 + (i % 2) * 12; r.disc(x, y, 13, 13, mix(rgb(l.wall), C.ink, 0.35), 0.8); r.disc(x, y, 9, 9, [1, 0.86, 0.56], 0.9); r.disc(x + 3, y - 3, 3, 3, C.white, 0.8); r.light(x, y, 46, [1, 0.8, 0.5], 0.4); }
