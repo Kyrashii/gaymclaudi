@@ -6,5 +6,6 @@ export const ICONS = [
   'bluete', 'glut', 'welle', 'wind', 'stein', 'nacht', 'glanz', 'klang',
   'schlaf', 'brand', 'klebrig', 'wirr',
   'knopf', 'puste', 'buch', 'karte', 'team', 'beutel', 'haken', 'stern', 'schloss', 'herz', 'fuss', 'kraft', 'schutz', 'tempo', 'menue', 'sprechen',
+  'knaeuel', 'goldknopf', 'brief', 'teddy', 'ruebe', 'kohle', 'hut', 'schluessel', 'wunsch',
 ] as const;
 export type Icon = (typeof ICONS)[number];

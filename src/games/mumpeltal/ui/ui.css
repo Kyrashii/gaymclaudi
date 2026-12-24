@@ -111,6 +111,15 @@
 .mt-tile span { display: grid; gap: 3px; min-width: 0; }
 .mt-tile strong { font-size: 1.2rem; }
 .mt-tile small { font-size: 0.95rem; overflow-wrap: anywhere; color: #7a4f44; }
+.mt-tile:last-child:nth-child(odd) { grid-column: span 2; }
+.mt-wish { display: flex; gap: 12px; padding: 12px 14px; border-radius: 14px; background: #fbe9cd; }
+.mt-wish .mt-icon { flex: none; margin-top: 2px; }
+.mt-wish .mt-text { gap: 4px; }
+.mt-wish strong { font-size: 1.15rem; }
+.mt-wish p { margin: 0; line-height: 1.25; }
+.mt-wish.ready { background: #dff0c8; box-shadow: inset 0 0 0 2px #7dbb6a; }
+.mt-wish.gold { background: #ffe9a8; }
+.mt-wish.done { background: transparent; box-shadow: inset 0 0 0 2px #ecd9b8; }
 .mt-goal { display: flex; align-items: center; gap: 12px; background: #dff0c8; border-radius: 14px; padding: 12px 14px; font-size: 1.12rem; }
 .mt-notes { display: grid; grid-template-columns: repeat(4, 1fr); text-align: center; margin: 2px 0 10px; }
 .mt-notes span { display: grid; justify-items: center; gap: 4px; opacity: 0.32; filter: grayscale(1); }
@@ -236,7 +245,8 @@ button.mt-msg { display: flex; align-items: flex-start; }
   .mt-gift .mt-big canvas { max-height: 92px; width: auto !important; }
   .mt-gift.wide h2 { display: none; }
   .mt-tabs button { height: 54px; }
-  .mt-tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 10px 0; }
+  .mt-tile:last-child:nth-child(odd) { grid-column: auto; }
+  .mt-tiles { grid-template-columns: repeat(5, minmax(0, 1fr)); margin: 10px 0; }
   .mt-tile { flex-direction: column; justify-content: center; gap: 2px; text-align: center; min-height: 72px; }
   .mt-tile small { display: none; }
   .mt-switches { grid-template-columns: 1fr 1fr; }

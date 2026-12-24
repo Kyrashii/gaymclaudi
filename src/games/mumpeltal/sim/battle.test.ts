@@ -24,6 +24,10 @@ describe('a fight', () => {
       expect(b.s.over, `${b.s.me.team.map((m) => m.id)} against ${b.s.foe.team.map((m) => m.id)}`).toMatch(/won|lost/);
     }
   });
+  it('lets a close friend hold on once, and a stranger never', () => {
+    const last = (heart: number) => { let held = 0; for (let i = 0; i < 60; i++) { const rng = new Rng(i + 1), mine = team(rng, ['tulpino', 10]), b = new Battle(newBattle('trainer', mine, team(rng, ['kaminster', 50]), { seed: i + 1 })); mine[0].heart = heart; b.start(); b.strike('foe', 'glutbiss', 0); if (alive(mine[0])) { held += mine[0].hp === 1 ? 1 : 0; for (let k = 0; k < 9 && alive(mine[0]); k++) b.strike('foe', 'glutbiss', 0); expect(alive(mine[0])).toBe(false); } } return held; };
+    expect(last(100)).toBeGreaterThan(15); expect(last(100)).toBeLessThan(45); expect(last(20)).toBe(0);
+  });
   it('goes on exactly where a closed tab cut it off', () => {
     const rng = new Rng(3), b = new Battle(newBattle('trainer', team(rng, ['tulpino', 20], ['kuller', 20]), team(rng, ['flauderling', 20], ['munkel', 21]), { seed: 77, wit: 0.6 }));
     b.start(); for (let i = 0; i < 2; i++) turn(b, b.think('me'), b.think('foe'));
