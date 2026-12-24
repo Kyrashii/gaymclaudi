@@ -6,6 +6,7 @@
 - The shared kit has no engine or entity system. Games differ too much; it only covers what every phone game needs.
 - Sprites are rendered with three.js in Chromium instead of Blender: same language as the games, nothing extra to install.
 - Rendered art is committed, so Vercel builds without a browser.
+- Vercel deploys `main` only, no previews for `claude/**` branches: they used up the daily deployment limit and blocked the live site.
 - Normals are stored next to the colours, so lamps can light sprites live.
 - All sound is synthesised, which keeps games small and free of licences.
 - Text uses Jersey 15. Pixelify Sans is only for logos, its 5 looks like an S.
