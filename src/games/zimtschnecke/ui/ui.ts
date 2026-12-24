@@ -186,7 +186,7 @@ export class Ui {
     this.show(el('section', 'cz-veil cz-breath', el('div', 'cz-card', el('h2', '', `Runde ${n.round} geschafft!`), el('div', 'cz-lives', ...Array.from({ length: Math.max(LIVES, n.lives) }, (_, i) => this.p.pic(i < n.lives ? 'herz' : 'herzleer', 2))),
       next ? el('p', 'cz-next', el('strong', '', `Gleich: ${next.name}`), el('small', '', next.text)) : el('p', '', 'Such dir einen Zauber aus.'),
       ...n.offer!.map((id, i) => { const c = CHARMS[id], have = n.charms[id] ?? 0, b = this.button([this.p.pic(c.pic, 2, { box: 54 }), el('span', 'cz-text', el('strong', '', c.name), el('small', '', c.text)), have && id !== 'schnuppe' && id !== 'herz' ? el('em', '', `Stufe ${have + 1}`) : null], 'cz-row cz-charm', () => { this.close(); pick(id); }, 'wish'); b.style.setProperty('--d', String(i)); return b; }),
-      own.length ? el('div', 'cz-own', ...own.map(([id, k]) => el('span', '', this.p.pic(CHARMS[id].pic, 1, { box: 28 }), k > 1 ? el('b', '', String(k)) : null))) : null)));
+      own.length ? el('div', 'cz-own', ...own.map(([id, k]) => el('span', '', this.p.pic(CHARMS[id].pic, 1.5, { box: 36 }), k > 1 ? el('b', '', String(k)) : null))) : null)));
   }
   nightResult(r: NightResult, again: () => void, done: () => void) {
     this.toastEl.classList.remove('on');

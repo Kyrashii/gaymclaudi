@@ -22,7 +22,7 @@ export const CHARMS = {
   gold: charm('Goldrausch', 'Ab fünf perfekten in Folge zählt Perfektes doppelt', 'stern'),
   engel: charm('Schutzengel', 'Nichts brennt mehr an', 'eule-s'),
   muetze: charm('Schlafmütze', 'In jeder Runde wird ein Fehler verschlafen', 'schaf-s'),
-  schnuppe: charm('Sternschnuppe', 'Sofort 250 Punkte', 'funkel', 99),
+  schnuppe: charm('Sternschnuppe', 'Sofort 250 Punkte', 'd-schnuppe', 99),
   worte: charm('Warme Worte', 'Begrüßen schenkt die halbe Geduld zurück', 'maus-s'),
 } satisfies Record<string, Charm>;
 export type CharmId = keyof typeof CHARMS;
