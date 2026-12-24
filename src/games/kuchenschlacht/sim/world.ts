@@ -1,13 +1,15 @@
 import { Rng } from '@kit/math';
 import { Board, inside, key, mid, type Way } from './board';
 import {
-  COMBO, GUESTS, HATES, LIKES, PUDDINGS, SELL, SLICES, SPELLS, SPELL_ORDER, TILE, TOWERS, TOWER_ORDER, TWISTS, modsOf, starsFor,
+  COLS, COMBO, GUESTS, HATES, LIKES, PUDDINGS, ROWS, SELL, SLICES, SPELLS, SPELL_ORDER, TILE, TOWERS, TOWER_ORDER, TWISTS, modsOf, starsFor,
   type Aim, type BookId, type GuestDef, type GuestId, type Level, type Mods, type Recipes, type SpellId, type Taste, type TowerId, type TwistId,
 } from './data';
+import { COOKS, COOK_GROW, COOK_XP, NAP, RUSH, SCARE, type Cook, type CookId } from './koch';
+import { ELITE_ORDER, PERKS, PERK_EVERY, PERK_ORDER, type EliteId, type PerkId } from './zutaten';
 import { LETTERS, MAPS, type MapDef } from './maps';
 
 export type Mode = 'normal' | 'hart' | 'endlos' | 'tag';
-export interface Setup { map: string; mode: Mode; recipes: Recipes; /** Kitchen things the player has. */ kitchen: TowerId[]; seed?: number; /** House rules of the dish of the day. */ twists?: TwistId[]; day?: string }
+export interface Setup { map: string; mode: Mode; recipes: Recipes; /** Kitchen things the player has. */ kitchen: TowerId[]; seed?: number; /** House rules of the dish of the day. */ twists?: TwistId[]; day?: string; cook?: CookId }
 
 export interface Tower {
   id: number; kind: TowerId; c: number; r: number; x: number; y: number;
@@ -26,6 +28,8 @@ export interface Tower {
   bites?: number;
   /** Guests it made full, and when it was put up. */
   sated?: number; built?: number;
+  /** Seconds of an express order. */
+  quick?: number;
 }
 export interface Guest {
   id: number; kind: GuestId; route: number; d: number; dir: 1 | -1; side: number;
@@ -40,15 +44,21 @@ export interface Guest {
   hidden: boolean; out: boolean; coins: number;
   /** Seconds popcorn caramel still sticks, seconds of running, and the pudding it is eating. */
   glue?: number; rush?: number; eats?: number; ghost?: boolean;
+  /** Seconds it runs the other way, and what makes it a gourmet. */
+  scare?: number; elite?: EliteId;
+  /** How often it was pushed back already. Nobody falls for it forever. */
+  shoved?: number;
+  /** Seconds it was frozen or held so far. The longer, the sooner it wriggles free. */
+  numb?: number;
 }
 export interface Shot {
-  id: number; kind: 'toast' | 'waffel' | 'muffin' | 'kirsche' | 'eis' | 'zapfen' | 'nuss' | 'watte' | 'popcorn';
+  id: number; kind: 'toast' | 'waffel' | 'muffin' | 'kirsche' | 'eis' | 'zapfen' | 'nuss' | 'watte' | 'popcorn' | 'radieschen';
   /** Place on the ground, and how high above it. */
   x: number; y: number; px: number; py: number; z: number; pz: number;
   target: number; tx: number; ty: number; tz: number; sx: number; sy: number; sz: number; t: number; time: number;
   dmg: number; level: Level; path: 0 | 1 | null; from: number; crit: boolean; hit: number[];
 }
-interface Task { kind: GuestId; route: number; in: number }
+interface Task { kind: GuestId; route: number; in: number; elite?: EliteId }
 interface Slice { x: number; y: number; t: number }
 
 export type SimEvent =
@@ -64,12 +74,14 @@ export type SimEvent =
   | { t: 'wave'; n: number; boss: GuestId | null; early: number } | { t: 'income'; x: number; y: number; coins: number } | { t: 'waveDone'; n: number }
   | { t: 'spell'; id: SpellId; x: number; y: number } | { t: 'unplug'; tower: Tower } | { t: 'dig'; x: number; y: number; up: boolean } | { t: 'roar'; x: number; y: number } | { t: 'smoke'; x: number; y: number; r: number } | { t: 'curl'; x: number; y: number } | { t: 'guard'; x: number; y: number }
   | { t: 'boing'; tower: Tower } | { t: 'gone'; tower: Tower } | { t: 'set'; tower: Tower } | { t: 'show'; tower: Tower; r: number } | { t: 'lever' } | { t: 'rally'; x: number; y: number; r: number } | { t: 'fade'; x: number; y: number }
+  | { t: 'cookHit'; cook: Cook; x: number; y: number } | { t: 'cookSkill'; cook: Cook; r: number } | { t: 'cookNap'; cook: Cook } | { t: 'cookBack'; cook: Cook } | { t: 'cookUp'; cook: Cook } | { t: 'cookFed'; cook: Cook }
+  | { t: 'offer' } | { t: 'perk'; id: PerkId } | { t: 'bang'; x: number; y: number; r: number } | { t: 'caught'; x: number; y: number } | { t: 'lucky'; x: number; y: number; coins: number } | { t: 'interest'; coins: number } | { t: 'elite'; id: EliteId; kind: GuestId }
   | { t: 'won' } | { t: 'over' };
 
 export const FIRST_WAIT = -1, BREAK = 16, ROCK_COINS = 25, LEVER = { time: 5, wait: 24 }, BELT = 15, REVERSE = 44, DUCKS = 46;
 /** Seconds after building in which a thing can be handed back for the full price. */
 const REGRET = 6;
-const STATE = ['seed', 'coins', 'slices', 'cakeSize', 'wave', 'countdown', 'time', 'towers', 'guests', 'tasks', 'flying', 'cleared', 'spells', 'coffee', 'dome', 'phase', 'nextId', 'served', 'thieves', 'pays', 'lever', 'backwards'] as const;
+const STATE = ['seed', 'coins', 'slices', 'cakeSize', 'wave', 'countdown', 'time', 'towers', 'guests', 'tasks', 'flying', 'cleared', 'spells', 'coffee', 'dome', 'phase', 'nextId', 'served', 'thieves', 'pays', 'lever', 'backwards', 'cook', 'perks', 'offer', 'owed', 'dealt', 'watched'] as const;
 export interface Snapshot { setup: Setup; state: Record<string, unknown> }
 
 export class World {
@@ -91,6 +103,13 @@ export class World {
   served = 0; thieves = 0;
   /** Seconds until the lever can be pulled, and seconds the belts still run backwards. */
   lever = 0; backwards = 0;
+  cook: Cook | null = null;
+  /** Secret ingredients in the pot, the three on offer, how many choices are still to come and were dealt. */
+  perks: Partial<Record<PerkId, number>> = {}; offer: PerkId[] | null = null; owed = 0; dealt = 0;
+  /** Wave in which grandma has already stared somebody down. */
+  watched = 0;
+  /** Guests the cook holds up right now. */
+  private queue = new Set<number>(); private bangs: { x: number; y: number; dmg: number }[] = []; private byCook = false; private banging = false;
   /** Waves that still have to pay their jam jars. */
   pays: number[] = [];
   nextId = 1;
@@ -105,10 +124,12 @@ export class World {
   constructor(readonly setup: Setup, from?: Snapshot) {
     this.map = MAPS.find((m) => m.id === setup.map)!;
     this.board = new Board(this.map);
-    this.mods = Object.fromEntries((['kueche', ...TOWER_ORDER] as BookId[]).map((id) => [id, modsOf(id, setup.recipes)])) as World['mods'];
+    this.mods = Object.fromEntries((['kueche', 'koch', ...TOWER_ORDER] as BookId[]).map((id) => [id, modsOf(id, setup.recipes)])) as World['mods'];
     this.seed = setup.seed ?? (Math.random() * 2 ** 31) | 0;
     const house = this.twist;
     this.coins = Math.round((this.map.coins + this.mods.kueche.start) * house.start); this.cakeSize = this.slices = house.cake || SLICES + this.mods.kueche.cake;
+    if (setup.cook && !from) { const w = this.board.ways[0], d = w.length - 62; this.cook = { kind: setup.cook, x: w.px(d), y: w.py(d), px: w.px(d), py: w.py(d), heading: Math.PI / 2, path: [], stamina: 1, nap: 0, cool: 0, skill: 0, level: 1, xp: 0, sated: 0, since: 9 }; }
+    if (setup.mode === 'endlos' && !from) this.owed = 1;
     if (from) {
       const s = structuredClone(from.state);
       for (const k of STATE) if (s[k] !== undefined) (this as any)[k] = s[k];
@@ -118,6 +139,7 @@ export class World {
     this.rng = new Rng(this.seed + this.wave * 7919);
     for (const k of this.cleared) this.board.spots[k] = 'frei';
     this.refresh();
+    if (this.owed && !this.offer) this.deal();
   }
   snapshot(): Snapshot { return structuredClone({ setup: { ...this.setup, seed: this.seed }, state: Object.fromEntries(STATE.map((k) => [k, this[k]])) }); }
 
@@ -131,9 +153,11 @@ export class World {
   }
   get endless() { return this.setup.mode === 'endlos'; }
   get waves() { return this.endless ? Infinity : this.map.waves.length; }
+  /** Endless orders get steeper and steeper. */
+  get late() { return this.endless ? 1.115 ** Math.max(0, this.wave - 7) * 1.12 ** Math.max(0, this.wave - 18) : 1; }
   get factor() {
-    const { mode } = this.setup, late = this.endless ? 1.13 ** Math.max(0, this.wave - 6) : 1;
-    return this.twist.hunger * this.map.hunger * (1 + this.wave * 0.035) * (mode === 'hart' ? 1.28 : mode === 'tag' ? 1.15 : 1) * late;
+    const { mode } = this.setup;
+    return (1 + 0.12 * this.perk('risiko')) * this.twist.hunger * this.map.hunger * (1 + this.wave * 0.035) * (mode === 'hart' ? 1.28 : mode === 'tag' ? 1.15 : 1) * this.late;
   }
   /** Groups of a wave, 0 is the first. */
   plan(n: number): { kind: GuestId; n: number; route: number | null; join: boolean }[] {
@@ -159,19 +183,43 @@ export class World {
       before = g.join ? Math.max(before, length * 0.7 + 1) : length * 0.7 + 1;
     }
     this.tasks.sort((a, b) => a.in - b.in);
+    if (this.endless) this.spice();
     this.wave++; this.pays.push(this.wave);
     this.countdown = this.wave < this.waves ? BREAK : FIRST_WAIT;
     this.events.push({ t: 'wave', n: this.wave, boss, early });
+    const interest = this.wave > 1 ? Math.min(60, Math.floor(this.coins * 0.08)) * this.perk('zinsen') : 0;
+    if (interest) { this.coins += interest; this.events.push({ t: 'interest', coins: interest }); }
+    if (this.endless && this.wave > 1 && this.wave % PERK_EVERY === 1) { this.owed++; if (!this.offer) this.deal(); }
     return true;
   }
-  spawn(kind: GuestId, route: number, d = 0): Guest {
-    const def = GUESTS[kind], way = (def.air ? this.board.air : this.board.ways)[route], max = Math.round(def.hunger * this.factor);
+  /** From the fourth wave on some guests turn up as gourmets. */
+  private spice() {
+    const rng = new Rng(this.seed * 17 + this.wave * 331), plain = this.tasks.filter((t) => !GUESTS[t.kind].boss && t.kind !== 'ente');
+    if (this.wave >= 3) for (let i = 0; i < 1 + Math.floor(this.wave / 7) && plain.length; i++) rng.pick(plain).elite = rng.pick(ELITE_ORDER);
+  }
+  perk(id: PerkId) { return this.perks[id] ?? 0; }
+  /** Three different ingredients that still do something here. */
+  private deal() {
+    const rng = new Rng(this.seed * 13 + this.dealt++ * 977), can = PERK_ORDER.filter((id) => this.perk(id) < PERKS[id].max && (PERKS[id].needs !== 'koch' || this.cook) && (PERKS[id].needs !== 'pudding' || this.allowed('pudding')));
+    this.offer = rng.shuffle([...can]).slice(0, 3); this.events.push({ t: 'offer' });
+  }
+  take(id: PerkId) {
+    if (!this.offer?.includes(id)) return false;
+    this.perks[id] = this.perk(id) + 1; this.offer = null; this.owed--;
+    if (id === 'nachbacken') { this.cakeSize++; this.slices = Math.min(this.cakeSize, this.slices + 3); }
+    this.refresh(); this.events.push({ t: 'perk', id });
+    if (this.owed > 0) this.deal();
+    return true;
+  }
+  spawn(kind: GuestId, route: number, d = 0, elite?: EliteId): Guest {
+    const def = GUESTS[kind], way = (def.air ? this.board.air : this.board.ways)[route], max = Math.round(def.hunger * this.factor * (elite ? 2.4 : 1)), pay = this.twist.coins * (1 + 0.25 * this.perk('trinkgeld')) * (1 + 0.6 * this.perk('risiko')) * (elite ? 4 : 1);
     const g: Guest = {
       id: this.nextId++, kind, route, d, dir: 1, side: def.boss || kind === 'elch' ? 0 : this.rng.range(-5, 5), x: way.px(d), y: way.py(d), px: way.px(d), py: way.py(d), heading: way.heading(d), z: 0,
       hunger: max, max, shell: def.shell ?? 0, slow: 0, sticky: false, chill: 0, chillFor: 0, cold: 0, frozen: 0, held: 0, burn: 0, burnFor: 0, cream: 0, creamFor: 0,
-      carry: 0, hurt: 0, age: this.rng.next() * 3, timer: def.boss ? 7 : this.rng.range(0.2, 1), mode: 0, pace: 1, hidden: false, out: false, coins: Math.round(def.coins * this.twist.coins),
+      carry: 0, hurt: 0, age: this.rng.next() * 3, timer: def.boss ? 7 : this.rng.range(0.2, 1), mode: 0, pace: 1, hidden: false, out: false, coins: Math.round(def.coins * pay),
     };
     if (def.boss) g.coins = def.coins;
+    if (elite) { g.elite = elite; if (elite === 'panzer') g.shell += 6 + this.wave * 0.8; this.events.push({ t: 'elite', id: elite, kind }); }
     this.guests.push(g);
     if (kind === 'ente') for (let i = 0; i < 4; i++) { const c = this.spawn('kueken', route, d); c.d -= 13 + i * 9; c.side = i % 2 ? 2 : -2; }
     return g;
@@ -190,12 +238,13 @@ export class World {
   }
   private along(w: Way, x: number, y: number) { let best = 81, d: number | null = null; for (let i = 0; i < w.x.length; i++) { const q = (w.x[i] - x) ** 2 + (w.y[i] - y) ** 2; if (q < best) { best = q; d = i * 3; } } return d; }
   get puddings() { return this.towers.filter((t) => t.kind === 'pudding').length; }
-  price(kind: TowerId, base: number) { return Math.round((base * (1 + this.mods[kind].cost)) / 5) * 5; }
+  get mostPuddings() { return PUDDINGS + this.perk('vorrat'); }
+  price(kind: TowerId, base: number) { return Math.round((base * (1 + this.mods[kind].cost) * (1 - 0.1 * this.perk('rabatt'))) / 5) * 5; }
   buildPrice(kind: TowerId) { return this.price(kind, TOWERS[kind].levels[0].cost); }
   allowed(kind: TowerId) { return this.setup.kitchen.includes(kind) && !(this.setup.mode === 'hart' && this.map.without.includes(kind)); }
   build(kind: TowerId, c: number, r: number): Tower | null {
     const cost = this.buildPrice(kind);
-    if (this.phase !== 'play' || !this.allowed(kind) || !this.canStand(c, r, kind) || cost > this.coins || (kind === 'pudding' && this.puddings >= PUDDINGS)) return null;
+    if (this.phase !== 'play' || !this.allowed(kind) || !this.canStand(c, r, kind) || cost > this.coins || (kind === 'pudding' && this.puddings >= this.mostPuddings)) return null;
     this.coins -= cost;
     const t: Tower = { id: this.nextId++, kind, c, r, x: mid(c), y: mid(r), level: 1, path: null, aim: kind === 'nuss' ? 'stark' : 'vorn', spent: cost, cool: 0.3, served: 0, target: 0, heat: 0, off: 0, since: 9, face: 1, sated: 0, built: this.time };
     this.towers.push(t); this.refresh();
@@ -246,9 +295,10 @@ export class World {
       const n = World.raw('dose', o.level, o.path);
       if (Math.max(Math.abs(o.c - c), Math.abs(o.r - r)) * TILE <= n.range) { boost = Math.max(boost, n.boost! + this.mods.dose.boost); haste = Math.max(haste, n.haste ?? 0); }
     }
-    l.dmg *= (1 + m.dmg) * (1 + boost); l.range *= (1 + m.range) * (this.board.at(c, r) === 'deckchen' ? 1.2 : 1); l.cd /= (1 + m.speed) * (1 + haste);
-    if (l.burn) l.burn *= (1 + m.dmg) * (1 + boost);
-    if (!l.cd) l.dmg *= 1 + haste;
+    const more = (1 + 0.12 * this.perk('butter')) * (level > 4 ? 1 + 0.3 * this.perk('meister') : 1), yeast = 1 + 0.1 * this.perk('hefe');
+    l.dmg *= (1 + m.dmg) * (1 + boost) * more; l.range *= (1 + m.range) * (this.board.at(c, r) === 'deckchen' ? 1.2 : 1) * (kind === 'dose' || kind === 'pudding' ? 1 : 1 + 0.08 * this.perk('loeffel')); l.cd /= (1 + m.speed) * (1 + haste) * yeast;
+    if (l.burn) l.burn *= (1 + m.dmg) * (1 + boost) * more;
+    if (!l.cd) l.dmg *= (1 + haste) * yeast;
     if (l.splash) l.splash *= 1 + m.splash;
     if (l.slow) l.slow += m.slow;
     if (l.bites) l.bites = Math.round(l.bites * (1 + m.bites));
@@ -268,7 +318,7 @@ export class World {
   }
 
   /* ------------------------------------------------ helpers */
-  spellTime(id: SpellId) { return this.twist.spells * SPELLS[id].cd * (1 - this.mods.kueche.spells); }
+  spellTime(id: SpellId) { return this.twist.spells * SPELLS[id].cd * (1 - this.mods.kueche.spells) * 0.8 ** this.perk('puste'); }
   cast(id: SpellId, x = 0, y = 0) {
     if (this.phase !== 'play' || this.spells[id] > 0) return false;
     this.spells[id] = this.spellTime(id);
@@ -279,17 +329,96 @@ export class World {
     return true;
   }
 
+  /* ------------------------------------------------ the cook */
+  get cookPower() { const c = this.cook!; return (1 + COOK_GROW * (c.level - 1)) * (1 + 0.5 * this.perk('muetze')); }
+  get cookStamina() { return COOKS[this.cook!.kind].stamina * this.cookPower * (1 + this.mods.koch.bites); }
+  skillTime(id: CookId) { return COOKS[id].skill.cd * (1 - this.mods.koch.spells) * 0.8 ** this.perk('puste'); }
+  /** Sends the cook somewhere. Close to a road that means onto it. */
+  send(x: number, y: number) {
+    const c = this.cook; if (!c || c.nap > 0 || this.phase !== 'play') return false;
+    let best = 15 ** 2, to: [number, number] = [x, y];
+    for (const w of this.board.ways) for (let i = 0; i < w.x.length; i++) { const q = (w.x[i] - x) ** 2 + (w.y[i] - y) ** 2; if (q < best && !w.hidden(i * 3)) { best = q; to = [w.x[i], w.y[i]]; } }
+    to = [Math.max(8, Math.min(COLS * TILE - 8, to[0])), Math.max(10, Math.min(ROWS * TILE - 6, to[1]))];
+    c.path = this.trail(c.x, c.y, ...to);
+    return true;
+  }
+  /** Cheapest way over the tiles: roads first, around ponds and trees where possible. */
+  private trail(x: number, y: number, tx: number, ty: number): [number, number][] {
+    const tile = (v: number, n: number) => Math.max(0, Math.min(n - 1, Math.floor(v / TILE))), from = key(tile(x, COLS), tile(y, ROWS)), goal = key(tile(tx, COLS), tile(ty, ROWS));
+    const cost = this.board.spots.map((s, i) => (s === 'weg' ? 1 : s === 'frei' || s === 'deckchen' ? (this.towerAt(i % COLS, Math.floor(i / COLS)) ? 5 : 1.25) : s === 'wasser' ? 14 : 6)), far = cost.map(() => Infinity), back = cost.map(() => -1), open = new Set([from]);
+    far[from] = 0;
+    while (open.size) {
+      let at = -1; for (const i of open) if (at < 0 || far[i] < far[at]) at = i;
+      if (at === goal) break; open.delete(at);
+      const c = at % COLS, r = Math.floor(at / COLS);
+      for (const [dc, dr] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (inside(c + dc, r + dr)) { const n = key(c + dc, r + dr), d = far[at] + cost[n]; if (d < far[n]) { far[n] = d; back[n] = at; open.add(n); } }
+    }
+    const out: [number, number][] = [[tx, ty]];
+    for (let i = back[goal]; i >= 0 && i !== from; i = back[i]) out.unshift([mid(i % COLS), mid(Math.floor(i / COLS))]);
+    return out;
+  }
+  cookSkill() {
+    const c = this.cook; if (!c || c.nap > 0 || c.skill > 0 || this.phase !== 'play') return false;
+    const { skill, taste } = COOKS[c.kind], near = this.reach(c, skill.r, true, true, 0, true);
+    c.skill = this.skillTime(c.kind); c.since = 0; this.byCook = true;
+    this.events.push({ t: 'cookSkill', cook: c, r: skill.r });
+    if (c.kind === 'flora') { for (const t of this.towers) if ((t.x - c.x) ** 2 + (t.y - c.y) ** 2 < (skill.r + 8) ** 2) t.quick = RUSH; }
+    else for (const g of near) {
+      const heavy = GUESTS[g.kind].boss ? 0.25 : g.kind === 'elch' ? 0.5 : 1;
+      if (c.kind === 'bruno') { g.scare = SCARE * heavy; g.held = 0; }
+      else this.shove(g, 34);
+      this.feed(g, this.cookDmg() * (c.kind === 'bruno' ? 1.5 : 5), taste, { pure: true });
+    }
+    this.byCook = false;
+    return true;
+  }
+  private cookDmg() { return COOKS[this.cook!.kind].dmg * this.cookPower * this.factor / Math.sqrt(this.late) * (1 + this.mods.koch.dmg); }
+  private cooking(dt: number) {
+    const c = this.cook; this.queue.clear(); if (!c) return;
+    const def = COOKS[c.kind], quick = 1 + this.mods.koch.speed;
+    c.px = c.x; c.py = c.y; c.since += dt; c.skill = Math.max(0, c.skill - dt);
+    if (c.nap > 0) { if ((c.nap -= dt) <= 0) { c.nap = 0; c.stamina = 1; this.events.push({ t: 'cookBack', cook: c }); } return; }
+    let step = def.speed * quick * dt;
+    while (c.path.length && step > 0) {
+      const [x, y] = c.path[0], d = Math.hypot(x - c.x, y - c.y);
+      if (d > 0.5) c.heading = Math.atan2(y - c.y, x - c.x);
+      if (d <= step) { c.x = x; c.y = y; c.path.shift(); step -= d; } else { c.x += ((x - c.x) / d) * step; c.y += ((y - c.y) / d) * step; step = 0; }
+    }
+    const list = this.reach(c, def.range, !!def.air, true);
+    let room = c.path.length ? 0 : def.block, load = 0;
+    if (def.block) for (const g of this.guests) {
+      if (GUESTS[g.kind].air || g.out || g.hidden || g.z > 2 || (g.scare ?? 0) > 0 || (g.x - c.x) ** 2 + (g.y - c.y) ** 2 > 15 ** 2) continue;
+      if (GUESTS[g.kind].boss) { if (room > 0) { this.queue.add(g.id); load += 26; } continue; }
+      const size = g.kind === 'elch' ? 2 : 1; if (room < size) continue;
+      room -= size; load += (g.elite ? 12 : 6) * size; this.queue.add(g.id);
+    }
+    c.stamina = Math.min(1, c.stamina + (load ? -load : def.stamina * 0.07) * dt / this.cookStamina);
+    if (c.stamina <= 0) { c.stamina = 0; c.nap = NAP * (1 - this.mods.koch.again); c.path = []; this.queue.clear(); this.events.push({ t: 'cookNap', cook: c }); return; }
+    c.cool -= dt * quick; if (c.cool > 0 || !list.length) { c.cool = Math.max(c.cool, 0); return; }
+    const first = (g: Guest) => (this.queue.has(g.id) ? 10 : 0) + this.urgency(g), g = list.reduce((a, b) => (first(b) > first(a) ? b : a));
+    c.cool = def.cd; c.since = 0; if (!c.path.length) c.heading = Math.atan2(g.y - c.y, g.x - c.x);
+    this.events.push({ t: 'cookHit', cook: c, x: g.x, y: g.y });
+    if (def.air) this.shots.push({ id: this.nextId++, kind: 'radieschen', x: c.x, y: c.y, px: c.x, py: c.y, z: 12, pz: 12, target: g.id, tx: g.x, ty: g.y, tz: 0, sx: c.x, sy: c.y, sz: 12, t: 0, time: 0.2, dmg: this.cookDmg(), level: { cost: 0, range: 0, dmg: 0, cd: 0 }, path: null, from: -1, crit: false, hit: [] });
+    else { this.byCook = true; for (const o of def.all ? list : [g]) this.feed(o, this.cookDmg(), def.taste); this.byCook = false; }
+  }
+  private learn(n: number, done: boolean) {
+    const c = this.cook!; c.xp += n / this.factor; if (done) { c.sated++; this.events.push({ t: 'cookFed', cook: c }); }
+    if (c.level < COOK_XP.length && c.xp >= COOK_XP[c.level]) { c.level++; c.stamina = 1; this.events.push({ t: 'cookUp', cook: c }); }
+  }
+  private fast(t: Tower) { return 1 + Number(this.coffee > 0) + Number((t.quick ?? 0) > 0); }
+
   /* ------------------------------------------------ feeding */
   private feed(g: Guest, dmg: number, taste: Taste, o: { pure?: boolean; quiet?: boolean; crit?: boolean } = {}) {
     if (g.out) return;
     const def = GUESTS[g.kind], loved = def.likes === taste;
-    let n = dmg * this.twist.taste[taste] * (loved ? LIKES : def.hates === taste ? HATES : 1);
+    let n = dmg * this.twist.taste[taste] * (1 + 0.3 * this.perk(taste === 'suess' ? 'zucker' : taste === 'salzig' ? 'salz' : 'chili')) * (loved ? LIKES : def.hates === taste ? HATES : 1);
     const combo = (taste === 'scharf' && g.sticky) || (taste === 'salzig' && g.frozen > 0);
-    if (combo) n *= COMBO;
+    if (combo) n *= 1 + (COMBO - 1) * (1 + this.perk('kombi'));
     if (g.kind === 'kueken' && this.guests.some((o) => o.kind === 'ente' && !o.out && o.route === g.route && (o.x - g.x) ** 2 + (o.y - g.y) ** 2 < DUCKS ** 2)) n *= 0.3;
     if (g.creamFor > 0) n *= 1 + g.cream;
     if (g.mode === 2 && (g.kind === 'igel' || g.kind === 'krebsbaron')) n *= 0.18;
-    if (!o.pure) { const s = this.shellOf(g); if (s) { const m = Math.max(n * 0.2, n - s); if (m < n * 0.5 && !o.quiet) this.events.push({ t: 'blocked', x: g.x, y: g.y, up: g.z + def.h * 0.6 }); n = m; } }
+    if (!o.pure) { const s = this.shellOf(g) * 0.5 ** this.perk('nuss'); if (s) { const m = Math.max(n * 0.2, n - s); if (m < n * 0.5 && !o.quiet) this.events.push({ t: 'blocked', x: g.x, y: g.y, up: g.z + def.h * 0.6 }); n = m; } }
+    if (this.byCook) this.learn(Math.min(n, g.hunger), n >= g.hunger);
     g.hunger -= n; g.hurt = 0.12;
     if (!o.quiet) this.events.push({ t: 'hit', x: g.x, y: g.y, up: g.z + def.h * 0.6, dmg: Math.max(1, Math.round(n)), loved, crit: !!o.crit, taste, combo });
     if (g.hunger <= 0) { if (this.source) this.source.sated = (this.source.sated ?? 0) + 1; this.full(g); }
@@ -302,6 +431,8 @@ export class World {
   private full(g: Guest) {
     g.out = true; this.served++;
     const coins = g.coins; this.coins += coins;
+    if (this.perk('keks') && this.served % 10 === 0) { const n = 30 * this.perk('keks'); this.coins += n; this.events.push({ t: 'lucky', x: g.x, y: g.y, coins: n }); }
+    if (this.perk('knall') && !this.banging) this.bangs.push({ x: g.x, y: g.y, dmg: Math.min(g.max, 260 * this.factor) * 0.16 * this.perk('knall') });
     this.events.push({ t: 'full', guest: g, x: g.x, y: g.y, coins });
     if (g.carry) { this.thieves++; for (let i = 0; i < g.carry; i++) this.flying.push({ x: g.x, y: g.y, t: -i * 0.12 }); g.carry = 0; }
     if (g.kind === 'ente') for (const o of this.guests) if (o.kind === 'kueken' && !o.out && o.route === g.route && Math.abs(o.d - g.d) < 80) o.rush = 6;
@@ -311,6 +442,11 @@ export class World {
       for (let d = 0; d < air.length; d += 6) { const q = (air.px(d) - g.x) ** 2 + (air.py(d) - g.y) ** 2; if (q < near) { near = q; best = d; } }
       const f = this.spawn('falter', g.route, best); f.x = f.px = g.x; f.y = f.py = g.y; f.mode = 1; f.timer = 0;
     }
+  }
+  /** Back where it came from. Works a little less each time on the same guest. */
+  private shove(g: Guest, n: number) {
+    const k = 0.85 ** (g.shoved ?? 0) * (GUESTS[g.kind].boss ? 0.22 : g.kind === 'elch' ? 0.5 : 1); g.shoved = (g.shoved ?? 0) + 1;
+    g.d = Math.max(0, Math.min(this.wayOf(g).length, g.d - n * g.dir * k));
   }
   private chill(g: Guest, slow: number, time: number, stack = 1) {
     if (GUESTS[g.kind].warm) return;
@@ -345,12 +481,16 @@ export class World {
     this.coffee = Math.max(0, this.coffee - dt); this.dome = Math.max(0, this.dome - dt);
 
     for (const k of this.tasks) k.in -= dt;
-    while (this.tasks[0]?.in <= 0) { const k = this.tasks.shift()!; this.spawn(k.kind, k.route); }
+    while (this.tasks[0]?.in <= 0) { const k = this.tasks.shift()!; this.spawn(k.kind, k.route, 0, k.elite); }
     if (this.wave > 0 && this.countdown >= 0 && !this.tasks.length) {
       this.countdown -= dt * (this.guests.length ? 1 : 1.6);
       if (this.countdown <= 0) { this.countdown = 0; this.callWave(); }
     }
 
+    this.banging = true;
+    for (const b of this.bangs.splice(0)) { const near = this.reach(b, 30, true, true, 0, true); this.events.push({ t: 'bang', x: b.x, y: b.y, r: 30 }); for (const g of near) this.feed(g, b.dmg, 'suess', { pure: true, quiet: true }); }
+    this.banging = false;
+    this.cooking(dt);
     this.honey(dt);
     for (const g of this.guests) if (!g.out) this.walk(g, dt);
     for (const t of this.towers) { this.source = t; this.work(t, dt); }
@@ -391,7 +531,7 @@ export class World {
       for (const g of this.reach(t, l.range, false, true)) {
         if (GUESTS[g.kind].slick || g.z > 2) continue;
         any = true; g.sticky = true; g.slow = Math.max(g.slow, l.slow! * (GUESTS[g.kind].boss && g.kind !== 'brummbaer' ? 0.6 : 1));
-        this.feed(g, l.dmg * dt * (this.coffee > 0 ? 2 : 1), 'suess', { pure: true, quiet: true });
+        this.feed(g, l.dmg * dt * this.fast(t), 'suess', { pure: true, quiet: true });
       }
       t.heat = any ? 1 : 0;
     }
@@ -404,24 +544,31 @@ export class World {
     g.chillFor = Math.max(0, g.chillFor - dt); g.creamFor = Math.max(0, g.creamFor - dt); if (!g.chillFor) { g.chill = 0; g.cold = Math.max(0, g.cold - dt); }
     if (g.burnFor > 0) { g.burnFor -= dt; this.feed(g, g.burn * dt, 'scharf', { pure: true, quiet: true }); if (g.out) return; }
     const stuck = g.frozen > 0 || g.held > 0;
-    g.frozen = Math.max(0, g.frozen - dt); g.held = Math.max(0, g.held - dt);
+    if (stuck) g.numb = (g.numb ?? 0) + dt;
+    const free = dt * (1 + 0.012 * (g.numb ?? 0) ** 2);
+    g.frozen = Math.max(0, g.frozen - free); g.held = Math.max(0, g.held - free);
     g.glue = Math.max(0, (g.glue ?? 0) - dt); g.rush = Math.max(0, (g.rush ?? 0) - dt);
     if (!stuck) this.trick(g, def, dt);
-    const wall = stuck || def.air ? null : this.wallFor(g);
+    if (g.elite === 'zaeh' && g.hurt <= 0) g.hunger = Math.min(g.max, g.hunger + g.max * 0.035 * dt);
+    const held = this.queue.has(g.id), scare = (g.scare ?? 0) > 0; g.scare = Math.max(0, (g.scare ?? 0) - dt);
+    const wall = stuck || def.air || scare ? null : this.wallFor(g);
     if (wall) this.nibble(g, wall, dt); else g.eats = 0;
     if (g.out) return;
-    let v = stuck || wall ? 0 : this.twist.speed * def.speed * g.pace * (g.rush > 0 ? 1.7 : 1) * (g.kind === 'hamster' && g.carry ? 0.5 : 1) * (1 - Math.min(0.75, 1 - (1 - g.slow) * (1 - g.chill)));
+    let v = stuck || wall || (held && !def.boss) ? 0 : (held ? 0.35 : 1) * (g.elite === 'eilig' ? 1.45 : 1) * (1 - 0.07 * this.perk('kuehl')) * this.twist.speed * def.speed * g.pace * (g.rush > 0 ? 1.7 : 1) * (g.kind === 'hamster' && g.carry ? 0.5 : 1) * (1 - Math.min(0.75, 1 - (1 - g.slow) * (1 - g.chill)));
     if (g.dir < 0) v *= 0.85;
     if (way.icy(g.d)) v *= g.kind === 'pinguin' ? 2 : 1.6;
-    g.d += v * g.dir * dt;
-    if (!def.air && !wall && way.rolling(g.d)) g.d = Math.max(0, g.d + (this.backwards > 0 ? -REVERSE : BELT) * (def.boss ? 0.45 : 1) * dt);
+    // Whoever got a fright runs the other way, but never out of the garden with a slice or into the cake.
+    if (scare) g.d = Math.max(4, Math.min(way.length - 14, g.d - v * 1.5 * g.dir * dt)); else g.d += v * g.dir * dt;
+    if (scare && g.carry && g.dir < 0 && g.d >= way.length - 15) { this.thieves++; for (let i = 0; i < g.carry; i++) this.flying.push({ x: g.x, y: g.y, t: -i * 0.12 }); g.carry = 0; }
+    if (!def.air && !wall && !held && way.rolling(g.d)) g.d = Math.max(0, g.d + (this.backwards > 0 ? -REVERSE : BELT) * (def.boss ? 0.45 : 1) * dt);
     g.hidden = g.d < -4 || way.hidden(g.d) || (g.kind === 'dachs' && g.mode === 1);
     if (g.dir > 0 && g.d >= way.length - 13) {
       g.d = way.length - 13;
       if (this.dome > 0) { /* noses against the glass */ }
       else if (this.slices > 0) {
-        const n = Math.min(def.carries, this.slices);
-        this.slices -= n; g.carry = n; g.dir = -1; this.events.push({ t: 'steal', x: this.board.cake.x, y: this.board.cake.y, n });
+        const n = this.perk('blick') && this.watched !== this.wave ? 0 : Math.min(def.carries + (g.elite === 'gierig' ? 3 : 0), this.slices);
+        if (!n) { this.watched = this.wave; g.dir = -1; this.events.push({ t: 'caught', x: g.x, y: g.y }); } else {
+        this.slices -= n; g.carry = n; g.dir = -1; this.events.push({ t: 'steal', x: this.board.cake.x, y: this.board.cake.y, n }); }
       } else g.dir = -1;
     } else if (g.dir < 0 && g.d <= 0) {
       g.out = true;
@@ -443,7 +590,7 @@ export class World {
   private nibble(g: Guest, t: Tower, dt: number) {
     const l = this.level(t); this.source = t; g.eats = t.id;
     if (l.cream) { g.cream = l.cream; g.creamFor = 1; }
-    this.feed(g, l.dmg * dt * (this.coffee > 0 ? 2 : 1), 'suess', { pure: true, quiet: true });
+    this.feed(g, l.dmg * dt * this.fast(t), 'suess', { pure: true, quiet: true });
     this.source = null;
     t.bites = Math.max(0, t.bites! - dt * (GUESTS[g.kind].boss ? 14 : g.kind === 'elch' ? 6 : g.kind === 'hamster' ? 3 : g.kind === 'kueken' ? 0.5 : 1.6));
     if (!t.bites) { t.cool = l.again!; this.events.push({ t: 'gone', tower: t }); }
@@ -500,22 +647,22 @@ export class World {
   }
 
   private work(t: Tower, dt: number) {
-    t.since += dt;
+    t.since += dt; t.quick = Math.max(0, (t.quick ?? 0) - dt);
     if (t.kind === 'dose') return;
     if (t.kind === 'pudding') {
       const l = this.level(t);
-      if (!t.bites) { if ((t.cool -= dt * (this.coffee > 0 ? 2 : 1)) <= 0) { t.bites = l.bites; t.cool = l.cd; this.events.push({ t: 'set', tower: t }); } return; }
+      if (!t.bites) { if ((t.cool -= dt * this.fast(t)) <= 0) { t.bites = l.bites; t.cool = l.cd; this.events.push({ t: 'set', tower: t }); } return; }
       const eaters = this.guests.filter((g) => g.eats === t.id && !g.out);
       t.heat = eaters.length ? 1 : 0;
       if (eaters.length) t.since = 0; else t.bites = Math.min(l.bites!, t.bites! + dt * l.bites! * 0.03);
       if (l.push && eaters.length && (t.cool -= dt) <= 0) {
         t.cool = l.cd; t.served++; this.events.push({ t: 'boing', tower: t });
-        for (const g of eaters) { this.feed(g, l.dmg * 1.5, 'suess', { pure: true }); g.d = Math.max(0, Math.min(this.wayOf(g).length, g.d - l.push * g.dir * (GUESTS[g.kind].boss ? 0.25 : g.kind === 'elch' ? 0.5 : 1))); g.eats = 0; }
+        for (const g of eaters) { this.feed(g, l.dmg * 1.5, 'suess', { pure: true }); this.shove(g, l.push); g.eats = 0; }
       }
       return;
     }
     if (t.off > 0) { t.off -= dt; t.heat = 0; t.target = 0; return; }
-    const def = TOWERS[t.kind], l = this.level(t), fast = this.coffee > 0 ? 2 : 1;
+    const def = TOWERS[t.kind], l = this.level(t), fast = this.fast(t);
     if (t.kind === 'tee') { this.pour(t, l, dt * fast); return; }
     if (t.kind === 'honig' && !l.hold) return;
     t.cool -= dt * fast;
@@ -544,7 +691,7 @@ export class World {
         this.events.push({ t: 'puff', tower: t, r: l.range, sneeze });
         for (const o of list) {
           if (l.burn) { o.burn = Math.max(o.burnFor > 0 ? o.burn : 0, l.burn); o.burnFor = 3; }
-          if (sneeze) o.d = Math.min(this.wayOf(o).length, Math.max(0, o.d - l.push! * o.dir * (GUESTS[o.kind].boss ? 0.2 : o.kind === 'elch' ? 0.5 : 1)));
+          if (sneeze) this.shove(o, l.push!);
           this.feed(o, l.dmg, 'scharf', { pure: true });
         }
         break;
@@ -614,7 +761,9 @@ export class World {
         if (s.level.crack) g.shell = Math.max(0, g.shell - s.level.crack);
         const brittle = s.level.brittle && (g.chillFor > 0 || g.frozen > 0 || g.sticky);
         const cold = s.kind === 'eis' || s.kind === 'zapfen';
-        this.feed(g, s.dmg * (brittle ? s.level.brittle! : 1), cold ? 'suess' : 'salzig', { crit: s.crit || !!brittle });
+        this.byCook = s.from < 0;
+        this.feed(g, s.dmg * (brittle ? s.level.brittle! : 1), cold ? 'suess' : s.kind === 'radieschen' ? 'scharf' : 'salzig', { crit: s.crit || !!brittle });
+        this.byCook = false;
         if (cold && !g.out) this.chill(g, s.level.slow!, 1.8);
       }
     }

@@ -132,6 +132,9 @@
 .bb-bar { height: 10px; background: #cfb283; box-shadow: 0 0 0 2px var(--line); margin: 5px 2px 2px; }
 .bb-bar i { display: block; height: 100%; background: linear-gradient(#a5dc68 45%, #6db545 45%); }
 .bb-hearts { display: flex; margin-left: -3px; }
+.bb-shot { flex: none; width: 60px; height: 60px; border-radius: 14px; background: var(--paper-3); display: grid; place-items: center; overflow: hidden; }
+.bb-shot canvas { width: 52px; height: 52px; image-rendering: pixelated; object-fit: contain; } .bb-shot.full canvas { width: 60px; height: 60px; object-fit: cover; }
+.bb-row.done .bb-shot canvas { filter: grayscale(0.7); opacity: 0.6; }
 .bb-item { border-radius: 16px; background: #ffe9a0; padding: 10px 12px 12px; display: grid; gap: 8px; }
 .bb-item > div:first-child { display: flex; gap: 10px; align-items: center; }
 

@@ -1,4 +1,4 @@
-import type { Area } from '../sim/area';
+import { STREAM, type Area } from '../sim/area';
 import { regionAt } from '../data/valley';
 import { alive } from '../view/view';
 import { flag, type State } from '../sim/state';
@@ -6,7 +6,7 @@ import { flag, type State } from '../sim/state';
 /** Side of a patch of fog on the big map, in tiles. */
 export const PATCH = 8;
 const INK = '#4a3340', PAPER = '#ead3a4';
-const COLOR: Record<string, string> = { '#': '#8f7470', ' ': '#8f7470', W: '#3f7a4c', '.': '#8ec465', ':': '#e2bd86', s: '#f0d69a', _: '#f1f6fd', f: '#6aa85f', '~': '#5ba4d8', w: '#93d0ea', O: '#3c3f66', '=': '#a8754c', e: '#c4e6f8' };
+const COLOR: Record<string, string> = { '#': '#8f7470', ' ': '#8f7470', W: '#3f7a4c', '.': '#8ec465', ':': '#e2bd86', s: '#f0d69a', _: '#f1f6fd', f: '#6aa85f', '~': '#5ba4d8', w: '#93d0ea', O: '#3c3f66', '=': '#a8754c', e: '#c4e6f8', '{': '#c8ecff', '}': '#c8ecff', A: '#c8ecff', V: '#c8ecff' };
 export interface Mark { x: number; y: number; kind: 'hero' | 'goal' | 'hole' | 'moos' | 'house' | 'dungeon' }
 
 function dot(g: CanvasRenderingContext2D, x: number, y: number, r: number, color: string) { g.fillStyle = INK; g.fillRect(x - r - 1, y - r - 1, r * 2 + 2, r * 2 + 2); g.fillStyle = color; g.fillRect(x - r, y - r, r * 2, r * 2); }
@@ -37,7 +37,7 @@ export function drawDungeon(c: HTMLCanvasElement, area: Area, s: State, room: nu
     if (!seen && !whole) return;
     const x = r.x0 * k + 6, y = r.y0 * k + 6, w = (r.x1 - r.x0) * k, h = (r.y1 - r.y0) * k;
     g.fillStyle = INK; g.fillRect(x, y, w, h); g.fillStyle = i === room ? '#f7a35c' : seen ? '#b98a5c' : '#d9bd8c'; g.fillRect(x + 2, y + 2, w - 4, h - 4);
-    if (seen) for (let ty = r.y0; ty < r.y1; ty++) for (let tx = r.x0; tx < r.x1; tx++) if (tx > r.x0 && ty > r.y0 && tx < r.x1 - 1 && ty < r.y1 - 1) { const t = area.g(tx, ty); if (t === '#' || t === 'O' || t === '~') { g.fillStyle = t === '~' ? '#5ba4d8' : t === 'O' ? '#4a3a52' : '#7a5648'; g.fillRect(tx * k + 6, ty * k + 6, k, k); } }
+    if (seen) for (let ty = r.y0; ty < r.y1; ty++) for (let tx = r.x0; tx < r.x1; tx++) if (tx > r.x0 && ty > r.y0 && tx < r.x1 - 1 && ty < r.y1 - 1) { const t = area.g(tx, ty); if (t === '#' || t === '~' || area.pit(tx, ty)) { g.fillStyle = t === '~' || area.theme === 'wolke' && t !== '#' ? (t in STREAM ? '#d4f0ff' : '#5ba4d8') : t === 'O' ? '#4a3a52' : '#7a5648'; g.fillRect(tx * k + 6, ty * k + 6, k, k); } }
   });
   // Openings between rooms.
   g.fillStyle = '#fff3df';

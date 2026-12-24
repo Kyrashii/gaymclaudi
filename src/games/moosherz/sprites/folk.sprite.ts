@@ -1,6 +1,6 @@
 import { S, THREE, sheet, type Kit, type Mat } from '@sprites';
-import { PI, abs, cos, eyes, needle, sin, stroke } from './parts';
-import { sapling } from './bosses.sprite';
+import { DIRS, PI, abs, cos, eyes, needle, sin, stroke } from './parts';
+import { goose, sapling } from './bosses.sprite';
 
 type Dress = (k: Kit, head: THREE.Group, body: THREE.Group) => ((a: number, frame: number) => void) | void;
 interface Look { fur: string; belly: string; paws?: string; eye?: { x?: number; y?: number; z?: number; r?: number }; bare?: boolean; size?: number; headless?: boolean; dress: Dress }
@@ -72,4 +72,14 @@ const dornkind = (portrait: boolean) => sheet({ ...(portrait ? { name: 'kopf-dor
 const lindenHead = sheet({ name: 'kopf-linde', standalone: true, scale: 20, canvas: 48, pitch: 5, centerY: 0.9, clips: { idle: { frames: 1, fps: 1 } }, build(k) {
   const bark = k.mat('#9a6b4a'), leaf = k.mat('#6fbf59'), leaf2 = k.mat('#b6e87a'), g = k.group(); g.add(k.sdf(S.melt(0.2, S.egg(0, 0.7, 0, 0.72, 0.8, 0.5), S.ball(0, 0.62, 0.45, 0.16)), bark, [[-1, -0.3, -0.8], [1, 1.8, 0.8]], 0.05)); g.add(eyes(k, { x: 0.3, y: 0.85, z: 0.44, r: 0.1, tall: 0.5 }), stroke(k, k.mat('#5b3a33', { weight: 1.5 }), [[-0.2, 0.36, 0.46], [0, 0.29, 0.5], [0.2, 0.36, 0.46]], 0.035)); for (const s of [-1, 1]) g.add(stroke(k, leaf, [[0.14 * s, 1.04, 0.46], [0.46 * s, 1.08, 0.4]], 0.07, 0.05), k.ball(0.1, k.mat('#f0a080', { weight: 1.4 }), [0.45 * s, 0.6, 0.42], [1, 0.6, 0.5])); g.add(k.sdf(S.melt(0.1, ...Array.from({ length: 9 }, (_, i) => S.ball((i - 4) * 0.22, 1.5 + (i % 2) * 0.16, -0.05 - (i % 3) * 0.05, 0.3))), (x, y, z) => (sin(x * 11) * sin(y * 12) * sin(z * 10 + 1) > 0.25 ? leaf2 : leaf), [[-1.4, 1, -0.6], [1.4, 2.2, 0.5]], 0.06)); return { root: g }; } });
 
-export default [...folk, snail(false), snail(true), moos, dornkind(false), dornkind(true), lindenHead];
+/** The gosling that hatched and never left. */
+const gossel = (portrait: boolean, runs = false) => sheet({ ...(runs ? { name: 'flaum', scale: 12, canvas: 48, centerY: 0.6, dirs: DIRS } : portrait ? { name: 'kopf-gossel', standalone: true, scale: 25, canvas: 48, pitch: 10, centerY: 0.72 } : { name: 'gossel', scale: 12, canvas: 48, pitch: 28, centerY: 0.6 }), clips: { idle: { frames: portrait ? 1 : 6, fps: runs ? 14 : 7 } }, build(k: Kit) {
+  const y = k.mat(['#e89a30', '#ffc53d', '#ffe07a', '#fff6c4', '#ffffff']), b = k.mat('#ff8a3f', { weight: 1.5 }), shell = k.mat('#e8ecff'), g = k.group();
+  g.add(k.sdf(S.melt(0.12, S.egg(0, 0.32, -0.04, 0.34, 0.3, 0.34), S.egg(0, 0.82, 0.04, 0.33, 0.3, 0.31), S.limb([0, 0.34, -0.3], [0, 0.46, -0.44], 0.1, 0.03)), y, [[-0.55, -0.1, -0.6], [0.55, 1.3, 0.55]], 0.045), eyes(k, { x: 0.15, y: 0.86, z: 0.31, r: 0.08, shine: true }), k.ball(0.09, b, [0, 0.76, 0.36], [1.1, 0.6, 1.3]));
+  for (const s of [-1, 1]) g.add(k.ball(0.06, k.mat('#ff9d8a', { weight: 1.4 }), [0.24 * s, 0.75, 0.27], [1, 0.7, 0.5]), k.ball(0.1, b, [0.14 * s, 0.03, 0.08], [1, 0.4, 1.4]));
+  const wings = [-1, 1].map((s) => { const w = k.group([0.3 * s, 0.42, 0], k.ball(0.17, y, [0.03 * s, -0.08, 0], [0.5, 1, 0.9])); g.add(w); return w; });
+  g.add(k.sdf(S.cut(S.cut(S.ball(0, 0.86, 0.02, 0.37), S.ball(0, 0.8, 0.02, 0.33)), S.box(0, 0.6, 0, 1, 0.4, 1)), shell, [[-0.5, 0.8, -0.5], [0.5, 1.35, 0.5]], 0.035));
+  return { root: k.group([0, 0, 0], g), pose: ({ a }) => { g.position.y = abs(sin(a)) * 0.06; g.rotation.z = sin(a) * 0.07; wings.forEach((w, i) => (w.rotation.z = (i ? 1 : -1) * (0.2 + abs(sin(a * 2)) * 0.5))); } }; } });
+const gooseHead = sheet({ name: 'kopf-gans', standalone: true, scale: 20, canvas: 48, pitch: 5, centerY: 2.05, clips: { idle: { frames: 1, fps: 1 } }, build(k) { const o = goose(k); o.sleepy.visible = false; o.wings.forEach((w, i) => (w.rotation.z = (i ? 1 : -1) * -0.8)); return { root: o.g }; } });
+
+export default [gossel(false), gossel(false, true), gossel(true), gooseHead, ...folk, snail(false), snail(true), moos, dornkind(false), dornkind(true), lindenHead];

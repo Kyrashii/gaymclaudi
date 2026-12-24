@@ -13,7 +13,7 @@ const next = (f: Foe, mode: number) => { f.mode = mode; f.t = 0; };
 const at = (f: Foe, w: World) => Math.atan2(w.hero.y - f.y, w.hero.x - f.x);
 const run = (f: Foe, a: number, v: number) => { f.vx = Math.cos(a) * v; f.vy = Math.sin(a) * v; };
 const stop = (f: Foe) => { f.vx = f.vy = 0; };
-const ring = (w: World, kind: 'stein' | 'blase' | 'eis' | 'dorn', f: Foe, n: number, v: number, from = 0) => { for (let i = 0; i < n; i++) w.shoot(kind, f.x, f.y - 4, from + (i / n) * Math.PI * 2, v); };
+const ring = (w: World, kind: 'stein' | 'blase' | 'eis' | 'dorn' | 'feder', f: Foe, n: number, v: number, from = 0) => { for (let i = 0; i < n; i++) w.shoot(kind, f.x, f.y - 4, from + (i / n) * Math.PI * 2, v); };
 const melee = (how: How) => how === 'nadel' || how === 'wirbel';
 
 /** Names for the modes the drawing needs. */
@@ -21,6 +21,7 @@ export const KNURZ = { under: 0, warn: 1, up: 2, spin: 3, dizzy: 4 } as const;
 export const KLAPP = { walk: 0, blow: 1, aim: 2, dash: 3, open: 4 } as const;
 export const WIDDER = { aim: 0, charge: 1, dazed: 2, bare: 3, stomp: 4 } as const;
 export const DORNLING = { armour: 0, bare: 1, fly: 2, fallen: 3, shell: 4, cracked: 5, talk: 6 } as const;
+export const GANS = { fly: 0, gust: 1, aim: 2, dive: 3, sit: 4, rise: 5 } as const;
 
 export const BOSSES: Record<BossId, Boss> = {
   /** Digs, pops up, whirls his leaves. The maple wing stops the leaves, then the needle counts. */
@@ -154,6 +155,50 @@ export const BOSSES: Record<BossId, Boss> = {
       if (f.mode === DORNLING.shell) return how === 'nuss' ? open(DORNLING.cracked) : 0;
       if (how === 'ahorn' || how === 'ranke') return 0;
       f.guard -= dmg; return melee(how) || how === 'glut' || how === 'nuss' ? dmg : 0;
+    },
+  },
+  /** Circles over her nest and only rests on it. Whoever wants to reach her has to glide. */
+  gans: {
+    step(f, w, dt) {
+      const wild = f.hp < f.max * 0.5, room = w.roomRect(), cx = room.x0 + 104, cy = room.y0 + 112;
+      const to = (x: number, y: number, v: number) => { const d = Math.hypot(x - f.x, y - f.y), s = Math.min(v, d * 5); run(f, Math.atan2(y - f.y, x - f.x), s); return d; };
+      const lift = (z: number, v: number) => { f.z += clamp(z - f.z, -v * dt, v * dt); };
+      switch (f.mode) {
+        case GANS.fly: {
+          lift(26, 60); f.heading = at(f, w);
+          const a = f.age * (wild ? 1.05 : 0.8), k = Math.floor((f.t - 0.7) / (wild ? 0.75 : 1));
+          to(cx + Math.cos(a) * 58, cy + Math.sin(a) * 66, f.def.speed);
+          if (k >= 0 && k !== f.n) { f.n = k; w.emit({ t: 'flap', x: f.x, y: f.y }); if (k % 3 === 2) ring(w, 'feder', f, wild ? 10 : 8, 68, f.age); else for (const s of wild ? [-0.5, -0.17, 0.17, 0.5] : [-0.3, 0, 0.3]) w.shoot('feder', f.x, f.y - 10, at(f, w) + s, 86); }
+          if (f.t > (wild ? 3.7 : 4.4)) { const storm = w.rng.chance(0.55); f.n = storm ? w.rng.int(0, 3) : 0; next(f, storm ? GANS.gust : GANS.aim); }
+          break;
+        }
+        // From one side of the room she beats up a storm that blows to the other.
+        case GANS.gust: {
+          const [dx, dy] = [[0, 1], [0, -1], [1, 0], [-1, 0]][f.n];
+          lift(20, 60); to(cx - dx * 74, cy - dy * 84, 210); f.heading = Math.atan2(dy, dx);
+          if (f.t > 1) {
+            w.blow(dx, dy, dt); w.wind = { x: dx, y: dy };
+            const k = Math.floor((f.t - 1) / (wild ? 0.34 : 0.46));
+            if (k !== f.guard) { f.guard = k; const s = w.rng.range(-80, 80); w.shoot('feder', dx ? f.x : cx + s, dx ? cy + s : f.y, Math.atan2(dy, dx), 112); if (k % 3 === 0) w.emit({ t: 'gust', x: f.x, y: f.y }); }
+          }
+          if (f.t > 3.2) { f.n = 0; f.guard = -1; next(f, GANS.aim); }
+          break;
+        }
+        case GANS.aim: lift(64, 130); to(w.hero.x, w.hero.y, 185); f.heading = Math.PI / 2; if (f.t > 1) { stop(f); next(f, GANS.dive); } break;
+        case GANS.dive:
+          stop(f); f.z = 64 * (1 - clamp((f.t - 0.22) / 0.26) ** 2);
+          if (f.t > 0.48) { f.z = 0; w.emit({ t: 'land', x: f.x, y: f.y }); w.blast(f.x, f.y, 26, 2); ring(w, 'feder', f, wild ? 12 : 8, 80, f.age); f.n++; if (wild && f.n < 2) next(f, GANS.aim); else { f.n = 0; next(f, GANS.sit); } }
+          break;
+        case GANS.sit:
+          if (!f.n) { lift(12, 60); f.heading = Math.PI / 2; if (to(cx, cy, 130) < 3) { stop(f); f.n = 1; f.t = 0; f.z = 0; f.guard = 14; w.emit({ t: 'stun', x: f.x, y: f.y - 26 }); } else if (f.t > 0.02) f.t = 0.02; }
+          else { stop(f); f.z = 0; if (f.t > (wild ? 5 : 6) || f.guard <= 0) { f.n = -1; f.guard = -1; next(f, GANS.rise); w.hero.safe = Math.max(w.hero.safe, 1); w.emit({ t: 'flap', x: f.x, y: f.y }); } }
+          break;
+        case GANS.rise: stop(f); lift(26, 50); if (f.t > 0.6) next(f, GANS.fly); break;
+      }
+    },
+    hit(f, _w, how, dmg) {
+      if (f.mode !== GANS.sit || f.n !== 1 || how === 'ahorn' || how === 'ranke') return 0;
+      f.guard -= dmg; return dmg;
     },
   },
 };
