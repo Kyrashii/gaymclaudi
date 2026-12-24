@@ -106,3 +106,9 @@
 - Plüschmut: a small card shows only its key number, the full text stands in a strip above the hand. Full card text is unreadable at 84 px.
 - Plüschmut: aimed cards can be dragged onto a foe or tapped and then the foe tapped; both ways do the same on every phone.
 - Plüschmut: balance is held by a bot that looks one card ahead; it should win some runs, but less than half.
+- Mumpeltal: wild creatures walk about in the open and one bumps into them. There are no random fights, so on a phone every fight is a choice.
+- Mumpeltal: a team has four creatures and everyone learns from every fight. Six would not fit on a phone and would need grinding.
+- Mumpeltal: a ring closes on every hit; tapping on the beat strengthens one's own hits and softens the others'. "Takt-Hilfe" in the menu does it alone.
+- Mumpeltal: a story scene is saved as a whole and a fight after every turn. A fight won in a scene that was cut off is not fought again.
+- Mumpeltal: a test plays the scripts and maps from the first bed to the last star, and a bot of modest skill holds the balance along the way.
+- Mumpeltal: small rooms use a closer camera, everything else keeps 216 game pixels.
