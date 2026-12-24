@@ -45,7 +45,7 @@
 .pw-slot { display: flex; gap: 10px; align-items: center; } .pw-open { flex: 1; min-width: 0; min-height: 52px; text-align: left; border: 0; background: none; display: grid; } .pw-open strong { font-size: 1.25rem; font-weight: 600; } .pw-open span { color: #dccfe8; }
 
 /* while building */
-.pw-hud { position: absolute; inset: 0; padding: inherit; pointer-events: none !important; } .pw-hud button { pointer-events: auto; }
+.pw-hud { position: absolute; inset: 0; padding: inherit; pointer-events: none !important; } .pw-hud button { pointer-events: auto; } .pw-hud .pw-tip { pointer-events: none; }
 .pw-bar { display: flex; align-items: center; gap: 8px; height: 54px; padding: 3px 60px 3px 6px; }
 .pw-name { flex: 1; min-width: 0; display: grid; justify-items: start; gap: 2px; } .pw-name strong { max-width: 100%; font-weight: 600; font-size: 1.12rem; line-height: 1.05; color: #fff6e4; text-shadow: 0 2px 0 #3b2a4a, 2px 0 0 #3b2a4a, -2px 0 0 #3b2a4a, 0 -2px 0 #3b2a4a, 2px 2px 0 #3b2a4a, -2px 2px 0 #3b2a4a; }
 .pw-name .pw-icon { filter: drop-shadow(0 1px 0 #3b2a4a); }

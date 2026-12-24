@@ -52,7 +52,7 @@ const create: CreateGame = (ctx) => {
     ref = r; board = null; level = levelOf(r); look = r.world === OWN ? guest!.world : r.world === DAILY ? dayOf(r.n).world : r.world; tries = 0; hinted = null; chosen = null; mode = 'edit'; machine = null;
     placed = []; if (r.world !== OWN) for (const i of progress.data.built[id(r)] ?? []) if (left(i.k) > 0 && room(-1).fits(i)) placed.push({ ...i }); // A puzzle may have changed since.
     if (r.world >= 0) { progress.data.at = r; progress.write(); }
-    ui.close(); const name = r.world >= 0 ? `${r.world + 1}-${r.n + 1} ${level.name}` : r.world === DAILY ? 'Tagesmaschine' : level.name; ui.play(name, progress.got(r), progress.got(r) ? undefined : level.tip, false); begin();
+    ui.close(); const name = r.world >= 0 ? `${r.world + 1}-${r.n + 1} ${level.name}` : r.world === DAILY ? 'Tagesmaschine' : level.name; ui.play(name, progress.got(r), progress.got(r) || placed.length ? undefined : level.tip, false); begin();
     if (r.world >= 0 && !(progress.data.letters & (1 << r.world))) { progress.data.letters |= 1 << r.world; progress.write(); ctx.pausable(false); paused = true; sound('letter'); ui.letter(r.world, () => { paused = false; ctx.pausable(true); }); }
   }
   function begin() { ctx.pausable(true); input.release(); rebuild(); fit(); tune(audio, TUNES[look]); audio.layer('los', 0); drawer(); note(); }
