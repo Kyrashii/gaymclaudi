@@ -232,12 +232,13 @@ export function play(b: Battle) {
     if (!list.length) return;
     const risk = threat(b), tiles = (t: string) => s.t.flatMap((x, i) => (x === t ? [i] : []));
     let best: { u: Unit; pick: Choice } | null = null;
-    const care = (u: Unit) => { const frail = 0.1 + 0.55 * (1 - u.hp / u.max); return (i: number) => -Math.min(risk[i], u.hp * 1.5) * frail + s.h[i] * 1.2 + (s.t[i] === 'kissen' ? 1.5 : 0) - (s.t[i] === 'spitz' ? 6 : 0); };
+    const rail = g.t === 'zug' ? new Set(m.track!.slice(s.step, s.step + 6).map(([c, r]) => b.i(c, r))) : null;
+    const care = (u: Unit) => { const frail = 0.1 + 0.55 * (1 - u.hp / u.max); return (i: number) => -Math.min(risk[i], u.hp * 1.5) * frail + s.h[i] * 1.2 + (s.t[i] === 'kissen' ? 1.5 : 0) - (s.t[i] === 'spitz' ? 6 : 0) - (rail?.has(i) ? 30 : 0); };
     const goals = (): number[] => {
       if (s.captive) return b.neighbours(s.captive.at).filter((i) => !b.solid(i));
       if (g.t === 'ausgang') return tiles('ziel').filter((i) => !b.unitAt(i));
       if (g.t === 'schalter') return tiles('schalter').filter((i) => !b.unitAt(i));
-      if (g.t === 'sammeln') return s.item.flatMap((x, i) => (x === g.item ? [i] : []));
+      if (g.t === 'sammeln') return s.item.flatMap((x, i) => (x === g.item ? [i] : [])).concat(b.foes.filter((f) => f.loot).map((f) => b.i(f.c, f.r)));
       return [];
     };
     const urgent = goals(), held = (u: Unit) => (g.t === 'schalter' && s.t[b.i(u.c, u.r)] === 'schalter') || (g.t === 'ausgang' && s.t[b.i(u.c, u.r)] === 'ziel');

@@ -25,7 +25,7 @@ export function campaign(seed: number, log?: (line: string) => void, hard = fals
     buttons += b.s.got.knopf + 2;
     for (const r of box.values()) {
       if (r.level < m.level) { r.level = m.level; r.xp = 0; }
-      r.xp += 35; if (r.xp >= 100 && r.level < MAX_LEVEL) { r.xp -= 100; r.level++; }
+      r.xp += 25; if (r.xp >= 100 && r.level < MAX_LEVEL) { r.xp -= 100; r.level++; }
       TALENT_LEVELS.forEach((l, i) => { if (r.level >= l) r.talents[i] ??= (seed + i) % 2; });
       if (!r.patches.length && buttons >= 4) { r.patches = [['leder', 'cord'][(seed + r.level) % 2]]; buttons -= PATCHES[r.patches[0]].cost; }
     }

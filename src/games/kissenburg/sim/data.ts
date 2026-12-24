@@ -115,7 +115,7 @@ const T = (name: string, text: string, mod: Mod): Talent => ({ name, text, mod }
 
 /** Talents are picked at these levels and can be swapped at any time in the fort. */
 export const TALENT_LEVELS = [2, 5, 8];
-export const MAX_LEVEL = 12;
+export const MAX_LEVEL = 15;
 
 export interface HeroDef {
   name: string; what: string; role: string; about: string; color: string;
@@ -232,25 +232,25 @@ export interface FoeDef {
   skills: SkillId[]; boss?: boolean; p?: Passive[]; xp?: number;
 }
 export const FOES: Record<FoeId, FoeDef> = {
-  wollmaus: { name: 'Wollmaus', about: 'Klein, grau, überall. Kommt selten allein.', hp: 16, atk: 8, def: 0, move: 4, grow: { hp: 2.7, atk: 1.35, def: 0.25 }, skills: ['knabbern'] },
-  socke: { name: 'Einzelsocke', about: 'Sucht seit Jahren ihre zweite Hälfte und zieht dabei alles zu sich.', hp: 20, atk: 9, def: 1, move: 4, grow: { hp: 3.1, atk: 1.4, def: 0.35 }, skills: ['knabbern', 'schnapp'] },
-  stift: { name: 'Stiftling', about: 'Wirft Minen aus sicherer Entfernung. Von nah ist er wehrlos.', hp: 14, atk: 9, def: 0, move: 3, grow: { hp: 2.3, atk: 1.5, def: 0.2 }, skills: ['spitze'] },
-  motte: { name: 'Kleidermotte', about: 'Fliegt über alles hinweg und frisst Löcher. Fell hilft dagegen nicht.', hp: 14, atk: 7, def: 0, move: 5, fly: true, grow: { hp: 2.3, atk: 1.1, def: 0.2 }, skills: ['loch'] },
-  klammer: { name: 'Klammerkrebs', about: 'Harte Schale. Was er zwickt, das hält er fest. Magie und Bausteine helfen.', hp: 22, atk: 10, def: 5, move: 3, grow: { hp: 3, atk: 1.45, def: 0.65 }, skills: ['zwicken'] },
-  spinne: { name: 'Knopfspinne', about: 'Klettert überall hin und klebt dich fest.', hp: 18, atk: 9, def: 1, move: 4, jump: 2, grow: { hp: 2.7, atk: 1.35, def: 0.35 }, skills: ['netz'] },
-  geist: { name: 'Staubgeist', about: 'Flickt andere Staubwesen. Am besten zuerst wegpusten.', hp: 18, atk: 8, def: 1, move: 3, fly: true, grow: { hp: 2.7, atk: 1.3, def: 0.3 }, skills: ['pusten', 'huellen'] },
-  kreisel: { name: 'Brummkreisel', about: 'Dreht sich, rempelt und schiebt. Am Rand sehr unangenehm.', hp: 19, atk: 9, def: 2, move: 5, grow: { hp: 2.8, atk: 1.4, def: 0.4 }, skills: ['rempeln'] },
-  brocken: { name: 'Staubbrocken', about: 'Zerfällt in zwei Wollmäuse, wenn man ihn besiegt.', hp: 34, atk: 12, def: 2, move: 2, grow: { hp: 4.6, atk: 1.6, def: 0.4 }, skills: ['wumms'], p: ['stark'], xp: 1.5 },
-  wecker: { name: 'Rappel, der Wecker', about: 'Klingelt jede dritte Runde. Dann besser nicht danebenstehen.', hp: 78, atk: 12, def: 2, move: 2, grow: { hp: 9, atk: 1.6, def: 0.4 }, skills: ['zeiger'], boss: true, p: ['stark'], xp: 4 },
-  fussel: { name: 'Königin Fussel', about: 'Macht aus Staub neue Wollmäuse und frisst sie wieder auf, um sich zu erholen.', hp: 96, atk: 10, def: 2, move: 0, size: 2, grow: { hp: 10, atk: 1.45, def: 0.4 }, skills: ['haarballen'], boss: true, p: ['stark'], xp: 4 },
-  krake: { name: 'Stöpsel, der Krake', about: 'Haut mit den Armen ganze Reihen platt. Das Wasser leitet Strom.', hp: 104, atk: 10, def: 2, move: 0, size: 2, grow: { hp: 10, atk: 1.45, def: 0.4 }, skills: ['tentakel'], boss: true, p: ['stark'], xp: 4 },
-  tacker: { name: 'General Tacker', about: 'Stürmt geradeaus. Rammt er ins Leere, klemmt er und ist kurz hilflos.', hp: 84, atk: 11, def: 6, move: 3, grow: { hp: 9, atk: 1.45, def: 0.5 }, skills: ['klammern'], boss: true, p: ['stark'], xp: 4 },
-  sauger: { name: 'Der Staubsauger', about: 'Saugt alles an. Solange der Stecker steckt, prallt fast alles an ihm ab.', hp: 120, atk: 11, def: 2, move: 0, size: 2, grow: { hp: 11, atk: 1.4, def: 0.4 }, skills: ['duese'], boss: true, p: ['stark'], xp: 5 },
-  stecker: { name: 'Stecker', about: 'Zieh ihn raus, dann ist erst mal Ruhe.', hp: 20, atk: 0, def: 0, move: 0, grow: { hp: 3, atk: 0, def: 0.2 }, skills: [], p: ['stark'] },
+  wollmaus: { name: 'Wollmaus', about: 'Klein, grau, überall. Kommt selten allein.', hp: 18, atk: 9, def: 0, move: 4, grow: { hp: 3.2, atk: 1.53, def: 0.25 }, skills: ['knabbern'] },
+  socke: { name: 'Einzelsocke', about: 'Sucht seit Jahren ihre zweite Hälfte und zieht dabei alles zu sich.', hp: 22, atk: 10, def: 1, move: 4, grow: { hp: 3.7, atk: 1.58, def: 0.35 }, skills: ['knabbern', 'schnapp'] },
+  stift: { name: 'Stiftling', about: 'Wirft Minen aus sicherer Entfernung. Von nah ist er wehrlos.', hp: 15, atk: 10, def: 0, move: 3, grow: { hp: 2.8, atk: 1.69, def: 0.2 }, skills: ['spitze'] },
+  motte: { name: 'Kleidermotte', about: 'Fliegt über alles hinweg und frisst Löcher. Fell hilft dagegen nicht.', hp: 15, atk: 8, def: 0, move: 5, fly: true, grow: { hp: 2.8, atk: 1.24, def: 0.2 }, skills: ['loch'] },
+  klammer: { name: 'Klammerkrebs', about: 'Harte Schale. Was er zwickt, das hält er fest. Magie und Bausteine helfen.', hp: 24, atk: 11, def: 5, move: 3, grow: { hp: 3.6, atk: 1.64, def: 0.65 }, skills: ['zwicken'] },
+  spinne: { name: 'Knopfspinne', about: 'Klettert überall hin und klebt dich fest.', hp: 20, atk: 10, def: 1, move: 4, jump: 2, grow: { hp: 3.2, atk: 1.53, def: 0.35 }, skills: ['netz'] },
+  geist: { name: 'Staubgeist', about: 'Flickt andere Staubwesen. Am besten zuerst wegpusten.', hp: 20, atk: 9, def: 1, move: 3, fly: true, grow: { hp: 3.2, atk: 1.47, def: 0.3 }, skills: ['pusten', 'huellen'] },
+  kreisel: { name: 'Brummkreisel', about: 'Dreht sich, rempelt und schiebt. Am Rand sehr unangenehm.', hp: 21, atk: 10, def: 2, move: 5, grow: { hp: 3.4, atk: 1.58, def: 0.4 }, skills: ['rempeln'] },
+  brocken: { name: 'Staubbrocken', about: 'Zerfällt in zwei Wollmäuse, wenn man ihn besiegt.', hp: 40, atk: 13, def: 2, move: 2, grow: { hp: 5.5, atk: 1.81, def: 0.4 }, skills: ['wumms'], p: ['stark'], xp: 1.5 },
+  wecker: { name: 'Rappel, der Wecker', about: 'Klingelt jede dritte Runde. Dann besser nicht danebenstehen.', hp: 110, atk: 13, def: 2, move: 2, grow: { hp: 16.8, atk: 1.81, def: 0.4 }, skills: ['zeiger'], boss: true, p: ['stark'], xp: 4 },
+  fussel: { name: 'Königin Fussel', about: 'Macht aus Staub neue Wollmäuse und frisst sie wieder auf, um sich zu erholen.', hp: 150, atk: 12, def: 2, move: 0, size: 2, grow: { hp: 19.2, atk: 1.64, def: 0.4 }, skills: ['haarballen'], boss: true, p: ['stark'], xp: 4 },
+  krake: { name: 'Stöpsel, der Krake', about: 'Haut mit den Armen ganze Reihen platt. Das Wasser leitet Strom.', hp: 165, atk: 12, def: 2, move: 0, size: 2, grow: { hp: 21.6, atk: 1.64, def: 0.4 }, skills: ['tentakel'], boss: true, p: ['stark'], xp: 4 },
+  tacker: { name: 'General Tacker', about: 'Stürmt geradeaus. Rammt er ins Leere, klemmt er und ist kurz hilflos.', hp: 130, atk: 13, def: 6, move: 3, grow: { hp: 18, atk: 1.64, def: 0.5 }, skills: ['klammern'], boss: true, p: ['stark'], xp: 4 },
+  sauger: { name: 'Der Staubsauger', about: 'Saugt alles an. Solange der Stecker steckt, prallt fast alles an ihm ab.', hp: 170, atk: 13, def: 2, move: 0, size: 2, grow: { hp: 24, atk: 1.58, def: 0.4 }, skills: ['duese'], boss: true, p: ['stark'], xp: 5 },
+  stecker: { name: 'Stecker', about: 'Zieh ihn raus, dann ist erst mal Ruhe.', hp: 20, atk: 0, def: 0, move: 0, grow: { hp: 3.6, atk: 0, def: 0.2 }, skills: [], p: ['stark'] },
 };
 export const FOE_ORDER = Object.keys(FOES) as FoeId[];
 export const ALLIES: Record<AllyId, { name: string; hp: number; def: number; grow: { hp: number; def: number } }> = {
-  spieluhr: { name: 'Spieluhr', hp: 40, def: 2, grow: { hp: 5.5, def: 0.4 } },
+  spieluhr: { name: 'Spieluhr', hp: 48, def: 3, grow: { hp: 11, def: 0.7 } },
   zug: { name: 'Holzeisenbahn', hp: 40, def: 3, grow: { hp: 6, def: 0.5 } },
 };
 export const isHero = (k: Kind): k is HeroId => k in HEROES;
