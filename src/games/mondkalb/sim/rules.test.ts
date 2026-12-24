@@ -64,3 +64,25 @@ describe('time passes when the sun moves', () => {
     expect(s.beans).toEqual([3]);
   });
 });
+
+describe('crystals and moon holes', () => {
+  it('throws a beam to the side that lights shade until something stops it', () => {
+    // The sun is in the west: light travels east, hits the crystal and goes up.
+    const l = board('1@...\n2....\n..Z..', 'w');
+    expect(shade(l, l.start)).toEqual(['01000', '01000', '00010']);
+    const blocked = board('1@...\n.21..\n..Z..', 'w');
+    expect(look(blocked, blocked.start).beam.some(Boolean)).toBe(false);
+  });
+  it('bends a beam at the next crystal, and a crystal in the shade throws none', () => {
+    const l = board('..N..\n1@...\n..Z..', 'w'), f = look(l, l.start);
+    expect([...f.beam].flatMap((b, c) => (b ? [c] : []))).toEqual([0, 1, 7, 10, 11]);
+    const dark = board('.....\n2@Z..', 'w');
+    expect(look(dark, dark.start).beam.some(Boolean)).toBe(false);
+  });
+  it('comes out of the other hole, but only into shade', () => {
+    const l = board('1@h.\n....\n...h', 'w', {});
+    expect(move(l, l.start, { t: 'step', dir: 1 })).toBe('bright');
+    const ok = board('3@h.\n....\n..1h', 'w'), to = go(ok, ok.start, { t: 'step', dir: 1 });
+    expect(to.hero).toBe(cell(ok, 3, 2));
+  });
+});
