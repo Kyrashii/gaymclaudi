@@ -2,6 +2,7 @@ import { Renderer, TAU, clamp, damp, ease, hash2, lerp, rgb, type Rgb } from '@k
 import type { CakeId } from '../orden';
 import { inside, mid } from '../sim/board';
 import { COLS, GUESTS, ROWS, SPELLS, TILE, type GuestId, type TowerId } from '../sim/data';
+import { COOKS, NAP } from '../sim/koch';
 import type { WorldId } from '../sim/maps';
 import { BELT, DUCKS, LEVER, REVERSE, type Guest, type Shot, type SimEvent, type Tower, type World } from '../sim/world';
 import { HIGH, WIDE, makeGround } from './ground';
@@ -30,6 +31,7 @@ const PROPS: Record<WorldId, { tall: string[]; low: string[]; rock: string; edge
   stube: { tall: ['ofen', 'milchflasche', 'keksstapel'], low: ['mehlsack', 'teigschuessel'], rock: 'mehlhaufen', edge: ['ofen', 'mehlsack', 'milchflasche', 'teigschuessel', 'keksstapel'] },
 };
 const TALL = new Set(['apfelbaum', 'birke', 'fliederbaum', 'palme', 'sonnenschirm', 'laternenbaum', 'lampion', 'zuckertanne', 'lolli-a', 'lolli-b']);
+const ELITE = { eilig: C.sky, panzer: C.lilac, zaeh: C.leaf, gierig: C.red };
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 
 export interface Look {
@@ -41,6 +43,8 @@ export interface Look {
   next: number | null;
   /** Spell that waits for a place. */
   aiming: boolean;
+  /** The cook waits to be told where to go. */
+  sending: boolean;
   /** Screen edges that menus cover, in game pixels. */
   inset: { top: number; right: number; bottom: number; left: number };
   hint: { c: number; r: number } | null;
@@ -162,6 +166,20 @@ export class View {
       case 'smoke': this.ring(p.x, p.y, e.r, C.smoke, 0.7, 0.55); this.burst(p.x, p.y, 10, 40, C.smoke, 90, 3, 1, -10); break;
       case 'guard': this.ring(p.x, p.y, 24, C.sky, 0.4); break;
       case 'curl': this.burst(p.x, p.y, 6, 5, C.crumb, 34, 1, 0.3); break;
+      case 'cookHit': if (e.cook.kind !== 'flora') this.burst(p.x, p.y, 10, 3, e.cook.kind === 'minka' ? C.gold : C.pink, 44, 2, 0.35); break;
+      case 'cookSkill': {
+        const q = this.at(e.cook.x, e.cook.y), c = { minka: C.gold, bruno: C.cream, flora: C.leaf }[e.cook.kind]; this.shake = 3;
+        for (const k of [0.6, 0.85, 1]) this.ring(q.x, q.y, e.r * k, c, 0.3 + k * 0.25, k === 1 ? 0.28 : 0);
+        this.burst(q.x, q.y, 12, 26, c, e.r * 2.2, 2, 0.6, 40); this.say(q.x, q.y, 40, { minka: 'Hepp!', bruno: 'Wuff!', flora: 'Eilt!' }[e.cook.kind], C.white, 1);
+        break;
+      }
+      case 'cookNap': { const q = this.at(e.cook.x, e.cook.y); this.say(q.x, q.y, 34, 'Puh!', C.sky, 1.2); break; }
+      case 'cookBack': { const q = this.at(e.cook.x, e.cook.y); this.ring(q.x, q.y, 20, C.leaf, 0.4); this.burst(q.x, q.y, 12, 10, C.leaf, 40, 2, 0.6, 20); break; }
+      case 'cookUp': { const q = this.at(e.cook.x, e.cook.y); this.ring(q.x, q.y, 30, C.gold, 0.5, 0.3); this.burst(q.x, q.y, 14, 24, C.gold, 70, 2, 0.8, 40); this.say(q.x, q.y, 38, `Stufe ${e.cook.level}!`, C.gold, 1.3); break; }
+      case 'bang': this.ring(p.x, p.y, e.r, C.pink, 0.28, 0.2); this.burst(p.x, p.y, 8, 7, Math.random() < 0.5 ? C.gold : C.sky, 60, 2, 0.45); break;
+      case 'caught': this.ring(p.x, p.y, 24, C.lilac, 0.5, 0.3); this.say(p.x, p.y, 40, 'Finger weg!', C.white, 1.3); break;
+      case 'lucky': this.burst(p.x, p.y, 20, 14, C.gold, 60, 2, 0.8); this.say(p.x, p.y, 34, `Glück! +${e.coins}`, C.gold, 1.3); break;
+      case 'perk': for (const o of w.towers) { const q = of(o); this.burst(q.x, q.y, 14, 6, C.pink, 40, 2, 0.7, 10); } break;
       case 'won': { const q = this.at(w.board.cake.x, w.board.cake.y); for (const c of [C.pink, C.gold, C.leaf, C.sky]) this.burst(q.x, q.y, 34, 34, c, 130, 2, 1.8, 60); this.burst(q.x, q.y, 40, 20, C.pink, 60, 2, 1.8, -20, true); break; }
       case 'over': this.shake = 6; break;
     }
@@ -192,12 +210,12 @@ export class View {
     const { r } = this, { inset } = look, W = this.flip ? HIGH : WIDE, H = this.flip ? WIDE : HIGH, fw = r.width - inset.left - inset.right, fh = r.height - inset.top - inset.bottom;
     // Room that is left over on each axis; negative room can be dragged.
     const sx = Math.max(0, (W - fw) / 2), sy = Math.max(0, (H - fh) / 2 + 4);
-    this.pan.x = clamp(this.pan.x, -sx, sx); this.pan.y = clamp(this.pan.y, -sy, sy);
+    this.pan.x = clamp(this.pan.x, -sx, sx); // A little further down, so that the cake can come out from behind the cook's buttons.
+    this.pan.y = clamp(this.pan.y, -sy, sy + (sy && !this.flip && w.cook ? 30 : 0));
     let cx = W / 2 + this.pan.x, cy = H / 2 + this.pan.y;
     if (look.pick && !look.drag) { const p = this.at(mid(look.pick.c), mid(look.pick.r)); cx = clamp(cx, p.x - fw / 2 + 34, p.x + fw / 2 - 34); cy = clamp(cy, p.y - fh / 2 + 34, p.y + fh / 2 - 46); }
     cx += (inset.right - inset.left) / 2; cy += (inset.bottom - inset.top) / 2;
     if (this.snap) { this.camX = cx; this.camY = cy; this.snap = false; } else { this.camX = damp(this.camX, cx, 11, dt); this.camY = damp(this.camY, cy, 11, dt); }
-    void w;
   }
 
   draw(w: World, a: number, dt: number, look: Look) {
@@ -252,6 +270,7 @@ export class View {
     /* towers */
     const chosen = look.pick && w.towerAt(look.pick.c, look.pick.r);
     for (const o of w.towers) this.tower(w, o, t, put, shadow, mood.night, o === chosen);
+    if (w.cook) this.cook(w, w.cook, a, t, look, put, shadow, mood.night);
     /* guests */
     for (const g of w.guests) this.guest(w, g, a, t, put, shadow, mood.night);
     for (const l of this.leaving) {
@@ -287,9 +306,31 @@ export class View {
     if (o.level === 5) { r.disc(p.x, p.y + 5, 14, 8, C.gold, 0.25 + Math.sin(t * 3) * 0.06); if (Math.random() < 0.02) this.bits.push({ x: p.x + (Math.random() - 0.5) * 20, y: p.y + 4, z: Math.random() * 18, vx: 0, vy: 0, vz: 12, g: 0, age: 0, life: 0.6, size: 1, color: C.gold }); }
     shadow(p.x + 1, p.y + 7, 12, 0.24);
     put(p.y + 6, () => r.sprite(frame, p.x, p.y + 6 - lift, { sx, sy, flip: o.face < 0 && o.kind !== 'nuss' && o.kind !== 'dose', tint: o.off > 0 ? C.smoke : C.white, flash: o.off > 0 ? 0.45 : chosen ? 0.12 + Math.sin(t * 6) * 0.08 : 0 }));
+    if (o.quick! > 0) { r.ring(p.x, p.y + 5, 13, 8, C.leaf, 0.7 + Math.sin(t * 9) * 0.3, 1); if (Math.random() < 0.12) this.bits.push({ x: p.x + (Math.random() - 0.5) * 16, y: p.y, z: 6, vx: 0, vy: 0, vz: 34, g: 0, age: 0, life: 0.5, size: 2, color: C.leaf }); }
     if (o.off > 0) r.onTop(() => r.sprite(at.look('schlaf', 'idle', t).frame, p.x + 2, p.y - 26));
     if (night) r.light(p.x, p.y - 10, o.kind === 'tee' || o.path === 0 ? 44 : 34, o.kind === 'eis' ? C.sky : C.gold, 0.55, 0.6);
     else if (o.kind === 'honig' && o.path === 0) r.light(p.x, p.y - 8, 26, C.honey, 0.2);
+  }
+
+  private cook(w: World, c: NonNullable<World['cook']>, a: number, t: number, look: Look, put: (y: number, d: () => void) => void, shadow: (x: number, y: number, s: number, k?: number) => void, night: boolean) {
+    const { r } = this, at = r.atlas, p = this.at(lerp(c.px, c.x, a), lerp(c.py, c.y, a)), sheet = `koch-${c.kind}`, going = c.path.length > 0;
+    const clip = w.phase === 'won' ? 'jubel' : c.nap > 0 ? 'schlaf' : c.since < at.duration(sheet, 'schlag') ? 'schlag' : going ? 'lauf' : 'steht';
+    // Standing around, a cook faces us.
+    const l = at.look(sheet, clip, clip === 'schlag' ? c.since : t, clip === 'schlaf' || clip === 'jubel' || (clip === 'steht' && c.since > 1.5) ? Math.PI / 2 : this.head(c.heading)), picked = look.sending;
+    if (look.hud && !c.nap) { r.disc(p.x, p.y + 1, 12, 7, picked ? C.white : C.leaf, picked ? 0.45 : 0.28); r.ring(p.x, p.y + 1, 12, 7, picked ? C.white : C.leaf, 0.9, 1); }
+    shadow(p.x, p.y + 1, 9);
+    put(p.y + 2, () => {
+      r.sprite(l.frame, p.x, p.y + 2, { flip: l.flip, flash: picked ? 0.12 + Math.sin(t * 6) * 0.1 : 0 });
+      if (c.nap > 0) for (let i = 0; i < 2; i++) { const k = (t * 0.5 + i * 0.5) % 1; r.text('z', p.x + 8 + k * 7, p.y - 24 - k * 14, { color: C.white, shadow: C.ink, alpha: 1 - k }); }
+    });
+    if (!look.hud) return;
+    const full = c.nap > 0 ? 1 - c.nap / NAP : c.stamina, shown = COOKS[c.kind].block > 0 && (c.nap > 0 || full < 0.99);
+    r.onTop(() => {
+      if (shown) { r.rect(p.x, p.y + 7, 20, 4, C.ink, 0.9); r.rect(p.x - 9 * (1 - full), p.y + 7, 18 * full, 2, c.nap > 0 ? C.sky : full < 0.3 ? C.red : C.leaf, 1); }
+      for (let i = 1; i < c.level; i++) r.rect(p.x - (c.level - 2) * 2 + (i - 1) * 4, p.y + (shown ? 11 : 7), 2, 2, C.gold, 1);
+    });
+    if (going) { const [x, y] = c.path.at(-1)!, q = this.at(x, y); put(q.y + 1, () => r.sprite(at.look('fahne', 'idle', t).frame, q.x, q.y + 1)); }
+    if (night) r.light(p.x, p.y - 10, 40, C.cream, 0.6);
   }
 
   /** Shrinks with every bite. An empty plate waits until the next one has set. */
@@ -312,14 +353,18 @@ export class View {
     if (g.kind === 'dachs' && g.mode === 1) { if (Math.random() < 0.4) this.burst(p.x, p.y, 0, 1, C.dirt, 40, 2, 0.4); r.disc(p.x, p.y, 13, 8, C.dirt, 0.9); r.disc(p.x, p.y - 2, 9, 5, C.crumb, 0.5); return; }
     if (g.hidden) return;
     const slow = (1 - g.slow) * (1 - g.chill), clip = g.kind === 'igel' && g.mode === 2 ? 'kugel' : g.kind === 'pinguin' && g.pace > 1.5 ? 'rutsch' : g.kind === 'krebsbaron' && g.mode === 2 ? 'schild' : g.kind === 'brummbaer' && g.held > 0 && g.mode > 0 ? 'bruell' : g.kind === 'koenigin' && g.timer > 5.7 ? 'ruf' : 'lauf', faint = g.ghost ? 0.3 : 1;
-    const look = at.look(g.kind, clip, stuck && clip !== 'bruell' ? 0 : g.kind === 'frosch' ? g.age : g.age * lerp(0.55, 1, slow) * Math.min(1.5, g.pace), this.head(g.heading));
+    const look = at.look(g.kind, clip, stuck && clip !== 'bruell' ? 0 : g.kind === 'frosch' ? g.age : g.age * lerp(0.55, 1, slow) * Math.min(1.5, g.pace), this.head(g.heading + (g.scare! > 0 ? Math.PI : 0)));
     const flash = g.hurt > 0 ? (def.boss ? 0.12 : 0.35) : g.frozen > 0 ? 0.4 : g.chillFor > 0 ? 0.28 : g.creamFor > 0 ? 0.3 : 0, tint = g.hurt > 0 ? C.white : g.frozen > 0 || g.chillFor > 0 ? C.sky : C.cream;
     shadow(p.x, p.y + 1, def.r * (def.air ? 0.8 : 1), (def.air ? 0.16 : 0.24) * faint);
     if (g.kind === 'ente') { r.disc(p.x, p.y, DUCKS, DUCKS, C.cream, 0.08); r.ring(p.x, p.y, DUCKS, DUCKS, C.cream, 0.3, 1); }
     if (g.rush && g.rush > 0 && Math.random() < 0.2) this.bits.push({ x: p.x, y: p.y, z: 2, vx: 0, vy: 0, vz: 10, g: 0, age: 0, life: 0.35, size: 2, color: C.cream });
+    if (g.elite) { const q = 0.5 + Math.sin(t * 5 + g.id) * 0.12; r.disc(p.x, p.y, def.r + 5, def.r * 0.6 + 3, ELITE[g.elite], q); if (Math.random() < 0.06) this.bits.push({ x: p.x + (Math.random() - 0.5) * 16, y: p.y, z: Math.random() * 14, vx: 0, vy: 0, vz: 12, g: 0, age: 0, life: 0.5, size: 1, color: C.gold }); }
+    const big = g.elite ? 1.18 : 1;
     put(p.y + (def.air ? 6 : 1), () => {
-      r.sprite(look.frame, p.x, p.y - g.z, { flip: look.flip, tint: flash ? tint : C.white, flash, alpha: faint });
+      r.sprite(look.frame, p.x, p.y - g.z, { sx: big, sy: big, flip: look.flip, tint: flash ? tint : C.white, flash, alpha: faint });
       const top = p.y - g.z - def.h - (def.air ? 4 : 0);
+      if (g.elite) r.sprite(at.look('krone', 'idle', 0).frame, p.x, top + 7 - (g.carry ? 8 : 0));
+      if (g.scare! > 0) r.text('?!', p.x, top - 8, { color: C.white, shadow: C.ink });
       if (g.frozen > 0) r.sprite(at.look('eisblock', 'idle', 0).frame, p.x, p.y - g.z - (def.air ? 12 : 0) + 1, { alpha: 0.7, sx: def.r / 9, sy: def.r / 9 });
       else if (g.held > 0 && clip !== 'bruell') r.sprite(at.look('wattehuelle', 'idle', 0).frame, p.x, p.y - g.z - (def.air ? 12 : 0) + 1, { sx: def.r / 9, sy: def.r / 9, alpha: 0.92 });
       if (g.carry) { const bob = Math.abs(Math.sin(g.age * 9)) * 2; for (let i = 0; i < Math.min(3, g.carry); i++) r.sprite(at.look('stueck', 'idle', 0).frame, p.x + (i - (Math.min(3, g.carry) - 1) / 2) * 7, top + 4 - bob - (i % 2) * 2); }
@@ -334,7 +379,7 @@ export class View {
 
   private shot(s: Shot, a: number, t: number, put: (y: number, d: () => void) => void, shadow: (x: number, y: number, s: number, k?: number) => void) {
     const { r } = this, at = r.atlas, p = this.at(lerp(s.px, s.x, a), lerp(s.py, s.y, a)), z = lerp(s.pz, s.z, a), y = p.y - z;
-    const sheet = { toast: 'toast', waffel: 'waffel', muffin: 'muffinschuss', kirsche: 'kirsche', eis: 'eiskugel', zapfen: 'zapfen', nuss: 'nuss', watte: 'watte', popcorn: 'popcorn' }[s.kind], q = this.at(s.tx - s.sx, s.ty - s.sy);
+    const sheet = { toast: 'toast', waffel: 'waffel', muffin: 'muffinschuss', kirsche: 'kirsche', eis: 'eiskugel', zapfen: 'zapfen', nuss: 'nuss', watte: 'watte', popcorn: 'popcorn', radieschen: 'radieschen' }[s.kind], q = this.at(s.tx - s.sx, s.ty - s.sy);
     const look = at.look(sheet, 'idle', t + s.id * 0.1, s.kind === 'zapfen' ? Math.atan2(q.y - (s.tz - s.sz), q.x) : undefined), big = s.kind === 'muffin' && s.path !== null ? 1.35 : s.crit ? 1.6 : 1;
     if (s.kind === 'muffin' || s.kind === 'kirsche') shadow(p.x, p.y, 6, 0.2);
     put(p.y + 8, () => r.sprite(look.frame, p.x, y, { flip: look.flip, sx: big, sy: big, tint: s.kind === 'muffin' && s.path === 1 ? C.cream : s.crit ? C.gold : s.level.glue ? C.caramel2 : C.white, flash: s.kind === 'muffin' && s.path === 1 ? 0.55 : s.crit ? 0.4 : s.level.glue ? 0.45 : 0 }));
@@ -371,6 +416,11 @@ export class View {
     if (look.ghost === 'pudding') r.onTop(() => { for (let r0 = 0; r0 < ROWS; r0++) for (let c = 0; c < COLS; c++) if (w.canStand(c, r0, 'pudding')) { const p = this.at(mid(c), mid(r0)); r.disc(p.x, p.y, 4 + Math.sin(t * 5 + c + r0), 4 + Math.sin(t * 5 + c + r0), C.pink, 0.75); } });
     this.paths(w, look, t);
     if (look.hint && !look.pick) { const p = this.at(mid(look.hint.c), mid(look.hint.r)), k = (t * 0.9) % 1; r.onTop(() => { r.ring(p.x, p.y, 10 + k * 12, 10 + k * 12, C.white, 1 - k, 2); r.ring(p.x, p.y, 12, 12, C.gold, 1, 2); }); }
+    if (look.sending && w.cook) r.onTop(() => {
+      const c = w.cook!, q = this.at(c.x, c.y), def = COOKS[c.kind];
+      reach(q.x, q.y, def.range, C.leaf, 0.7);
+      for (const way of w.board.ways) for (let d = (t * 20) % 18; d < way.length; d += 18) if (!way.hidden(d)) { const p = this.at(way.px(d), way.py(d)); r.disc(p.x, p.y, 2, 2, C.leaf, 0.95); }
+    });
     if (look.aiming) r.onTop(() => { for (const way of w.board.ways) for (let d = (t * 20) % 16; d < way.length; d += 16) if (!way.hidden(d)) { const p = this.at(way.px(d), way.py(d)); r.disc(p.x, p.y, 2, 2, C.white, 0.85); } });
   }
 

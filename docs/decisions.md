@@ -26,6 +26,9 @@
 - Kullerputt's cover comes from the game's own renderer (`tools/cover.mjs`), so it is not part of `npm run sprites`.
 - Kullerputt counts a stroke the moment it is played, and a closed tab puts the ball back where it lay.
 - Butterblum has no indoor maps. A door opens a window, which saves walking and works better with a thumb.
+- Butterblum's house is a real room now. It borrows a corner of the valley's grid like the mine, so walking, tapping and path finding stay the same code.
+- Furniture may stand anywhere as long as the door and every usable piece can still be reached; the game checks this instead of the player finding out later.
+- Cosiness counts each kind of piece once, so variety pays and ten chairs do not. It gives a little breath per level and lets neighbours visit in the afternoon.
 - Butterblum picks the tool itself. One button and a tap always do the obvious thing, holding does a whole row.
 - Butterblum stops the clock in every window and never punishes: tired mice get carried home, animals only get shy.
 - Butterblum keeps the bag without a limit, because sorting is no fun on a small screen.
@@ -34,6 +37,8 @@
 - The pudding in Kuchenschlacht is the only device that stands on the road, and only three fit: more would close the road for good.
 - The dish of the day in Kuchenschlacht comes from the date alone, so it needs no server. It is stored once seen, so winning a map does not change it.
 - In Kuchenschlacht a device goes back for its full price for six seconds, or until the first wave. That replaces a confirmation when building with a thumb.
+- Cooks in Kuchenschlacht are sent with two taps, face then place, instead of being dragged: a drag already moves the map on small phones.
+- Pushing and freezing the same guest works a little less each time in Kuchenschlacht. Otherwise a full kitchen keeps endless mode going for ever.
 - Its maps are 9 by 13 tiles and lie down on wide screens, so tiles stay thumb-sized in both directions.
 - Stars buy recipes and can be handed back at any time, so no choice in the recipe book is ever wrong.
 - Café Zimtschnecke saves the whole day as plain data every few seconds, so a killed tab resumes mid-order.
@@ -82,9 +87,9 @@
 - Every feast in Butterblum has its own 45-second game. All four share one engine and one rule (walk into it), so there is nothing to learn. The clock of the day stands still meanwhile.
 - Feasts come every twelve days, too rare for something this playful, so a feast game Pip knows can be replayed for fun at the notice board on any day. Money is paid only on the feast itself.
 - Bots with different patience set the medal goals in Butterblum: an idle one gets nothing, a slow one a medal, a keen one gold.
-- Butterblum's house is a real room now. It borrows a corner of the valley's grid like the mine, so walking, tapping and path finding stay the same code.
-- Furniture may stand anywhere as long as the door and every usable piece can still be reached; the game checks this instead of the player finding out later.
-- Cosiness counts each kind of piece once, so variety pays and ten chairs do not. It gives a little breath per level and lets neighbours visit in the afternoon.
+- Pfiffikus' piping bags fire on their own after half a second. Only the swinging ones wait for a tap, because there the moment is the puzzle.
+- Baronin Baiser can only be hit out of a piping bag, so the boss asks for what her world taught.
+- The boss feast keeps one set of hearts and gives one back per boss. The teas on the shelf count, since the record is only against yourself.
 - The house cake of Café Zimtschnecke is drawn from two layers (glazed body and crown), so 384 cakes need 112 small pictures. Its parts are where coins go late in the game.
 - Café feasts replace a normal day and cost a fee. Wishes rest on that day, since some of them cannot come true there. Bots with different skill set the medals.
 - Quick plates in a row (café combos) only add tips, so careful slow players lose nothing.

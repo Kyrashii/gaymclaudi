@@ -5,7 +5,8 @@ import normalUrl from './art/atlas.n.png?url';
 import { FRESH, Progress } from './progress';
 import type { Dish } from './sim/daily';
 import { Bot } from './sim/bot';
-import { COLS, GUESTS, PUDDINGS, ROWS, SPELLS, SPELL_ORDER, TILE, TOWER_ORDER, TWISTS, type GuestId, type SpellId, type TowerId } from './sim/data';
+import { COLS, GUESTS, ROWS, SPELLS, SPELL_ORDER, TILE, TOWER_ORDER, TWISTS, type GuestId, type SpellId, type TowerId } from './sim/data';
+import { COOKS } from './sim/koch';
 import { MAPS, mapIndex } from './sim/maps';
 import { World, type Setup, type SimEvent, type Snapshot } from './sim/world';
 import { SONGS, play } from './sound';
@@ -23,27 +24,27 @@ const create: CreateGame = async (ctx) => {
   const progress = new Progress(ctx.save('fortschritt', FRESH)), { data } = progress;
   const run = ctx.save<{ game: Snapshot | null }>('partie', { game: null });
 
-  let mode: 'title' | 'play' | 'card' | 'over' = 'title', world!: World, bot = new Bot(), wait = 0, after: (() => void) | null = null, saveIn = 0, aiming = false, dragged = false, debt = 0, danger = 0;
-  const look: Look = { pick: null, ghost: null, next: null, aiming: false, inset: { top: 0, right: 0, bottom: 0, left: 0 }, hint: null, hud: false, drag: false, bad: false };
+  let mode: 'title' | 'play' | 'card' | 'over' = 'title', world!: World, bot = new Bot(), wait = 0, after: (() => void) | null = null, saveIn = 0, aiming = false, sending = false, choosing = false, dragged = false, debt = 0, danger = 0;
+  const look: Look = { pick: null, ghost: null, next: null, aiming: false, sending: false, inset: { top: 0, right: 0, bottom: 0, left: 0 }, hint: null, hud: false, drag: false, bad: false };
 
   const ui: Ui = new Ui(ctx.ui, {
     sound: (k) => play(audio, k),
     look: demo,
-    start: (map, m) => begin({ map, mode: m, recipes: { ...data.recipes }, kitchen: progress.kitchen }),
+    start: (map, m) => begin({ map, mode: m, recipes: { ...data.recipes }, kitchen: progress.kitchen, cook: progress.cook }),
     daily: (d) => begin(served(d)), cake: (id) => { data.cake = view.cake = id; progress.write(); },
     resume: () => { const g = run.data.game; if (g) begin(g.setup, g); },
     build: (k) => build(k), ghost: (k) => { look.ghost = k; }, drag,
     upgrade: (path) => { const t = picked(); if (!t) return; if (world.upgrade(t, path)) { haptic(t.level >= 4 ? 'cheer' : 'bump'); select(t.c, t.r); } else nope(); },
     sell: () => { const t = picked(); if (t) { world.sell(t); shut(); } },
     aim: (a) => { const t = picked(); if (t) { t.aim = a; ui.tower(world, t); } },
-    spell, wave: () => { if (!world.callWave()) nope(); },
-    speed: () => { data.speed = (data.speed % 3) + 1; progress.write(); ui.tick(world, data.speed, aiming); },
+    spell, cook: () => call(), skill, wave: () => { if (!world.callWave()) nope(); },
+    speed: () => { data.speed = (data.speed % 3) + 1; progress.write(); ui.tick(world, data.speed, aiming, sending); },
     shut, layout,
   }, haptic);
   view.cake = data.cake;
-  const served = (d: Dish): Setup => ({ map: d.map, mode: 'tag', recipes: { ...data.recipes }, kitchen: d.kitchen, twists: d.twists, day: d.day, seed: d.seed });
+  const served = (d: Dish): Setup => ({ map: d.map, mode: 'tag', recipes: { ...data.recipes }, kitchen: d.kitchen, twists: d.twists, day: d.day, seed: d.seed, cook: progress.cook });
   /** The same order once more, with whatever the player has learned since. */
-  const again = (s: Setup): Setup => ({ ...s, recipes: { ...data.recipes }, ...(s.mode === 'tag' ? {} : { kitchen: progress.kitchen, seed: undefined }) });
+  const again = (s: Setup): Setup => ({ ...s, cook: progress.cook, recipes: { ...data.recipes }, ...(s.mode === 'tag' ? {} : { kitchen: progress.kitchen, seed: undefined }) });
   ctx.pauseAction('Neu anfangen', () => { if (mode === 'play') begin(again(world.setup)); });
   ctx.pauseAction('Zur Übersicht', () => { if (mode === 'play') { store(); title(); } });
 
@@ -73,7 +74,7 @@ const create: CreateGame = async (ctx) => {
     w.events = []; setWorld(w); w.callWave();
   }
   function title() {
-    mode = 'title'; after = null; aiming = false; look.hud = false; look.pick = look.hint = null; look.ghost = look.next = null;
+    mode = 'title'; after = null; aiming = sending = choosing = false; look.hud = false; look.pick = look.hint = null; look.ghost = look.next = null;
     ctx.pausable(false);
     progress.award();
     const g = run.data.game; demo(progress.open(data.map) ? data.map : 'w1');
@@ -83,35 +84,44 @@ const create: CreateGame = async (ctx) => {
 
   /* ------------------------------------------------ a map */
   function begin(setup: Setup, from?: Snapshot) {
-    mode = 'play'; after = null; aiming = false; saveIn = 8; danger = 0;
+    mode = 'play'; after = null; aiming = sending = choosing = false; saveIn = 8; danger = 0;
     look.hud = true; look.pick = look.hint = null; look.ghost = look.next = null;
     input.release(); ui.close(); setWorld(new World(setup, from));
     if (!from) { run.data.game = null; run.write(); }
     const { map } = world;
     ui.hud(world, data.speed); layout(); ctx.pausable(true);
     audio.layer('drums', 0); audio.layer('hot', 0); audio.play(SONGS[map.world]);
-    if (!from && setup.mode === 'normal' && progress.unseen) { mode = 'card'; ctx.pausable(false); present(); play(audio, 'won'); } else greet();
+    if (!from && setup.mode === 'normal' && (progress.unseen || (setup.cook && progress.newCook))) { mode = 'card'; ctx.pausable(false); present(); play(audio, 'won'); } else greet();
   }
   /** A card for each new thing in the kitchen. */
   function present() {
-    const thing = progress.unseen;
+    const thing = progress.unseen, cook = progress.newCook;
+    if (!thing && cook) { ui.newCook(cook, () => { data.cooks.push(cook); data.cook = cook; if (world.wave === 0) { world.setup.cook = cook; if (world.cook) world.cook.kind = cook; } progress.write(); ui.hud(world, data.speed); present(); }); return; }
     if (!thing) { mode = 'play'; ui.close(); ctx.pausable(true); greet(); return; }
     ui.gift(thing, () => { data.known.push(thing); progress.write(); present(); });
   }
   function greet() { const { map, setup } = world; ui.toast([setup.mode === 'normal' ? map.name : setup.twists ? setup.twists.map((t) => TWISTS[t].name).join(' und ') : `${map.name}: ${MODES[setup.mode].name}`], 1.8);
     if (map.id === 'b1' && setup.mode === 'normal' && !progress.won('b1') && world.wave === 0) ui.toast(['Tippe auf den Hebel, dann läuft das Fließband rückwärts.'], 4); if (map.id === 'w1' && !progress.won('w1') && world.wave === 0) data.tour = 0; tour(); }
+  /** Three ingredients to choose from; everything waits. */
+  function offer() {
+    choosing = true; shut(); aiming = sending = false; input.release(); ctx.pausable(false); play(audio, 'cards');
+    ui.offer(world, (id) => { if (!world.take(id)) return; progress.count('perks'); haptic('bump'); play(audio, 'upgrade'); ui.close(); choosing = false; ctx.pausable(true); store(); });
+  }
   function store() { if ((mode === 'play' || mode === 'card') && world.phase === 'play') { run.data.game = world.snapshot(); run.write(); progress.write(); } }
   function finish() {
     mode = 'over'; after = null; shut(); ctx.pausable(false); input.release(); look.hud = false; look.hint = null;
     run.data.game = null; run.write();
     const { setup } = world, r = progress.finish(world);
     const n = world.phase === 'won' && setup.mode === 'normal' ? MAPS[mapIndex(setup.map) + 1]?.id : null;
-    ui.over(world, r, { next: n ? () => { data.map = n; progress.write(); begin({ map: n, mode: 'normal', recipes: { ...data.recipes }, kitchen: progress.kitchen }); } : null, again: () => begin(again(setup)), home: title });
+    ui.over(world, r, { next: n ? () => { data.map = n; progress.write(); begin({ map: n, mode: 'normal', recipes: { ...data.recipes }, kitchen: progress.kitchen, cook: progress.cook }); } : null, again: () => begin(again(setup)), home: title });
     audio.play(SONGS.menu); layout();
   }
 
   const picked = () => (look.pick ? world.towerAt(look.pick.c, look.pick.r) : null);
   function nope() { play(audio, 'nope'); }
+  /** Asks the cook to listen; the next tap says where to. */
+  function call() { if (mode !== 'play' || !world.cook) return; if (world.cook.nap > 0) { nope(); return; } shut(); aiming = false; sending = !sending; play(audio, 'tap'); }
+  function skill() { if (mode !== 'play') return; if (world.cookSkill()) haptic('bump'); else nope(); }
   function shut() { look.pick = null; look.ghost = null; look.next = null; look.drag = look.bad = false; ui.shut(); }
   function select(c: number, r: number) {
     ui.shut(); look.pick = { c, r }; look.ghost = null; look.next = null;
@@ -132,7 +142,7 @@ const create: CreateGame = async (ctx) => {
   }
   function spell(id: SpellId) {
     if (mode !== 'play' || world.spells[id] > 0) { nope(); return; }
-    if (id === 'pfannkuchen') { shut(); aiming = !aiming; play(audio, 'tap'); } else if (world.cast(id)) haptic('bump');
+    sending = false; if (id === 'pfannkuchen') { shut(); aiming = !aiming; play(audio, 'tap'); } else if (world.cast(id)) haptic('bump');
   }
 
   /* ------------------------------------------------ fingers */
@@ -149,6 +159,10 @@ const create: CreateGame = async (ctx) => {
     if (mode !== 'play' || dragged) return;
     const p = view.tileAt(t.x, t.y);
     if (aiming) { if (world.cast('pfannkuchen', p.x, p.y)) aiming = false; return; }
+    const { cook } = world;
+    if (sending) { sending = false; if (world.send(p.x, p.y)) { play(audio, 'go'); haptic('tick'); if (!data.sent) { data.sent = true; progress.write(); } } else nope(); return; }
+    // The cook is taller than a tile, so whoever taps the hat means the cook too.
+    if (cook) { const q = view.screen(cook.x, cook.y); if (Math.abs(t.x - q.x) < 11 && t.y - q.y < 6 && t.y - q.y > -27) { call(); return; } }
     const at = near(p);
     if (!at || (look.pick?.c === at.c && look.pick.r === at.r)) { if (look.pick || ui.sheetOpen) play(audio, 'back'); shut(); return; }
     if (at.lever) { shut(); if (world.pullLever()) haptic('bump'); else nope(); return; }
@@ -162,7 +176,7 @@ const create: CreateGame = async (ctx) => {
     const [dc, dr] = view.flip ? [1, 0] : [0, 1];
     if (world.towerAt(p.c + dc, p.r + dr)) return { c: p.c + dc, r: p.r + dr, rock: false, lever: false };
     // On the road itself a pudding can stand, so there only the very edge counts as the lawn beside it.
-    const road = world.allowed('pudding') && world.puddings < PUDDINGS && world.canStand(p.c, p.r, 'pudding');
+    const road = world.allowed('pudding') && world.puddings < world.mostPuddings && world.canStand(p.c, p.r, 'pudding');
     let best: ReturnType<typeof kind> = road ? { c: p.c, r: p.r, rock: false, lever: false } : null, d = road ? 4 : 9;
     for (const [c, r] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) { const k = kind(p.c + c, p.r + r), e = c ? (c < 0 ? p.x - p.c * TILE : (p.c + 1) * TILE - p.x) : r < 0 ? p.y - p.r * TILE : (p.r + 1) * TILE - p.y; if (k && e < d) { d = e; best = k; } }
     return best;
@@ -170,13 +184,15 @@ const create: CreateGame = async (ctx) => {
   input.on('key', (k) => {
     if (mode !== 'play') return;
     if (k === 'Space') { if (!world.callWave()) nope(); } else if (k === 'KeyF') { data.speed = (data.speed % 3) + 1; progress.write(); } else if (k === 'Backspace') shut();
-    else if (/^Digit\d$/.test(k)) ui.press((Number(k[5]) + 9) % 10); else if (k === 'KeyR') world.pullLever(); else { const i = ['KeyQ', 'KeyW', 'KeyE'].indexOf(k); if (i >= 0) spell(SPELL_ORDER[i]); }
+    else if (/^Digit\d$/.test(k)) ui.press((Number(k[5]) + 9) % 10); else if (k === 'KeyR') world.pullLever(); else if (k === 'KeyC') call(); else if (k === 'KeyX') skill(); else { const i = ['KeyQ', 'KeyW', 'KeyE'].indexOf(k); if (i >= 0) spell(SPELL_ORDER[i]); }
   });
 
   /* ------------------------------------------------ first steps */
   function tour() {
     look.hint = null;
     if (aiming) { ui.tip(SPELLS.pfannkuchen.text); return; }
+    if (sending) { ui.tip(world.cook!.kind === 'flora' ? 'Tippe, wohin Flora laufen soll.' : `Tippe auf den Weg. Dort hält ${COOKS[world.cook!.kind].name} Gäste auf.`); return; }
+    if (mode === 'play' && world.cook && !data.sent && !look.pick) { ui.tip(`Das ist ${COOKS[world.cook.kind].name}. Tippe erst auf das Gesicht, dann auf den Weg!`, 'cook'); return; }
     if (mode !== 'play' || world.map.id !== 'w1' || world.setup.mode !== 'normal' || data.tour > 5) { ui.tip(null); return; }
     const done = () => { data.tour++; progress.write(); };
     switch (data.tour) {
@@ -207,7 +223,7 @@ const create: CreateGame = async (ctx) => {
       case 'storm': play(audio, 'storm'); break;
       case 'freeze': play(audio, 'freeze'); break;
       case 'wrap': play(audio, 'wrap'); break;
-      case 'full': if (GUESTS[e.guest.kind].boss) { progress.count('bosses'); play(audio, 'bigFull'); haptic('cheer'); ui.toast([`${GUESTS[e.guest.kind].name} ist pappsatt!`], 2.6); audio.play(SONGS[world.map.world]); } else { play(audio, 'full'); play(audio, 'coin'); } break;
+      case 'full': if (e.guest.elite) { progress.count('elites'); play(audio, 'returned'); } if (GUESTS[e.guest.kind].boss) { progress.count('bosses'); play(audio, 'bigFull'); haptic('cheer'); ui.toast([`${GUESTS[e.guest.kind].name} ist pappsatt!`], 2.6); audio.play(SONGS[world.map.world]); } else { play(audio, 'full'); play(audio, 'coin'); } break;
       case 'steal': play(audio, 'steal'); haptic('bump'); danger = 6; break;
       case 'lost': play(audio, 'lost'); haptic('thud'); break;
       case 'back': play(audio, 'returned'); break;
@@ -227,11 +243,24 @@ const create: CreateGame = async (ctx) => {
       case 'roar': play(audio, 'roar'); haptic('thud'); break;
       case 'smoke': play(audio, 'smoke'); break;
       case 'guard': play(audio, 'clang', -5); break;
+      case 'cookHit': play(audio, e.cook.kind === 'minka' ? 'pan' : e.cook.kind === 'bruno' ? 'spoon' : 'radish'); break;
+      case 'cookSkill': play(audio, e.cook.kind === 'minka' ? 'whirl' : e.cook.kind === 'bruno' ? 'woof' : 'express'); break;
+      case 'cookNap': play(audio, 'nap'); haptic('bump'); break;
+      case 'cookBack': play(audio, 'set'); break;
+      case 'cookUp': play(audio, 'level'); if (e.cook.level === 5) progress.count('chef'); break;
+      case 'cookFed': progress.count('cooked'); break;
+      case 'bang': play(audio, 'bang'); break;
+      case 'caught': play(audio, 'caught'); break;
+      case 'lucky': play(audio, 'sell'); break;
+      case 'interest': ui.toast([`Sparbuch: +${e.coins} Taler`], 1.4); play(audio, 'sell'); break;
+      case 'elite': if (!elites.has(e.id)) { elites.add(e.id); ui.gourmet(e.id, e.kind); } break;
       case 'won': play(audio, 'won'); haptic('cheer'); audio.play(null); shut(); ui.tip(null); ctx.pausable(false); wait = 2; after = finish; break;
       case 'over': play(audio, 'over'); haptic('thud'); audio.play(null); shut(); ui.tip(null); ctx.pausable(false); wait = 1.6; after = finish; break;
     }
     if (e.t === 'full' && e.guest.kind === 'raupe' && !data.met.includes('falter')) { data.met.push('falter'); ui.meet('falter'); }
   }
+  /** Gourmets that were introduced since the page was opened. */
+  const elites = new Set<string>();
   function drain(loud: boolean) { const list = world.events; world.events = []; for (const e of list) { view.on(e, world); if (loud) hear(e); } }
 
   title();
@@ -240,18 +269,20 @@ const create: CreateGame = async (ctx) => {
     update(dt) {
       if (mode === 'title') { if (view.freeze > 0) { view.freeze -= dt; return; } bot.act(world, dt); world.step(dt); drain(false); if (world.phase !== 'play') demo(world.map.id); return; }
       if (after) { drain(true); if ((wait -= dt) <= 0) { const f = after; after = null; f(); } return; }
-      if (mode !== 'play') return;
+      if (mode !== 'play' || choosing) return;
+      if (world.offer && !ui.open) { offer(); return; }
       if (view.freeze > 0) { view.freeze -= dt; return; }
       debt += ui.sheetOpen ? CRAWL : data.speed;
       while (debt >= 1 && world.phase === 'play') { debt--; world.step(dt); drain(true); }
-      look.aiming = aiming;
-      ui.tick(world, data.speed, aiming); tour();
+      if (sending && world.cook!.nap > 0) sending = false;
+      look.aiming = aiming; look.sending = sending;
+      ui.tick(world, data.speed, aiming, sending); tour();
       danger = Math.max(0, danger - dt);
       const boss = world.guests.some((g) => GUESTS[g.kind].boss);
       audio.layer('drums', world.guests.length || boss ? 1 : 0); audio.layer('hot', boss || danger > 0 || world.guests.length > 14 ? 1 : 0);
       if ((saveIn -= dt) < 0) { saveIn = 8; store(); }
     },
-    render(alpha, dt) { view.draw(world, after || mode === 'over' || mode === 'card' ? 1 : ui.sheetOpen ? Math.min(1, debt + alpha * CRAWL) : alpha, Math.min(dt, 0.05), look); },
+    render(alpha, dt) { view.draw(world, after || choosing || mode === 'over' || mode === 'card' ? 1 : ui.sheetOpen ? Math.min(1, debt + alpha * CRAWL) : alpha, Math.min(dt, 0.05), look); },
     pause: store,
     destroy() { offView(); view.r.destroy(); },
   };

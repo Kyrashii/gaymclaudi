@@ -90,10 +90,27 @@ const geist = foe('geist', { move: { frames: 6, fps: 8 }, shy: { frames: 4, fps:
   return { root: k.group([0, 0, 0], body), pose: ({ clip, a }) => { const shy = clip === 'shy'; hands.visible = shy; face.visible = !shy; body.position.y = 0.72 + sin(a) * 0.06; body.rotation.z = shy ? sin(a) * 0.05 : sin(a) * 0.1; body.scale.set(shy ? 0.92 : 1, (shy ? 0.92 : 1) + cos(a) * 0.04, 1); string.rotation.z = sin(a + 1) * 0.25; } };
 }, { dirs: [25] });
 
+/** A macaron with a big mouth. */
+const makrone = foe('makrone', { move: { frames: 6, fps: 9 }, auf: { frames: 4, fps: 14 } }, (k) => {
+  const m = inks(k), shell = k.mat('#9fdcbc'), cream = k.mat('#fff4e4'), mouth = k.mat('#8c2f55', { flat: true }), foot = k.mat('#5fa58c'), tongue = k.mat('#ff8fa8', { weight: 1.4 }), tooth = k.mat('#ffffff', { weight: 1.5 });
+  const low = k.group([0, 0.3, 0], k.ball(0.5, shell, [0, 0, 0], [1, 0.46, 1]), k.tube(0.45, 0.45, 0.09, cream, [0, 0.1, 0]), k.tube(0.4, 0.4, 0.03, mouth, [0, 0.19, 0]), k.ball(0.18, tongue, [0, 0.2, 0.2], [1, 0.4, 1.2]));
+  const up = k.group([0, 0.5, -0.4], k.ball(0.5, shell, [0, 0.12, 0.4], [1, 0.56, 1]), k.tube(0.45, 0.45, 0.09, cream, [0, 0, 0.4]), k.tube(0.4, 0.4, 0.02, mouth, [0, -0.02, 0.4]), eyes(k, m, 0.18, 0.2, 0.83, 0.095));
+  for (const x of [-0.2, 0.2]) up.add(k.ball(0.08, tooth, [x, -0.05, 0.78], [0.9, 1, 0.6]));
+  const f = feet(k, foot, 0.22);
+  return { root: k.group([0, 0, 0], low, up, ...f), pose: ({ clip, a }) => { const o = clip === 'auf'; if (o) f.forEach((q) => { q.position.set(q.position.x, 0.1, 0); }); else walk(f, a, 0.14); up.rotation.x = o ? -1.0 - sin(a) * 0.14 : 0; low.position.y = 0.3 + (o ? 0 : abs(sin(a)) * 0.04); up.position.y = low.position.y + (o ? 0.26 : 0.2); } };
+}, { dirs: [35], centerY: 0.8 });
+
+/** A small cloud in a bad mood. */
+const wolke = foe('wolke', { move: { frames: 6, fps: 6 }, cast: { frames: 2, fps: 16 } }, (k) => {
+  const m = inks(k), c = k.mat('#c5b4e8'), d = k.mat('#9f8bd0'), lid = k.mat('#7f6cb8'), blush = k.mat('#ff9bb5', { weight: 1.5 });
+  const body = k.group([0, 0.6, 0], k.sdf(S.melt(0.14, S.ball(0, 0.08, 0, 0.42), S.ball(-0.42, -0.06, 0, 0.29), S.ball(0.42, -0.06, 0, 0.29), S.ball(-0.18, 0.34, -0.05, 0.27), S.ball(0.2, 0.28, 0, 0.27)), (_x, y) => (y < -0.17 ? d : c), [[-0.9, -0.6, -0.6], [0.9, 0.8, 0.6]], 0.05), eyes(k, m, 0.16, 0.05, 0.4, 0.09, lid, 0.5), k.ball(0.07, blush, [-0.32, -0.08, 0.32]), k.ball(0.07, blush, [0.32, -0.08, 0.32]));
+  return { root: k.group([0, 0, 0], body), pose: ({ clip, a, frame }) => { const z = clip === 'cast'; body.scale.set(z ? 1.1 : 1 + sin(a) * 0.03, z ? 0.86 : 1 - sin(a) * 0.03, 1); body.position.x = z ? (frame ? 0.05 : -0.05) : 0; } };
+}, { dirs: [20] });
+
 const drop = (name: string, make: (k: Kit) => THREE.Object3D) => sheet({ name, scale: 15, canvas: 28, pitch: 4, centerY: 0.4, clips: { idle: { frames: 1, fps: 1 } }, build: (k) => ({ root: make(k) }) });
 const blob = (k: Kit, m: Mat) => k.sdf(S.melt(0.1, S.ball(0, 0.26, 0, 0.23), S.limb([0, 0.3, 0], [0, 0.68, 0], 0.17, 0.02)), m, [[-0.4, -0.1, -0.4], [0.4, 0.9, 0.4]], 0.035);
 const drops = [
-  drop('tropfen-wiese', (k) => blob(k, k.mat('#d8395a', { glow: 0.2 }))), drop('tropfen-honig', (k) => blob(k, k.mat('#ffb02e', { glow: 0.35 }))), drop('tropfen-kakao', (k) => blob(k, k.mat(['#7a2f1c', '#a8482a', '#e0703a', '#ffa858', '#ffe0a0'], { glow: 0.6 }))),
+  drop('tropfen-sahne', (k) => blob(k, k.mat('#ff8fb4', { glow: 0.3 }))), drop('tropfen-wiese', (k) => blob(k, k.mat('#d8395a', { glow: 0.2 }))), drop('tropfen-honig', (k) => blob(k, k.mat('#ffb02e', { glow: 0.35 }))), drop('tropfen-kakao', (k) => blob(k, k.mat(['#7a2f1c', '#a8482a', '#e0703a', '#ffa858', '#ffe0a0'], { glow: 0.6 }))),
   drop('tropfen-eis', (k) => { const c = k.tube(0.01, 0.2, 0.75, k.mat(['#5f8fd0', '#8fc0ee', '#bfe4fb', '#e8f8ff', '#ffffff'], { glow: 0.3 }), [0, 0.02, 0], 7); return k.group([0, 0, 0], c); }),
 ];
-export default [kruemel, wespe, toast, pfeffer, olive, zitrone, mello, geist, ...drops];
+export default [kruemel, wespe, toast, pfeffer, olive, zitrone, mello, geist, makrone, wolke, ...drops];

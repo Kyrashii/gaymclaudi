@@ -11,7 +11,7 @@ const kitchen = (n: number) => MAPS.slice(0, n + 1).flatMap((m): TowerId[] => (m
 /** What one star per map buys, the least a player can own. */
 function recipes(stars: number, things: TowerId[]) {
   const out: Recipes = {};
-  RECIPE_COSTS.forEach((cost, rank) => { for (const id of BOOK_ORDER) if (stars >= cost && (out[id] ?? 0) === rank && (id === 'kueche' || things.includes(id))) { out[id] = rank + 1; stars -= cost; } });
+  RECIPE_COSTS.forEach((cost, rank) => { for (const id of BOOK_ORDER) if (stars >= cost && (out[id] ?? 0) === rank && (id === 'kueche' || (id !== 'koch' && things.includes(id)))) { out[id] = rank + 1; stars -= cost; } });
   return out;
 }
 

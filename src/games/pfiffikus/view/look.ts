@@ -11,9 +11,9 @@ export interface Look {
   cap: [string, string, string]; capGlow: number; capThick: number;
   liquid: [string, string, string]; liquidGlow: number;
   /** Far rows: sheets, scroll speed, spacing, haze. */
-  far: { sheets: string[]; speed: number; gap: number; lift: number; haze: number; tint: string; ground: string; alpha?: number }[];
+  far: { sheets: string[]; speed: number; gap: number; lift: number; haze: number; tint: string; ground: string; alpha?: number; /** The ground ends in round cloud heads. */ puffy?: boolean }[];
   tall: string[]; low: string[]; grass: string[]; hang: string[];
-  weather: 'pollen' | 'bienen' | 'schnee' | 'glut';
+  weather: 'pollen' | 'bienen' | 'schnee' | 'glut' | 'streusel';
   ink: string; steam: string;
 }
 
@@ -61,6 +61,17 @@ export const LOOKS: Record<WorldId, Look> = {
     ],
     tall: ['kakao-stange-1', 'kakao-stange-2', 'kakao-fackel'], low: ['kakao-anis', 'kakao-brocken', 'kakao-mello', 'kakao-anis'], grass: ['kakao-gras-1'], hang: [],
     weather: 'glut', ink: '#1f1029', steam: '#ffe9d8',
+  },
+  sahne: {
+    sky: ['#8f8fe0', '#b9a4ec', '#e3b4e6', '#ffc6d6', '#ffe6cc'], ambient: [1, 0.98, 1], dark: [0.4, 0.34, 0.6], haze: [0.04, 0.02, 0.04], vignette: 0.1,
+    line: '#8a4a78', deep: '#c07aa6', body: ['#eba3bd', '#f6bccb', '#ffd6d8'], mark: '#d487ad', cap: ['#dcc3ea', '#fff3f3', '#ffffff'], capGlow: 0.06, capThick: 9,
+    liquid: ['#ef8fb6', '#ffb7cf', '#fff2f6'], liquidGlow: 0.15,
+    far: [
+      { sheets: ['sahne-torte-1', 'sahne-torte-2'], speed: 0.12, gap: 170, lift: 66, haze: 0.5, tint: '#e9c4ea', ground: '#f3cfe6', puffy: true },
+      { sheets: ['wolke-1', 'sahne-becher', 'wolke-2', 'wolke-1', 'wolke-2'], speed: 0.3, gap: 112, lift: 14, haze: 0.4, tint: '#f8d0e4', ground: '#fde6ee', puffy: true },
+    ],
+    tall: ['sahne-lolli-1', 'sahne-lolli-2', 'sahne-eis', 'sahne-schirm'], low: ['sahne-kirsche', 'sahne-macaron', 'sahne-himbeere', 'sahne-kirsche'], grass: ['sahne-streusel'], hang: [],
+    weather: 'streusel', ink: '#4a2a5a', steam: '#ffffff',
   },
 };
 export const hex = (h: string): [number, number, number] => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
