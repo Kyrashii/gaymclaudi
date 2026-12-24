@@ -372,7 +372,7 @@ export class World {
     for (const h of s.houses) {
       const cap = h.ok ? this.bedsOf(h) : 0; if (!cap) continue;
       const n = live.get(h.id) ?? 0, needs = this.needsOf(h); let a = 0, all = 0;
-      for (const k of needs) { const l = (h.larder[k] = Math.max(0, (h.larder[k] ?? 0) - n)); const m = (h.mood[k] ??= 0); h.mood[k] = m + ((l > 0 ? 1 : 0) - m) * (l > 0 ? 0.07 : 0.028); a += h.mood[k]! * NEEDS[k].weight; all += NEEDS[k].weight; }
+      for (const k of needs) { const l = (h.larder[k] = Math.max(0, (h.larder[k] ?? 0) - n)); const m = (h.mood[k] ??= 0.65); h.mood[k] = m + ((l > 0 ? 1 : 0) - m) * (l > 0 ? 0.07 : 0.028); a += h.mood[k]! * NEEDS[k].weight; all += NEEDS[k].weight; }
       let g = (a / all) * 0.88 + h.charm * 0.22; if (h.mood.essen! < 0.2) g *= 0.55; if (this.winter && h.k === 'haus' && (h.mood.waerme ?? 0) < 0.2) g *= 0.75;
       h.glad = n ? Math.min(1, g) : 0.6;
       if (!n) { for (const k of needs) { h.larder[k] = Math.max(h.larder[k] ?? 0, h.tier * 30); h.mood[k] = 0.7; } }

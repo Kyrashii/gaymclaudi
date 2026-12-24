@@ -38,14 +38,14 @@ export const NEEDS = {
 } as const satisfies Record<string, { name: string; goods?: readonly Good[]; at?: string; worth: number; weight: number; sign: string; want: string }>;
 export type Need = keyof typeof NEEDS;
 
-export interface Tier { name: string; beds: number; needs: Need[]; rent: number; up?: Bundle; knopf?: number }
+export interface Tier { name: string; many: string; beds: number; needs: Need[]; rent: number; up?: Bundle; knopf?: number }
 /** Homes grow in place, from an acorn to a cuckoo clock. */
 export const TIERS: Tier[] = [
-  { name: 'Der alte Stiefel', beds: 6, needs: ['essen', 'tau'], rent: 0.4 },
-  { name: 'Eichelhaus', beds: 3, needs: ['essen', 'tau'], rent: 0.6 },
-  { name: 'Pilzhaus', beds: 4, needs: ['essen', 'tau', 'brot', 'musik'], rent: 1, up: { bretter: 4, kiesel: 2 }, knopf: 10 },
-  { name: 'Teekannenhaus', beds: 6, needs: ['essen', 'tau', 'brot', 'musik', 'muetze', 'tee', 'bad'], rent: 1.6, up: { bretter: 6, kiesel: 6 }, knopf: 35 },
-  { name: 'Kuckucksuhr', beds: 8, needs: ['essen', 'tau', 'brot', 'musik', 'muetze', 'tee', 'bad', 'marmelade', 'kerzen', 'lesen'], rent: 2.5, up: { bretter: 12, kiesel: 10 }, knopf: 90 },
+  { name: 'Der alte Stiefel', many: 'Stiefel', beds: 6, needs: ['essen', 'tau'], rent: 0.4 },
+  { name: 'Eichelhaus', many: 'Eichelhäuser', beds: 3, needs: ['essen', 'tau'], rent: 0.6 },
+  { name: 'Pilzhaus', many: 'Pilzhäuser', beds: 4, needs: ['essen', 'tau', 'brot', 'musik'], rent: 1, up: { bretter: 4, kiesel: 2 }, knopf: 10 },
+  { name: 'Teekannenhaus', many: 'Teekannenhäuser', beds: 6, needs: ['essen', 'tau', 'brot', 'musik', 'muetze', 'tee', 'bad'], rent: 1.6, up: { bretter: 6, kiesel: 6 }, knopf: 35 },
+  { name: 'Kuckucksuhr', many: 'Kuckucksuhren', beds: 8, needs: ['essen', 'tau', 'brot', 'musik', 'muetze', 'tee', 'bad', 'marmelade', 'kerzen', 'lesen'], rent: 2.5, up: { bretter: 12, kiesel: 10 }, knopf: 90 },
 ];
 /** How content a home must be before it may grow. */
 export const GLAD_UP = 0.72;

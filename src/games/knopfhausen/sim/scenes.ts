@@ -15,7 +15,7 @@ const build = (id: BauId, n = 1, text?: string): Goal => ({ text: text ?? (n > 1
 const folk = (n: number): Goal => ({ text: `${n} Wusel im Dorf`, sign: 'wusel', n, read: (w) => w.pop, plan: 'haus' });
 const store = (g: Good, n: number): Goal => ({ text: `${n} ${GOODS[g].name} im Lager`, sign: g, n, read: (w) => Math.floor(w.stock(g)), save: g });
 const made = (g: Good, n: number): Goal => ({ text: `${n} ${GOODS[g].name} herstellen`, sign: g, n, read: (w) => w.s.made[g] ?? 0 });
-const homes = (tier: number, n: number): Goal => ({ text: `${n} Häuser: ${TIERS[tier].name}`, sign: `haus-${tier}`, n, read: (w) => w.homes(tier) });
+const homes = (tier: number, n: number): Goal => ({ text: n > 1 ? `${n} ${TIERS[tier].many}` : TIERS[tier].name, sign: `haus-${tier}`, n, read: (w) => w.homes(tier) });
 const glad = (n: number): Goal => ({ text: `Zufriedenheit ${n} %`, sign: 'herz', n, read: (w) => Math.round(w.glad * 100) });
 const charm = (n: number): Goal => ({ text: `${n}-mal Schmuck aufstellen`, sign: 'bau-blumen', n, read: (w) => w.s.houses.filter((h) => h.ok && BAU[h.k].kind === 'schmuck').length, plan: 'blumen' });
 const road = (n: number): Goal => ({ text: `${n} Felder Weg legen`, sign: 'weg', n, read: (w) => w.ways.reduce((a, k) => a + (k === 1 || k === 2 ? 1 : 0), 0), plan: 'weg' });

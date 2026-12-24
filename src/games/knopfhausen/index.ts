@@ -44,7 +44,7 @@ const create: CreateGame = async (ctx) => {
     drop(i) { book.data.slots[i] = null; if (book.data.last === `frei${i}`) book.data.last = null; book.write(); const f = file(`frei${i}`); f.data.state = null; f.write(); },
   };
   function title() {
-    if (mode === 'play') store(); mode = 'title'; clear(); ui.close(); ui.hud.remove(); ctx.pausable(false); slot = ''; stopped = false; speed = 1;
+    if (mode === 'play') store(); mode = 'title'; clear(); ui.close(); ui.hush(); ui.hud.remove(); ctx.pausable(false); slot = ''; stopped = false; speed = 1;
     world = new World(demoScene, demo.default as unknown as State); view.open(world); view.y += 1; ui.title(menu); audio.play(SONGS.titel);
   }
   function start(id: string, scene: Scene, state: State | null) {
@@ -75,17 +75,17 @@ const create: CreateGame = async (ctx) => {
     if (isWay(p)) { paintWith(p); return; }
     if (!world.affordable(p)) { sound('nope'); ui.toast(`Dafür brauchst du ${bau(p).knopf} Knöpfe.`, 'knopf'); return; }
     if (bau(p).kind === 'wunder' && world.count(p, false)) { sound('nope'); ui.toast('Davon gibt es nur eins.', 'stern'); return; }
-    clear(); const b = bau(p), [x, y] = spot(p, view.x - b.w / 2, view.y - b.h / 2 - (view.h > view.w ? 1 : 0)); ghost = { p, x, y, ok: false, id: 0 }; ui.placing(p, false); check(); const mx = x + b.w / 2, my = y + b.h / 2; if (!view.sees(mx, my, -3)) view.goTo(mx, my);
-    tip('schieben', 'Schieb das Haus an seinen Platz oder tipp auf die Wiese. Dann auf den Haken.', 'hand');
+    clear(); ui.hush(); const b = bau(p), [x, y] = spot(p, view.x - b.w / 2, view.y - b.h / 2 - (view.h > view.w ? 1 : 0)); ghost = { p, x, y, ok: false, id: 0 }; ui.placing(p, false); check(); const mx = x + b.w / 2, my = y + b.h / 2; if (!view.sees(mx, my, -3)) view.goTo(mx, my);
+    tip('schieben', 'Schieb es zurecht, dann auf den Haken.', 'hand');
   }
   /** Nearest place where a plan fits, so the first tap is often already right. */
   function spot(p: BauId, cx: number, cy: number): [number, number] {
     let best: [number, number] = [Math.round(cx), Math.round(cy)], far = Infinity; const b = bau(p);
     for (let y = 1; y < world.size - b.h; y++) for (let x = 1; x < world.size - b.w; x++) {
-      const d = Math.hypot(x - cx, y - cy); if (d > 16 || d >= far + 3 || world.blocked(p, x, y)) continue;
+      const d = Math.hypot(x - cx, y - cy); if (d > 16 || d >= far + 13 || world.blocked(p, x, y)) continue;
       // Leaves plants alone and prefers a hut in the middle of what it gathers.
-      let q = d; for (let j = 0; j < b.h; j++) for (let i = 0; i < b.w; i++) if (world.nodes.has((y + j) * world.size + x + i)) q += 2.5; if (b.node) q -= Math.min(8, world.nodesNear(b.node, x + b.w / 2, y + b.h / 2, b.radius!).length) * 0.9; if (b.kind === 'feld') q -= world.soilOf(x, y) * 7;
-      for (let i = 0; i < b.w; i++) if (world.occ[(y + b.h) * world.size + x + i] || world.occ[(y - 1) * world.size + x + i]) q += 1.2;
+      let q = d; for (let j = 0; j < b.h; j++) for (let i = 0; i < b.w; i++) if (world.nodes.has((y + j) * world.size + x + i)) q += 2.5; if (b.node) q -= Math.min(8, world.nodesNear(b.node, x + b.w / 2, y + b.h / 2, b.radius!).length) * 1.6; if (b.kind === 'feld') q -= world.soilOf(x, y) * 7;
+      for (let i = 0; i < b.w; i++) if (world.occ[(y + b.h) * world.size + x + i] || world.occ[(y - 1) * world.size + x + i]) q += 3; else if (y + b.h + 1 < world.size && world.occ[(y + b.h + 1) * world.size + x + i]) q += 1.5;
       if (q < far) { far = q; best = [x, y]; }
     }
     return best;
@@ -99,7 +99,7 @@ const create: CreateGame = async (ctx) => {
     world.place(p, x, y); sound('place'); haptic('bump'); if (Object.keys(bau(p).cost).some((g) => world.stock(g as never) < 1)) tip('material', 'Fehlt noch Material? Die Wusel bringen es, sobald es da ist.', 'zweige');
     if (bau(p).kind === 'schmuck' && world.affordable(p)) { const [a, b] = spot(p, x + 1, y); ghost.x = a; ghost.y = b; check(); } else cancel();
   }
-  function paintWith(p: WayId | 'radierer' | null) { if (!p) { cancel(); return; } clear(); brush = p; ui.brushing(p); }
+  function paintWith(p: WayId | 'radierer' | null) { if (!p) { cancel(); return; } clear(); ui.hush(); brush = p; ui.brushing(p); }
   let paint: { x: number; y: number } | null = null, grab: { touch: Touch; dx: number; dy: number } | null = null, short_ = 0;
   function stroke(x: number, y: number) {
     const a = paint ?? { x, y }, n = Math.max(1, Math.ceil(Math.hypot(x - a.x, y - a.y) * 2));
@@ -213,7 +213,7 @@ const create: CreateGame = async (ctx) => {
     pause: store,
     destroy() { store(); offs.forEach((f) => f()); ctx.canvas.removeEventListener('wheel', wheel); view.r.destroy(); },
   };
-  if (ctx.debug) Object.assign(game, { debug: { get world() { return world; }, get mode() { return mode; }, get ghost() { return ghost; }, get speed() { return speed; }, view, ui, menu, build, put, title, store, zoom } });
+  if (ctx.debug) Object.assign(game, { debug: { get world() { return world; }, get mode() { return mode; }, get ghost() { return ghost; }, get speed() { return speed; }, view, ui, menu, build, put, select, follow, cancel, title, store, zoom } });
   return game;
 };
 export default create;

@@ -80,7 +80,7 @@ export class Ui {
   /** Somebody speaks. The text appears letter by letter, a tap shows it all. */
   talk(who: Who, text: string, goals: Goal[], open: Plan[], done: () => void) {
     const p = el('p'), parts = [...text].map((c) => { const i = el('i', '', c); p.append(i); return i; }); let n = 0, timer = 0;
-    const box = el('div', 'kh-talk', face(who), el('strong', 'kh-name', who === 'trudi' ? 'Trudi' : 'Kora'), el('div', 'kh-say', p, open.length > 0 && el('div', 'kh-new', el('small', '', 'Neu:'), ...open.map((q) => el('span', '', pic(q, 1.1), planName(q)))), goals.length > 0 && el('ul', 'kh-goals', ...goals.map((g) => el('li', '', icon(g.sign, 0.95), g.text))), this.key('Alles klar', 'key', () => { if (n < parts.length) { finish(); return; } clearInterval(timer); this.close(); }, null)));
+    const box = el('div', 'kh-talk', face(who), el('strong', 'kh-name', who === 'trudi' ? 'Trudi' : 'Kora'), el('div', 'kh-say', p, open.length > 0 && el('div', 'kh-new', el('small', '', 'Neu:'), ...open.map((q) => el('span', '', pic(q, open.length > 3 ? 1.35 : 1.1), open.length > 3 ? null : planName(q)))), goals.length > 0 && el('ul', 'kh-goals', ...goals.map((g) => el('li', '', icon(g.sign, 0.95), g.text))), this.key('Alles klar', 'key', () => { if (n < parts.length) { finish(); return; } clearInterval(timer); this.close(); }, null)));
     const finish = () => { n = parts.length; for (const i of parts) i.className = 'on'; box.classList.add('quiet'); };
     timer = window.setInterval(() => { if (!box.isConnected) { clearInterval(timer); return; } for (let k = 0; k < 2 && n < parts.length; k++) parts[n++].className = 'on'; if (n >= parts.length) { box.classList.add('quiet'); clearInterval(timer); } else if (/\p{L}/u.test(text[n] ?? '')) this.host.sound(who); }, 34);
     box.onclick = () => { if (n < parts.length) finish(); }; this.modal(box, { cls: 'talk', closed: done });
@@ -122,7 +122,7 @@ export class Ui {
   }
 
   /* ------------------------------------------------ the lower part of the screen */
-  private setLow(mode: Ui['low_'], ...kids: Kid[]) { this.low_ = mode; this.low.className = `kh-low ${mode}`; this.low.replaceChildren(...(kids.filter(Boolean) as Node[])); this.hud.classList.toggle('open', mode !== 'keys'); this.sheet = null; this.keys = {}; }
+  private setLow(mode: Ui['low_'], ...kids: Kid[]) { this.low_ = mode; this.low.className = `kh-low is-${mode}`; this.low.replaceChildren(...(kids.filter(Boolean) as Node[])); this.hud.classList.toggle('open', mode !== 'keys'); this.sheet = null; this.keys = {}; }
   idle() {
     const news = this.fresh().length, b = this.key([icon('hammer', 1.2), 'Bauen'], 'key kh-build', () => this.drawer(), 'drawer'); if (news) b.append(el('em', '', news));
     this.setLow('keys', this.round('buch', 'Dorfbuch', () => this.book('ziele')), this.p.speed, b); this.wait = 0;
@@ -130,6 +130,7 @@ export class Ui {
   private fresh() { return this.host.world().allow.filter((p) => !this.host.seen.has(p)); }
   private speed() { this.host.setSpeed({ 1: 3, 3: 0, 0: 1 }[this.host.speed()] ?? 1); this.wait = 0; }
   drawer(tab = this.tab) {
+    this.hush();
     const w = this.host.world(), tabs = TABS.filter((t) => w.allow.some((p) => (isWay(p) ? 'wege' : bau(p).tab) === t)); if (!tabs.includes(tab)) tab = tabs[0]; this.tab = tab; const fresh = new Set(this.fresh());
     if (tab === 'wege') { this.host.brush(WAY_IDS.find((p) => w.allow.includes(p))!); return; }
     const plans = (Object.keys(BAU) as BauId[]).filter((p) => w.allow.includes(p) && bau(p).tab === tab); for (const p of plans) this.host.seen.add(p);
@@ -150,7 +151,7 @@ export class Ui {
   }
 
   /** Card of a building. It keeps itself up to date while the village goes on. */
-  house(h: House) { this.setLow('sheet', (this.sheet = el('div', 'kh-sheet'))); this.fill(h); }
+  house(h: House) { const e = el('div', 'kh-sheet'); this.setLow('sheet', e); this.sheet = e; this.fill(h); }
   private fill(h: House) {
     const w = this.host.world(), b = bau(h.k), home = h.k === 'haus' || h.k === 'stiefel', staff = w.staff(h).length, live = home ? w.live(h) : [], blocked = h.k === 'haus' && h.tier < 4 ? w.upBlocked(h) : null, up = TIERS[h.tier + 1], can = h.k === 'haus' && h.tier < 4 && w.mayTier(h.tier + 1);
     const state = JSON.stringify([h.ok, h.works && [h.works.got, Math.floor((h.works.done / h.works.time) * 20)], staff, h.crew, h.off, h.lack, h.in, h.out, h.plant, h.tier, live.map((q) => q.id), h.works ? 0 : Math.round(h.glad * 20), Object.values(h.mood).map((m) => m! > 0.5), blocked, Math.floor(h.grow * 10), Math.round(h.charm * 10), can && [Math.floor(w.s.knopf) >= (up?.knopf ?? 0), up && Object.entries(up.up ?? {}).map(([g, n]) => w.stock(g as Good) >= n!)], w.s.crow.here]);
@@ -201,6 +202,8 @@ export class Ui {
     this.refresh?.();
   }
 
+  /** Old hints go once the player did what they say. */
+  hush() { this.toasts.replaceChildren(); }
   toast(text: string, sign = 'herz', seconds = 3) {
     for (const t of this.toasts.children) if (t.textContent === text) return;
     while (this.toasts.childElementCount > 1) this.toasts.firstElementChild!.remove();
