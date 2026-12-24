@@ -34,6 +34,8 @@
 - Café Zimtschnecke saves the whole day as plain data every few seconds, so a killed tab resumes mid-order.
 - Café Zimtschnecke allows two dishes per station, so every dish button stays big enough for a thumb.
 - Café Zimtschnecke is balanced by a bot that plays 75 days; its casual run decides goals and prices.
+- Café Zimtschnecke: parcels take plain dishes only, so they fill quiet moments without new buttons.
+- Café Zimtschnecke: stickers are counted automatically but glued in by hand; saves from before the album keep what they had already earned.
 - Moosherz writes its rooms as text maps in `data/`. Rules run without a screen, so a bot walks the whole adventure in the tests and proves that nothing locks you out.
 - Moosherz scrolls outside and shows one room at a time inside, because dungeon rooms fit a phone held upright exactly.
 - Moosherz aims by itself: items turn to the nearest thing they can affect, so one thumb walks and one thumb presses.
@@ -43,7 +45,21 @@
 - Pfotenflitzer lowers its resolution by itself when frames get slow, before anything stutters.
 - Pfotenflitzer's rivals wait a little when far ahead and hurry a little when far behind, so there is always somebody to race.
 - Pfotenflitzer saves a running race every few seconds. Time trials start over instead, because their ghost would have a gap.
+- Krümel, the cat from the shelf, moves in on the third morning. She walks on Pip's own trail, so she needs no path finding and never gets stuck.
+- Butterblum's new recipes come as ideas the first time an ingredient is gained, so old farms learn them too.
+- Butterblum keeps one real 60-day save from the first release as a test fixture. Every later change must open it without losses.
 - Pfiffikus is played with two thumbs. A platformer needs running and jumping at once; in portrait the controls get their own panel below the picture.
 - Pfiffikus paints its terrain at runtime from text maps, so a level costs a few lines and no art.
 - A solver plays the real movement rules to prove that every light, spoon and exit in Pfiffikus can be reached. It ignores foes; the ways it finds are stored in wege.json so the test takes a second.
 - An open Pfiffikus boss does not hurt on touch, and stays harmless for a moment after it closes.
+- Funkelwacht's trails, ponds and groves come from the seed, and the view paints them in small tiles ahead of the camera. Nothing about the land is stored.
+- Every lantern in Funkelwacht has its own colour and blessing, so the order of lighting them is a choice. Nights stored before that get colours in a fixed order.
+- Something visits a Funkelwacht night every minute (star, lost lights, moon circle, thief), because the lanterns are usually all lit by minute three.
+- Winning a Funkelwacht place opens moon phases that stack one harder rule each, instead of a difficulty menu.
+- Hits on the same Grummel add up to one number, otherwise late nights cannot be read on a phone.
+- Pfotenflitzer's steering help only acts when a kart is about to leave the road, so good lines and drifts stay as fast as without it.
+- Pfotenflitzer's mirror class still asks for gold in the first four cups only, so nobody lost it when the fifth cup arrived.
+- Pfotenflitzer's hats change nothing but looks. Some are bought, some belong to a task and also turn up for tasks done long ago.
+- Pfiffikus' steam tower is built from the date, so everybody climbs the same one for a day and can learn it. It starts without teas from the shelf, so every record is comparable.
+- Every storey of the tower starts and ends on a full floor. The solver checks each one alone, and any order is climbable.
+- A visit to a Pfiffikus level is only recorded as a ghost when it began at the start. Six letters per tenth of a second keep all ghosts under 100 KB.

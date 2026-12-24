@@ -16,7 +16,7 @@ export function shell(k: Kit, r: number, depth: number, at: V3) {
     (x, y) => { const d = hypot(x, y), q = atan2(y, x) / (PI * 2); return drip(x, y) ? ice : abs(mod((d / r) * 2.7 - q, 1) - 0.5) < 0.13 ? line : dough; },
     [[-r - 0.15, -r - 0.15, -depth - 0.15], [r + 0.15, r + 0.15, depth + 0.15]], 0.05, at);
 }
-type Hat = 'blume' | 'sonne' | 'laterne' | 'muetze' | 'stern';
+type Hat = 'kranz' | 'blume' | 'sonne' | 'laterne' | 'muetze' | 'stern';
 /** Head and neck, looking to the right and a little towards the viewer. */
 export function zimtaHead(k: Kit, hat: Hat | null) {
   const skin = k.mat('#f7d9ae'), belly = k.mat('#fff0d6'), eye = k.mat('#3a2030', { flat: true, weight: 3, soft: true }), shine = k.mat('#ffffff', { flat: true, weight: 9, soft: true }), pink = k.mat('#f58f98', { weight: 1.4, soft: true });
@@ -30,6 +30,7 @@ export function zimtaHead(k: Kit, hat: Hat | null) {
   if (hat === 'laterne') { const l = k.mat(['#e2532f', '#ff8a4a', '#ffb347', '#ffd98a', '#fff6d0'], { glow: 0.9 }), c = k.mat('#6b3a2a'); g.add(k.group([0.62, 0.55, 0.35], k.ball(0.2, l, [0, -0.1, 0], [1, 1.15, 1]), k.tube(0.1, 0.1, 0.06, c, [0, 0.1, 0], 12), k.tube(0.1, 0.1, 0.06, c, [0, -0.36, 0], 12)), k.ball(0.3, k.mat('#b83a42'), [-0.02, 0.6, -0.1], [1.5, 0.45, 1.2])); }
   if (hat === 'muetze') { const c = k.mat('#4f7fc4'), t = k.mat('#fff8ec'); g.add(k.ball(0.62, c, [0, 0.44, -0.06], [1, 0.66, 1]), k.ball(0.18, t, [0, 0.92, -0.06]), k.torus(0.56, 0.12, t, [0, 0.38, -0.02]).rotateX(PI / 2)); }
   if (hat === 'stern') { const s = k.mat('#ffe27a', { glow: 0.7 }), c = k.mat('#4a4596'); g.add(k.tube(0.42, 0.05, 0.86, (x, y, z) => (sin(atan2(z, x) * 3 + y * 9) > 0.8 ? s : c), [-0.02, 0.46, -0.06], 20), k.ball(0.1, s, [-0.02, 1.34, -0.06]), k.tube(0.62, 0.6, 0.06, c, [-0.02, 0.45, -0.06], 26)); }
+  if (hat === 'kranz') { const c = ['#ff9dbd', '#fff3f8', '#ffd35e', '#c9a0ff'].map((x) => k.mat(x, { weight: 1.5 })), l = k.mat('#6fb05f'); for (let i = 0; i < 11; i++) { const a = (i / 11) * PI * 2; g.add(k.ball(0.14, c[i % 4], [cos(a) * 0.52, 0.42 + sin(a) * -0.07, sin(a) * 0.48], [1, 0.9, 1]), k.ball(0.1, l, [cos(a + 0.28) * 0.55, 0.36, sin(a + 0.28) * 0.5], [1.3, 0.6, 1])); } }
   return { g, stalks, pose: (a: number, frame: number, blinkAt: number) => { stalks.forEach((e, i) => e.rotation.set(sin(a + i) * 0.1, 0, (i ? -1 : 1) * (0.05 + sin(a + i * 1.2) * 0.12))); lids.forEach((l) => { l.scale.y = frame === blinkAt ? 0.02 : 0.12 * 1.4; }); } };
 }
 export function zimta(k: Kit, hat: Hat | null, house: boolean) {
@@ -56,7 +57,7 @@ export function zimta(k: Kit, hat: Hat | null, house: boolean) {
   root.add(back);
   return { root, body, back, head: h, pose: (a: number, frame: number, blinkAt: number) => { body.scale.set(1 + sin(a) * 0.035, 1 - sin(a) * 0.05, 1); back.position.y = sin(a + 0.6) * 0.05; back.rotation.z = sin(a) * 0.02; h.g.position.set(2.1 + sin(a) * 0.1, 1.75 + sin(a + 1.2) * 0.07, 0.2); h.g.rotation.z = sin(a) * 0.04; h.pose(a, frame, blinkAt); } };
 }
-const HATS: Record<PlaceId, Hat> = { wald: 'blume', bucht: 'sonne', stadt: 'laterne', berg: 'muetze', sterne: 'stern' };
+const HATS: Record<PlaceId, Hat> = { wald: 'blume', bucht: 'sonne', stadt: 'laterne', berg: 'muetze', sterne: 'stern', blueten: 'kranz' };
 export const PLACES = Object.keys(HATS) as PlaceId[];
 const heads = PLACES.map((p) => sheet({ name: `z-${p}`, scale: 27, canvas: [72, 96], pitch: 10, centerY: 0.3, clips: { idle: { frames: 6, fps: 5 } }, build(k) {
   const h = zimtaHead(k, HATS[p]), skin = k.mat('#f7d9ae'); h.g.rotation.y = -0.4;
@@ -109,6 +110,15 @@ const SCENES: Record<PlaceId, Scene> = {
     for (const [x, y, s] of [[3.6, 2.6, 0.9], [-0.6, 3.1, 0.55]]) { const g = k.group([x, y, -5], k.sdf(S.melt(0.2, S.egg(0, 0, 0, 1, 0.24, 0.6), S.limb([0, -0.1, 0], [0.1, -0.95, 0], 0.5, 0.06)), (_x, yy) => (yy > 0.04 ? gr : rock), [[-1.2, -1.2, -0.8], [1.2, 0.5, 0.8]], 0.07), k.tube(0.16, 0.02, 0.6, cr[0], [-0.3, 0.15, 0], 6), k.tube(0.13, 0.02, 0.44, cr[1], [0.05, 0.15, 0.1], 6), k.ball(0.26, k.mat('#ffb0d8'), [0.5, 0.6, 0]), k.tube(0.05, 0.05, 0.5, k.mat('#8a6a8f'), [0.5, 0.1, 0], 8)); g.scale.setScalar(s); add(g); }
     for (let i = 0; i < 26; i++) add(k.ball(i % 4 ? 0.05 : 0.08, st, [-6.7 + r() * 13.4, 1.6 + r() * 4, -9.5]));
     for (let i = 0; i < 6; i++) add(cloud(-6.5 + i * 2.6, 1.15 + (i % 2) * 0.3, -4, 1.1, c1)); for (let i = 0; i < 6; i++) add(cloud(-6 + i * 2.5, 0.65 + (i % 2) * 0.15, -2.5, 1.05, c2)); for (let i = 0; i < 7; i++) add(cloud(-6.6 + i * 2.2, 0.2, -1, 1, c3));
+  },
+  blueten(k, add, r) {
+    const far = [k.mat('#bfe3c4', { soft: true }), k.mat('#a9d8b0', { soft: true })], g = k.mat('#8fd07f'), g2 = k.mat('#7cc474'), bark = k.mat('#7a5048'), pink = ['#ffb3cb', '#ff9dbd', '#ffd3e0'].map((c) => k.mat(c)), dots = ['#ff7fa6', '#ffe08a', '#ffffff', '#c9a0ff'].map((c) => k.mat(c, { weight: 2 }));
+    add(hill(k, -4.6, -8, 4.6, 3.3, far[0]), hill(k, 3.6, -8.5, 5.6, 3.8, far[1]), hill(k, 0, -6, 8, 1.7, far[0]));
+    // Families of giant snails asleep on the far hills.
+    for (const [x, y, s, c] of [[-4.3, 3.1, 0.72, '#d98f5a'], [3.4, 3.5, 0.9, '#c98aa8'], [5.2, 2.7, 0.5, '#8fa8d0']] as const) { const m = k.group([x, y, -7]), sh = k.mat(c), li = k.mat('#7a4a48', { soft: true }), sk = k.mat('#f3dcb8'); m.add(k.sdf(S.egg(0, 0.6, 0, 0.72, 0.68, 0.4), (px, py) => { const d = hypot(px, py - 0.6), q = atan2(py - 0.6, px) / (PI * 2); return abs(mod(d * 3 - q, 1) - 0.5) < 0.12 ? li : sh; }, [[-0.9, -0.2, -0.6], [0.9, 1.4, 0.6]], 0.05), k.sdf(S.melt(0.15, S.limb([-0.9, 0.06, 0], [0.8, 0.08, 0], 0.1, 0.16), S.limb([0.8, 0.1, 0], [1.1, 0.55, 0], 0.16, 0.2)), sk, [[-1.2, -0.2, -0.4], [1.5, 0.95, 0.4]], 0.05), k.ball(0.05, li, [1.06, 0.95, 0]), k.ball(0.05, li, [1.25, 0.92, 0])); m.scale.setScalar(s); add(m); }
+    add(hill(k, -5, -2, 5, 1, g), hill(k, 5, -2, 5, 1.2, g), hill(k, 0, -1.4, 7, 0.7, g2));
+    for (let i = 0; i < 9; i++) { const x = -6.4 + i * 1.6 + r() * 0.4, z = -1.8 - r() * 2.4, s = 0.85 + r() * 0.5, p = pink[i % 3]; add(k.sdf(S.melt(0.04, S.limb([0, 0, 0], [0.1, 0.8, 0], 0.11, 0.08), S.limb([0.1, 0.7, 0], [-0.3, 1.2, 0], 0.07, 0.04), S.limb([0.1, 0.7, 0], [0.42, 1.2, 0], 0.07, 0.04)), bark, [[-0.6, -0.1, -0.3], [0.7, 1.4, 0.3]], 0.06, [x, 0.6, z])); const c = k.sdf(S.melt(0.16, S.ball(0, 1.5, 0, 0.52), S.ball(-0.45, 1.2, 0.1, 0.4), S.ball(0.52, 1.24, 0.05, 0.42), S.ball(0.1, 1.15, 0.2, 0.36)), (px, py, pz) => (sin(px * 9 + i) * sin(py * 10) * sin(pz * 8 + 1) > 0.42 ? pink[(i + 1) % 3] : p), [[-1.1, 0.6, -0.8], [1.2, 2.2, 0.8]], 0.075, [x, 0.6, z]); c.scale.setScalar(s); add(c); }
+    for (let i = 0; i < 34; i++) add(k.ball(0.07 + r() * 0.03, dots[i % 4], [-6.6 + r() * 13.2, 0.55 + r() * 0.5, 0.7]));
   },
 };
 const scenes = PLACES.map((p, i): SheetDef => sheet({ name: `sz-${p}`, scale: SC, canvas: [W, H], pitch: 4, centerY: H / 2 / SC, outline: 'none', light: [-0.45, 0.7, 0.55], build(k) {

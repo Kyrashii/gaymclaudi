@@ -31,7 +31,7 @@ export interface TrackDef {
   /** Little walkers that cross the road: [where, how far -1..1, speed] */
   critters?: [number, number, number][];
 }
-export type ThemeId = 'wiese' | 'wald' | 'strand' | 'hafen' | 'naschi' | 'schnee' | 'laternen' | 'sterne';
+export type ThemeId = 'wiese' | 'wald' | 'strand' | 'hafen' | 'naschi' | 'schnee' | 'laternen' | 'sterne' | 'zimmer' | 'riff' | 'vulkan';
 
 /** Distance between two samples in metres, roughly. */
 const STEP = 2;

@@ -32,11 +32,15 @@ export interface Guest {
   mood: 0 | 1 | 2 | 3; q: Quality | 0;
   /** What lies on the table when the guest gets up. */
   pays: number;
+  /** Already got a friendly word today. */
+  greeted?: boolean;
 }
+/** The pigeon waits at the window until every plain dish on the list is in the box. */
+export interface Parcel { items: { dish: DishId; q: Quality | 0 }[]; left: number; max: number }
 export interface Plate { id: number; dish: DishId; tops: ToppingId[]; q: Quality }
 interface Slot { dish: DishId; t: number; side: 0 | 1; q: Quality }
 interface Waiter { x: number; y: number; path: [number, number][]; i: number; job: { kind: 'clear' | 'bring'; seat: number; plate: Plate | null } | null; rest: number; heading: number }
-export interface DayStats { served: number; perfect: number; angry: number; tops: number; magic: number; best: number; tags: Record<string, number>; dishes: Partial<Record<DishId, number>>; friends: Partial<Record<Kind, number>>; sales: number; tips: number; goods: number; rep: number }
+export interface DayStats { served: number; perfect: number; angry: number; tops: number; magic: number; best: number; tags: Record<string, number>; dishes: Partial<Record<DishId, number>>; friends: Partial<Record<Kind, number>>; sales: number; tips: number; goods: number; rep: number; parcels?: number; greeted?: number }
 
 export interface DayState {
   time: number; length: number; over: boolean; nextId: number; rng: number;
@@ -51,6 +55,8 @@ export interface DayState {
   streak: number; flow: number; magic: number;
   waiter: Waiter | null; timers: Partial<Record<HelperId, number>>;
   stats: DayStats;
+  /** Missing in days that were saved before the post came. */
+  parcel?: Parcel | null; post?: number[];
 }
 
 export type DayEvent =
@@ -59,7 +65,8 @@ export type DayEvent =
   | { t: 'spill' } | { t: 'nope'; why: 'tray' | 'raw' | 'match' | 'top' | 'busy' | 'magic'; st?: StationId; tray?: number }
   | { t: 'top'; top: ToppingId; tray: number; by?: HelperId } | { t: 'serve'; guest: number; tray: number; plate: Plate; by?: HelperId } | { t: 'served'; guest: number; pay: number; q: Quality; mood: number }
   | { t: 'pay'; seat: number; coins: number } | { t: 'collect'; seat: number; coins: number; by?: HelperId } | { t: 'angry'; guest: number } | { t: 'turned'; guest: number }
-  | { t: 'magic' | 'magicReady' | 'magicEnd' | 'closing' | 'over' } | { t: 'toss'; tray: number };
+  | { t: 'magic' | 'magicReady' | 'magicEnd' | 'closing' | 'over' } | { t: 'toss'; tray: number }
+  | { t: 'parcel' | 'parcelLost' } | { t: 'pack'; tray: number; item: number; plate: Plate } | { t: 'packed'; pay: number; q: Quality } | { t: 'streak'; n: number } | { t: 'greet'; guest: number };
 
 const WALK = 2.7, FLY = 0.42;
 const same = (a: ToppingId[], b: ToppingId[]) => a.length === b.length && a.every((t) => b.includes(t));
@@ -96,7 +103,7 @@ export class Day {
     this.s = {
       time: 0, length, over: false, nextId: 1, rng: 0, plan: this.plan(length), guests: [], coins: this.seats.map(() => 0),
       cup: null, oven: Array(this.k.ovens).fill(null), iron: Array(this.k.irons).fill(null), bowl: null, tray: Array(this.k.tray).fill(null),
-      streak: 0, flow: 0, magic: 0, waiter: null, timers: {},
+      streak: 0, flow: 0, magic: 0, parcel: null, post: this.post(length), waiter: null, timers: {},
       stats: { served: 0, perfect: 0, angry: 0, tops: 0, magic: 0, best: 0, tags: {}, dishes: {}, friends: {}, sales: 0, tips: 0, goods: 0, rep: 0 },
     };
     if (this.helper.kellner) { const h = this.home(); this.s.waiter = { x: h[0], y: h[1], path: [], i: 0, job: null, rest: 1, heading: Math.PI / 2 }; }
@@ -120,6 +127,19 @@ export class Day {
     const pals = rng.shuffle(local.filter((k) => !(u.event === 'kritik' && k === 'dachs'))).sort((a, b) => Number((u.friends[a] ?? 0) >= 20) - Number((u.friends[b] ?? 0) >= 20));
     for (const kind of pals.slice(0, u.level < 3 ? 1 : u.level < 9 ? 2 : 3)) out.push({ t: length * rng.range(0.08, 0.85), kind, friend: true });
     return out.sort((a, b) => a.t - b.t);
+  }
+
+  /** When the pigeon comes. */
+  private post(length: number): number[] {
+    const { day, level } = this.setup;
+    if (day < 4 || level < 3) return [];
+    return level < 11 ? [length * 0.42] : [length * 0.24, length * 0.66];
+  }
+  private newParcel(): Parcel {
+    const { setup: u, rng } = this, n = Math.min(4, 2 + Number(u.level >= 7) + Number(u.level >= 15));
+    // Two of a kind at most, or a small oven becomes the whole story.
+    const pool = rng.shuffle([...u.menu, ...u.menu]), items = pool.slice(0, n).map((id) => ({ dish: id, q: 0 as const })), max = 22 + items.reduce((t, i) => t + 5 + (dish(i.dish).station === 'ofen' ? 4 : 2), 0);
+    return { items, left: max, max };
   }
 
   private choose(kind: Kind, friend: boolean): DishId {
@@ -168,7 +188,7 @@ export class Day {
   /** Orders for a dish that nothing on the counter or in a machine covers yet. */
   missing(id: DishId) {
     const { s } = this, made = [...s.tray, ...s.oven, ...s.iron, s.cup, s.bowl].filter((x) => x?.dish === id).length;
-    return Math.max(0, s.guests.filter((g) => g.phase === 'wait' && g.dish === id).length - made);
+    return Math.max(0, s.guests.filter((g) => g.phase === 'wait' && g.dish === id).length + (s.parcel?.items.filter((i) => !i.q && i.dish === id).length ?? 0) - made);
   }
 
   private space() { return this.s.tray.indexOf(null); }
@@ -272,9 +292,43 @@ export class Day {
     const p = this.s.tray[i];
     if (!p) return false;
     const g = this.waiting().find((x) => (!only || x === only) && x.dish === p.dish && same(p.tops, x.tops));
-    if (!g) { this.events.push({ t: 'nope', why: 'match', tray: i }); return false; }
+    if (!g) { if (!only && this.pack(i)) return true; this.events.push({ t: 'nope', why: 'match', tray: i }); return false; }
     this.s.tray[i] = null;
     this.hand(g, p, i);
+    return true;
+  }
+  /** Does this plate fit into the box? */
+  packs(i: number) { const p = this.s.tray[i]; return p && !p.tops.length ? this.s.parcel?.items.findIndex((x) => !x.q && x.dish === p.dish) ?? -1 : -1; }
+  pack(i: number): boolean {
+    const { s } = this, at = this.packs(i), box = s.parcel;
+    if (at < 0 || !box) return false;
+    const plate = s.tray[i]!;
+    box.items[at].q = plate.q; s.tray[i] = null;
+    this.events.push({ t: 'pack', tray: i, item: at, plate });
+    if (box.items.every((x) => x.q)) this.sendParcel(box);
+    return true;
+  }
+  /** A thumb on the box packs everything that fits. */
+  packAll(): boolean {
+    let any = false;
+    for (let i = 0; i < this.s.tray.length; i++) any = this.pack(i) || any;
+    if (!any) this.events.push({ t: 'nope', why: 'match' });
+    return any;
+  }
+  private sendParcel(box: Parcel) {
+    const { s, setup: u } = this, st = s.stats, q = Math.min(...box.items.map((x) => x.q)) as Quality;
+    const price = box.items.reduce((n, x) => n + priceOf(x.dish, u.served[x.dish]), 0), tip = Math.round(price * [0, 0.15, 0.35, 0.6][q]);
+    st.sales += price; st.tips += tip; st.rep += 1 + q; st.parcels = (st.parcels ?? 0) + 1;
+    for (const x of box.items) { st.dishes[x.dish] = (st.dishes[x.dish] ?? 0) + 1; for (const t of dish(x.dish).tags) st.tags[t] = (st.tags[t] ?? 0) + 1; }
+    s.parcel = null; this.addFlow(0.2);
+    this.events.push({ t: 'packed', pay: price + tip, q });
+  }
+  /** A kind word: once per guest, and the waiting feels shorter. */
+  greet(id: number): boolean {
+    const g = this.s.guests.find((x) => x.id === id && (x.phase === 'wait' || x.phase === 'eat' || x.phase === 'think'));
+    if (!g || g.greeted) return false;
+    g.greeted = true; g.left = Math.min(g.max, g.left + g.max * 0.12); this.s.stats.greeted = (this.s.stats.greeted ?? 0) + 1;
+    this.events.push({ t: 'greet', guest: id });
     return true;
   }
   serveGuest(id: number): boolean {
@@ -314,6 +368,7 @@ export class Day {
     g.mood = clamp(q - (share < 0.2 ? 1 : 0) + (share > 0.55 ? 1 : 0) + (loved ? 1 : 0) - (sp.picky && q < 3 ? 1 : 0), 1, 3) as Guest['mood'];
     const price = priceOf(g.dish, u.served[g.dish]) + g.tops.reduce((n, t) => n + TOPPINGS[t].price, 0);
     s.streak = q === 3 ? s.streak + 1 : q === 2 ? s.streak : 0; st.best = Math.max(st.best, s.streak);
+    if (q === 3 && s.streak % 10 === 0) { this.addFlow(0.2); this.events.push({ t: 'streak', n: s.streak }); }
     const share2 = sp.picky ? (q === 3 ? 0.5 : 0) : [0, 0, 0.14, 0.36][q];
     const tip = Math.round(price * share2 * sp.tip * (0.55 + 0.75 * share) * (1 + Math.min(0.8, this.cosy * 0.004)) * (1 + Math.min(0.5, s.streak * 0.025)) * (u.event === 'hitze' ? 1.35 : 1));
     g.pays += price + tip; st.sales += price; st.tips += tip;
@@ -343,14 +398,21 @@ export class Day {
     s.time += dt;
     if (before < s.length && s.time >= s.length) this.events.push({ t: 'closing' });
     while (s.plan.length && s.plan[0].t <= s.time) this.arrive(s.plan.shift()!);
+    this.courier(dt);
     this.cook(dt);
     for (const g of s.guests) this.live(g, dt);
     s.guests = s.guests.filter((g) => g.phase !== 'gone');
     this.help(dt);
     // Nobody left and nothing to pick up: lock the door.
-    if (!s.plan.length && !s.guests.length && (s.time > s.length || this.setup.day === 1) && s.coins.every((c) => !c)) { s.over = true; this.events.push({ t: 'over' }); }
+    if (!s.plan.length && !s.guests.length && !s.parcel && (s.time > s.length || this.setup.day === 1) && s.coins.every((c) => !c)) { s.over = true; this.events.push({ t: 'over' }); }
     // Forgotten coins must not keep the café open all night.
     else if (s.time > s.length && !s.plan.length && !s.guests.length && s.time > s.length + 6) s.coins.forEach((_, i) => this.collect(i));
+  }
+
+  private courier(dt: number) {
+    const { s } = this;
+    if (s.parcel) { if (s.magic <= 0 && (s.parcel.left -= dt) <= 0) { s.stats.sales += Math.round(s.parcel.items.reduce((n, x) => n + (x.q ? priceOf(x.dish, this.setup.served[x.dish]) / 2 : 0), 0)); s.parcel = null; this.events.push({ t: 'parcelLost' }); } }
+    else if (s.post?.length && s.time >= s.post[0] && s.time < s.length) { s.post.shift(); s.parcel = this.newParcel(); this.events.push({ t: 'parcel' }); }
   }
 
   private arrive(p: DayState['plan'][number]) {
@@ -486,6 +548,6 @@ export class Day {
   }
 }
 
-const PLACE_DEMAND: Record<PlaceId, string> = { wald: 'warm', bucht: 'kalt', stadt: 'creme', berg: 'warm', sterne: 'zauber' };
+const PLACE_DEMAND: Record<PlaceId, string> = { wald: 'warm', bucht: 'kalt', stadt: 'creme', berg: 'warm', sterne: 'zauber', blueten: 'frucht' };
 export const stationDishes = (menu: DishId[], st: StationId) => menu.filter((d) => dish(d).station === st);
 export { STATION_ORDER, UPGRADES };

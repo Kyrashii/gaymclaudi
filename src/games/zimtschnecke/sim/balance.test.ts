@@ -18,7 +18,7 @@ function shop(p: Progress) {
   const keep = 15, can = (n: number) => p.data.coins - keep >= n;
   for (const u of ['karte', 'eisen', 'schuessel', 'raum', 'tablett', 'ofen', 'glut', 'team', 'platte', 'kanne', 'besen', 'zauber'] as UpgradeId[]) { const s = p.nextStep(u); if (s && can(s.cost)) p.upgrade(u); }
   for (const t of TOPPING_IDS) if (can(60)) p.buyTopping(t);
-  const worth = (d: (typeof DISH_IDS)[number]) => dish(d).price + (dish(d).tags.includes(({ wald: 'warm', bucht: 'kalt', stadt: 'creme', berg: 'warm', sterne: 'zauber' } as const)[p.data.place]) ? 6 : 0);
+  const worth = (d: (typeof DISH_IDS)[number]) => dish(d).price + (dish(d).tags.includes(({ wald: 'warm', bucht: 'kalt', stadt: 'creme', berg: 'warm', sterne: 'zauber', blueten: 'frucht' } as const)[p.data.place]) ? 6 : 0);
   for (const d of DISH_IDS) if (can(dish(d).cost)) p.learn(d);
   // Best menu that uses every station.
   const best = [...p.data.recipes].sort((a, b) => worth(b) - worth(a)), menu: typeof best = [];
@@ -48,7 +48,7 @@ describe('a whole career', () => {
     const { p, log } = campaign(SKILLS.casual, 75);
     if (process.env.LOG) console.table(log);
     const reach = (pl: PlaceId) => log.findIndex((l) => l.place === pl) + 1;
-    expect(p.data.far).toBe('sterne');
+    expect(p.data.far).toBe('blueten');
     expect(reach('bucht')).toBeGreaterThan(4);
     expect(reach('bucht')).toBeLessThan(13);
     expect(reach('sterne')).toBeGreaterThan(25);
