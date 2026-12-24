@@ -83,3 +83,7 @@
 - The exams in Pfotenflitzer look the same every time (fixed seed), so they can be learned. Star limits come from bots that aim well and badly.
 - Whoever loses a duel in Pfotenflitzer joins the player for free, and the price in the garage stays as the other way.
 - Night and rain in Pfotenflitzer recolour a world instead of being new ones. Rain only makes drifts charge faster, and best times in the rain are kept apart.
+- Plüschmut: the rules finish every action at once and report events; the screen plays them back. Saves therefore never catch a half-shown fight.
+- Plüschmut: a small card shows only its key number, the full text stands in a strip above the hand. Full card text is unreadable at 84 px.
+- Plüschmut: aimed cards can be dragged onto a foe or tapped and then the foe tapped; both ways do the same on every phone.
+- Plüschmut: balance is held by a bot that looks one card ahead; it should win some runs, but less than half.
