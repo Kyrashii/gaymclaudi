@@ -3,14 +3,15 @@ import atlasJson from './art/atlas.json';
 import colorUrl from './art/atlas.png?url';
 import normalUrl from './art/atlas.n.png?url';
 import { CHARMS, PLACES, placeOf, trackOf, type Line, type PlaceId } from './data';
-import { compose, daySeed } from './music/composer';
+import { STYLE_NAMES, compose, daySeed } from './music/composer';
 import { arrange } from './music/arrange';
 import { Player, TUNING, type Tape } from './music/player';
 import { MENU, SONGS, type SongId } from './music/songs';
 import { Bot } from './play/bot';
 import { makeChart, mirrored, type Level, type Move } from './play/chart';
 import { RULES, Stage, starsFor, type StageEvent } from './play/stage';
-import { FRESH, Progress, type Outcome } from './progress';
+import { levelOf, newRun, onward, rainbowTime, rulesOf, seedOf, tempoOf, type Run } from './play/endless';
+import { FRESH, Progress, ownId, type Outcome } from './progress';
 import { play, type SfxName } from './sound';
 import { Pictures, h } from './ui/bits';
 import './ui/ui.css';
@@ -41,10 +42,11 @@ const create: CreateGame = async (ctx) => {
     scene(place, lift) { const side = view.width > view.height * 1.15; show.place = place; show.lift = side ? 0.62 : lift; show.centre = side ? 0.26 : 0.5; now = null; show.stage = undefined; show.score = undefined; show.boss = null; ctx.pausable(false); home = [place, lift]; },
     under(el, middle) { if (view.width > view.height * 1.15) { if (!middle) return; show.centre = 0.5; } show.lift = Math.max(0.12, (el.getBoundingClientRect().top / view.css - STAND - 8) / view.height); home = [show.place, show.lift]; },
     music(spec, part) { void player.background(spec ?? MENU, part); },
-    ratings(p) { const s = arrange(p.spec); return ([0, 1, 2, 3] as const).map((l) => makeChart(s, l, p.song ? trackOf(p.song).moves : ALL).rating); },
+    charts(p) { const s = arrange(p.spec); return ([0, 1, 2, 3] as const).map((l) => makeChart(s, l, p.song ? trackOf(p.song).moves : ALL)); },
     daily() { const today = new Date(), seed = daySeed(today); return { spec: compose(seed), song: null, day: isoDay(today), place: PLACES[seed % PLACES.length].id }; },
-    random() { const seed = 1e9 + Math.floor(Math.random() * 1e9); return { spec: compose(seed), song: null, day: null, place: PLACES[seed % PLACES.length].id }; },
-    perform, again() { if (last) void perform(last.piece, last.level); },
+    made(o) { return { spec: { ...compose(o.seed, o), ...(o.title ? { title: o.title } : {}) }, song: null, day: null, own: ownId(o), place: PLACES[o.seed % PLACES.length].id }; },
+    rain,
+    perform, again() { if (last?.piece.run) void rain(newRun(Date.now() >>> 0, last.piece.run.start)); else if (last) void perform(last.piece, last.level); },
     calibrate,
     tune({ sound: s = 0, picture = 0, reset }) { const t = player.tuning; if (reset) Object.assign(t, TUNING); t.sound = Math.max(-0.1, Math.min(0.5, t.sound + s)); t.picture = Math.max(-0.05, Math.min(0.25, t.picture + picture)); d.tuning = t; d.tuned = !reset; progress.write(); },
     dressed() { show.worn = d.worn; scene.cheer(); },
@@ -54,22 +56,30 @@ const create: CreateGame = async (ctx) => {
   const ui = new Ui(app);
 
   /* ------------------------------------------------ a concert */
+  /** The next song of an endless run. */
+  function wet(run: Run): { piece: Piece; tempo: number } { const seed = seedOf(run); return { piece: { spec: compose(seed, { short: true }), song: null, day: null, run, place: PLACES[(run.seed + run.round) % PLACES.length].id }, tempo: tempoOf(run) }; }
+  let ahead: { key: string; tape: Promise<Tape> } | null = null;
+  function record(piece: Piece, tempo: number) { const key = `${piece.spec.id}/${tempo.toFixed(4)}`; if (ahead?.key === key) { const { tape } = ahead; ahead = null; return tape; } return player.record(piece.spec, tempo); }
+  function rain(run: Run) { d.rain.run = run; progress.write(); const { piece } = wet(run); return perform(piece, levelOf(run)); }
   async function perform(piece: Piece, level: Level) {
-    const mine = ++ticket, charm = d.charm, tempo = charm === 'schnecke' ? 0.8 : charm === 'espresso' ? 1.2 : 1;
+    let tempo = 1;
+    const mine = ++ticket, charm = d.charm; tempo = piece.run ? tempoOf(piece.run) : charm === 'schnecke' ? 0.8 : charm === 'espresso' ? 1.2 : 1;
     last = { piece, level }; now = null; player.background(null); ctx.pausable(false);
     ui.loading(piece.spec.title, HINTS[Math.floor(Math.random() * HINTS.length)]);
     let tape: Tape;
-    try { [tape] = await Promise.all([player.record(piece.spec, tempo), scene.go(piece.place), new Promise((ok) => setTimeout(ok, 700))]); }
+    try { [tape] = await Promise.all([record(piece, tempo), scene.go(piece.place), new Promise((ok) => setTimeout(ok, 700))]); }
     catch (e) { console.warn(e); if (mine === ticket) ui.failed(piece); return; }
     if (mine !== ticket) return;
-    let chart = makeChart(tape.score, level, piece.song ? trackOf(piece.song).moves : ALL); if (charm === 'spiegel') chart = mirrored(chart);
-    const stage = new Stage(chart, { ...RULES, wide: charm === 'ente' ? 1.4 : 1, umbrella: charm === 'schirm' ? 4 : 0, sudden: charm === 'alles' });
-    now = { piece, level, tape, stage, pay: charm ? CHARMS[charm].pay : 1, call: 0, turn: null, done: 0, from: -1, moved: 0 };
+    let chart = makeChart(tape.score, level, piece.song ? trackOf(piece.song).moves : ALL); if (charm === 'spiegel' && !piece.run) chart = mirrored(chart);
+    const stage = piece.run ? new Stage(chart, rulesOf(piece.run), rainbowTime(piece.run), piece.run.carry) : new Stage(chart, { ...RULES, wide: charm === 'ente' ? 1.4 : 1, umbrella: charm === 'schirm' ? 4 : 0, sudden: charm === 'alles' });
+    now = { piece, level, tape, stage, pay: charm && !piece.run ? CHARMS[charm].pay : 1, call: 0, turn: null, done: 0, from: -1, moved: 0 };
     const duel = piece.song && trackOf(piece.song).learn === 'duel' ? placeOf(piece.song) : null;
     Object.assign(show, { place: piece.place, stage, score: tape.score, boss: duel?.boss ?? null, fall: FALL[level] / d.speed, lift: undefined, centre: 0.5, count: 0 });
     bot = null; halted = null; applause = 0; scene.reset(); ui.clear(); input.release(); keys.clear();
     if (document.hidden) halted = 0;
-    player.start(tape); ctx.pausable(true); scene.shout(piece.spec.title);
+    player.start(tape); ctx.pausable(true); scene.shout(piece.run ? `Runde ${piece.run.round + 1}` : piece.spec.title);
+    // The song after this one is recorded while this one plays, so the rain hardly stops.
+    if (piece.run) { const n = wet({ ...piece.run, round: piece.run.round + 1 }), tape = player.record(n.piece.spec, n.tempo); tape.catch(() => {}); ahead = { key: `${n.piece.spec.id}/${n.tempo.toFixed(4)}`, tape }; }
     if (!ctx.settings.get().music) ui.toast('Die Musik ist aus. In der Pause kannst du sie einschalten.');
   }
 
@@ -99,15 +109,18 @@ const create: CreateGame = async (ctx) => {
     const bar = score.bars.findLastIndex((t) => t <= show.at + score.beat), part = score.parts.findLast((p) => p.bar <= bar), turn = part?.turns?.[bar - part.bar] ?? null;
     if (turn !== c.turn && bar >= 0) { if (turn === 'b') scene.shout('Hör zu …'); else if (turn === 'p' && c.turn === 'b') scene.shout('Du bist dran!', [1, 0.88, 0.4]); c.turn = turn; }
     const end = score.bars[score.bars.length - 1] + score.beat * 1.5;
-    if (c.stage.over || (c.stage.finished && at > end) || at > score.length) { if (!applause && !c.stage.over) { applause = 1; scene.cheer(); haptic('cheer'); show.crowd = 1; } c.done += c.stage.over ? -dt : dt; if (c.stage.over ? c.done <= 0 : c.done > 1.3) finish(); }
+    if (c.stage.over || (c.stage.finished && at > end) || at > score.length) { if (!applause && !c.stage.over) { applause = 1; scene.cheer(); scene.confetti(70); haptic('cheer'); show.crowd = 1; } c.done += c.stage.over ? -dt : dt; if (c.stage.over ? c.done <= 0 : c.done > 1.3) finish(); }
   }
   function flush() { const c = now; if (!c) return; for (const e of c.stage.events.splice(0)) hear(e); }
 
   function finish() {
-    const c = now!, { stage } = c, accuracy = stage.secured, stars = stage.over ? 0 : starsFor(accuracy);
+    const c = now!, { stage } = c, run = c.piece.run;
+    if (run) return dried(c, run);
+    const accuracy = stage.secured, stars = stage.over ? 0 : starsFor(accuracy);
     const outcome: Outcome = { accuracy, stars, score: Math.round(stage.score), crown: !stage.over && stage.counts[0] === 0, perfect: stage.counts[3], streak: stage.best, rainbows: stage.rainbows, level: c.level, pay: c.pay };
     ctx.pausable(false); input.release(); player.stop(0.6);
     const gain = c.piece.song ? progress.finish(c.piece.song, outcome) : progress.finishDay(c.piece.day, outcome);
+    if (c.piece.own) { const o = d.own.find((x) => ownId(x) === c.piece.own); if (o) gain.better = outcome.score > o.best; progress.ownBest(c.piece.own, outcome.score); }
     const fixed = !d.tuned; if (stars < 1) scene.sad(); else scene.cheer();
     d.tuning = player.tuning; progress.write();
     const card = () => { ui.result({ piece: c.piece, outcome, gain, counts: stage.counts, lates: stage.lates, over: stage.over, fixed }); app.music(null); show.crowd = stars / 3; };
@@ -115,6 +128,14 @@ const create: CreateGame = async (ctx) => {
     if (stars && place && duel && progress.see(`nach-${place.id}`)) { app.scene(place.id, 0.5); app.music(null); ui.talk(place.after, place.boss, card); }
     else if (stars && c.piece.song === 'regenbogenparade' && progress.see('ende')) { app.scene('wolken', 0.5); app.music(null); ui.talk(ENDING, 'wolke', card); }
     else card();
+  }
+
+  /** The end of a round in the endless rain. */
+  function dried(c: Concert, run: Run) {
+    const { stage } = c; ctx.pausable(false); input.release(); player.stop(0.6); d.tuning = player.tuning;
+    if (!stage.over) { onward(run, stage); d.rain.run = run; progress.write(); scene.cheer(); ui.gift(run, (r) => void rain(r)); show.crowd = 0.8; return; }
+    run.carry = stage.carry; run.perfect += stage.counts[3]; run.rainbows += stage.rainbows;
+    const gain = progress.finishRain(run); ui.dry(run, gain); app.music(null); scene.sad();
   }
 
   /* ------------------------------------------------ calibration */
@@ -145,6 +166,11 @@ const create: CreateGame = async (ctx) => {
     ui.measured(p.what === 'ear' ? player.tuning.sound : player.tuning.picture);
   }
 
+  /** Everybody in the band plays their own instrument when tapped, always in the key of the music. Drums give high notes, feet low ones. */
+  const VOICE = ['tuba', 'accordion', 'bells', 'trumpet'] as const, FIVE = [0, 2, 4, 7, 9, 12], ROOT = [36, 60, 72, 60];
+  const jam = (l: number, height: number) => player.pluck(VOICE[l], ROOT[l] + key + FIVE[Math.max(0, Math.min(5, Math.floor(height * 6)))]);
+  let key = MENU.key;
+
   /* ------------------------------------------------ fingers and keys */
   const keys = new Map<string, number>(), KEYS: Record<string, number> = { KeyD: 0, KeyF: 1, KeyJ: 2, KeyK: 3 };
   const lane = (t: Touch) => Math.max(-0.3, Math.min(3.3, scene.laneOf(t.x))), live = (at: number) => now && !now.stage.over && halted === null && at >= now.from;
@@ -152,7 +178,7 @@ const create: CreateGame = async (ctx) => {
   input.on('down', (t) => {
     if (probe) return tapProbe(t.time);
     if (now) { const at = player.heard(t.time), x = lane(t); scene.press(x, true); fingers(); if (live(at)) { now.stage.down(t.id, x, at); flush(); } return; }
-    const x = scene.laneOf(t.x); if (x > -0.6 && x < 3.6 && Math.abs(t.y - scene.line - 26) < 56) { const l = Math.max(0, Math.min(3, Math.round(x))); scene.strike(l); sound('hit', [-12, -5, 0, 4][l]); haptic('tick'); }
+    const x = scene.laneOf(t.x); if (x > -0.6 && x < 3.6 && Math.abs(t.y - scene.line - 26) < 56) { const l = Math.max(0, Math.min(3, Math.round(x))); scene.strike(l); jam(l, 1 - (t.y - scene.line + 30) / 112); haptic('tick'); }
   });
   input.on('move', (t) => { if (!now) return; now.stage.move(t.id, lane(t)); fingers(); if (Math.hypot(t.x - t.startX, t.y - t.startY) * view.css > FLICK) { now.stage.flick(t.id); flush(); } });
   input.on('up', (t) => { if (now) { now.stage.up(t.id); fingers(); flush(); } });
@@ -168,12 +194,15 @@ const create: CreateGame = async (ctx) => {
   // Slides on a keyboard: holding on is enough, the lane follows by itself.
   const guide = () => { if (!now || !keys.size) return; const at = player.heard(); for (const l of keys.values()) { const n = now.stage.follow(1000 + l, at); if (n !== null) now.stage.move(1000 + l, n); } };
 
-  ctx.pauseAction('Neu anfangen', () => { if (now) app.again(); });
-  ctx.pauseAction('Lied abbrechen', () => { if (!now || !last) return; ticket++; player.stop(0.2); halted = null; const p = last.piece; now = null; ui.song(p, () => (p.song ? ui.place(p.place) : ui.title())); });
+  ctx.pauseAction('Neu anfangen', () => { if (now?.piece.run) void rain(newRun(Date.now() >>> 0, now.piece.run.start)); else if (now) app.again(); });
+  ctx.pauseAction('Lied abbrechen', () => { if (!now || !last) return; ticket++; player.stop(0.2); halted = null; const p = last.piece; now = null; if (p.run) ui.rain(); else ui.song(p, () => (p.song ? ui.place(p.place) : p.own ? ui.workshop() : ui.title())); });
   const offView = view.onResize(() => { if (!now) app.scene(...home); });
   let floor = '', bobbed = -1, music = MENU.bpm / 60;
-  const loop = app.music; app.music = (spec, part) => { music = (spec ?? MENU).bpm / 60; loop(spec, part); };
+  const loop = app.music; app.music = (spec, part) => { music = (spec ?? MENU).bpm / 60; key = (spec ?? MENU).key; loop(spec, part); };
   ui.title();
+  // Somebody sent a song.
+  const sent = /^([0-9a-z]{1,8})\.(\d{1,2})\.([0-2])$/.exec(new URLSearchParams(location.search).get('lied') ?? '');
+  if (sent && STYLE_NAMES[+sent[2]]) ui.workshop({ seed: parseInt(sent[1], 36) >>> 0, style: +sent[2], pace: +sent[3] });
 
   const game: Game & { debug?: unknown } = {
     update() {},

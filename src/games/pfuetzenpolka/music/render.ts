@@ -34,11 +34,15 @@ export function render(score: Score, o: { from?: number; to?: number; loop?: boo
   room(send, band[0], 0); room(send, band[1], 17);
   if (o.loop) for (const b of [...band, ...lead]) for (let i = size; i < n; i++) b[i - size] += b[i];
 
-  /* Same loudness for every song, and soft edges instead of clipping. */
-  const cell = Math.round(0.4 * RATE), loud: number[] = [];
-  for (let i = 0; i + cell < size; i += cell) { let s = 0; for (let k = i; k < i + cell; k += 4) s += (band[0][k] + lead[0][k]) ** 2 + (band[1][k] + lead[1][k]) ** 2; loud.push(s / (cell / 2)); }
-  loud.sort((a, b) => a - b);
-  const mid = loud.slice(loud.length >> 1), gain = 0.17 / Math.sqrt(mid.reduce((a, b) => a + b, 1e-9) / Math.max(1, mid.length));
-  const soft = (b: Float32Array) => { for (let i = 0; i < b.length; i++) { const x = b[i] * gain, a = Math.abs(x); b[i] = a < 0.6 ? x : Math.sign(x) * (0.6 + 0.35 * Math.tanh((a - 0.6) / 0.35)); } return o.loop ? b.subarray(0, size) : b; };
-  return { rate: RATE, band: [soft(band[0]), soft(band[1])], lead: [soft(lead[0]), soft(lead[1])] };
+  /* The tune sits just below the band in every song, every song is equally loud, and peaks get soft edges. */
+  const cell = Math.round(0.4 * RATE);
+  // Ears hear little of the bass, so the measurement leans towards the treble. Quiet parts do not count.
+  const loud = (parts: [Float32Array, Float32Array][], gains: number[]) => {
+    const cells: number[] = [];
+    for (let i = 0; i + cell < size; i += cell) { let e = 0; for (const c of [0, 1]) { let p = 0; for (let k = i; k < i + cell; k++) { let x = 0; for (let q = 0; q < parts.length; q++) x += parts[q][c][k] * gains[q]; const y = x - 0.92 * p; p = x; e += y * y; } } cells.push(e / cell / 2); }
+    cells.sort((a, b) => a - b); const top = cells.slice(cells.length >> 1); return Math.sqrt(top.reduce((a, b) => a + b, 1e-12) / Math.max(1, top.length));
+  };
+  const clear = Math.max(0.8, Math.min(1.6, (loud([band], [1]) * 0.9) / loud([lead], [1]))), gain = 0.047 / loud([band, lead], [1, clear]);
+  const soft = (b: Float32Array, gain: number) => { for (let i = 0; i < b.length; i++) { const x = b[i] * gain, a = Math.abs(x); b[i] = a < 0.6 ? x : Math.sign(x) * (0.6 + 0.35 * Math.tanh((a - 0.6) / 0.35)); } return o.loop ? b.subarray(0, size) : b; };
+  return { rate: RATE, band: [soft(band[0], gain), soft(band[1], gain)], lead: [soft(lead[0], gain * clear), soft(lead[1], gain * clear)] };
 }

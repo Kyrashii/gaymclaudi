@@ -29,11 +29,14 @@ const CLOSE: Record<string, number[]> = { '4/2': [4, -4], '3/2': [4, -2], '4/4':
 const HEAD = ['Tropfen', 'Pfützen', 'Nebel', 'Gummi', 'Schnecken', 'Regen', 'Tümpel', 'Wolken', 'Schilf', 'Kiesel', 'Muschel', 'Moos', 'Laub', 'Kessel', 'Otter', 'Unken'], TAIL: Partial<Record<GrooveId, string>> = { polka: 'polka', walk: 'bummel', swing: 'swing', bossa: 'bossa', ska: 'ska', walzer: 'walzer', calypso: 'calypso', reggae: 'reggae', neon: 'disco', lofi: 'träumerei', parade: 'marsch', surf: 'brandung' };
 const NAMES = 'c d e f g a b'.split(' '), PC = [0, 2, 4, 5, 7, 9, 11];
 
-export function compose(seed: number): SongSpec {
+/** What the workshop offers, in the order of STYLES. */
+export const STYLE_NAMES = ['Polka', 'Bummel', 'Swing', 'Bossa', 'Ska', 'Walzer', 'Calypso', 'Reggae', 'Disco', 'Träumerei', 'Marsch', 'Surf'];
+export interface Wish { style?: number; /** 0 slow, 1 normal, 2 fast. */ pace?: number; /** Half a minute instead of two. */ short?: boolean }
+export function compose(seed: number, wish: Wish = {}): SongSpec {
   let s = (seed * 2654435761) >>> 0 || 1;
   const rnd = () => { s = (s + 0x6d2b79f5) >>> 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
   const pick = <T>(a: readonly T[]) => a[Math.floor(rnd() * a.length)];
-  const st = pick(STYLES), beats = GROOVES[st.groove].beats, kind = `${beats}/${st.grid}`;
+  const any = pick(STYLES), st = wish.style === undefined ? any : STYLES[wish.style], beats = GROOVES[st.groove].beats, kind = `${beats}/${st.grid}`;
   // Pitches are steps of the white keys counted from C5, so a tune never leaves its scale by accident.
   const midi = (d: number) => PC[((d % 7) + 7) % 7] + 12 * Math.floor(d / 7), spell = (d: number, len: number, sharp: boolean) => `${NAMES[((d % 7) + 7) % 7]}${sharp ? '#' : ''}${d >= 0 ? "'".repeat(Math.floor(d / 7)) : ','.repeat(-Math.floor(d / 7))}${len}`;
   const line = (chords: string[], rhythms: number[][], start: number, arch: number[]) => {
@@ -59,8 +62,8 @@ export function compose(seed: number): SongSpec {
     return { chords: chords.join(' '), lead: line(chords, rhythms, low, arch).join(' | ') };
   };
   const minor = st.minor ?? false, home = minor ? 'Am' : 'C', A = section(pick(minor ? MINOR : MAJOR), home, 2, 6), B = section(pick(minor ? MINOR_B : MAJOR_B), home, 5, 9), first = A.chords.split(' ').slice(0, 2), rest = `.${beats * st.grid}`;
-  const bpm = Math.round(st.bpm[0] + rnd() * (st.bpm[1] - st.bpm[0])), long = (beats * 60 * 42) / bpm > 105;
-  return { id: `los-${seed}`, title: `${pick(HEAD)}${TAIL[st.groove]}`, bpm, key: Math.floor(rnd() * 8) - 2, groove: st.groove, grid: st.grid, band: pick(st.bands), sections: { I: { chords: first.join(' '), lead: `${rest} | ${rest}` }, A, B }, form: long ? 'I1 A2 B2* A3' : 'I1 A1 A2 B2* A2* B3 A3' };
+  const bpm = Math.round((st.bpm[0] + rnd() * (st.bpm[1] - st.bpm[0])) * [0.88, 1, 1.14][wish.pace ?? 1]), long = (beats * 60 * 42) / bpm > 105;
+  return { id: `los-${seed}${wish.style === undefined ? '' : `-${wish.style}`}`, title: `${pick(HEAD)}${TAIL[st.groove]}`, bpm, key: Math.floor(rnd() * 8) - 2, groove: st.groove, grid: st.grid, band: pick(st.bands), sections: { I: { chords: first.join(' '), lead: `${rest} | ${rest}` }, A, B }, form: wish.short ? (long ? 'I1 A2 B3' : 'I1 A2 B2 A3') : long ? 'I1 A2 B2* A3' : 'I1 A1 A2 B2* A2* B3 A3' };
 }
 /** The song everybody gets on a given day. */
 export const daySeed = (d: Date) => d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate();

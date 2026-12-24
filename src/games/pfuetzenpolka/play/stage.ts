@@ -10,8 +10,14 @@ export interface Rules {
   umbrella: number;
   /** The first miss ends the song. */
   sudden: boolean;
+  /** Misses until the song is over; Infinity where failing is impossible. A rainbow gives one back. */
+  lives: number;
+  /** Factors for how fast the rainbow fills and what a hit is worth. */
+  gold: number; points: number;
 }
-export const RULES: Rules = { wide: 1, umbrella: 0, sudden: false };
+/** What moves on from one song to the next in an endless run. */
+export interface Carry { score: number; streak: number; best: number; rainbow: number }
+export const RULES: Rules = { wide: 1, umbrella: 0, sudden: false, lives: Infinity, gold: 1, points: 1 };
 export const WINDOW = { perfect: 0.045, good: 0.09, okay: 0.14 };
 export type StageEvent =
   | { t: 'hit'; note: Note; lane: number; grade: Grade; late: number }
@@ -43,11 +49,14 @@ export class Stage {
   private first = 0;
   private fingers = new Map<number, number>();
   private umbrella: number;
+  lives: number;
 
-  constructor(readonly chart: Chart, private rules: Rules = RULES, private rainbowTime = 9) {
+  constructor(readonly chart: Chart, private rules: Rules = RULES, private rainbowTime = 9, from?: Carry) {
+    this.lives = rules.lives; if (from) Object.assign(this, from);
     this.state = chart.notes.map(FRESH); this.umbrella = rules.umbrella;
     this.total = chart.notes.reduce((s, n) => s + (n.kind === 'hold' || n.kind === 'slide' ? 2 : 1), 0);
   }
+  get carry(): Carry { return { score: this.score, streak: this.streak, best: this.best, rainbow: this.rainbowLeft > 0 ? 0 : this.rainbow }; }
   get accuracy() { return this.asked ? this.got / this.asked : 1; }
   /** Accuracy if everything still to come is missed; this is what counts in the end. */
   get secured() { return this.total ? this.got / this.total : 0; }
@@ -58,13 +67,13 @@ export class Stage {
   private grade(late: number): Grade { const d = Math.abs(late) / this.rules.wide; return d <= WINDOW.perfect ? 3 : d <= WINDOW.good ? 2 : 1; }
   private count(g: Grade, n: Note) {
     this.asked++; this.got += WORTH[g]; this.counts[g]++;
-    if (!g) { this.misses++; const saved = this.umbrella > 0; if (saved) this.umbrella--; else this.streak = 0; this.events.push({ t: 'miss', note: n, lane: n.lane, saved }); if (this.rules.sudden && !saved && !this.over) { this.over = true; this.events.push({ t: 'over' }); } return; }
+    if (!g) { this.misses++; const saved = this.umbrella > 0; if (saved) this.umbrella--; else this.streak = 0; this.events.push({ t: 'miss', note: n, lane: n.lane, saved }); if (!saved) this.lives--; if (((this.rules.sudden && !saved) || this.lives <= 0) && !this.over) { this.over = true; this.events.push({ t: 'over' }); } return; }
     this.streak++; this.best = Math.max(this.best, this.streak);
-    this.score += Math.round(100 * WORTH[g] * this.multiplier);
+    this.score += Math.round(100 * WORTH[g] * this.multiplier * this.rules.points);
     if (this.streak % 25 === 0) this.events.push({ t: 'streak', n: this.streak });
     if (this.rainbowLeft <= 0) {
-      this.rainbow += n.gold ? 0.07 * WORTH[g] : 0.004;
-      if (this.rainbow >= 1) { this.rainbow = 1; this.rainbows++; this.rainbowLeft = this.rainbowTime; this.events.push({ t: 'rainbow', on: true }); }
+      this.rainbow += (n.gold ? 0.07 * WORTH[g] : 0.004) * this.rules.gold;
+      if (this.rainbow >= 1) { this.rainbow = 1; this.rainbows++; this.lives = Math.min(Math.max(9, this.lives), this.lives + 1); this.rainbowLeft = this.rainbowTime; this.events.push({ t: 'rainbow', on: true }); }
     }
   }
 
