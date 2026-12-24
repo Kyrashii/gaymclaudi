@@ -36,7 +36,7 @@ export class View {
   /** Seconds of slow motion left. */
   slow = 0;
   /** The camera visits a boss that has just woken up. */
-  intro: { foe: Foe; name: string; age: number } | null = null;
+  intro: { foe: Foe; age: number } | null = null;
   private stage: StageId | null = null;
   private heroClock = 0;
   private glow = 1;
@@ -96,7 +96,7 @@ export class View {
       case 'nova': this.freeze = 0.07; this.shake = 5; this.glow = 3.2; for (const k of [0.5, 0.8, 1]) this.wave(w.hero.x, w.hero.y, 135 * w.stats.area * k, k === 1 ? C.gold : C.cream, 0.45 + k * 0.2); this.burst(w.hero.x, w.hero.y - 8, 60, C.cream, 210, 2, 0.7); break;
       case 'revive': this.glow = 3; this.wave(w.hero.x, w.hero.y, 150, C.gold, 0.8); this.burst(w.hero.x, w.hero.y - 8, 60, C.gold, 180, 2, 0.9); break;
       case 'level': this.wave(w.hero.x, w.hero.y, 46, C.blue, 0.5); this.burst(w.hero.x, w.hero.y - 10, 22, C.blue, 90, 2, 0.7); break;
-      case 'boss': this.shake = 6; this.intro = { foe: e.foe, name: e.name, age: 0 }; this.freeze = 2.3; break;
+      case 'boss': this.shake = 6; this.intro = { foe: e.foe, age: 0 }; this.freeze = 2.3; break;
       case 'land': this.shake = 7; this.wave(e.x, e.y, 60, C.mint, 0.45); this.burst(e.x, e.y, 24, C.mint, 120, 2, 0.5); break;
       case 'bossdown': this.freeze = 0.22; this.slow = 1.3; this.shake = 9; this.glow = 3; for (const k of [60, 110, 170]) this.wave(e.x, e.y, k, C.gold, 0.5 + k / 200); this.burst(e.x, e.y - 20, 110, C.gold, 190, 3, 1.4); this.burst(e.x, e.y - 20, 60, C.pink, 150, 2, 1.6); break;
     }
@@ -244,7 +244,6 @@ export class View {
       if (o.hud) this.hud(w, hx, hy, t, o.stick ?? null);
       if (this.flash > 0) r.rectAt(0, 0, r.width, r.height, C.danger, this.flash * 0.6);
     });
-    if (this.intro) this.card(this.intro);
     this.labels = this.labels.filter((l) => l.age < 0.65); this.sleepers = this.sleepers.filter((s) => s.age < 0.9);
     const danger = clamp(1 - h.hp / h.maxHp / 0.3), pulse = o.hud && !down ? danger * (0.5 + 0.5 * Math.sin(t * 6)) : 0;
     r.end({ ambient: [mood.ambient[0] + pulse * 0.16, mood.ambient[1], mood.ambient[2]], haze: mood.haze, vignette: 0.32 });
@@ -336,15 +335,6 @@ export class View {
       list.push({ y, d: () => { r.sprite(at.look('lichtlein', 'idle', t + i * 0.3).frame, x, y - up); if (!l.found) r.text('?', x, y - up - 24, { color: CALLS.lichtlein }); } });
       r.light(x, y - up, l.found ? 36 : 54, CALLS.lichtlein, 0.8 + Math.sin(t * 5 + i) * 0.15);
     }
-  }
-
-  /** Name plate while the camera looks at the boss. */
-  private card(i: { name: string; age: number }) {
-    const { r } = this, k = ease.out(clamp(i.age / 0.35)) * (1 - clamp((i.age - 1.9) / 0.35)), h = Math.round(46 * k);
-    r.onTop(() => {
-      r.rectAt(0, 0, r.width, h, C.ink, 1); r.rectAt(0, r.height - h * 2, r.width, h * 2, C.ink, 1);
-      if (k > 0.5) { const w = r.measure(i.name), s = w * 2 < r.width - 16 ? 2 : 1; r.text(i.name, r.width / 2, r.height - h * 2 + 32, { color: C.gold, scale: s, screen: true, alpha: k }); r.text('ist aufgewacht', r.width / 2, r.height - h * 2 + 58, { color: C.cream, screen: true, alpha: k }); }
-    });
   }
 
   private effects(dt: number, t: number) {

@@ -107,8 +107,7 @@ export class Ui {
         p.data.best.won.includes(stage) ? el('div', 'fw-modes',
           this.button([icon('mond', 1), el('span', '', el('strong', '', MOONS[moon]), el('small', '', MOON_RULES[moon]))], `fw-toggle${moon ? ' on' : ''}`, () => { moon = (moon + 1) % (p.topMoon(stage) + 1); draw(); }),
           this.button([el('b', 'fw-check', endless ? '✓' : ''), 'Endlos'], `fw-toggle${endless ? ' on' : ''}`, () => { endless = !endless; draw(); })) : el('p', 'fw-line', STAGES[stage].line),
-        resumeAt ? this.button(`Weiter wachen (${clock(resumeAt.time)})`, 'key', () => this.act.resume()) : null,
-        start].filter((x) => x !== null));
+        resumeAt ? el('div', 'fw-pair-keys', this.button(`Weiter wachen (${clock(resumeAt.time)})`, 'key', () => this.act.resume()), start) : start].filter((x) => x !== null));
     };
     const ready = Object.keys(PERMS).filter((id) => p.canBuy(id as PermId)).length, dust = el('span', 'fw-dust', icon('staub', 1), String(p.data.dust));
     const back = el('a', 'fw-back', 'Setzkasten'); back.href = '/';
@@ -170,7 +169,7 @@ export class Ui {
   private book(p: Progress, done: () => void) {
     const foes = Object.keys(FOES) as FoeId[], gifts = Object.keys(WEAPONS) as WeaponId[], note = el('p', 'fw-note', 'Tippe etwas an, um mehr zu erfahren.');
     const cell = (known: boolean, pic: Node, name: string, count: string, text: string) => {
-      const b = this.button([pic, el('small', '', known ? name : '???'), el('em', '', known ? count : '')], `fw-cell${known ? '' : ' unknown'}`, () => { note.replaceChildren(el('strong', '', known ? name : 'Noch nicht entdeckt'), ` ${known ? text : 'Wer weiß, wer sich da versteckt.'}`); });
+      const b = this.button([pic, el('small', '', known ? name : '???'), el('em', '', known ? count : '')], `fw-cell${known ? '' : ' unknown'}`, () => { note.replaceChildren(el('strong', '', known ? `${name}. ` : 'Noch nicht entdeckt. '), `${known ? text : 'Wer weiß, wer sich da versteckt.'}`); });
       b.ariaLabel = known ? name : 'Noch nicht entdeckt';
       return b;
     };
@@ -216,6 +215,12 @@ export class Ui {
     this.toastTimer = window.setTimeout(() => this.toastEl.classList.remove('on'), seconds * 1000);
   }
 
+  /** Name plate while the camera looks at the boss. */
+  intro(name: string) {
+    this.hush();
+    const e = el('div', 'fw-intro', el('p', '', el('strong', '', name), 'ist aufgewacht'));
+    this.root.append(e); setTimeout(() => e.remove(), 2350);
+  }
   hush() { clearTimeout(this.toastTimer); this.toastEl.classList.remove('on'); }
 
   /* ------------------------------------------------ choices */
@@ -256,14 +261,14 @@ export class Ui {
     const row = (a: string, b: string) => el('div', '', el('dt', '', a), el('dd', '', b));
     this.show(el('section', `fw-over${o.won ? ' won' : ''}`,
       el('div', 'fw-over-top', portrait(w.setup.hero), el('h2', '', o.won ? 'Die Nacht ist hell' : 'Licht aus'), el('p', '', o.won ? `${STAGES[w.setup.stage].name} schläft jetzt friedlich${w.moon ? `, trotz ${MOONS[w.moon]}` : ''}.` : ['Morgen brennt die Laterne wieder.', 'Ein Kakao, und dann noch einmal.', 'Die Grummel winken dir zum Abschied.'][w.sleep % 3])),
+      el('p', 'fw-gain', icon('staub', 1.5), `+${o.dust} Sternenstaub`),
+      o.opened ? el('p', 'fw-news', o.opened) : null,
+      ...o.quests.map((q) => el('p', 'fw-news', `${QUESTS[q].text}: geschafft! +${QUESTS[q].dust}${QUESTS[q].hero ? `, ${HEROES[QUESTS[q].hero].name} wacht mit` : ''}`)),
       el('dl', 'fw-tally', row('Gewacht', clock(w.time)), row('Eingeschlafen', String(w.sleep)), row('Laternen', `${w.lit}/6`), row('Stufe', String(w.level))),
       dealt.length ? el('div', 'fw-dealt', ...dealt.map(([id, n]) => {
         const gift = w.weapons.find((x) => x.id === id), W = WEAPONS[id as WeaponId], bar = el('i'); bar.style.width = `${(n / top) * 100}%`;
         return el('div', '', icon((W ? id : id === 'nova' ? 'funke' : 'schein') as Icon, 1), el('span', '', el('small', '', W ? (gift && gift.level > TOP_LEVEL ? W.evo.name : W.name) : names[id]), bar), el('b', '', n < 10000 ? String(Math.round(n)) : `${Math.round(n / 1000)}k`));
       })) : null,
-      el('p', 'fw-gain', icon('staub', 1.5), `+${o.dust} Sternenstaub`),
-      o.opened ? el('p', 'fw-news', o.opened) : null,
-      ...o.quests.map((q) => el('p', 'fw-news', `${QUESTS[q].text}: geschafft! +${QUESTS[q].dust}${QUESTS[q].hero ? `, ${HEROES[QUESTS[q].hero].name} wacht mit` : ''}`)),
       el('div', 'fw-over-keys', this.button('Noch eine Nacht', 'key', guard(again)), this.button('Zur Übersicht', 'key quiet', guard(home), 'back'))));
   }
 }

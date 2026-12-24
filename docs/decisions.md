@@ -46,3 +46,8 @@
 - Pfiffikus paints its terrain at runtime from text maps, so a level costs a few lines and no art.
 - A solver plays the real movement rules to prove that every light, spoon and exit in Pfiffikus can be reached. It ignores foes; the ways it finds are stored in wege.json so the test takes a second.
 - An open Pfiffikus boss does not hurt on touch, and stays harmless for a moment after it closes.
+- Funkelwacht's trails, ponds and groves come from the seed, and the view paints them in small tiles ahead of the camera. Nothing about the land is stored.
+- Every lantern in Funkelwacht has its own colour and blessing, so the order of lighting them is a choice. Nights stored before that get colours in a fixed order.
+- Something visits a Funkelwacht night every minute (star, lost lights, moon circle, thief), because the lanterns are usually all lit by minute three.
+- Winning a Funkelwacht place opens moon phases that stack one harder rule each, instead of a difficulty menu.
+- Hits on the same Grummel add up to one number, otherwise late nights cannot be read on a phone.

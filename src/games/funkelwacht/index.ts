@@ -99,7 +99,7 @@ const create: CreateGame = async (ctx) => {
       case 'angry': play(audio, 'angry'); haptic('thud'); ui.toast('Jetzt ist der Boss wütend!'); break;
       case 'nova': play(audio, 'nova'); break;
       case 'beat': play(audio, 'beat'); ui.toast(e.kind === 'ring' ? 'Sie kommen von allen Seiten!' : 'Ein Schwarm zieht vorbei!'); break;
-      case 'boss': play(audio, 'boss'); haptic('thud'); audio.play(SONGS.boss); audio.layer('drums', 1); audio.layer('hot', 1); ui.bossName(e.name); ui.hush(); input.release(); break;
+      case 'boss': play(audio, 'boss'); haptic('thud'); audio.play(SONGS.boss); audio.layer('drums', 1); audio.layer('hot', 1); ui.bossName(e.name); ui.intro(e.name); input.release(); break;
       case 'bosscast': play(audio, 'cast'); break;
       case 'land': play(audio, 'land'); haptic('thud'); break;
       case 'bossdown': play(audio, 'won'); haptic('cheer'); audio.play(world.setup.endless ? SONGS[world.setup.stage] : null); break;

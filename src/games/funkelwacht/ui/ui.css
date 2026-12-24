@@ -34,6 +34,7 @@
 .fw-stage.on { background: #f6e3bd; color: var(--line); font-weight: 600; box-shadow: inset 0 -4px 0 #d9b67c; }
 .fw-stage.shut { color: #a39bc6; font-size: clamp(0.76rem, 3.6vw, 0.95rem); }
 .fw-go { display: grid; gap: 12px; justify-items: stretch; }
+.fw-pair-keys { display: grid; grid-template-columns: 3fr 2fr; gap: 8px; } .fw-pair-keys .key { padding-inline: 6px; line-height: 1.05; }
 .fw-modes { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
 .fw-toggle { min-height: 48px; padding: 2px 12px; border: 0; border-radius: 12px; background: var(--plum); color: #ddd5f5; display: flex; align-items: center; gap: 8px; text-align: left; }
 .fw-toggle > span { display: grid; line-height: 1.1; min-width: 0; } .fw-toggle strong { font-weight: 600; } .fw-toggle small { font-size: 0.92rem; color: #cfc6ee; }
@@ -109,6 +110,16 @@
 }
 .fw-toast.on { opacity: 1; transform: none; }
 
+/* black bars and a name when a boss wakes up */
+.fw-intro { position: absolute; inset: 0; z-index: 3; overflow: hidden; pointer-events: none !important; animation: fw-hide 0.3s 2.05s forwards; }
+.fw-intro::before, .fw-intro p { position: absolute; left: 0; right: 0; background: #1d1a38; }
+.fw-intro::before { content: ''; top: 0; height: calc(env(safe-area-inset-top) + 92px); animation: fw-down 0.35s ease-out backwards; }
+.fw-intro p { bottom: 0; padding: 22px 12px calc(env(safe-area-inset-bottom) + 34px); display: grid; text-align: center; font-size: 1.2rem; color: #ddd5f5; animation: fw-up 0.35s ease-out backwards; }
+.fw-intro strong { font-family: var(--display); font-weight: 600; font-size: clamp(2rem, 9.5vw, 3.4rem); line-height: 1.1; color: #ffd76e; text-shadow: 0 4px 0 #a8513f; }
+@keyframes fw-down { from { transform: translateY(-100%); } }
+@keyframes fw-up { from { transform: translateY(100%); } }
+@keyframes fw-hide { to { opacity: 0; } }
+
 /* cards sit low, where the thumb already is */
 .fw-choose { position: absolute; inset: 0; padding: inherit; background: linear-gradient(#1d1a3888, #1d1a38e8 45%); display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 12px; }
 .fw-choose > * { width: min(100% - 28px, 440px); }
@@ -156,6 +167,13 @@ button.fw-card:active { background: #fff8ea; transform: scale(0.98); }
 
 @media (max-height: 600px) { .fw-over .fw-portrait { display: none; } }
 @media (max-height: 700px) { .fw-portrait { width: 144px; } .fw-hero-info { min-height: 5.4rem; } .fw-title header { padding-block: 0; } }
+@media (max-width: 350px) { .fw-toggle small { display: none; } }
+/* Small phones: the figure keeps its place, the words get shorter. */
+@media (max-height: 640px) and (orientation: portrait) {
+  .fw-logo { margin-top: 0; font-size: 2.5rem; } .fw-pick { min-height: 96px; } .fw-title .fw-portrait { width: 108px; }
+  .fw-hero-info { min-height: 0; } .fw-hero-info .fw-line:has(+ .fw-bonus) { display: none; } .fw-hero-info h3 { font-size: 1.4rem; }
+  .fw-bottom { gap: 7px; padding-bottom: 8px; } .fw-stage { min-height: 40px; } .fw-toggle { min-height: 44px; } .fw-go { gap: 9px; } .fw-go .key { min-height: 44px; padding-block: 6px; } .fw-nav .fw-small { min-height: 44px; } .fw-nav .fw-icon { display: none; } .fw-nav .fw-badge { right: -3px; top: -9px; }
+}
 /* Lying down: figure left, controls right. */
 @media (orientation: landscape) and (max-height: 560px) {
   .fw-title { display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: auto auto 1fr auto; }

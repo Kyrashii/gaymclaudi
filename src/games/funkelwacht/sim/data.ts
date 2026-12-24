@@ -141,7 +141,7 @@ export const FOES: Record<FoeId, FoeDef> = {
   qualle: { sheet: 'qualle', hp: 20, speed: 33, dmg: 9, r: 8, brain: 'flutter', push: 1.2, xp: 1 },
   seestern: { sheet: 'seestern', hp: 44, speed: 28, dmg: 12, r: 8, brain: 'roll', push: 0.6, xp: 2 },
   kugelfisch: { sheet: 'kugelfisch', hp: 60, speed: 24, dmg: 11, r: 9, brain: 'puff', push: 0.5, xp: 2 },
-  flutkrake: { sheet: 'flutkrake', hp: 22000, speed: 26, dmg: 23, r: 24, brain: 'boss', push: 0, xp: 3 },
+  flutkrake: { sheet: 'flutkrake', hp: 17500, speed: 26, dmg: 23, r: 24, brain: 'boss', push: 0, xp: 3 },
   mottenkoenigin: { sheet: 'mottenkoenigin', hp: 11000, speed: 34, dmg: 16, r: 20, brain: 'boss', push: 0, xp: 3 },
   moorkoenig: { sheet: 'moorkoenig', hp: 13500, speed: 24, dmg: 19, r: 24, brain: 'boss', push: 0, xp: 3 },
   nachtbaer: { sheet: 'nachtbaer', hp: 19000, speed: 30, dmg: 22, r: 22, brain: 'boss', push: 0, xp: 3 },
@@ -206,7 +206,7 @@ export const STAGES: Record<StageId, StageDef> = {
     beats: [{ at: 65, kind: 'flock', foe: 'pinguin', n: 10 }, { at: 140, kind: 'ring', foe: 'schneechen', n: 28 }, { at: 225, kind: 'flock', foe: 'pinguin', n: 20 }, { at: 290, kind: 'ring', foe: 'schneeling', n: 24 }, { at: 365, kind: 'ring', foe: 'yeti', n: 14 }],
   },
   strand: {
-    name: 'Sternenstrand', line: 'Die Flut bringt Muscheln, Träume und Besuch.', boss: 'flutkrake', hard: 1.8,
+    name: 'Sternenstrand', line: 'Die Flut bringt Muscheln, Träume und Besuch.', boss: 'flutkrake', hard: 1.68,
     waves: [{ from: 0, to: END, foe: 'krabbe', weight: 8 }, { from: 0, to: END, foe: 'qualle', weight: 5 }, { from: 60, to: END, foe: 'seestern', weight: 3 }, { from: 130, to: END, foe: 'kugelfisch', weight: 2.5 }],
     elites: [{ at: 80, foe: 'krabbe' }, { at: 190, foe: 'qualle' }, { at: 310, foe: 'kugelfisch' }],
     beats: [{ at: 65, kind: 'flock', foe: 'qualle', n: 14 }, { at: 140, kind: 'ring', foe: 'krabbe', n: 26 }, { at: 225, kind: 'flock', foe: 'seestern', n: 16 }, { at: 290, kind: 'ring', foe: 'qualle', n: 30 }, { at: 365, kind: 'ring', foe: 'kugelfisch', n: 18 }],

@@ -594,7 +594,7 @@ export class World {
         this.hit(f, s.dmg, s.kind === 'stachel' || wind ? s.vx : f.x - h.x, s.kind === 'stachel' || wind ? s.vy : f.y - h.y, s.push);
         if (--s.pierce <= 0) s.life = -1;
         else if (s.kind === 'wolle') {
-          if (s.evo) s.r = Math.min(20, s.r + 0.8);
+          if (s.evo) s.r = Math.min(14, s.r + 0.6);
           const next = this.nearest(s.x, s.y, 6, 130).find((q) => !s.hits.has(q.id)) ?? null, v = Math.hypot(s.vx, s.vy), a = next ? Math.atan2(next.y - s.y - 5, next.x - s.x) : this.rng.range(0, TAU);
           if (!next) { s.hits.clear(); s.hits.add(f.id); }
           s.vx = Math.cos(a) * v; s.vy = Math.sin(a) * v; popped = true;
