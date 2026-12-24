@@ -1,8 +1,8 @@
 /** The café floor: what stands where, who can reach which chair, and how cosy it all is. */
-import { FLOORS, STYLES, WALLS, furniture, type FloorId, type FurnitureId, type Style, type WallId } from './data';
+import { FLOORS, STYLES, WALLS, furniture, type FloorId, type FurnitureId, type PlaceId, type Style, type WallId } from './data';
 
 export interface Placed { id: FurnitureId; x: number; y: number; flip?: boolean }
-export interface Room { w: number; d: number; wall: WallId; floor: FloorId; items: Placed[] }
+export interface Room { w: number; d: number; wall: WallId; floor: FloorId; items: Placed[]; /** Chosen look; without one the café dresses for the place. */ hat?: PlaceId; awning?: PlaceId }
 export interface SeatSpot { x: number; y: number; face: 1 | -1 | 0; px: number; py: number; path: [number, number][] }
 
 export const FIRST_ROOM: Room = {
