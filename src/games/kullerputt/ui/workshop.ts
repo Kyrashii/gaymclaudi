@@ -38,7 +38,7 @@ export interface Site { play(code: string, slot: number): void; /** This place o
 /** Where people build their own holes, keep them and send them to friends. */
 export class Workshop {
   private sheets = new Map<WorldId, Map<string, HTMLCanvasElement>>(); private brush: Tool = 'bahn'; private turns: Partial<Record<Piece, number>> = {}; private strip = 0;
-  constructor(private ui: Ui, private stage: Stage, private p: Progress, private save: Save<{ list: string[] }>, private site: Site) {}
+  constructor(private home: () => void, private ui: Ui, private stage: Stage, private p: Progress, private save: Save<{ list: string[] }>, private site: Site) {}
 
   /* ------------------------------------------------ pictures */
   /** Every piece in every direction, taken from the real models of a world. */
@@ -74,9 +74,7 @@ export class Workshop {
 
   /* ------------------------------------------------ the collection */
   private lots() { return this.save.data.list.map((c, slot) => ({ own: decode(c), slot })).filter((x): x is { own: Own; slot: number } => !!x.own); }
-  private home: () => void = () => {};
   list(back: () => void = this.home) {
-    this.home = back;
     const { ui } = this, lots = this.lots(), full = this.save.data.list.length >= SLOTS, add = (own: Own) => { if (full) { ui.act.sound('nope'); ui.toast(`Mehr als ${SLOTS} Bahnen passen nicht ins Regal`); return; } this.save.data.list.push(encode(own)); this.save.write(); this.edit(this.save.data.list.length - 1); };
     const world = this.p.data.last ? (this.p.data.last.replace('m:', '').split('/')[0] as WorldId) : 'wiese', fresh = (): Own => ({ name: `Meine Bahn ${this.save.data.list.length + 1}`, world, record: 0, tiles: Array.from({ length: COLS * ROWS }, (_, i): Tile => (i === 7 ? { piece: 'start', dir: 0, high: false } : i === 32 ? { piece: 'loch', dir: 0, high: false } : i % COLS === 2 && i > 7 && i < 32 ? { ...blank(), piece: 'bahn' } : blank())) });
     ui.show(el('section', 'kp-screen kp-panel', ui.top(back), el('div', 'kp-head', el('h2', '', 'Baukasten'), el('p', '', lots.length ? 'Tippe eine Bahn an, um sie zu spielen, umzubauen oder zu verschicken.' : 'Bau deine eigene Bahn, spiel sie Probe und schick sie jemandem per Link.')),
@@ -87,9 +85,9 @@ export class Workshop {
   lot(slot: number) {
     const { ui } = this, own = decode(this.save.data.list[slot] ?? ''); if (!own) { this.list(); return; }
     const flaw = flaws(own), drop = ui.button(ui.icon('weg', 1.2), 'kp-mini', () => { if (!drop.classList.contains('sure')) { drop.classList.add('sure'); drop.replaceChildren('Wirklich weg?'); return; } this.save.data.list.splice(slot, 1); this.save.write(); this.site.gone(slot); this.list(); }); drop.ariaLabel = 'Bahn wegwerfen';
-    ui.show(el('section', 'kp-screen kp-panel', ui.top(() => this.list()), el('div', 'kp-card kp-lotcard', this.thumb(own), el('div', '', el('h2', '', own.name), el('p', '', own.record ? `Dein Rekord: ${strokesText(own.record)}` : flaw ?? 'Noch nie eingelocht. Erst dann kannst du sie verschicken.')),
+    ui.show(el('section', 'kp-screen kp-panel', ui.top(() => this.list(), drop), el('div', 'kp-card kp-lotcard', this.thumb(own), el('div', '', el('h2', '', own.name), el('p', '', own.record ? `Dein Rekord: ${strokesText(own.record)}` : flaw ?? 'Noch nie eingelocht. Erst dann kannst du sie verschicken.')),
       el('div', 'kp-pair', ui.button([ui.icon('hammer', 0.9), 'Umbauen'], 'key quiet', () => this.edit(slot)), ui.button([ui.icon('teilen', 0.9), 'Schicken'], `key quiet${own.record ? '' : ' faint'}`, () => { if (own.record) void this.send(own); else { ui.act.sound('nope'); ui.toast('Loch sie erst einmal selbst ein'); } })),
-      ui.button('Spielen', 'key', () => { if (flaw) { ui.act.sound('nope'); ui.toast(flaw); } else this.site.play(encode(own), slot); }), drop)));
+      ui.button('Spielen', 'key', () => { if (flaw) { ui.act.sound('nope'); ui.toast(flaw); } else this.site.play(encode(own), slot); }))));
     ui.onKey = (k) => { if (k === 'Escape') this.list(); };
   }
 
@@ -132,7 +130,7 @@ export class Workshop {
     name.onchange = () => { own.name = tidyName(name.value) || own.name; name.value = own.name; store(); }; name.onkeydown = (e) => { e.stopPropagation(); if (e.key === 'Enter') name.blur(); };
     const done = () => { name.blur(); store(); this.lot(slot); };
     ui.show(el('section', 'kp-screen kp-panel kp-bench', el('header', 'kp-top', ui.button('Fertig', 'kp-back', done, 'back'), name), el('div', 'kp-desk', board), hint, strip,
-      el('div', 'kp-dock kp-bar', undo, ui.button([ui.icon('spiegel', 0.9), label], 'kp-mini wide', () => look(1)), ui.button('Probe', 'key', () => { name.blur(); const f = flaws(own); if (f) { ui.act.sound('nope'); tell(f); return; } store(); this.site.play(encode(own), slot); }))));
+      el('div', 'kp-dock kp-bar', undo, ui.button([el('small', '', 'Welt'), label], 'kp-mini wide', () => look(1)), ui.button('Probe', 'key', () => { name.blur(); const f = flaws(own); if (f) { ui.act.sound('nope'); tell(f); return; } store(); this.site.play(encode(own), slot); }))));
     fill(); choose(this.brush); keep(); strip.scrollLeft = this.strip; strip.onscroll = () => { this.strip = strip.scrollLeft; };
     ui.onKey = (k) => { if (k === 'Escape') done(); };
   }
@@ -161,7 +159,7 @@ export class Workshop {
   /** After the ball went in on a built hole. `was` is the record before. */
   done(own: Own, slot: number, strokes: number, was: number, o: { again: () => void; back: () => void }) {
     const { ui } = this, mine = slot >= 0, full = this.save.data.list.length >= SLOTS, known = mine || this.save.data.list.some((c) => { const x = decode(c); return !!x && encode({ ...x, record: 0, name: '' }) === encode({ ...own, record: 0, name: '' }); });
-    const head = mine ? (!was ? 'Deine Bahn steht!' : strokes < was ? 'Neuer Rekord!' : 'Drin!') : !was ? 'Drin!' : strokes < was ? 'Rekord geknackt!' : strokes === was ? 'Gleich gut!' : 'Drin!', text = mine ? (!was ? 'Jetzt kannst du sie verschicken.' : `Dein Rekord: ${strokesText(own.record)}`) : was ? `Der Rekord liegt bei ${strokesText(was)}.` : '';
+    const head = mine ? (!was ? 'Deine Bahn steht!' : strokes < was ? 'Neuer Rekord!' : 'Drin!') : !was ? 'Drin!' : strokes < was ? 'Rekord geknackt!' : strokes === was ? 'Gleich gut!' : 'Drin!', text = mine ? (!was ? 'Jetzt kannst du sie verschicken.' : `Dein Rekord: ${strokesText(own.record)}`) : was ? (strokes < was ? `Vorher lag der Rekord bei ${was}.` : `Der Rekord liegt bei ${strokesText(was)}.`) : '';
     const keep = ui.button([ui.icon('hammer', 0.9), 'Behalten'], 'key quiet', () => { this.save.data.list.push(encode({ ...own, record: was ? Math.min(was, strokes) : strokes })); this.save.write(); ui.toast('Liegt jetzt in deinem Baukasten'); keep.disabled = true; });
     const send = ui.button([ui.icon('teilen', 0.9), mine ? 'Schicken' : 'Zurückschicken'], 'key quiet', () => void this.send(mine ? own : { ...own, record: was ? Math.min(was, strokes) : strokes }));
     ui.show(el('section', 'kp-screen kp-result', el('div', 'kp-card', el('h2', '', head), el('p', '', `${strokesText(strokes)} auf „${own.name}“. ${text}`), el('div', 'kp-pair', send, mine ? ui.button([ui.icon('hammer', 0.9), 'Umbauen'], 'key quiet', () => { o.back(); this.edit(slot); }) : !known && !full && keep), el('div', 'kp-keys', ui.button('Nochmal', 'key quiet', o.again), ui.button('Fertig', 'key', o.back)))));

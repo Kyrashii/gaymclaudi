@@ -4,6 +4,7 @@ import { DAILY, FRESH, PARTY_CAP, Progress, TRAILS, WORLD_NAMES, advance, dailyH
 import type { HoleDef, P3, WorldId } from './sim/course';
 import { courseOf, type HoleId } from './sim/holes';
 import { courseOfOwn, decode, encode } from './sim/own';
+import { Replay } from './sim/replay';
 import solutions from './sim/solutions.json';
 import type { Shot } from './sim/solve';
 import { TRICKS, courseOfTrick, goalText, judge, standing } from './sim/tricks';
@@ -35,11 +36,11 @@ const { hypot, min, max, PI } = Math;
 const create: CreateGame = (ctx) => {
   const { audio, haptic, input } = ctx, stage = new Stage(ctx.canvas), art = drawArt(stage), progress = new Progress(ctx.save('fortschritt', FRESH)), open = ctx.save<{ round: Round | null; state: State | null; tick: number }>('runde', { round: null, state: null, tick: 0 }), lots = ctx.save('bahnen', { list: [] as string[] });
   const camera = new Camera(stage), fx = new Fx(), aim = new Aim(stage), actor = new Actor(stage, progress.data.skin);
-  let world!: World, view: HoleView | null = null, key: Key = 'wiese/0', here: Place = unkey(key), sign = '', mode: 'title' | 'look' | 'play' | 'done' = 'title', round: Round | null = null, wait = 0, after: (() => void) | null = null, trail = 0, trailN = 0, tipOn = false, demo: { shots: Shot[]; i: number; hold: number; waited: number } | null = null, notch = 0;
+  let world!: World, view: HoleView | null = null, key: Key = 'wiese/0', here: Place = unkey(key), sign = '', mode: 'title' | 'look' | 'play' | 'done' = 'title', round: Round | null = null, wait = 0, after: (() => void) | null = null, trail = 0, trailN = 0, tipOn = false, demo: { play: Replay; hold: number } | null = null, notch = 0;
   /** Speed of the course clock: slow at the cup, fast under a resting thumb. */
   let rate = 1, owed = 0, held = 0, peek = 0, tense = 0, rolled = 0, fails = 0, trick = -1, last: { from: P3; pts: P3[] } | null = null, trace: { from: P3; pts: P3[] } | null = null;
   /** The rival of a cup match. It plays its recorded round on a course of its own, tick by tick with ours. */
-  let foe: { world: World; actor: Actor; shots: Shot[]; i: number; waited: number; name: string } | null = null;
+  let foe: { play: Replay; world: World; actor: Actor; name: string } | null = null;
   let pull: { touch: Touch | null; angle: number; power: number } | null = null, path: P3[] = [], pathFor = '', keyAim = { on: false, angle: PI / 2, power: 0.4 };
   const sound = (s: Sound, pitch = 0) => play(audio, s, pitch);
 
@@ -47,10 +48,10 @@ const create: CreateGame = (ctx) => {
     sound, play: (k) => { round = { kind: 'tour', key: k }; begin(k); }, resume, look: (k) => { if (k !== key || mode !== 'look') show(k); }, daily, run: runMenu, trick: startTrick, party: (skins, holes) => handOver(startParty(progress, skins, holes), ''),
     wear: (s) => { progress.data.skin = s; progress.write(); actor.wear(s); actor.happy = 1.2; }, trail: (t) => { progress.data.trail = t; progress.write(); },
     again: () => { if (mode === 'play' && round && !after) begin(key); }, tip: showTip, overview: (on) => { camera.overview = on; },
-    cups: () => cups.shelf(title), shop: () => shop.list(title), rebuild: () => { if (round?.kind === 'own') { const { slot } = round; forget(); title(); shop.edit(slot); } },
+    cups: () => cups.shelf(home), shop: () => shop.list(), rebuild: () => { if (round?.kind === 'own') { const { slot } = round; forget(); title(true); shop.edit(slot); } },
   }, haptic);
   const cups = new Cups(ui, progress, (w, tier) => match(startCup(w, tier, tier > (progress.data.cups[w] ?? 0) ? progress.data.stages[w] ?? 0 : 0)));
-  const shop = new Workshop(ui, stage, progress, lots, { play: playOwn, gone: (slot) => { const r = open.data.round; if (r?.kind === 'own' && r.slot >= slot) forget(); } });
+  const shop = new Workshop(home, ui, stage, progress, lots, { play: playOwn, gone: (slot) => { const r = open.data.round; if (r?.kind === 'own' && r.slot >= slot) forget(); } });
 
   /* ------------------------------------------------ putting a hole on the table */
   function build(k: Key, state?: State) {
@@ -65,16 +66,15 @@ const create: CreateGame = (ctx) => {
   }
   function banish() { foe?.actor.dispose(); foe = null; }
   function summon(cup: Cup) {
-    const { skin } = rivalOf(cup), actor = new Actor(stage, skin); foe = { world: new World(world.c), actor, shots: rivalRound(cup), i: 0, waited: 0, name: SKINS[skin].name };
+    const { skin } = rivalOf(cup), actor = new Actor(stage, skin); const w = new World(world.c); foe = { play: new Replay(w, rivalRound(cup)), world: w, actor, name: SKINS[skin].name };
     view!.root.add(actor.root); const { ball } = foe.world; actor.place(ball.x, ball.y, ball.h);
     // After a break it stands where it would be by now.
     while (foe.world.s.tick < world.s.tick) stepFoe(false);
   }
   function stepFoe(loud = true) {
-    const f = foe!, w = f.world, shot = f.shots[f.i];
-    if (shot && w.ready) { if (f.waited < shot[0]) f.waited++; else { w.shoot(shot[1], shot[2]); f.i++; f.waited = 0; if (loud) { f.actor.bump(4); ui.rival(f.i, false); } } }
-    w.step(); const list = w.events; w.events = [];
-    if (loud) for (const e of list) { if (e.t === 'bump') f.actor.bump(9); else if (e.t === 'out') f.actor.sad = 2; else if (e.t === 'back') f.actor.place(w.ball.x, w.ball.y, w.ball.h); else if (e.t === 'cup') { sound('lip', -3); ui.rival(f.i, true); if (mode === 'play' && !after) ui.toast(`${f.name} ist drin!`, 1.4); } }
+    const f = foe!, w = f.world; if (f.play.step() && loud) { f.actor.bump(4); ui.rival(f.play.i, false); }
+    const list = w.events; w.events = [];
+    if (loud) for (const e of list) { if (e.t === 'bump') f.actor.bump(9); else if (e.t === 'out') f.actor.sad = 2; else if (e.t === 'back') f.actor.place(w.ball.x, w.ball.y, w.ball.h); else if (e.t === 'cup') { sound('lip', -3); ui.rival(f.play.i, true); if (mode === 'play' && !after) ui.toast(`${f.name} ist drin!`, 1.4); } }
   }
   /** Room the menus take. A phone held sideways has them on the right instead of below. */
   function frame(low: number, high: number, side = 0) { const wide = side > 0 && ctx.view.width > ctx.view.height; camera.low = wide ? 0.05 : low; camera.high = high; camera.side = wide && ctx.view.height * ctx.view.css <= 560 ? side : 0; if (wide && !camera.side) camera.low = low; }
@@ -82,20 +82,22 @@ const create: CreateGame = (ctx) => {
   function show(k: Key) { mode = 'look'; build(k); camera.idle = true; frame(0.42, 0.12, 0.54); camera.start(world, false); startDemo(); audio.play(SONGS[unkey(k).world]); }
   /** A way into the cup that is known to work. */
   const way = (): Shot[] | undefined => (round?.kind === 'own' ? undefined : PUTTS[trick >= 0 ? `trick/${trick}` : unkey(key).id]);
-  function startDemo() { const s = way(); demo = s ? { shots: s, i: 0, hold: 60, waited: 0 } : null; }
+  function startDemo() { const s = way(); demo = s ? { play: new Replay(world, s), hold: 60 } : null; }
   function menus(keep = false) { mode = 'title'; demo = null; banish(); actor.wear(progress.data.skin); after = null; if (!keep) round = null; ctx.pausable(false); ui.hud(null); ui.hush(); tipOn = false; }
 
-  function title() {
+  /** `quiet` when another menu opens right on top, so that the present is not covered. */
+  function title(quiet = false) {
     menus();
     const r = open.data.round, k = r?.key ?? progress.next(); build(k); camera.idle = true; frame(0.27, 0.2); camera.start(world, false); startDemo(); audio.play(SONGS.menu);
     ui.title({ resume: r ? (r.kind === 'daily' ? `Tagesrunde ${r.scores.length + 1}/${DAILY}` : r.kind === 'run' ? `Dauerlauf ${r.run.n + 1}` : r.kind === 'trick' ? `Kunststück „${TRICKS[r.trick].name}“` : r.kind === 'cup' ? `Pokal, ${STAGES[r.cup.stage]}` : r.kind === 'own' ? `„${decode(r.code)?.name}“` : r.kind === 'party' ? `Zu mehrt, Bahn ${(turnOf(r.party)?.hole ?? 0) + 1}` : `${WORLD_NAMES[unkey(r.key).world]} ${unkey(r.key).index + 1}`) : null, dailyDone: progress.data.daily.day === today() && progress.data.daily.paid });
-    if (progress.data.seen && !location.hash.startsWith('#bahn=')) { const g = progress.unwrap(); if (g) ui.gift(g.skin, g.buttons, title); }
+    if (!quiet && progress.data.seen && !location.hash.startsWith('#bahn=')) { const g = progress.unwrap(); if (g) ui.gift(g.skin, g.buttons, title); }
   }
+  function home() { title(); }
   function begin(k: Key, state?: State) {
     demo = null; after = null; tipOn = false; build(k, state); mode = 'play'; camera.idle = false; frame(0.05, 0.13);
     const again = !!state, u = unkey(k), { def } = here; if (round?.kind === 'cup') summon(round.cup); camera.start(world, !again && !(ctx.debug && location.hash === '#fast'));
     ui.close(); ui.hush(); const t = round?.kind === 'trick' ? TRICKS[round.trick] : null; actor.wear(round?.kind === 'party' ? round.party.skins[turnOf(round.party)!.player] : progress.data.skin);
-    ui.hud(round?.kind === 'run' ? runInfo(round.run) : t ? { title: t.name, sub: t.strokes < 9 ? `höchstens ${t.strokes}` : '', task: standing(t, world.s) } : round?.kind === 'cup' ? { title: def.name, sub: `Par ${def.par}`, once: true, duel: { me: progress.data.skin, foe: rivalOf(round.cup).skin, score: score(round.cup) } } : round?.kind === 'own' ? { title: def.name, sub: decode(round.code)!.record ? `Rekord ${def.par}` : '', build: round.slot >= 0 } : { title: def.name, sub: `Par ${def.par}`, once: round?.kind === 'party' }); if (foe) ui.rival(foe.i, foe.world.s.mode === 'cup'); counts(); ctx.pausable(true); input.release();
+    ui.hud(round?.kind === 'run' ? runInfo(round.run) : t ? { title: t.name, sub: t.strokes < 9 ? `höchstens ${t.strokes}` : '', task: standing(t, world.s) } : round?.kind === 'cup' ? { title: def.name, sub: `Par ${def.par}`, once: true, duel: { me: progress.data.skin, foe: rivalOf(round.cup).skin, score: score(round.cup) } } : round?.kind === 'own' ? { title: def.name, sub: decode(round.code)!.record ? `Rekord ${def.par}` : '', build: round.slot >= 0 } : { title: def.name, sub: `Par ${def.par}`, once: round?.kind === 'party' }); if (foe) ui.rival(foe.play.i, foe.world.s.mode === 'cup'); counts(); ctx.pausable(true); input.release();
     if (t) ui.toast(goalText(t), 3.4);
     else ui.toast(round?.kind === 'party' ? `Bahn ${turnOf(round.party)!.hole + 1} von ${round.party.holes.length}` : round?.kind === 'daily' ? `Bahn ${round.scores.length + 1} von ${DAILY}` : round?.kind === 'run' ? `Bahn ${round.run.n + 1}` : round?.kind === 'cup' ? (round.cup.mine.length < LEGS ? `${STAGES[round.cup.stage]}, Bahn ${round.cup.mine.length + 1} von ${LEGS}` : 'Stechen!') : round?.kind === 'own' ? WORLD_NAMES[here.world] : `${WORLD_NAMES[u.world]} ${u.index + 1}`, 1.7); audio.play(SONGS[here.world]); store();
   }
@@ -146,7 +148,7 @@ const create: CreateGame = (ctx) => {
 
   /* Cups: the rival rolls along as a see-through ball. */
   function match(cup: Cup) { const k = cupHole(cup); round = { kind: 'cup', key: k, cup }; open.data.round = round; open.data.state = null; open.write(); menus(true); cups.meet(cup, () => { round = { kind: 'cup', key: k, cup }; begin(k); }, cupMenu); }
-  function cupMenu() { title(); cups.shelf(title); }
+  function cupMenu() { title(true); cups.shelf(home); }
   function legDone(mine: number) {
     if (round?.kind !== 'cup') return;
     const next = played(round.cup, mine), end = outcome(next), { world: w, tier, stage } = next, final = stage === STAGES.length - 1;
@@ -169,7 +171,7 @@ const create: CreateGame = (ctx) => {
     if (r.slot >= 0 && (!was || strokes < was)) { own.record = strokes; r.code = lots.data.list[r.slot] = encode(own); lots.write(); if (!was) { progress.data.totals.built++; skins = progress.goals(); progress.write(); } }
     after = () => {
       mode = 'done'; ctx.pausable(false); ui.hud(null); frame(0.4, 0.13, 0.4);
-      const again = () => { round = { ...r }; begin(r.key); }, show = () => shop.done(own, r.slot, strokes, was, { again, back: () => { title(); if (r.slot >= 0) shop.lot(r.slot); } }), one = () => { const s = skins.shift(); if (s) ui.reveal(s, one); else show(); }; one();
+      const again = () => { round = { ...r }; begin(r.key); }, show = () => shop.done(own, r.slot, strokes, was, { again, back: () => { title(r.slot >= 0); if (r.slot >= 0) shop.lot(r.slot); } }), one = () => { const s = skins.shift(); if (s) ui.reveal(s, one); else show(); }; one();
     };
   }
   function playOwn(code: string, slot: number) { round = { kind: 'own', key: 'wiese/0', code, slot }; begin('wiese/0'); }
@@ -318,27 +320,27 @@ const create: CreateGame = (ctx) => {
   }
 
   const offView = ctx.view.onResize((v) => stage.resize(v.width, v.height));
-  title(); const knock = () => shop.visit(title); addEventListener('hashchange', knock); knock();
+  /** A link with a hole in it, also when it is followed in this very tab. */
+  const knock = () => { if (!location.hash.startsWith('#bahn=')) return; if (mode === 'play') { store(); title(true); } shop.visit(home); };
+  title(); addEventListener('hashchange', knock); knock();
 
   const game: Game & { debug?: unknown } = {
     update(dt) {
       if (demo && (mode === 'title' || mode === 'look')) {
         // The course stands still for a moment first: the stored putts are timed from its very first tick.
         if (demo.hold > 0) { demo.hold--; return; }
-        const shot = demo.shots[demo.i];
-        if ((world.s.mode === 'cup' && world.s.timer > 150) || (!shot && world.ready)) { build(key); startDemo(); return; }
-        if (shot && world.ready) { if (demo.waited < shot[0]) demo.waited++; else { world.shoot(shot[1], shot[2]); demo.i++; demo.waited = 0; } }
+        if ((world.s.mode === 'cup' && world.s.timer > 150) || (demo.play.i >= demo.play.shots.length && world.ready)) { build(key); startDemo(); return; }
       }
       pace(dt);
       owed += rate;
       while (owed >= 0.999) {
-        owed = max(0, owed - 1); world.step(); if (foe) stepFoe();
+        owed = max(0, owed - 1); if (demo) demo.play.step(); else world.step(); if (foe) stepFoe();
         const list = world.events; world.events = []; for (const e of list) hear(e, mode === 'play');
         if (trace && mode === 'play' && world.s.mode !== 'cup' && world.s.mode !== 'out' && !world.ready && world.s.tick % 3 === 0 && trace.pts.length < 400) trace.pts.push([world.ball.x, world.ball.y, world.ball.h]);
       }
       if (round?.kind === 'trick' && mode === 'play') { const t = TRICKS[round.trick]; ui.task(standing(t, world.s)); if (!after && world.s.mode !== 'cup' && judge(t, world.s) === 'lost') missed(); }
       // Once the rival is in and we cannot level any more, the hole is lost.
-      if (foe && mode === 'play' && !after && foe.world.s.mode === 'cup' && foe.world.s.timer > 40 && world.ready && world.s.strokes >= foe.shots.length) { drop(); actor.sad = 1.5; sound('sad'); ui.toast(`Die Bahn geht an ${foe.name}`, 1.5); const s = progress.data.totals; s.strokes += world.s.strokes; progress.write(); wait = 1.5; legDone(world.s.strokes + 1); }
+      if (foe && mode === 'play' && !after && foe.world.s.mode === 'cup' && foe.world.s.timer > 40 && world.ready && world.s.strokes >= foe.play.shots.length) { drop(); actor.sad = 1.5; sound('sad'); ui.toast(`Die Bahn geht an ${foe.name}`, 1.5); const s = progress.data.totals; s.strokes += world.s.strokes; progress.write(); wait = 1.5; legDone(world.s.strokes + 1); }
       if (after && (wait -= dt) <= 0) { const f = after; after = null; f(); }
       if (keyAim.on) { const k = input.axis(); keyAim.angle -= k.x * dt * 1.5 * (mirrored() ? -1 : 1); keyAim.power = min(1, max(0.05, keyAim.power - k.y * dt * 0.6)); }
       // Sparkles behind a rolling ball.

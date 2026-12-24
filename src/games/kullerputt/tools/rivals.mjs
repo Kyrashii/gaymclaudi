@@ -23,6 +23,7 @@ if (process.send) {
         }
         const best = options.reduce((a, b) => (b.score < a.score ? b : a)); w = best.v; shots.push(best.shot); over = w.s.mode === 'cup';
       }
+      shots.length = w.s.strokes; // Sometimes a machine nudges the ball in while it waits.
       if (over && rounds.filter((r) => r.length === shots.length).length < 2) rounds.push(shots);
     }
     process.send({ id, par, rounds: rounds.sort((a, b) => a.length - b.length).slice(0, 7) });

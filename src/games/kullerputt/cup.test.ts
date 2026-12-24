@@ -3,7 +3,8 @@ import { LEGS, RIVALS, STAGES, cupHole, outcome, played, rivalRound, score, star
 import { unkey } from './progress';
 import { ALL, WORLDS, courseOf } from './sim/holes';
 import recorded from './sim/rivals.json';
-import { putt, type Shot } from './sim/solve';
+import { Replay } from './sim/replay';
+import type { Shot } from './sim/solve';
 import { World } from './sim/world';
 
 const rounds = recorded as unknown as Record<string, Shot[][]>;
@@ -12,8 +13,9 @@ const rounds = recorded as unknown as Record<string, Shot[][]>;
 it.each(ALL)('rivals still get round %s after changes to the physics', (id) => {
   expect(rounds[id].length).toBeGreaterThan(2);
   for (const shots of rounds[id]) {
-    const w = new World(courseOf(id)), ends = shots.map((s) => putt(w, s));
-    expect(ends.indexOf('cup'), `${id} in ${shots.length}`).toBe(shots.length - 1);
+    const w = new World(courseOf(id)), play = new Replay(w, shots);
+    for (let i = 0; i < 60 * 150 && w.s.mode !== 'cup'; i++) play.step();
+    expect(w.s.mode === 'cup' && play.i, `${id} in ${shots.length}`).toBe(shots.length);
   }
 });
 
