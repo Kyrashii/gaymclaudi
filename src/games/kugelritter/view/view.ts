@@ -50,8 +50,8 @@ export class View {
   /** Plants and clutter wherever the walls are wide enough to carry them. */
   private plant(id: string, w: World) {
     this.props = [];
-    for (let k = 0; k < 900 && this.props.length < 74; k++) {
-      const x = round(-EDGE + 8 + hash2(k, 1, 31) * (W + EDGE * 2 - 16)), y = round(-20 + hash2(k, 2, 31) * (H + 110)), inside = x > 4 && x < W - 4;
+    for (let k = 0; k < 1100 && this.props.length < 84; k++) {
+      const x = round(-56 + hash2(k, 1, 31) * (W + 120)), y = round(-20 + hash2(k, 2, 31) * (H + 110)), inside = x > 4 && x < W - 4;
       if (this.art.depth(x, y) < (inside ? 9 : 13) || this.art.depth(x, y - 7) < 3 || this.props.some((p) => hypot(p.x - x, (p.y - y) * 1.3) < 21)) continue;
       if (w.t.holes.some((h) => hypot(h.x - x, h.y - y) < 34)) continue;
       if (w.t.rails.some(({ rail }) => { for (let q = 0; q < rail.path.length; q += 8) { const p = rail.path.point(q); if (hypot(p.x - x, p.y - y + 6) < 14) return true; } return false; })) continue;
@@ -66,7 +66,9 @@ export class View {
     const spare = this.view.height - FLOOR, top = this.head + this.view.safe.top;
     // First the score board, then room for the thumbs, the rest shows more table.
     const under = clamp(spare - top, 0, 74 + this.view.safe.bottom);
-    return (2 - this.floorNow) * FLOOR + FLOOR + under - this.view.height;
+    const y = (2 - this.floorNow) * FLOOR + FLOOR + under - this.view.height;
+    // Above the dome there is nothing to see, so the top floor moves up instead.
+    return this.floorNow === 2 ? max(y, min(-top - 14, y + 60)) : y;
   }
   private follow(w: World, dt: number) {
     const b = w.focus;
@@ -82,7 +84,7 @@ export class View {
     for (let i = 0; i < n; i++) { const a = Math.random() * TAU, v = (o.v ?? 70) * (0.35 + Math.random() * 0.65); this.bits.push({ x, y, vx: cos(a) * v, vy: sin(a) * v - (o.up ?? 20), age: 0, life: (o.life ?? 0.5) * (0.6 + Math.random() * 0.6), c: c[i % c.length], r: (o.r ?? 1.6) * (0.7 + Math.random() * 0.7), fall: o.fall ?? 150, glow: o.glow ?? true }); }
   }
   private ring(x: number, y: number, r: number, c: Rgb, life = 0.35) { this.rings.push({ x, y, r, c, life, age: 0 }); }
-  private word(x: number, y: number, s: string, c: Rgb = CREAM, big = false) { if (this.words.length > 14) this.words.shift(); this.words.push({ x: clamp(x, 24, W - 24), y: y - 8, age: 0, life: big ? 1.2 : 0.75, s, c, big }); }
+  private word(x: number, y: number, s: string, c: Rgb = CREAM, big = false) { if (this.words.length > 14) this.words.shift(); x = clamp(x, 24, W - 24); y -= 8; for (const q of this.words) if (q.age < 0.45 && abs(q.x - x) < 38 && abs(q.y - y) < 11) y = q.y - 11; this.words.push({ x, y, age: 0, life: big ? 1.2 : 0.75, s, c, big }); }
   private bump(n: number) { if (!this.still) this.shake = max(this.shake, n); }
 
   on(e: SimEvent, w: World) {

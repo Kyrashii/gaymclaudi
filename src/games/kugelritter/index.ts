@@ -114,9 +114,9 @@ const create: CreateGame = async (ctx) => {
   function drain() { const list = world.events; world.events = []; for (const e of list) { view.on(e, world); if (mode !== 'title') hear(e); } }
 
   let wide: boolean | null = null, size = '';
-  const offView = ctx.view.onResize((v) => {
+  const stage = ctx.canvas.parentElement!, offView = ctx.view.onResize(() => {
     // Upright the width counts, but a whole floor always has to fit the height.
-    const w = v.width * v.css, h = v.height * v.css, dpr = window.devicePixelRatio || 1, key = `${Math.round(w)}x${Math.round(h)}`;
+    const w = stage.clientWidth, h = stage.clientHeight, dpr = window.devicePixelRatio || 1, key = `${w}x${h}x${dpr}`;
     if (key !== size) { size = key; wide = w > h; const s = Math.max(1, Math.min(Math.floor((w * dpr) / WIDE), Math.floor((h * dpr) / TALL))); ctx.view.configure({ short: (Math.min(w, h) * dpr) / s - 0.01 }); }
     if (mode === 'play') measure();
   });
@@ -146,7 +146,7 @@ const create: CreateGame = async (ctx) => {
   /** Four short lines during the first game. */
   function teach() {
     const at: [number, string][] = [[1.2, progress.data.oneThumb ? 'Tippen hebt beide Flipper' : 'Links und rechts tippen: Flipper'], [9, 'Goldene Pfeile zeigen dir den Weg'], [20, 'Wischen wackelt am Tisch'], [32, 'Halten fängt Rollo auf dem Flipper']];
-    if (world.phase === 'play' && !world.waiting && world.time > (at[hints]?.[0] ?? 0)) { if (at[hints]) ui.say(at[hints][1], false, 3.4); if (++hints > at.length) { progress.data.hints = false; progress.write(); } }
+    if (world.phase === 'play' && !world.waiting && !world.boss.awake && world.time > (at[hints]?.[0] ?? 0)) { if (at[hints]) ui.say(at[hints][1], false, 3.4); if (++hints > at.length) { progress.data.hints = false; progress.write(); } }
   }
   if (ctx.debug) Object.assign(game, { debug: { get world() { return world; }, get mode() { return mode; }, progress, view, ui, kept, start, auto: (on: boolean) => { auto = on; bot = new Bot(0.8); }, get wide() { return wide; } } });
   return game;

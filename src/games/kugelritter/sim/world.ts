@@ -238,7 +238,7 @@ export class World {
   private nextStep() {
     const q = this.quest!;
     q.step++;
-    if (q.step < q.m.steps.length) { q.left = Math.min(q.total, q.left + 12); this.beginStep(); this.emit({ t: 'mission', what: 'step', mission: q.m }); this.add(2500, 96, this.focusY, false); return; }
+    if (q.step < q.m.steps.length) { q.left = Math.min(q.total, q.left + 25); this.beginStep(); this.emit({ t: 'mission', what: 'step', mission: q.m }); this.add(2500, 96, this.focusY, false); return; }
     this.quest = null; this.items = this.items.filter((i) => i.coin);
     const first = !this.done.includes(q.m.id);
     if (!this.runDone.includes(q.m.id)) this.runDone.push(q.m.id);
@@ -387,7 +387,7 @@ export class World {
     if (!b.numb) for (const p of this.t.portals) if (Math.hypot(b.x - p.x, b.y - p.y) < 7) { this.warp(b, p); return; }
     if (!b.numb) for (const h of this.t.holes) {
       const d = Math.hypot(b.x - h.x, b.y - h.y);
-      if (d < 6.5 && Math.hypot(b.vx, b.vy) < 640 && (h.id !== 'kaefig' || this.cage)) { this.sink(b, h); return; }
+      if (d < (h.id === 'strudel' ? 10 : 6.5) && Math.hypot(b.vx, b.vy) < 640 && (h.id !== 'kaefig' || this.cage)) { this.sink(b, h); return; }
     }
     const reach = this.arm.magnet ?? 0;
     for (const i of [...this.items]) {

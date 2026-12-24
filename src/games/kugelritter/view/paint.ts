@@ -4,7 +4,7 @@ import type { Pt } from '../sim/geom';
 import { THEMES } from './theme';
 
 /** Picture border around the table, for screens wider than it. */
-export const EDGE = 60, FOOT = 120, TOP = 80;
+export const EDGE = 88, FOOT = 120, TOP = 120;
 const PW = W + EDGE * 2, PH = H + TOP + FOOT;
 const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
 type C3 = [number, number, number];
@@ -106,7 +106,7 @@ export function paint(t: Build, id: TableId): Painting {
       const d = dist[i], up = gy[i];
       if (d < 1.2) put(i, up > 0.5 ? rim[0] : up < -0.5 ? mix(rim[0], rim[1], 0.35) : mix(rim[0], rim[1], 0.15), -gx[i] * 0.7, up * 0.7 + 0.2);
       else if (d < 2.6) put(i, mix(rim[1], top[0], 0.35), -gx[i] * 0.5, up * 0.5 + 0.3);
-      else { const c = roof(tx, ty, d), far = Math.max(0, Math.max(-tx - 8, tx - W - 8)) / 60; put(i, mix(mix(c, top[0], d > 14 ? 0.25 : 0), rim[1], Math.min(0.75, far)), -gx[i] * 0.25, 0.55); }
+      else { const c = roof(tx, ty, d), far = Math.max(0, -tx - 24, tx - W - 24) / 52; put(i, mix(mix(c, top[0], d > 14 ? 0.25 : 0), rim[1], Math.min(1, far)), -gx[i] * 0.25, 0.55); }
       continue;
     }
     let face = 0;

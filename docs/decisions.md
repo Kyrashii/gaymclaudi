@@ -124,3 +124,7 @@
 - Sternputzer: a flight can go on from the last section after the hearts run out, but such a patched flight wins no medal.
 - Sternputzer: medal thresholds come from what a bot scores, and tests hold that every ship can win every stage and every star piece can be won.
 - Sternputzer: the daily flight ignores shelf upgrades, so its scores compare fairly between days.
+- Kugelritter: the table is three floors of 208×300 px and the camera rests on the floor of the lowest ball, so its flippers never leave the thumbs. Resolution is picked so that one whole floor always fits the height.
+- Kugelritter: walls, wires and shadows are painted from the same lines the physics uses, so a table is one file with coordinates and nothing to keep in sync.
+- Kugelritter: finished errands stay finished between games, so the boss is in reach for beginners too; three of them open the fight.
+- Kugelritter: a ball that rests for 2.5 s gets a push instead of a tilt rule, and a swipe nudges a limited number of times.

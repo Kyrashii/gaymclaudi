@@ -123,7 +123,7 @@ export class Ui {
 
   /* ------------------------------------------------ errands */
   choose(w: World) {
-    const { info } = w, offers = w.offers(), boss = offers.includes('boss'), hint = (m: Mission) => m.steps.map((s) => (s.do === 'shots' ? s.say : `${s.say} (${s.n})`)).join(', dann ');
+    const { info } = w, offers = w.offers(), boss = offers.includes('boss'), hint = (m: Mission) => m.steps.map((s) => (s.do === 'shots' ? s.say : `${s.say} (${s.n})`)).join(', dann: ');
     this.show(el('section', 'kr-choose', el('div', 'kr-sheet',
       el('div', 'kr-host', figure(`gast-${info.host}`, 'mid'), el('div', 'kr-bubble', el('b', '', info.hostName), boss ? `${info.bossName} hat die Krone! ${info.bossTip}` : w.no === 1 && !w.done.length ? 'Ein Ritter! Du kommst wie gerollt. Hast du Zeit für einen Auftrag?' : 'Was machst du als Nächstes, Rollo?')),
       ...offers.map((o) => (o === 'boss' ? this.button([figure(`boss-${info.boss}`, 'small'), el('span', 'kr-text', el('strong', '', `Zu ${info.bossName}`), el('small', '', 'Der Aufzug bringt dich ganz nach oben.'))], 'kr-item boss', () => this.act.choose(o))
@@ -176,7 +176,7 @@ export class Ui {
     this.show(el('section', 'kr-over', el('div', 'kr-card', el('h2', '', s.bossWon ? 'Ruhmreich gerollt!' : 'Ausgerollt'), score, el('p', 'kr-line', r.record ? 'Neuer Bestwert!' : next ? `Noch ${num(next - best)} bis zum nächsten Punktewappen` : `Bestwert ${num(best)}`),
       el('div', 'kr-stats', fact('Aufträge', s.missions), fact('Beste Kombo', s.combo), fact('Jackpots', s.jackpots), fact('Münzen', `+${num(r.coins)}`)),
       ...r.crests.map((c) => el('div', 'kr-item got', el('span', 'kr-hole', this.icon('wappen', 1.7)), el('span', 'kr-text', el('strong', '', `Wappen: ${c.name}`), el('small', '', c.text)))),
-      this.button('Nochmal', 'key', o.again), el('div', 'kr-two', this.button(['Schmiede', this.p.shopping && el('em', '', '!')], 'key quiet', () => { this.onHome(); this.smithy(); }), this.button('Tische', 'key quiet', o.tables)))));
+      el('div', 'kr-end', this.button('Nochmal', 'key', o.again), el('div', 'kr-two', this.button(['Schmiede', this.p.shopping && el('em', '', '!')], 'key quiet', () => { this.onHome(); this.smithy(); }), this.button('Tische', 'key quiet', o.tables))))));
     requestAnimationFrame(count);
     if (r.crests.length) setTimeout(() => this.act.sound('crest'), 950);
   }
