@@ -53,14 +53,21 @@ const beats = ([['salz', '#6fb6e8', '#eaf7ff'], ['pfeffer-block', '#ef7f9a', '#f
   tile(n, (k) => { const m = k.mat(c, { glow: 0.2 }), w = k.mat(d, { weight: 1.5 }), g = k.group([0, 0, 0], k.sdf(S.box(0, 0, 0, 0.44, 0.44, 0.3, 0.12), m, [[-0.55, -0.55, -0.4], [0.55, 0.55, 0.4]], 0.035)); if (n === 'salz') g.add(k.cookie(star(4, 0.24, 0.1), 0.05, w, [0, 0, 0.3])); else g.add(k.ball(0.17, w, [0, 0, 0.27], [1, 1, 0.4])); return g; }),
   tile(`${n}-aus`, (k) => { const m = k.mat(c, { flat: true, weight: 1.5 }), g = k.group(); for (const [x, y] of [[-0.4, -0.4], [0.4, -0.4], [-0.4, 0.4], [0.4, 0.4]]) g.add(k.box(0.22, 0.07, 0.05, m, [x * 0.82, y * 1.02, 0]), k.box(0.07, 0.22, 0.05, m, [x * 1.02, y * 0.82, 0])); return g; }, { outline: 'none' }),
 ]);
-const planks = ([['wiese', '#d99a58', '#fff1dc'], ['honig', '#b8703c', '#ffbf3f'], ['eis', '#a9c8ea', '#ffffff'], ['kakao', '#8a4f3f', '#ffd9a8']] as const).map(([n, c, t]) => tile(`steg-${n}`, (k) => { const m = k.mat(c), w = k.mat(t); return k.group([0, 0.29, 0], k.box(1.1, 0.2, 0.4, m, [0, 0, 0]), k.box(1.1, 0.1, 0.44, w, [0, 0.12, 0])); }));
+const planks = ([['wiese', '#d99a58', '#fff1dc'], ['honig', '#b8703c', '#ffbf3f'], ['eis', '#a9c8ea', '#ffffff'], ['kakao', '#8a4f3f', '#ffd9a8'], ['sahne', '#e59ab8', '#fff8f2']] as const).map(([n, c, t]) => tile(`steg-${n}`, (k) => { const m = k.mat(c), w = k.mat(t); return k.group([0, 0.29, 0], k.box(1.1, 0.2, 0.4, m, [0, 0, 0]), k.box(1.1, 0.1, 0.44, w, [0, 0.12, 0])); }));
 /** Spikes point up; the game turns them. */
-const spikes = ([['wiese', '#e9eef8', '#a8b3cf'], ['honig', '#8a5a3c', '#c98a4a'], ['eis', '#cfeaff', '#7fb4e4'], ['kakao', '#ffcf9a', '#b0563c']] as const).map(([n, c, d], i) => tile(`stachel-${n}`, (k) => {
+const spikes = ([['wiese', '#e9eef8', '#a8b3cf'], ['honig', '#8a5a3c', '#c98a4a'], ['eis', '#cfeaff', '#7fb4e4'], ['kakao', '#ffcf9a', '#b0563c'], ['sahne', '#ffffff', '#ff6f96']] as const).map(([n, c, d], i) => tile(`stachel-${n}`, (k) => {
   const m = k.mat(c), b = k.mat(d), g = k.group([0, -0.5, 0]);
   if (i === 0) { for (const x of [-0.3, -0.1, 0.1, 0.3]) g.add(k.tube(0.07, 0.03, 0.66, m, [x, 0.12, 0], 9)); g.add(k.box(0.84, 0.16, 0.2, b, [0, 0.12, 0])); }
   else for (const [x, h, r] of [[-0.29, 0.62, 0.1], [0, 0.82, 0], [0.29, 0.58, -0.1]]) { const s = k.tube(0.19, 0.01, h, (_x, y) => (y < h * 0.3 ? b : m), [x, 0, 0], i === 1 ? 12 : 6); s.rotation.z = r; g.add(s); }
   return g;
 }));
+/** Piping bag that shoots the kettle; points up, the game turns it. */
+const bag = sheet({ name: 'spritztuete', scale: 16, canvas: 52, pitch: 0, centerY: 0, clips: { idle: { frames: 1, fps: 1 }, voll: { frames: 2, fps: 12 } }, build(k) {
+  const a = k.mat('#ff9dbb'), b = k.mat('#fff3ee'), gold = k.mat('#ffc95a', { weight: 1.3 }), tie = k.mat('#e8506f', { weight: 1.4 }), dark = k.mat('#7a3f5a', { flat: true });
+  const g = k.group([0, 0, 0], k.lathe([[0.12, -0.95], [0.5, -0.8], [0.62, -0.45], [0.58, -0.1], [0.36, 0.42]], (x, _y, z) => (sin(Math.atan2(z, x) * 6) > 0 ? a : b), [0, 0, 0], 48), k.torus(0.2, 0.08, tie, [0, -0.92, 0]), k.lathe([[0.4, 0.36], [0.4, 0.48], [0.3, 0.56], [0.26, 0.86], [0.3, 0.92], [0.22, 0.92]], gold), k.tube(0.2, 0.2, 0.02, dark, [0, 0.9, 0]));
+  g.children[1].rotation.x = PI / 2;
+  return { root: g, pose: ({ clip, frame }) => { const q = clip === 'voll' ? (frame ? 1.16 : 1.08) : 1; g.scale.set(q, clip === 'voll' ? 0.9 : 1, q); } };
+} });
 const belt = sheet({ name: 'band', scale: 16, canvas: 28, pitch: 0, centerY: 0, outline: 'none', clips: { idle: { frames: 4, fps: 12 } }, build(k) { const m = k.mat('#5a4a6a'), y = k.mat('#ffc95a', { flat: true, weight: 1.5 }), d = k.mat('#3b2f4a'), g = k.group([0, 0, 0], k.box(1, 1, 0.3, (_x, yy) => (yy > 0.28 ? m : d), [0, 0, 0])); const a = [0, 1, 2].map(() => { const c = k.group([0, 0.33, 0.2]); for (const s of [-1, 1]) { const b = k.box(0.18, 0.06, 0.05, y, [-0.03, s * 0.05, 0]); b.rotation.z = -s * 0.7; c.add(b); } g.add(c); return c; }); return { root: g, pose: ({ t }) => a.forEach((c, i) => { c.position.x = -0.62 + i * 0.5 + t * 0.5; c.visible = abs(c.position.x) < 0.42; }) }; } });
 const vent = thing('duese', 1, 1, (k) => { const s = k.mat('#b9c3dc'), d = k.mat('#6d7596'); return { root: k.group([0, 0, 0], k.lathe([[0.44, 0], [0.46, 0.08], [0.34, 0.14], [0.32, 0.24], [0.38, 0.28], [0.26, 0.3]], (_x, y) => (y > 0.22 ? d : s))) }; }, { canvas: 28, centerY: 0.2 });
 
@@ -72,9 +79,14 @@ const shots = [
   shot('s-stachel', (k) => { const c = k.tube(0.13, 0.01, 0.8, k.mat('#5b3a5a', { glow: 0.2 }), [0, -0.4, 0], 9); return c; }, false, { clips: { idle: { frames: 1, fps: 1 } } }),
   shot('s-schnee', (k) => k.sdf(S.melt(0.05, S.ball(0, 0, 0, 0.38), S.ball(0.25, 0.2, 0.1, 0.18), S.ball(-0.2, -0.25, 0.1, 0.18)), k.mat('#eef7ff', { glow: 0.2 }), [[-0.6, -0.6, -0.6], [0.6, 0.6, 0.6]])),
   shot('s-bohne', (k) => { const b = k.mat('#7b4630'), d = k.mat('#3f2228', { weight: 1.6 }); return k.group([0, 0, 0], k.ball(0.32, b, [0, 0, 0], [0.8, 1.1, 0.8]), k.box(0.06, 0.62, 0.05, d, [0, 0, 0.25])); }),
+  shot('s-blitz', (k) => k.cookie([[-0.05, 0.5], [0.22, 0.5], [0.08, 0.12], [0.26, 0.12], [-0.1, -0.52], [0, -0.05], [-0.2, -0.05]], 0.12, k.mat(['#e8a020', '#ffc83d', '#ffe27a', '#fff3b8', '#ffffff'], { glow: 1 })), false, { clips: { idle: { frames: 1, fps: 1 } } }),
+  shot('s-makro', (k) => { const m = k.mat('#c9a8f0'), c = k.mat('#fff4e4'); return k.group([0, 0, 0], k.ball(0.4, m, [0, 0.14, 0], [1, 0.5, 1]), k.tube(0.35, 0.35, 0.12, c, [0, -0.06, 0]), k.ball(0.4, m, [0, -0.14, 0], [1, 0.5, 1])); }),
+  shot('s-kirsche', (k) => { const s = k.tube(0.03, 0.03, 0.4, k.mat('#6f9f55'), [0, 0.3, 0], 8); s.rotation.z = -0.4; return k.group([0, 0, 0], k.ball(0.36, k.mat('#e8304f')), k.ball(0.08, k.mat('#ffd2da', { flat: true }), [-0.13, 0.14, 0.3]), s); }, false),
   shot('s-tasse', (k) => { const c = k.mat('#fff4e6'), b = k.mat('#7b4630'); return k.group([0, 0, 0], k.lathe([[0.18, -0.3], [0.3, -0.1], [0.36, 0.25], [0.32, 0.25]], c), k.tube(0.32, 0.32, 0.03, b, [0, 0.18, 0]), k.torus(0.14, 0.05, c, [0.4, 0, 0])); }),
 ];
 const wave = sheet({ name: 's-welle', scale: 15, canvas: 32, pitch: 6, centerY: 0.4, clips: { idle: { frames: 4, fps: 14 } }, build(k) { const m = k.mat('#f0cf96', { glow: 0.2 }), c = k.mat('#c98645'), g = k.group(), b = [0, 1, 2, 3, 4].map((i) => { const o = k.ball(0.2 - i * 0.015, i % 2 ? c : m); g.add(o); return o; }); return { root: g, pose: ({ a }) => b.forEach((o, i) => o.position.set(-0.36 + i * 0.18, 0.18 + max(0, sin(a + i * 1.3)) * 0.55, 0.1 * (i % 2))) }; } });
+
+const twister = sheet({ name: 's-wirbel', scale: 16, canvas: 48, pitch: 4, centerY: 0.7, clips: { idle: { frames: 6, fps: 16 } }, build(k) { const a = k.mat('#fff8f4', { glow: 0.25 }), b = k.mat('#ffc2d6', { glow: 0.2 }), g = k.group(), rings = [0, 1, 2, 3, 4, 5].map((i) => { const o = k.torus(0.13 + i * 0.09, 0.085, i % 2 ? b : a, [0, 0.12 + i * 0.25, 0]); o.rotation.x = PI / 2; g.add(o); return o; }); return { root: g, pose: ({ a: t }) => rings.forEach((o, i) => { o.position.x = sin(t + i * 0.9) * 0.05 * (i + 1); o.rotation.y = sin(t + i) * 0.2; }) }; } });
 
 const heart = (k: Kit, m: Mat, s: number) => { const g = k.group([0, 0, 0], k.sdf(S.melt(0.08, S.limb([0, -0.42, 0], [0.24, 0.12, 0], 0.09, 0.27), S.limb([0, -0.42, 0], [-0.24, 0.12, 0], 0.09, 0.27)), m, [[-0.7, -0.65, -0.4], [0.7, 0.6, 0.4]])); g.scale.setScalar(s); return g; };
 const hud = [
@@ -106,6 +118,7 @@ const icons = sheet({
       ingwer: () => leafy(k, '#e0a050', (g) => g.add(k.sdf(S.melt(0.08, S.limb([-0.3, -0.1, 0], [0.3, 0.05, 0], 0.17), S.limb([0, 0, 0], [0.1, 0.32, 0], 0.13), S.limb([-0.15, -0.05, 0], [-0.25, -0.33, 0], 0.12)), k.mat('#e0a864'), [[-0.6, -0.6, -0.3], [0.6, 0.6, 0.3]]))),
       minze: () => leafy(k, '#4fc09a', (g) => { const m = k.mat('#4fc09a'); for (let i = 0; i < 4; i++) { const l = k.ball(0.26, m, [cos(i * PI / 2 + 0.8) * 0.2, sin(i * PI / 2 + 0.8) * 0.2, 0], [0.5, 1, 0.25]); l.rotation.z = i * PI / 2 - 0.77; g.add(l); } }),
       turm: () => { const g = k.group([0, -0.05, 0]), m = k.mat('#e0a864'), dark2 = k.mat('#8a4f3f', { weight: 1.3 }); g.add(k.sdf(S.box(0, -0.2, 0, 0.42, 0.72, 0.42, 0.1), (_x, y) => (abs(y - 0.02) < 0.05 || abs(y + 0.46) < 0.05 ? dark2 : m), [[-0.7, -1.1, -0.7], [0.7, 0.7, 0.7]]), k.sdf(S.box(0, 0.5, 0, 0.56, 0.14, 0.5, 0.08), pink, [[-0.8, 0.2, -0.8], [0.8, 0.8, 0.8]]), k.ball(0.15, dark, [0, -0.72, 0.4], [1, 1.5, 0.5]), k.ball(0.17, white, [0.12, 0.8, 0]), k.ball(0.12, white, [-0.1, 0.92, 0])); return g; },
+      torte: () => { const g = k.group([0, -0.55, 0], k.tube(0.74, 0.74, 0.5, (_x, y) => (y > 0.3 ? white : pink)), k.tube(0.48, 0.48, 0.42, (_x, y) => (y > 0.26 ? white : k.mat('#e0a864')), [0, 0.5, 0]), k.ball(0.17, k.mat('#e8304f'), [0, 1.04, 0])); g.rotation.x = 0.25; return g; },
       zwieback: () => { const g = k.group([0, 0, 0], k.sdf(S.melt(0.1, S.box(0, -0.15, 0, 0.5, 0.55, 0.16, 0.14), S.box(0, 0.32, 0, 0.62, 0.24, 0.16, 0.16)), (_x, _y, z) => (z > 0.1 ? k.mat('#f5cf8a') : k.mat('#b96f3a')), [[-0.9, -1, -0.4], [0.9, 0.8, 0.4]]), heart(k, k.mat('#ff5f78'), 0.42)); g.children[1].position.z = 0.3; g.rotation.z = -0.15; return g; },
       eiswuerfel: () => { const g = k.group([0, 0, 0], k.sdf(S.box(0, 0, 0, 0.52, 0.52, 0.52, 0.12), k.mat(['#4f8fe0', '#7fc0f5', '#b5e6ff', '#e6f9ff', '#ffffff'], { glow: 0.3 }), [[-0.8, -0.8, -0.8], [0.8, 0.8, 0.8]])); g.rotation.set(0.5, 0.7, 0); return g; },
       topflappen: () => { const g = potholder(k); g.scale.setScalar(1.5); return g; },
@@ -139,4 +152,4 @@ const cover = sheet({
   },
 });
 
-export default [lamp(true), lamp(false), cup, sugar, spoon, key, spring, sign, mover, biscuit, wafer, lock, ...beats, ...planks, ...spikes, belt, vent, ...shots, wave, ...hud, icons, cover];
+export default [lamp(true), lamp(false), cup, sugar, spoon, key, spring, sign, mover, biscuit, wafer, lock, ...beats, ...planks, ...spikes, belt, vent, ...shots, wave, twister, bag, ...hud, icons, cover];

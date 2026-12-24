@@ -5,6 +5,9 @@ import { World } from './world';
 
 const TRY: Pad[] = [-1, 0, 1].flatMap((x) => [{ x, y: 0, jump: false, dash: false }, { x, y: 0, jump: true, dash: false }, { x, y: 0, jump: false, dash: true }, { x, y: -1, jump: false, dash: true }]);
 
+/** The nearest piping bag: Baronin Baiser has to be shot down. */
+const bag = (w: World) => w.level.guns.map((g) => g.x).filter((x) => x > w.boss!.arena.x0).reduce((a, x) => (Math.abs(x - w.hero.x) < Math.abs(a - w.hero.x) ? x : a), Infinity);
+
 /** Looks half a second ahead with every simple move and takes the one that gets hurt least and stays close to the goal. */
 function think(w: World): Pad {
   const b = w.boss!, a = b.arena, mid = (a.x0 + a.x1) / 2, ahead = 34;
@@ -26,7 +29,7 @@ function think(w: World): Pad {
       if (b.open && on && h.y > by - b.tall && ((high && h.vy > 30) || (p.dash && i < 12))) hit = 1;
       if (!b.open && on && h.y > by - b.tall - 2 && !(high && h.vy > 30)) bad = soon;
     }
-    const goal = b.open ? b.x : b.x > mid ? a.x0 + 46 : a.x1 - 46, c = bad * 1000 - hit * 600 + Math.abs(h.x - goal) * (b.open ? 3 : 0.5) + (b.open && p.jump ? -20 : 0) + (!b.open && p.dash ? 60 : 0) + (p.jump && !b.open ? 8 : 0);
+    const goal = b.open ? b.x : b.mode === 'lockt' ? bag(w) : b.x > mid ? a.x0 + 46 : a.x1 - 46, c = bad * 1000 - hit * 600 + Math.abs(h.x - goal) * (b.open || b.mode === 'lockt' ? 3 : 0.5) + (b.open && p.jump ? -20 : 0) + (b.mode === 'lockt' && p.jump && Math.abs(w.hero.x - bag(w)) < 12 ? -60 : 0) + (!b.open && p.dash ? 60 : 0) + (p.jump && !b.open ? 8 : 0);
     if (c < cost) { cost = c; best = p; }
   }
   return best;
@@ -48,7 +51,7 @@ function fight(id: string, seed: number, easy: boolean) {
 }
 
 describe('bosses', () => {
-  it.each(['wiese-5', 'honig-5', 'eis-5', 'kakao-5'])('%s can be beaten with the basic kettle, but not in passing', (id) => {
+  it.each(['wiese-5', 'honig-5', 'eis-5', 'kakao-5', 'sahne-5'])('%s can be beaten with the basic kettle, but not in passing', (id) => {
     let won: ReturnType<typeof fight> = null;
     for (let seed = 1; seed <= 4 && !won; seed++) won = fight(id, seed, true);
     expect(won).not.toBeNull();

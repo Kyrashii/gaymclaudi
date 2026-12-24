@@ -8,7 +8,7 @@
 .game-kuchenschlacht .key { --sink: 4px; min-height: 50px; }
 .game-kuchenschlacht .ui .key.quiet { --face: #f3cfa8; color: var(--line); }
 .ks-pic { display: inline-block; flex: none; width: var(--s); height: var(--s); vertical-align: middle; image-rendering: pixelated; background: calc(var(--s) * -1 * var(--i)) 0 / auto var(--s) no-repeat; }
-.ks-pic.icon { background-image: var(--icons); } .ks-pic.tool { background-image: var(--tools); } .ks-pic.guest { background-image: var(--guests); } .ks-pic.cake { background-image: var(--cakes); }
+.ks-pic.icon { background-image: var(--icons); } .ks-pic.tool { background-image: var(--tools); } .ks-pic.guest { background-image: var(--guests); } .ks-pic.cake { background-image: var(--cakes); } .ks-pic.cook { background-image: var(--cooks); } .ks-pic.perk { background-image: var(--perks); }
 .ks-stars { display: inline-flex; }
 .ks-purse { display: inline-flex; align-items: center; gap: 2px; font-size: 1.25rem; font-weight: 600; }
 .ks-words { flex: 1; min-width: 0; display: grid; gap: 2px; }
@@ -92,7 +92,26 @@
 .ks-count { color: var(--soft); white-space: nowrap; }
 .ks-bar-thin { height: 8px; border-radius: 4px; background: #ead5b8; overflow: hidden; } .ks-bar-thin i { display: block; height: 100%; width: var(--k); background: var(--rose); }
 
+/* cooks and secret ingredients */
+.ks-start { display: flex; align-items: stretch; gap: 8px; margin-bottom: 4px; } .ks-start .key { flex: 1; }
+.ks-who { position: relative; width: 58px; height: 54px; flex: none; border: 0; padding: 0; border-radius: 16px; background: #fff; box-shadow: 0 0 0 2px var(--line), 0 4px 0 2px var(--line); display: grid; place-items: center; } .ks-who .cook { margin-top: -10px; } .ks-who:active { transform: translateY(3px); } .ks-who .ks-badge { position: absolute; top: -8px; right: -6px; }
+.ks-pick { width: 100%; border: 0; text-align: left; color: var(--line); } .ks-pick .ks-pic.icon { margin: 0; } .ks-skill-line { display: flex; align-items: flex-start; gap: 4px; font-size: 0.98rem; line-height: 1.15; margin-top: 3px; } .ks-skill-line { font-weight: 400; } .ks-skill-line b { font-weight: 600; } .ks-skill-line .icon { margin-top: -2px; }
+.ks-shade .ks-pic { filter: brightness(0) opacity(0.28); }
+.ks-peek { position: relative; border: 0; padding: 0; min-width: 60px; min-height: 60px; background: none; flex: none; } .ks-peek::after { content: '?'; position: absolute; right: -2px; bottom: 0; width: 20px; height: 20px; border-radius: 50%; background: var(--berry); color: #fff3df; font-size: 0.95rem; line-height: 20px; font-weight: 600; } .ks-peek:active { transform: scale(0.94); }
+.ks-lore { background: var(--paper); border-radius: 16px; padding: 6px 12px 10px 4px; display: flex; align-items: center; gap: 6px; box-shadow: inset 0 -4px 0 #ecd2ae; }
+.ks-cards { width: 100%; display: grid; gap: 10px; } .ks-ingredient { border: 0; border-radius: 18px; background: #fff; color: var(--line); text-align: left; min-height: 88px; padding: 6px 12px 10px 6px; display: flex; align-items: center; gap: 8px; box-shadow: 0 0 0 3px var(--line), inset 0 -5px 0 var(--pink); } .ks-ingredient:active { transform: scale(0.98); } .ks-ingredient.got { background: #ffe9a8; box-shadow: 0 0 0 3px var(--rose), inset 0 -5px 0 var(--gold); } .ks-ingredient em { font-style: normal; color: var(--rose); }
+.ks-pot { width: 100%; background: var(--paper); border-radius: 14px; padding: 5px 8px; } .ks-pot small { color: var(--soft); } .ks-pot span { position: relative; } .ks-pot b { position: absolute; right: -2px; bottom: -2px; min-width: 18px; border-radius: 9px; background: var(--rose); color: #fff; font-size: 0.9rem; line-height: 18px; }
+@media (prefers-reduced-motion: no-preference) { .ks-ingredient { animation: ks-card 0.34s calc(var(--d) * 0.07s) cubic-bezier(0.2, 1.4, 0.5, 1) backwards; } @keyframes ks-card { from { transform: translateY(30px) scale(0.9); opacity: 0; } } }
+
+@media (max-height: 460px) { .ks-prize.pot { width: min(100% - 28px, 700px); } .ks-cards { grid-template-columns: repeat(3, minmax(0, 1fr)); } .ks-ingredient { flex-direction: column; text-align: center; gap: 2px; padding: 4px 8px 12px; } .ks-ingredient .ks-words { flex: none; } .ks-ingredient strong { justify-content: center; } .ks-pot { display: flex; align-items: center; justify-content: center; gap: 10px; } }
+@media (max-width: 350px) { .game-kuchenschlacht .ks-go { font-size: 0.88rem; } }
+
 /* battle */
+.ks-low { display: flex; align-items: flex-end; gap: 6px; padding: 0 8px 9px; pointer-events: none !important; } .ks-low > * { pointer-events: auto; } .ks-low .ks-next { margin: 0; min-width: 0; }
+.ks-team { margin-left: auto; flex: none; display: flex; align-items: flex-end; gap: 8px; } .ks-team:empty { display: none; }
+.ks-cook { position: relative; width: 60px; height: 60px; border: 0; padding: 0; border-radius: 30px; background: #d4f0c0; box-shadow: 0 0 0 2px var(--line), 0 5px 0 var(--line); display: grid; place-items: center; } .ks-cook .cook { margin-top: -12px; } .ks-cook:active { transform: translateY(3px); }
+.ks-cook.on { background: var(--gold); box-shadow: 0 0 0 4px var(--rose), 0 6px 0 var(--line); } .ks-cook.wait { background: #c6d2ea; } .ks-cook.wait .cook { filter: grayscale(0.6) opacity(0.7); }
+.ks-cook em { position: absolute; font-style: normal; font-weight: 600; font-size: 1.3rem; color: #fff; text-shadow: 0 2px 0 var(--line), 0 0 4px var(--line); } .ks-cook i:not(.ks-pic) { position: absolute; left: 8px; right: 8px; bottom: 3px; height: 7px; border-radius: 4px; border: 1px solid var(--line); background: linear-gradient(90deg, #6bbf5a var(--k, 100%), #0000 0), #fff; }
 .ks-hud .guest { pointer-events: none; }
 .ks-hud { position: absolute; inset: 0; padding: inherit; pointer-events: none !important; }
 .ks-side { position: absolute; inset: 0; padding: inherit; display: flex; flex-direction: column; }
@@ -110,7 +129,7 @@
 .ks-best { width: 100%; display: flex; align-items: center; gap: 8px; text-align: left; background: var(--paper); border-radius: 14px; padding: 2px 10px 4px 4px; }
 .ks-prize > .ks-news.medal { display: flex; align-items: center; gap: 8px; text-align: left; width: 100%; } .ks-news.medal span { display: grid; } .ks-news.medal small { font-weight: 400; }
 .ks-gap { flex: 1; min-height: 0; pointer-events: none !important; }
-.ks-next { align-self: flex-start; margin: 0 0 6px 8px; border: 0; border-radius: 20px; background: #fff5e3e8; color: var(--line); min-height: 40px; padding: 0 12px 0 10px; box-shadow: 0 0 0 2px var(--line); max-width: calc(100% - 16px); }
+.ks-next { border: 0; border-radius: 20px; background: #fff5e3e8; color: var(--line); min-height: 40px; padding: 0 12px 0 10px; box-shadow: 0 0 0 2px var(--line); max-width: calc(100% - 16px); }
 .ks-faces { display: flex; align-items: center; gap: 4px; } .ks-faces > span { display: inline-flex; align-items: center; } .ks-faces .ks-pic { margin: -4px -4px 0 -4px; } .ks-faces b { font-weight: 600; }
 .ks-faces .boss { background: var(--pink); border-radius: 14px; padding-right: 6px; }
 .ks-bar { display: flex; align-items: center; gap: 7px; padding: 8px 8px 10px; background: var(--check), var(--paper); box-shadow: 0 -3px 0 var(--line); margin: 0 calc(env(safe-area-inset-right) * -1) calc(env(safe-area-inset-bottom) * -1) calc(env(safe-area-inset-left) * -1); padding-bottom: calc(10px + env(safe-area-inset-bottom)); }
@@ -173,6 +192,8 @@
 @media (max-height: 640px) { .ks-title > header { min-height: 40px; } .ks-logo { font-size: 2.1rem; } .ks-card { gap: 7px; } .ks-map { gap: 6px; padding: 8px; } .ks-about { min-height: 0; } .ks-cookie { width: 42px; height: 42px; } }
 /* Lying down or on a desk: the map left, everything else in a column on the right. */
 .ks-hud.wide .ks-side { left: auto; width: calc(var(--side, 240px) + env(safe-area-inset-right)); padding-left: 0; background: var(--check), var(--paper); box-shadow: -3px 0 0 var(--line); }
+.ks-hud.wide .ks-low { flex-wrap: wrap; } .ks-hud.wide .ks-next small { display: none; }
+.ks-hud.wide.sheeted .ks-low { display: none; }
 .ks-hud.wide .ks-top { flex-wrap: wrap; padding: 8px 56px 6px 8px; } .ks-hud.wide .ks-stat { height: 30px; box-shadow: 0 0 0 2px var(--line); }
 .ks-hud.wide .ks-bar { background: none; box-shadow: none; flex-wrap: wrap; } .ks-hud.wide .ks-spells { flex: 1; justify-content: space-between; } .ks-hud.wide .ks-go { flex: 1 0 100%; } .ks-hud.wide .ks-spell, .ks-hud.wide .ks-speed { height: 48px; } .ks-hud.wide .ks-spell { width: 48px; }
 .ks-hud.wide .ks-gap { overflow-y: auto; touch-action: pan-y; pointer-events: auto !important; } .ks-hud.wide .ks-sheet { position: relative; box-shadow: none; background: none; padding: 4px 8px; }

@@ -1,6 +1,6 @@
 import { Cell, T, type Level, type Spot } from './level';
 import { inDanger, newHero, stepHero, type Hero, type Pad, type Skills } from './hero';
-import { BEAT, Terrain } from './terrain';
+import { BEAT, SWING, Terrain } from './terrain';
 
 interface Node { h: Hero; t: Terrain; from: Node | null; pad: [x: number, y: number, jump: 0 | 1 | 2, dash: boolean, frames?: number]; steps: number; score: number }
 const WEAR = 0.05, HOLD = 6, DT = 1 / 60;
@@ -27,7 +27,7 @@ export function solve(l: Level, from: From, goal: Spot, skills: Skills, most = 6
   const heap: Node[] = [], seen = new Set<string>();
   const push = (n: Node) => { let i = heap.push(n) - 1; while (i) { const p = (i - 1) >> 1; if (heap[p].score <= n.score) break; heap[i] = heap[p]; i = p; } heap[i] = n; };
   const pop = () => { const top = heap[0], n = heap.pop()!; if (heap.length) { let i = 0; for (;;) { let c = i * 2 + 1; if (c >= heap.length) break; if (c + 1 < heap.length && heap[c + 1].score < heap[c].score) c++; if (heap[c].score >= n.score) break; heap[i] = heap[c]; i = c; } heap[i] = n; } return top; };
-  const timed = l.movers.length || l.fans.some((f) => f.hot) || l.cells.includes(Cell.Beat1);
+  const timed = l.movers.length || l.fans.some((f) => f.hot) || l.cells.includes(Cell.Beat1), swings = l.guns.some((g) => g.angle === null);
   const nearest = (h: Hero) => { let best: (typeof l.movers)[0] | null = null, d = 14 * T; for (const m of l.movers) { const away = Math.max(0, Math.abs(h.x - (m.ax + m.bx) / 2) - Math.abs(m.bx - m.ax) / 2); if (away < d) { d = away; best = m; } } return best; };
   /** Where the platform nearby, the beats and the jets are in their cycles. */
   const clock = (h: Hero, time: number) => { const m = timed && nearest(h); return m ? Math.floor((time % m.period) * 2.5) : timed ? Math.floor((time % (2 * BEAT)) * 2.5) : ''; };
@@ -39,10 +39,12 @@ export function solve(l: Level, from: From, goal: Spot, skills: Skills, most = 6
   while (heap.length && tried < most) {
     const n = pop(), h = n.h;
     const acts: Node['pad'][] = [];
+    if (h.gun >= 0) { acts.push([0, 0, 1, false], [0, 0, 0, false]); } else {
     for (const x of [1, -1, 0]) { acts.push([x, 0, 0, false], [x, 0, 1, false]); if (h.jumpWas && !h.ground) acts.push([x, 0, 2, false]); }
     if (h.dash <= 0 && h.cool <= 0 && !h.pound) { if (h.dashes > 0) acts.push([1, 0, 0, true], [-1, 0, 0, true], [0, -1, 0, true], [1, -1, 0, true], [-1, -1, 0, true]); if (!h.ground) acts.push([0, 1, 0, true]); }
     // Waiting for a platform or a beat in one go keeps the search short.
     if (timed && h.ground) for (const f of waits(h, n.t.time)) acts.push([0, 0, 0, false, f]);
+    }
     for (const pad of acts) {
       const c: Hero = { ...h }, t = n.t.clone();
       let ok = true, hit = false;
@@ -52,7 +54,7 @@ export function solve(l: Level, from: From, goal: Spot, skills: Skills, most = 6
         if (Math.abs(c.x - goal.x) < reach[0] && c.y > goal.y - reach[1] - 7 && c.y <= goal.y + 6) { hit = true; tried++; const node: Node = { h: c, t, from: n, pad, steps: n.steps + 1, score: 0 }; return { ...unroll(node, i + 1), hero: c, terrain: t, tried }; }
       }
       if (!ok || hit) continue;
-      const key = `${Math.round(c.x / fine)},${Math.round(c.y / fine)},${Math.round(c.vy / 120)},${Math.round(c.vx / 80)},${c.dashes}${c.ground ? 'g' : ''}${c.pound ? 'p' : ''}${c.jumpWas ? 'j' : ''},${t.gone.size},${t.held},${clock(c, t.time)}`;
+      const key = `${Math.round(c.x / fine)},${Math.round(c.y / fine)},${Math.round(c.vy / 120)},${Math.round(c.vx / 80)},${c.dashes}${c.ground ? 'g' : ''}${c.pound ? 'p' : ''}${c.jumpWas ? 'j' : ''},${t.gone.size},${t.held},${clock(c, t.time)},${c.gun}${c.fly > 0 ? 'f' : ''}${swings && c.gun >= 0 ? Math.floor(((t.time % SWING) / SWING) * 26) : ''}`;
       if (seen.has(key)) continue;
       seen.add(key); tried++;
       // Tiles that were tried often become less interesting, so the search leaves dead ends.
