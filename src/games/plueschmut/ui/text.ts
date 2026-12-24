@@ -5,6 +5,7 @@ import { MARKS } from './marks';
 
 const EFFECT_MARK: Record<string, string> = {
   mummweg: 'fies', deckenburg: 'burg', dickesfell: 'kissen', stolz: 'boss', baerenkraft: 'mumm', trotz: 'nadeln', behalten: 'karten', kleckskunst: 'tintenpatrone', tintenfass: 'tintenpatrone', dauerkichern: 'feder', ansteckend: 'kicher', fleissig: 'polster', stichelei: 'nadelkissen', doppelkniff: 'kniff', gleichpuste: 'puste', gleichkarten: 'karten', gleichkissen: 'kissen',
+  feinmechanik: 'staerker', federkraft: 'schwung', luftkissen: 'kissen', uhrwerk: 'uhr', gleichschwung: 'schwung', ticktack: 'taschenuhr', perpetuum: 'aufziehschluessel',
   zaehlkunst: 'abakus', sternmuede: 'muede', schaeferstunde: 'uhr', selbstflick: 'naehen', statisch: 'raufbold', nochmal: 'spielkarte', blitzherde: 'schaf', vorlesen: 'album', nachtlicht: 'stern', wut: 'raufbold', zorn: 'raufbold', steigert: 'staerker', igeln: 'polster', teilt: 'raus', druck: 'mumm', sandzeit: 'sanduhr', tickt: 'uhr',
 };
 export const effectMark = (id: string) => EFFECT_MARK[id] ?? (MARKS.includes(id) ? id : 'frage');
@@ -34,9 +35,9 @@ export function cardParts(c: CardInst, b?: Battle | null, foe?: Foe | null): Par
 export function chipsOf(c: CardInst, b?: Battle | null, foe?: Foe | null): { mark: string; text: string }[] {
   const d = CARDS[c.id], { now } = numbers(c, b, foe), out: { mark: string; text: string }[] = [], text = d.text;
   const add = (m: string, t: string | number) => { if (out.length < 2) out.push({ mark: m, text: String(t) }); };
-  if ('d' in now && text.includes('{d}')) { const n = /\{n\}-mal/.test(text) ? now.n : /zweimal/.test(text) ? 2 : /für jede/.test(text) ? now.n : 1; add('hieb', n !== 1 ? `${now.d}×${n}` : now.d); }
+  if ('d' in now && text.includes('{d}')) { const n = /\{n\}-mal/.test(text) ? now.n : /fünfmal/.test(text) ? 5 : /viermal/.test(text) ? 4 : /dreimal/.test(text) ? 3 : /zweimal/.test(text) ? 2 : /für jede/.test(text) ? now.n : 1; add('hieb', n !== 1 ? `${now.d}×${n}` : now.d); }
   if ('k' in now) add('kissen', now.k);
-  for (const [k, word, m] of [['n', 'Kitzel', 'kitzel'], ['n', 'Mumm', 'mumm'], ['n', 'Müde', 'muede'], ['n', 'Offene Naht', 'naht'], ['n', 'Flausch', 'flausch'], ['n', 'Polster', 'polster'], ['n', 'Puste', 'puste'], ['n', 'Watte', 'watte'], ['n', 'Imprägniert', 'impraegniert'], ['n', 'Zählkunst', 'zaehlkunst'], ['n', 'Kleckse?', 'tintenpatrone']] as const) if (out.length < 2 && new RegExp(`\\{${k}\\} ${word}`).test(text)) { add(effectMark(m), now[k]); break; }
-  if (!out.length && d.cost !== -2) out.push({ mark: /Schäf|spring|Schaf/.test(text) ? 'schaf' : /[Zz]ieh/.test(text) ? 'karten' : /näh/i.test(text) ? 'naehen' : d.type, text: '' });
+  for (const [k, word, m] of [['n', 'Kitzel', 'kitzel'], ['n', 'Mumm', 'mumm'], ['n', 'Müde', 'muede'], ['n', 'Offene Naht', 'naht'], ['n', 'Flausch', 'flausch'], ['n', 'Polster', 'polster'], ['n', 'Schwung', 'schwung'], ['n', 'Puste', 'puste'], ['n', 'Watte', 'watte'], ['n', 'Imprägniert', 'impraegniert'], ['n', 'Zählkunst', 'zaehlkunst'], ['n', 'Kleckse?', 'tintenpatrone']] as const) if (out.length < 2 && new RegExp(`\\{${k}\\} ${word}`).test(text)) { add(effectMark(m), now[k]); break; }
+  if (!out.length && d.cost !== -2) out.push({ mark: /Feder|Schwung/.test(text) ? 'schwung' : /Schäf|spring|Schaf/.test(text) ? 'schaf' : /[Zz]ieh/.test(text) ? 'karten' : /näh/i.test(text) ? 'naehen' : d.type, text: '' });
   return out;
 }

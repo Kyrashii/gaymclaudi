@@ -1,6 +1,9 @@
 import type { Battle } from './battle';
 import type { CardInst, Fighter, Foe, Hooks } from './types';
 
+/** Pim's spring: `push` more damage per blow, off at `full` for `burst`; the snow globe moves both up. */
+export const SPRING = { push: 3, full: 10, burst: 14, snow: 13, extra: 10 } as const;
+
 export interface EffectDef extends Hooks<Fighter> {
   name: string;
   /** `#` is the current number. */
@@ -45,6 +48,15 @@ export const EFFECTS: Record<string, EffectDef> = {
   gleichpuste: { name: 'Vorfreude', text: 'Nächste Runde # Puste mehr.', good: true, turnStart(b, me) { b.puste(me.st.gleichpuste); clear(b, me, 'gleichpuste'); } },
   gleichkarten: { name: 'Vorrat', text: 'Nächste Runde # Karten mehr.', good: true, turnStart(b, me) { const k = me.st.gleichkarten; clear(b, me, 'gleichkarten'); b.draw(k); } },
   gleichkissen: { name: 'Aufgeschüttelt', text: 'Nächste Runde # Kissen.', good: true, turnStart(b, me) { b.shield(me, me.st.gleichkissen); clear(b, me, 'gleichkissen'); } },
+
+  schwung: { name: 'Schwung', text: `Jeder Treffer deiner Hiebe macht ${SPRING.push} Schaden mehr. Ein Hieb kostet danach 1 Schwung. Bei ${SPRING.full} springt die Feder: ${SPRING.burst} Schaden an allen Gegnern, aber der Schwung ist weg.`, good: true },
+  feinmechanik: { name: 'Feinmechanik', text: 'Mit Schwung machen Hiebe noch # Schaden mehr.', good: true },
+  federkraft: { name: 'Stahlfeder', text: 'Springt die Feder, macht sie # Schaden mehr.', good: true },
+  luftkissen: { name: 'Luftkissen', text: 'Springt die Feder, bekommst du # Kissen.', good: true, sprung: (b, me) => b.shield(me, me.st.luftkissen) },
+  uhrwerk: { name: 'Uhrwerk', text: 'Zu Rundenbeginn gibt es # Schwung.', good: true, turnStart: (b, me) => b.add(me, 'schwung', me.st.uhrwerk) },
+  gleichschwung: { name: 'Vorgespannt', text: 'Nächste Runde # Schwung.', good: true, turnStart(b, me) { const k = me.st.gleichschwung; clear(b, me, 'gleichschwung'); b.add(me, 'schwung', k); } },
+  ticktack: { name: 'Ticktack', text: 'Jeder Kniff gibt # Schwung.', good: true, played: (b, me, _c, d) => { if (d.type === 'kniff') b.add(me, 'schwung', me.st.ticktack); } },
+  perpetuum: { name: 'Perpetuum mobile', text: 'Hiebe kosten keinen Schwung mehr.', good: true },
 
   zaehlkunst: { name: 'Zählkunst', text: 'Woll-, Bock- und schwarze Schäfchen wirken um # stärker.', good: true },
   sternmuede: { name: 'Sternmüde', text: 'Verliert zu Rundenbeginn # Zählkunst.', good: false, turnStart: (b, me) => b.add(me, 'zaehlkunst', -me.st.sternmuede) },

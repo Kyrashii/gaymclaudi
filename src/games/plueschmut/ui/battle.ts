@@ -21,10 +21,12 @@ export interface BattleHost {
   detail(c: CardInst, b: Battle | null): void; pile(title: string, cards: CardInst[], hint?: string): void;
   pickFrom(title: string, cards: CardInst[], label: string, done: (u: number) => void): void;
   explain(title: string, sub: string, entries: Entry[]): void;
+  /** A hint for someone who does not know this yet, or nothing. */
+  tip(b: Battle): string;
   /** The last picture of the fight has been shown. */
   done(): void;
 }
-interface Tag { el: HTMLElement; bar: HTMLElement; ghost: HTMLElement; num: HTMLElement; block: HTMLElement; marks: HTMLElement; plan?: HTMLElement; zone: HTMLButtonElement }
+interface Tag { el: HTMLElement; bar: HTMLElement; ghost: HTMLElement; num: HTMLElement; block: HTMLElement; spring?: HTMLElement; marks: HTMLElement; plan?: HTMLElement; zone: HTMLButtonElement }
 type Sel = { card: number } | { candy: number } | null;
 const PICK: Record<string, [string, string]> = { verbrauchen: ['Welche Karte verbrauchst du?', 'Verbrauchen'], ablegen: ['Welche Karte legst du ab?', 'Ablegen'], naehen: ['Welche Karte nähst du?', 'Nähen'], kopieren: ['Welche Karte kopierst du?', 'Kopieren'], holen: ['Welche Karte holst du dir?', 'Holen'] };
 /** Counters that change so often that a label would only be noise. */
@@ -78,7 +80,7 @@ export class BattleUi {
     if (!this.open) return;
     const { view, stage } = this.host, r = this.field.getBoundingClientRect(), css = view.css, W = r.width / css;
     if (!W) return;
-    const top = r.top / css, bottom = r.bottom / css, floor = bottom - 50 / css, x0 = r.left / css;
+    const top = r.top / css, bottom = r.bottom / css, floor = bottom - (this.run.s.hero === 'pim' ? 60 : 50) / css, x0 = r.left / css;
     Object.assign(stage, { floor: Math.round(Math.max(floor - 46, Math.min(floor - 4, 215 + top * 0.5))), field: { top, bottom, left: x0, right: x0 + W } });
     const wide = Math.min(W, 330), mid = x0 + W / 2, hero = stage.actor('hero'), foes = this.foes(), n = foes.length;
     const put = (a: Actor | undefined, x: number, y: number) => { if (!a) return; a.tx = Math.round(x); a.ty = Math.round(y); if (now) { a.x = a.who === 'hero' ? a.tx - 90 : a.tx + 110; a.y = a.ty; } };
@@ -106,9 +108,10 @@ export class BattleUi {
   private tag(who: Who, name?: string) {
     const bar = h('i.pm-fill'), ghost = h('i.pm-ghost'), num = h('b'), block = h('span.pm-block'), marks = h('div.pm-marks'), plan = who === 'hero' ? undefined : h('div.pm-plan');
     const zone = button('', () => this.tapped(who), 'pm-zone', { 'aria-label': name ?? 'Du' });
-    const el = h('div.pm-tag', null, h('div.pm-bar', null, ghost, bar, num), block, marks);
+    const spring = who === 'hero' && this.run.s.hero === 'pim' ? h('div.pm-spring', null, ...Array.from({ length: this.b.brink }, () => h('i'))) : undefined;
+    const el = h('div.pm-tag', null, h('div.pm-bar', null, ghost, bar, num), block, spring ?? '', marks);
     this.field.append(zone, el); if (plan) this.field.append(plan);
-    this.tags.set(who, { el, bar, ghost, num, block, marks, plan, zone });
+    this.tags.set(who, { el, bar, ghost, num, block, spring, marks, plan, zone });
   }
   private untag(who: Who) { const t = this.tags.get(who); if (t) { t.el.remove(); t.zone.remove(); t.plan?.remove(); this.tags.delete(who); } }
   private face(who: Who, f: Face) {
@@ -120,7 +123,8 @@ export class BattleUi {
     t.bar.style.transform = t.ghost.style.transform = `scaleX(${k})`; t.num.textContent = `${Math.max(0, f.hp)}/${f.max}`;
     t.block.hidden = !f.block; if (f.block) t.block.replaceChildren(mark('kissen'), String(f.block));
     t.el.classList.toggle('padded', f.block > 0);
-    t.marks.replaceChildren(...Object.entries(f.st).filter(([id, n]) => n && EFFECTS[id]).map(([id, n]) => h('span', { class: EFFECTS[id].good === n > 0 ? 'good' : 'bad' }, mark(n < 0 ? 'fies' : effectMark(id)), n === 1 && ['deckenburg', 'blitzherde', 'ansteckend', 'schlaf', 'teilt', 'nochmal'].includes(id) ? '' : String(n))));
+    if (t.spring) { const n = f.st.schwung ?? 0; [...t.spring.children].forEach((x, i) => x.classList.toggle('on', i < n)); t.spring.classList.toggle('near', n >= t.spring.childElementCount - 3); }
+    t.marks.replaceChildren(...Object.entries(f.st).filter(([id, n]) => n && EFFECTS[id] && !(t.spring && id === 'schwung')).map(([id, n]) => h('span', { class: EFFECTS[id].good === n > 0 ? 'good' : 'bad' }, mark(n < 0 ? 'fies' : effectMark(id)), n === 1 && ['deckenburg', 'blitzherde', 'ansteckend', 'schlaf', 'teilt', 'nochmal'].includes(id) ? '' : String(n))));
   }
   private showPlan(key: number) {
     const f = this.b.foe(key), t = this.tags.get(key);
@@ -150,15 +154,18 @@ export class BattleUi {
     for (const c of s.hand) if (!this.cards.some((k) => k.c.u === c.u)) this.addCard(c);
     this.face('hero', this.b.face(s.hero));
     for (const f of s.foes) if (!f.gone) { this.enter(f); this.face(f.key, this.b.face(f)); }
-    this.flock = s.sheep.map((o) => o.k); this.layout(); this.refresh();
+    this.flock = s.sheep.map((o) => o.k); this.tip = this.b.over ? '' : this.host.tip(this.b); this.layout(); this.refresh();
     const p = s.picks[0];
     if (p && p.from !== 'hand') this.host.pickFrom(PICK[p.kind][0], this.b.options(p), PICK[p.kind][1], (u) => { this.b.resolve([u]); this.host.changed(); this.feed(); });
   }
   private refresh() {
     const { b } = this, { s } = b, sel = this.chosen(), foe = this.target === null ? null : b.foe(this.target), pick = s.picks[0];
-    this.puste.textContent = `${s.puste}/${b.pusteMax()}`;
-    this.puste.parentElement!.classList.toggle('out', s.puste === 0);
-    this.drawN.textContent = String(s.draw.length); this.dropN.textContent = String(s.discard.length); this.goneN.textContent = String(s.gone.length); this.goneB.hidden = !s.gone.length;
+    // The rules are already past the foes' round, so the counters wait until it has been shown.
+    if (!this.locked) {
+      this.puste.textContent = `${s.puste}/${b.pusteMax()}`;
+      this.puste.parentElement!.classList.toggle('out', s.puste === 0);
+      this.drawN.textContent = String(s.draw.length); this.dropN.textContent = String(s.discard.length); this.goneN.textContent = String(s.gone.length); this.goneB.hidden = !s.gone.length;
+    }
     let any = false;
     for (const k of this.cards) {
       const live = s.hand.find((c) => c.u === k.c.u); if (live) k.c = live;
@@ -186,7 +193,7 @@ export class BattleUi {
       kids.push(h('div', null, h('strong', null, cardName(c), h('small', null, TYPE_NAME[d.type])), h('p', null, ...cardText(c, b, foe)), this.run.s.act === 0 && s.turn < 4 && hint ? h('small', null, hint) : hint.startsWith('Dafür') ? h('small', null, hint) : null));
       if (pick) kids.push(h('div.pm-acts', null, button(PICK[pick.kind][1], (e) => { e.stopPropagation(); this.answer(c.u); }, 'key')));
     } else if (pick) kids.push(h('div', null, h('strong', null, PICK[pick.kind][0]), h('small', null, 'Tippe eine Karte auf deiner Hand an.')));
-    else if (this.tip) kids.push(h('div', null, h('p', null, this.tip)));
+    else if (this.tip && !this.locked) kids.push(h('div', null, h('p', null, this.tip)));
     else {
       const come = b.alive.reduce((n, f) => n + planOf(b, f).hit, 0), pad = s.hero.block, wool = s.sheep.reduce((n, o) => n + (o.k === 'woll' ? b.count('woll', false) : 0), 0) + (s.hero.st.polster ?? 0), lost = Math.max(0, come - pad - wool);
       if (this.locked) kids.push(h('div', null, h('strong', null, 'Die Gegner sind dran')));
@@ -194,7 +201,6 @@ export class BattleUi {
     }
     this.strip.replaceChildren(...kids.filter(Boolean));
   }
-  say(text: string) { this.tip = text; if (this.open && this.b && !this.busy) this.fillStrip(); }
 
   private pos(who: Who) { const a = this.host.stage.actor(who); return a ? { a, x: a.tx, y: a.ty - a.h * 0.5, top: a.ty - a.h } : null; }
   private impact(e: Extract<Ev, { t: 'hit' }>) {
@@ -277,6 +283,11 @@ export class BattleUi {
       case 'relic': this.host.relic(e.id); sound('fundstueck'); return 0.04;
       case 'puste': { const me = this.pos('hero'); if (me && e.n > 0) stage.label(`+${e.n} Puste`, me.x, me.top, '#ffcf7a'); sound('puste'); this.dirty = this.stale = true; return 0.06; }
       case 'sewn': { const me = this.pos('hero'); if (me) { stage.rise('faden', me.a, 10); stage.label('Alles genäht', me.x, me.top, '#c9ffcb'); } sound('naehen'); this.stale = true; return 0.3; }
+      case 'boing': {
+        const me = this.pos('hero');
+        if (me) { stage.strike(me.a); me.a.vel += 9; stage.burst('spirale', me.x, me.y, 7, 150); stage.burst('funkel', me.x, me.y, 8, 110); stage.label('Boing!', me.x + 10, me.top - 6, '#ffd45e', 2.2, 1.2); for (const f of this.foes()) { const p = this.pos(f.key); if (p) stage.throw('spirale', me.x, me.y, p.x, p.y); } }
+        stage.shake(4); stage.flash(0.25); sound('boing'); haptic('thud'); return 0.3;
+      }
       case 'candy': sound('naschen'); return 0.12;
       case 'sync': this.face(e.who, e.face); return 0;
       case 'won': { const me = stage.actor('hero'); if (me) { stage.play(me, 'win'); stage.rise('stern', me, 12); } sound('sieg'); haptic('cheer'); this.locked = true; this.setSel(null); this.end.disabled = true; for (const k of [...this.cards]) this.dropCard(k.c.u, 'drop'); return 1.05; }
@@ -326,7 +337,7 @@ export class BattleUi {
     if (this.drag || this.locked || this.b.over) return;
     const k = this.cardAt(e.clientX);
     if (!k) { this.setSel(null); return; }
-    e.preventDefault(); this.tip = '';
+    e.preventDefault();
     try { this.hand.setPointerCapture(e.pointerId); } catch { /* synthetic event */ }
     const was = this.chosen()?.u === k.c.u;
     this.drag = { id: e.pointerId, x: e.clientX, y: e.clientY, on: false, was, moved: false, px: k.x, py: k.y };
@@ -360,6 +371,7 @@ export class BattleUi {
     this.arrow.querySelectorAll('path.a, path.b').forEach((p) => p.setAttribute('d', path)); this.arrow.querySelector('g')!.setAttribute('transform', `translate(${x1} ${y1}) rotate(${ang}) scale(1.5)`); this.arrow.classList.toggle('on', true); this.arrow.classList.toggle('lock', best !== null);
   }
   private up(e: PointerEvent) {
+    this.moved(e); // A quick flick can end before its last move arrives.
     const g = this.drag, c = this.chosen(), over = e.clientY < this.hand.getBoundingClientRect().top - 10, t = this.target;
     if (!g || g.id !== e.pointerId) return;
     this.cancel();
@@ -379,7 +391,7 @@ export class BattleUi {
     this.setSel(null); this.host.changed(); this.feed();
   }
   private answer(u: number) { if (!this.b.options(this.b.s.picks[0]).some((c) => c.u === u)) return this.host.sound('nope'); this.host.sound('tap'); const kind = this.b.s.picks[0].kind; if (kind === 'naehen') this.host.sound('naehen'); this.b.resolve([u]); this.setSel(null); this.host.changed(); this.feed(); }
-  endTurn() { if (this.locked || this.b.over || this.b.s.picks.length) return; this.setSel(null); this.locked = true; this.tip = ''; this.host.sound('ende'); this.b.endTurn(); this.host.changed(); this.feed(); }
+  endTurn() { if (this.locked || this.b.over || this.b.s.picks.length) return; this.setSel(null); this.locked = true; this.host.sound('ende'); this.b.endTurn(); this.host.changed(); this.feed(); }
 
   /** A sweet from the bar at the top was tapped. */
   candy(slot: number) { if (this.locked || this.b.over || !this.run.s.candy[slot]) return; this.host.sound('tap'); this.setSel(this.sel && 'candy' in this.sel && this.sel.candy === slot ? null : { candy: slot }); }

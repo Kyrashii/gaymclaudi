@@ -94,6 +94,22 @@ export const PROPS: Record<WorldId, PropDef[]> = {
     // A stack of books with a mug.
     { n: 0.9, r: 0.6, tall: 0.8, size: [0.85, 1.1], paint(b) { [['#4d9ccb', 0.1], ['#ef6a5a', -0.18], ['#66b98a', 0.24]].forEach(([c, a], i) => b.within({ at: [0, 0.09 + i * 0.17, 0], turn: [0, a as number, 0] }, () => { b.pad(0.86, 0.15, 0.6, 0.03, c as string); b.box(0.8, 0.1, 0.03, '#fff6e4', { at: [0.02, 0, 0.29] }); })); b.tube(0.13, 0.15, 0.24, '#fff1d6', { at: [0.08, 0.52, 0] }, 14); b.tube(0.125, 0.125, 0.01, '#8a5a48', { at: [0.08, 0.74, 0] }, 14); b.torus(0.07, 0.025, '#fff1d6', { at: [0.25, 0.64, 0] }, 12); } },
   ],
+  schloss: [
+    // Turrets with pointed roofs, one or two together.
+    ...(['#f0588a', '#6fa8f5', '#8f7be8'] as const).map((roof, i): PropDef => ({ n: 0.9, r: 0.6, tall: 2.1, size: [0.75, 1.2], paint(b) { const tower = (x: number, z: number, r: number, h: number) => { b.tube(r * 1.08, r, h, (_x, y) => (y < -0.4 ? '#efe0ee' : '#fffaf2'), { at: [x, 0, z] }, 14); b.tube(r * 1.2, r * 1.2, 0.12, '#ffcf4a', { at: [x, h - 0.06, z] }, 14); b.tube(r * 1.32, 0.02, h * 0.62, (_x, y) => (sin(y * 22) > 0.2 ? roof : '#fff1f6'), { at: [x, h + 0.04, z] }, 14); b.ball(0.05, '#ffcf4a', { at: [x, h * 1.62 + 0.06, z] }, 8); b.ball(r * 0.32, '#7a5aa8', { at: [x, h * 0.62, z + r * 0.93], size: [1, 1.5, 0.4] }, 9); }; tower(0, 0, 0.3, 1.2); if (i) tower(0.42, 0.14, 0.2, 0.75); } })),
+    // Little clouds that have settled down.
+    { n: 5, r: 0.4, tall: 0.35, size: [0.6, 1.3], tint: ['#ffffff', '#ffeef6', '#eef2ff'], paint(b) { for (const [x, y, z, r] of [[0, 0.08, 0, 0.24], [0.24, 0.05, 0.04, 0.17], [-0.23, 0.05, 0.05, 0.16], [0.05, 0.18, -0.04, 0.17]]) b.ball(r, '#ffffff', { at: [x, y, z], size: [1.1, 0.8, 1] }, 12); } },
+    // Rose bush.
+    { n: 2.2, r: 0.38, tall: 0.5, size: [0.8, 1.2], tint: ['#ffffff'], paint(b) { blob(b, [[0, 0.2, 0, 0.27], [0.2, 0.14, 0.06, 0.19], [-0.2, 0.14, 0.05, 0.19]], (h) => (h > 0.4 ? '#8fd6a0' : '#63b48a')); for (const [x, y, z] of [[0, 0.36, 0.18], [0.22, 0.24, 0.2], [-0.2, 0.25, 0.2], [0.08, 0.2, 0.27]] as V3[]) b.ball(0.065, x > 0.05 ? '#ff8fb3' : '#f0588a', { at: [x, y, z], sway: 0.2 }, 8); } },
+    // Lantern on a golden post.
+    { ...lamp('#d9a441', '#fff0a8'), n: 1 },
+    // Banner.
+    { n: 1.2, r: 0.3, tall: 1.4, size: [0.8, 1.1], tint: ['#f58fb2', '#8fc4f8', '#ffdb75', '#9fe6c4'], paint(b) { b.tube(0.035, 0.03, 1.3, '#e8dcec', {}, 7); b.ball(0.07, '#fff2c0', { at: [0, 1.33, 0] }, 8); b.box(0.5, 0.035, 0.035, '#e8dcec', { at: [0.18, 1.18, 0] }); b.cookie([[-0.04, 0], [0.4, 0], [0.4, -0.62], [0.18, -0.46], [-0.04, -0.62]], 0.03, '#ffffff', { at: [0, 1.17, 0.01] }, 0.005); b.cookie(star(5, 0.1, 0.045), 0.02, '#e0d0e8', { at: [0.18, 0.92, 0.05] }, 0); } },
+    // Treasure chest.
+    { n: 0.6, r: 0.42, tall: 0.5, paint(b) { b.box(0.56, 0.28, 0.36, '#b87aa0', { at: [0, 0.14, 0] }); b.within({ at: [0, 0.3, -0.16], turn: [-0.9, 0, 0] }, () => b.tube(0.18, 0.18, 0.56, '#cf93b8', { at: [-0.28, 0, 0.17], turn: [0, 0, -PI / 2] }, 12)); for (let i = 0; i < 9; i++) b.ball(0.07, i % 3 ? '#ffcf4a' : ['#f0588a', '#6fb8f5', '#7fd8b4'][i / 3 | 0], { at: [((i * 0.37) % 1 - 0.5) * 0.44, 0.31, ((i * 0.61) % 1 - 0.5) * 0.24], kind: K.shiny }, 8); b.box(0.1, 0.12, 0.05, '#ffcf4a', { at: [0, 0.2, 0.19] }); } },
+    // Crown on a cushion.
+    { n: 0.6, r: 0.3, tall: 0.4, paint(b) { b.ball(0.27, '#7a8cf0', { at: [0, 0.1, 0], size: [1, 0.4, 1] }, 12); for (let i = 0; i < 6; i++) { const a = i * 1.047; b.tube(0.05, 0.008, 0.17, '#ffcf4a', { at: [cos(a) * 0.12, 0.26, sin(a) * 0.12], turn: [sin(a) * 0.2, 0, -cos(a) * 0.2] }, 6); } b.tube(0.15, 0.15, 0.09, '#ffcf4a', { at: [0, 0.19, 0], kind: K.shiny }, 14); b.ball(0.035, '#f0588a', { at: [0, 0.24, 0.15] }, 7); } },
+  ],
 };
 
 /** The crowd around the cup. They hop when the ball drops in. */
@@ -106,4 +122,6 @@ export const CROWD: Record<WorldId, (b: Brush) => void> = {
   sterne(b) { b.ball(0.17, '#8ef0b0', { at: [0, 0.18, 0], size: [1, 1.1, 0.95] }); b.ball(0.15, '#a4f7c0', { at: [0, 0.4, 0], size: [1.15, 0.95, 1] }); b.ball(0.085, '#ffffff', { at: [0, 0.42, 0.105], glow: 0.8 }, 10); b.ball(0.045, '#4a3b6b', { at: [0, 0.42, 0.175], glow: 0.9 }, 8); for (const s of [-1, 1]) { b.tube(0.01, 0.01, 0.13, '#6fd295', { at: [0.07 * s, 0.5, 0], turn: [0, 0, -s * 0.3] }, 5); b.ball(0.03, '#ff8fc4', { at: [0.11 * s, 0.64, 0], glow: 0.7 }, 7); } },
   // Little wooden pegs in party hats.
   spiel(b) { b.tube(0.17, 0.12, 0.3, '#ff8f6b', {}, 14); b.torus(0.165, 0.025, '#ffcf4a', { at: [0, 0.05, 0], turn: [PI / 2, 0, 0] }, 16); b.ball(0.15, '#f6d3a6', { at: [0, 0.42, 0] }, 14); b.tube(0.11, 0.008, 0.24, (_x, y) => (sin(y * 40) > 0 ? '#5fc9a8' : '#fff6e4'), { at: [0, 0.53, 0], turn: [0, 0, -0.12] }, 10); b.ball(0.035, '#ffcf4a', { at: [0.03, 0.78, 0] }, 7); eyes(b, 0.055, 0.44, 0.14, 0.023); cheeks(b, 0.1, 0.38, 0.115, '#ff9d8a', 0.024); },
+  // Frogs with crowns.
+  schloss(b) { b.ball(0.2, '#8ed67a', { at: [0, 0.16, 0], size: [1.1, 0.85, 1] }); b.ball(0.13, '#f3f7c9', { at: [0, 0.13, 0.1], size: [1.1, 0.9, 0.75] }, 11); b.ball(0.17, '#9be086', { at: [0, 0.36, 0.03], size: [1.15, 0.75, 1] }); for (const s of [-1, 1]) { b.ball(0.065, '#9be086', { at: [0.1 * s, 0.48, 0.04] }, 9); b.ball(0.034, '#33213f', { at: [0.1 * s, 0.49, 0.095], glow: 0.9 }, 8); b.ball(0.08, '#7cc76a', { at: [0.19 * s, 0.05, 0.08], size: [1.2, 0.6, 1.3] }, 8); } cheeks(b, 0.13, 0.35, 0.165, '#ff9d9d', 0.026); for (let i = 0; i < 5; i++) { const a = i * 1.257 + 0.3; b.tube(0.03, 0.005, 0.1, '#ffcf4a', { at: [cos(a) * 0.055, 0.5, sin(a) * 0.055] }, 5); } b.tube(0.075, 0.075, 0.05, '#ffcf4a', { at: [0, 0.48, 0] }, 10); },
 };

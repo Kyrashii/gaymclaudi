@@ -106,6 +106,23 @@
 - Plüschmut: a small card shows only its key number, the full text stands in a strip above the hand. Full card text is unreadable at 84 px.
 - Plüschmut: aimed cards can be dragged onto a foe or tapped and then the foe tapped; both ways do the same on every phone.
 - Plüschmut: balance is held by a bot that looks one card ahead; it should win some runs, but less than half.
+- Otterglück: fishing is one thumb in three beats: steer the bait, touch at the "!", hold to reel and lean against dashes. Nothing asks for a second finger.
+- Otterglück: nobody is eaten. The catch moves into a fish hotel that pays a finder's fee and daily tips, which is the whole economy.
+- Otterglück: every lost guardian fight makes the rod a little stronger for the next try against that guardian, so nobody gets stuck. It is not announced.
+- Otterglück: small fish leave the bait alone while a guardian is around, otherwise they snatch it away every time.
+- Otterglück: a bot plays the whole story on paper (real fishing, sailing as distance over speed). It sets prices and strength and catches dead ends.
+- Plüschmut: Pim's Schwung is one counter that helps every blow and bursts at ten, so both hoarding and overwinding are worth a deck. The numbers live in `SPRING` and the texts read them.
+- Plüschmut: odd dreams (Wunderträume) are data in `sim/wonders.ts`, give a medal per floor reached and never open an Albtraum. The daily dream moved into the same list to keep the title at three buttons.
+- Kullerputt: cup rivals replay rounds recorded offline (`tools/rivals.mjs`) on a course of their own, tick by tick with the player. No thinking on the phone, and a test proves that every round still ends in the cup.
+- Kullerputt: a lost match only repeats that match, not the whole cup.
+- Kullerputt: own holes are a 5 by 8 board with one byte per tile, so a whole hole fits into the hash of a link. No server, nothing to moderate; names are cut to 20 characters and shown as plain text. Append to `PIECES`, never reorder.
+- Kullerputt: an own hole can be sent only after its builder has holed it, so every shared hole is possible. Any change to it clears the record.
+- The page ignores `popstate` while the address has a hash, because following a link inside the open tab fires it too and looked like the back gesture.
+- Pfützenpolka renders each song sample by sample in a worker into two recordings, band and tune. A miss lowers only the tune, and nothing depends on timers while a song plays.
+- Pfützenpolka judges the time stamp of the touch against the audio clock, minus the output delay the browser reports and a personal offset. The picture runs ahead by its own offset.
+- Until somebody calibrates in Pfützenpolka, every hit pulls the offset a little towards the player, so nobody has to open a settings screen first.
+- After a pause Pfützenpolka starts three beats earlier and counts in; drops before the pause are not judged twice. A song in progress is not saved, it lasts two minutes at most.
+- Failing a song in Pfützenpolka is impossible without a charm; one star (55 %) opens the next song on any level.
 - Mumpeltal: wild creatures walk about in the open and one bumps into them. There are no random fights, so on a phone every fight is a choice.
 - Mumpeltal: a team has four creatures and everyone learns from every fight. Six would not fit on a phone and would need grinding.
 - Mumpeltal: a ring closes on every hit; tapping on the beat strengthens one's own hits and softens the others'. "Takt-Hilfe" in the menu does it alone.

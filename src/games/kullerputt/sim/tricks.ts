@@ -44,6 +44,10 @@ export const TRICKS: Trick[] = [
   { name: 'Trommelwirbel', hole: 'spiel/4', strokes: 4, bumps: 5 },
   { name: 'Fahrplan im Kopf', hole: 'spiel/2', mod: 'dark', strokes: 2 },
   { name: 'Blitzputz', hole: 'spiel/3', strokes: 9, seconds: 12 },
+  { name: 'Drache hat Schnupfen', hole: 'schloss/2', strokes: 9, seconds: 6 },
+  { name: 'Visier zu', hole: 'schloss/6', mod: 'dark', strokes: 2 },
+  { name: 'Spiegelfechter', hole: 'schloss/7', strokes: 2, banks: 4 },
+  { name: 'Kronjuwelen', hole: 'schloss/8', strokes: 4, coins: true },
 ];
 
 export function goalText(t: Trick) {
