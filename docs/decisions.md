@@ -32,3 +32,8 @@
 - Moosherz scrolls outside and shows one room at a time inside, because dungeon rooms fit a phone held upright exactly.
 - Moosherz aims by itself: items turn to the nearest thing they can affect, so one thumb walks and one thumb presses.
 - Falling over in Moosherz is a nap: Mirle wakes at the entrance and keeps everything she found.
+- Pfotenflitzer is live 3D with three.js. Every model is built in code from painted clay shapes, so there are no model files to load.
+- Pfotenflitzer accelerates by itself. One thumb steers, pulls far out to drift and taps for items; buttons for a second thumb are optional.
+- Pfotenflitzer lowers its resolution by itself when frames get slow, before anything stutters.
+- Pfotenflitzer's rivals wait a little when far ahead and hurry a little when far behind, so there is always somebody to race.
+- Pfotenflitzer saves a running race every few seconds. Time trials start over instead, because their ghost would have a gap.
