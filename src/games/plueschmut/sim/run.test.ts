@@ -13,8 +13,9 @@ import { ROWS, makeMap } from './map';
 import { RELICS } from './relics';
 import { Run } from './run';
 import type { HeroId } from './types';
+import { WONDERS } from './wonders';
 
-const HERO: HeroId[] = ['bruno', 'okka', 'wolke'];
+const HERO: HeroId[] = ['bruno', 'okka', 'wolke', 'pim'];
 const copy = <T>(x: T): T => JSON.parse(JSON.stringify(x));
 
 test('maps: every seam leads somewhere, none cross, and rests or shops never follow each other', () => {
@@ -55,10 +56,10 @@ test('a fight reopened in the middle of a turn goes on with the same cards and t
 describe('every card', () => {
   test('can be played, sewn or not, and shows real numbers', () => {
     for (const id of Object.keys(CARDS)) for (const up of [false, true]) {
-      const d = CARDS[id], r = Run.start({ hero: d.hero === 'okka' || d.hero === 'wolke' ? d.hero : 'bruno', seed: 9 });
+      const d = CARDS[id], r = Run.start({ hero: HERO.find((h) => h === d.hero) ?? 'bruno', seed: 9 });
       r.s.hp = r.s.max = 500; r.fight(['wollmaus', 'wollmaus'], 'fight');
       const b = r.battle!, c = r.card(id, up);
-      b.s.puste = 9; b.s.hand.unshift(c); b.s.discard.push(r.card('fussel')); b.kissen(5); b.call('woll'); b.giveAll('kitzel', 2); b.s.hiebe = 1; b.hero.hp = 400;
+      b.s.puste = 9; b.s.hand.unshift(c); b.s.discard.push(r.card('fussel')); b.kissen(5); b.call('woll'); b.giveAll('kitzel', 2); b.s.hiebe = 1; b.hero.hp = 400; if (d.hero === 'pim') b.hero.st.schwung = 5;
       const shown = cardParts(c, b).map((x) => x.text).join('');
       expect(shown, id).not.toMatch(/undefined|NaN|[{}]/);
       for (const x of chipsOf(c, b)) expect(MARKS, `${id} shows ${x.mark}`).toContain(x.mark);
@@ -112,6 +113,15 @@ describe('the rules a player relies on', () => {
     b.give(foe, 'naht', 1); expect(b.power(6, b.hero, foe)).toBe(12);
     b.give(b.hero, 'muede', 1); expect(b.power(6, b.hero, foe)).toBe(9);
   });
+  test('Schwung drives every blow of a Hieb, costs one, and goes off at ten', () => {
+    const { r, b, foe } = start(), play = (id: string) => { const c = r.card(id); b.s.hand.push(c); expect(b.play(c.u, foe.key)).toBe(true); };
+    b.give(b.hero, 'schwung', 2);
+    play('klapperschnabel'); expect([200 - foe.hp, b.hero.st.schwung]).toEqual([18, 1]);
+    play('schlitterpartie'); expect([200 - foe.hp, b.hero.st.schwung]).toEqual([35, 1]);
+    play('schnabelpick'); play('schnabelpick'); expect([200 - foe.hp, b.hero.st.schwung]).toEqual([50, undefined]);
+    b.give(b.hero, 'schwung', 9); expect(foe.hp).toBe(150);
+    b.give(b.hero, 'schwung', 3); expect([200 - foe.hp, b.hero.st.schwung]).toEqual([64, undefined]);
+  });
   test('the draw pile refills from the discard pile without losing or doubling a card', () => {
     const r = Run.start({ hero: 'bruno', seed: 12 }); r.fight(['knolle'], 'fight');
     const b = r.battle!, all = () => [...b.s.hand, ...b.s.draw, ...b.s.discard, ...b.s.gone].filter((c) => CARDS[c.id].type !== 'plunder').map((c) => c.u).sort((x, y) => x - y);
@@ -124,7 +134,7 @@ test('locked cards, relics and heroes stay hidden until their stars are reached'
   const data = structuredClone(FRESH), p = new Progress({ data, write() {} } as unknown as ConstructorParameters<typeof Progress>[0]), locked = new Set(p.locked());
   expect(p.hasHero('okka')).toBe(false);
   for (let seed = 1; seed <= 12; seed++) {
-    const r = Run.start({ hero: HERO[seed % 3], seed, locked: [...locked] }), met = new Set<string>();
+    const r = Run.start({ hero: HERO[seed % 4], seed, locked: [...locked] }), met = new Set<string>();
     play(r, () => { const k = r.s.screen; if (k.k === 'reward') { k.cards?.forEach((c) => met.add(c.id)); k.relics.forEach((x) => met.add(x)); } if (k.k === 'shop') { k.goods.cards.forEach((x) => met.add(x.c.id)); k.goods.relics.forEach((x) => met.add(x.id)); } r.s.relics.forEach((x) => met.add(x.id)); return false; });
     for (const id of met) expect(locked.has(id), `${id} showed up`).toBe(false);
   }
@@ -133,3 +143,16 @@ test('locked cards, relics and heroes stay hidden until their stars are reached'
 });
 
 test('everything that can be owned has a picture', () => { for (const id of [...Object.keys(RELICS), ...Object.keys(CANDY)]) expect(MARKS).toContain(id); });
+
+test('every odd dream can be played to its end, and only a better result changes its medal', () => {
+  const data = structuredClone(FRESH), p = new Progress({ data, write() {} } as unknown as ConstructorParameters<typeof Progress>[0]);
+  for (const [i, wonder] of Object.keys(WONDERS).entries()) {
+    const r = play(Run.start({ hero: HERO[i % 4], seed: 40 + i, wonder }));
+    expect(r.s.screen.k, wonder).toBe('over');
+    r.s.act = 1; r.s.screen = { k: 'over', won: false }; expect(p.finish(r), wonder).toMatchObject({ medal: 1, better: true });
+    r.s.act = 0; expect(p.finish(r).better).toBe(false); expect(data.wonders[wonder]).toBe(1);
+    r.s.screen = { k: 'over', won: true }; p.finish(r); expect(data.wonders[wonder]).toBe(3);
+  }
+  // A dream with odd rules may be easy, so it opens no Albtraum.
+  expect(Object.values(data.open)).toEqual([0, 0, 0, 0]);
+});

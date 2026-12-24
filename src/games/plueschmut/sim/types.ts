@@ -1,6 +1,6 @@
 import type { Battle } from './battle';
 
-export type HeroId = 'bruno' | 'okka' | 'wolke';
+export type HeroId = 'bruno' | 'okka' | 'wolke' | 'pim';
 /** Hieb = attack, Kniff = skill, Traum = lasting power, Plunder = junk that clogs the deck. */
 export type CardType = 'hieb' | 'kniff' | 'traum' | 'plunder';
 export type SheepKind = 'woll' | 'bock' | 'traum' | 'schwarz';
@@ -53,6 +53,8 @@ export interface Party {
   hero: HeroId; hp: number; max: number; knoepfe: number; level: number; act: number;
   deck: CardInst[]; relics: RelicInst[]; candy: (string | null)[];
   battle: BattleState | null;
+  /** Odd rules, see `wonders.ts`. */
+  wonder?: string | null;
 }
 
 export type Vals = Record<string, number>;
@@ -75,6 +77,8 @@ export interface CardDef {
   fleeting?: boolean;
   first?: boolean | [boolean, boolean];
   keep?: boolean;
+  /** A Hieb that leaves the Schwung alone. */
+  smooth?: boolean;
   play?(b: Battle, v: Vals, t: Foe, c: CardInst): void;
   /** Live values that replace numbers while the card is in a fight. */
   live?(b: Battle, v: Vals, c: CardInst): Vals;
@@ -96,6 +100,8 @@ export interface Hooks<Me> {
   foeDown?(b: Battle, me: Me, f: Foe): void;
   shuffled?(b: Battle, me: Me): void;
   won?(b: Battle, me: Me): void;
+  /** Pim's spring went off. */
+  sprung?(b: Battle, me: Me): void;
 }
 
 export type Who = 'hero' | number;
@@ -113,7 +119,7 @@ export type Ev =
   | { t: 'act'; who: number; move: string }
   | { t: 'intent'; who: number }
   | { t: 'down'; who: number } | { t: 'join'; who: number } | { t: 'phase'; who: number; say: string }
-  | { t: 'sheep'; k: SheepKind } | { t: 'sewn' } | { t: 'jump'; k: SheepKind; again: boolean } | { t: 'baa'; i: number; k: SheepKind }
+  | { t: 'sheep'; k: SheepKind } | { t: 'sewn' } | { t: 'boing' } | { t: 'jump'; k: SheepKind; again: boolean } | { t: 'baa'; i: number; k: SheepKind }
   | { t: 'relic'; id: string } | { t: 'puste'; n: number } | { t: 'candy'; id: string }
   | { t: 'sync'; who: Who; face: Face }
   | { t: 'won' } | { t: 'lost' };

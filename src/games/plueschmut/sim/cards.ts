@@ -127,6 +127,47 @@ const wolke: Record<string, CardDef> = {
   sternezaehlen: { name: 'Sterne zählen', hero: 'wolke', type: 'traum', rarity: 3, cost: 1, v: { n: [4, 5] }, text: '{n} Zählkunst. Verliere jede Runde 1 davon.', play: (b, v) => { b.give(b.hero, 'zaehlkunst', v.n); b.give(b.hero, 'sternmuede', 1); } },
 };
 
+const pim: Record<string, CardDef> = {
+  schnabelpick: { name: 'Schnabelpick', hero: 'pim', type: 'hieb', rarity: 0, cost: 1, aim: true, v: { d: [6, 9] }, text: '{d} Schaden.', play: (b, v, t) => { b.hit(t, v.d); } },
+  frackschoss: { name: 'Frackschoß', hero: 'pim', type: 'kniff', rarity: 0, cost: 1, v: { k: [5, 8] }, text: '{k} Kissen.', play: (b, v) => b.kissen(v.k) },
+  aufziehen: { name: 'Aufziehen', hero: 'pim', type: 'kniff', rarity: 0, cost: 0, v: { n: [3, 5] }, text: '{n} Schwung. Ziehe 1 Karte.', play: (b, v) => { b.give(b.hero, 'schwung', v.n); b.draw(1); } },
+  anwatscheln: { name: 'Anwatscheln', hero: 'pim', type: 'hieb', rarity: 0, cost: 1, aim: true, v: { d: [6, 8], n: [2, 3] }, text: '{d} Schaden. {n} Schwung.', play: (b, v, t) => { b.hit(t, v.d); b.give(b.hero, 'schwung', v.n); } },
+
+  bauchrutscher: { name: 'Bauchrutscher', hero: 'pim', type: 'hieb', rarity: 1, cost: 1, v: { d: [7, 10], n: 1 }, text: '{d} Schaden an allen Gegnern. {n} Schwung.', play: (b, v) => { b.hitAll(v.d); b.give(b.hero, 'schwung', v.n); } },
+  klapperschnabel: { name: 'Klapperschnabel', hero: 'pim', type: 'hieb', rarity: 1, cost: 1, aim: true, v: { d: [3, 4] }, text: '{d} Schaden, dreimal.', play: (b, v, t) => { b.hit(t, v.d, 3); } },
+  flossentapser: { name: 'Flossentapser', hero: 'pim', type: 'hieb', rarity: 1, cost: 0, aim: true, v: { d: [4, 7] }, text: '{d} Schaden. Hast du Schwung, ziehe 1 Karte.', play: (b, v, t) => { b.hit(t, v.d); if (b.st(b.hero, 'schwung')) b.draw(1); } },
+  kleinerdreh: { name: 'Kleiner Dreh', hero: 'pim', type: 'kniff', rarity: 1, cost: 0, v: { n: [2, 3] }, text: '{n} Schwung.', play: (b, v) => b.give(b.hero, 'schwung', v.n) },
+  eisscholle: { name: 'Eisscholle', hero: 'pim', type: 'kniff', rarity: 1, cost: 1, v: { k: [7, 9], n: [2, 3] }, text: '{k} Kissen. {n} Schwung.', play: (b, v) => { b.kissen(v.k); b.give(b.hero, 'schwung', v.n); } },
+  gleichgewicht: { name: 'Gleichgewicht', hero: 'pim', type: 'kniff', rarity: 1, cost: 1, live: (b, v) => ({ k: v.k + b.st(b.hero, 'schwung') }), v: { k: [6, 8] }, text: '{k} Kissen. Jeder Schwung gibt 1 mehr.', play: (b, v) => b.kissen(v.k) },
+  schlitterpartie: { name: 'Schlitterpartie', hero: 'pim', type: 'hieb', rarity: 1, cost: 2, aim: true, smooth: true, v: { d: [14, 19] }, text: '{d} Schaden. Kostet keinen Schwung.', play: (b, v, t) => { b.hit(t, v.d); } },
+  kaltefuesse: { name: 'Kalte Füße', hero: 'pim', type: 'hieb', rarity: 1, cost: 1, aim: true, v: { d: [6, 8], n: [1, 2] }, text: '{d} Schaden. {n} Müde.', play: (b, v, t) => { b.hit(t, v.d); b.give(t, 'muede', v.n); } },
+  bremsen: { name: 'Vollbremsung', hero: 'pim', type: 'kniff', rarity: 1, cost: 0, live: (b, v) => ({ k: v.n * b.st(b.hero, 'schwung') }), v: { k: 0, n: [3, 4] }, text: 'Für jeden Schwung {n} Kissen ({k}). Der Schwung ist dann weg.', play: (b, v) => { b.kissen(v.k); b.unwind(); } },
+  ruettler: { name: 'Rüttler', hero: 'pim', type: 'hieb', rarity: 1, cost: 1, aim: true, v: { d: [7, 9], n: [1, 2] }, text: '{d} Schaden. {n} Offene Naht.', play: (b, v, t) => { b.hit(t, v.d); b.give(t, 'naht', v.n); } },
+  blechpanzer: { name: 'Blechpanzer', hero: 'pim', type: 'kniff', rarity: 1, cost: 2, v: { k: [13, 17], n: [3, 4] }, text: '{k} Kissen. Nächste Runde {n} Schwung.', play: (b, v) => { b.kissen(v.k); b.give(b.hero, 'gleichschwung', v.n); } },
+  schwungnehmen: { name: 'Kehrtwende', hero: 'pim', type: 'kniff', rarity: 1, cost: 1, v: { k: [8, 11] }, text: '{k} Kissen. Hast du mindestens 5 Schwung, ziehe 2 Karten.', play: (b, v) => { b.kissen(v.k); if (b.st(b.hero, 'schwung') >= 5) b.draw(2); } },
+
+  losflitzen: { name: 'Losflitzen', hero: 'pim', type: 'hieb', rarity: 2, cost: 1, aim: true, live: (b, v) => ({ d: v.n * b.st(b.hero, 'schwung') }), v: { d: 0, n: [4, 5] }, text: 'Für jeden Schwung {n} Schaden ({d}). Der Schwung ist dann weg.', play: (b, v, t) => { b.hit(t, v.d); b.unwind(); } },
+  ueberdrehen: { name: 'Überdrehen', hero: 'pim', type: 'kniff', rarity: 2, cost: 1, v: { n: [7, 9] }, text: '{n} Schwung.', play: (b, v) => b.give(b.hero, 'schwung', v.n) },
+  stahlfeder: { name: 'Stahlfeder', hero: 'pim', type: 'traum', rarity: 2, cost: 1, v: { n: [8, 12] }, text: 'Springt die Feder, macht sie {n} Schaden mehr.', play: (b, v) => b.give(b.hero, 'federkraft', v.n) },
+  uhrwerk: { name: 'Uhrwerk', hero: 'pim', type: 'traum', rarity: 2, cost: 1, v: { n: [2, 3] }, text: 'Zu Rundenbeginn {n} Schwung.', play: (b, v) => b.give(b.hero, 'uhrwerk', v.n) },
+  luftkissen: { name: 'Luftkissen', hero: 'pim', type: 'traum', rarity: 2, cost: 1, v: { n: [8, 11] }, text: 'Springt die Feder, bekommst du {n} Kissen.', play: (b, v) => b.give(b.hero, 'luftkissen', v.n) },
+  feinmechanik: { name: 'Feinmechanik', hero: 'pim', type: 'traum', rarity: 2, cost: 1, v: { n: [1, 2] }, text: 'Mit Schwung machen Hiebe noch {n} Schaden mehr.', play: (b, v) => b.give(b.hero, 'feinmechanik', v.n) },
+  pirouette: { name: 'Pirouette', hero: 'pim', type: 'hieb', rarity: 2, cost: 1, v: { d: [4, 6] }, text: '{d} Schaden an allen Gegnern, zweimal.', play: (b, v) => { b.hitAll(v.d, 2); } },
+  hackordnung: { name: 'Hackordnung', hero: 'pim', type: 'hieb', rarity: 2, cost: 2, aim: true, v: { d: [4, 6] }, text: '{d} Schaden, viermal.', play: (b, v, t) => { b.hit(t, v.d, 4); } },
+  rueckenwind: { name: 'Rückenwind', hero: 'pim', type: 'kniff', rarity: 2, cost: 1, v: { n: [2, 3] }, text: 'Ziehe {n} Karten. Hast du mindestens 5 Schwung: 1 Puste.', play: (b, v) => { b.draw(v.n); if (b.st(b.hero, 'schwung') >= 5) b.puste(1); } },
+  brr: { name: 'Brrr!', hero: 'pim', type: 'kniff', rarity: 2, cost: 1, v: { k: [6, 9], n: [1, 2] }, text: '{k} Kissen. {n} Müde für alle Gegner.', play: (b, v) => { b.kissen(v.k); b.giveAll('muede', v.n); } },
+  dynamo: { name: 'Dynamo', hero: 'pim', type: 'kniff', rarity: 2, cost: 0, v: { n: [1, 2] }, text: 'Tausche 3 Schwung gegen {n} Puste.', play: (b, v) => { if (b.st(b.hero, 'schwung') >= 3) { b.add(b.hero, 'schwung', -3); b.puste(v.n); } } },
+  frischfisch: { name: 'Frischer Fisch', hero: 'pim', type: 'kniff', rarity: 2, cost: 1, once: true, v: { n: [5, 8] }, text: '{n} Watte. 3 Schwung.', play: (b, v) => { b.heal(v.n); b.give(b.hero, 'schwung', 3); } },
+  eiskalt: { name: 'Eiskalt erwischt', hero: 'pim', type: 'hieb', rarity: 2, cost: 1, aim: true, v: { d: [8, 11], n: [3, 4] }, text: '{d} Schaden. Ist der Gegner müde: {n} Schwung.', play: (b, v, t) => { const tired = b.st(t, 'muede'); b.hit(t, v.d); if (tired) b.give(b.hero, 'schwung', v.n); } },
+
+  perpetuum: { name: 'Perpetuum mobile', hero: 'pim', type: 'traum', rarity: 3, cost: [2, 1], text: 'Hiebe kosten keinen Schwung mehr.', play: (b) => { if (!b.st(b.hero, 'perpetuum')) b.give(b.hero, 'perpetuum', 1); } },
+  raketenschlitten: { name: 'Raketenschlitten', hero: 'pim', type: 'hieb', rarity: 3, cost: 2, aim: true, smooth: true, live: (b, v) => ({ d: v.d + v.n * b.st(b.hero, 'schwung') }), v: { d: [12, 16], n: [3, 4] }, text: '{d} Schaden. Jeder Schwung macht {n} mehr und bleibt dir.', play: (b, v, t) => { b.hit(t, v.d); } },
+  boing: { name: 'Boing!', hero: 'pim', type: 'kniff', rarity: 3, cost: [1, 0], once: true, text: 'Die Feder springt sofort. Dein Schwung bleibt.', play: (b) => b.boing() },
+  pinguinparade: { name: 'Pinguinparade', hero: 'pim', type: 'hieb', rarity: 3, cost: 2, v: { d: [2, 3] }, text: '{d} Schaden an allen Gegnern, fünfmal.', play: (b, v) => { b.hitAll(v.d, 5); } },
+  iglu: { name: 'Iglu', hero: 'pim', type: 'kniff', rarity: 3, cost: 2, once: true, v: { k: [20, 26], n: [4, 6] }, text: '{k} Kissen. Nächste Runde {n} Schwung.', play: (b, v) => { b.kissen(v.k); b.give(b.hero, 'gleichschwung', v.n); } },
+  ticktack: { name: 'Ticktack', hero: 'pim', type: 'traum', rarity: 3, cost: [2, 1], v: { n: 1 }, text: 'Jeder Kniff gibt {n} Schwung.', play: (b, v) => b.give(b.hero, 'ticktack', v.n) },
+};
+
 const alle: Record<string, CardDef> = {
   schnipsen: { name: 'Schnipsen', hero: 'alle', type: 'hieb', rarity: 1, cost: 0, aim: true, v: { d: [3, 6] }, text: '{d} Schaden. Ziehe 1 Karte.', play: (b, v, t) => { b.hit(t, v.d); b.draw(1); } },
   zipfel: { name: 'Deckenzipfel', hero: 'alle', type: 'kniff', rarity: 1, cost: 0, v: { k: [2, 5] }, text: '{k} Kissen. Ziehe 1 Karte.', play: (b, v) => { b.kissen(v.k); b.draw(1); } },
@@ -160,6 +201,6 @@ const plunder: Record<string, CardDef> = {
   schussel: { name: 'Schussel', hero: 'plunder', type: 'plunder', rarity: 4, cost: -2, fleeting: true, text: 'Verschwindet am Rundenende, kommt aber zum nächsten Kampf wieder.' },
 };
 
-export const CARDS: Record<string, CardDef> = { ...bruno, ...okka, ...wolke, ...alle, ...plunder };
+export const CARDS: Record<string, CardDef> = { ...bruno, ...okka, ...wolke, ...pim, ...alle, ...plunder };
 export const BAD_DREAMS = ['heimweh', 'angst', 'loch', 'schussel'];
 export const POOL = (hero: HeroId | 'alle') => Object.keys(CARDS).filter((id) => CARDS[id].hero === hero && CARDS[id].rarity > 0 && CARDS[id].rarity < 4);

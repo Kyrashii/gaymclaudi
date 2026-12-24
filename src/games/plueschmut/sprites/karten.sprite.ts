@@ -9,7 +9,7 @@ import kueche from './kueche.sprite';
 import unterbett from './unterbett.sprite';
 import { PI, cos, rope, sin, type V } from './parts';
 
-type Hero = 'bruno' | 'okka' | 'wolke';
+type Hero = 'bruno' | 'okka' | 'wolke' | 'pim';
 const FOES: SheetDef[] = [...keller, ...kueche, ...unterbett];
 /** A tiny stage: put a hero with a mood and a few things on it, and the camera makes a picture. */
 export class Stage {
@@ -51,7 +51,7 @@ const run = (k: Kit) => { const g = new THREE.Group(), c = ['#e8745f', '#ffc247'
 export const THING = {
   ring, haus: house, schrank: wardrobe, spiegel: mirror, hut: topHat, bahn: run,
   ...D.THINGS, cushion: D.cushion, cloud: D.cloud, plume: D.plume, star: D.starry, heart: D.hearty, button: D.buttony, mug: D.mug, sock: D.sock, marble: D.marble, moon: D.moon, zzz: D.zzz, bang: D.bang, swoosh: D.swoosh, drop: D.drop, splat: D.splat, note: D.note, brush: D.brush, needle: D.needle, spool: D.spool,
-  blanket: D.blanket, book: D.book, torch: D.torch, present: D.present, lamb: D.lamb, fence: D.fence, card: D.cardback, crumple: D.crumple, fort: D.cabin, flame: D.flame, paw: D.paw, plaster: D.plasterer, teapot: D.teapot, cassette: D.cassette, bubble: D.bubble, rainbow: D.rainbow, bolt: D.bolt, candle: D.candle, scissors: D.scissors, seam: D.seam, umbrella: D.umbrella, letter: D.letter, clock: D.clock,
+  blanket: D.blanket, book: D.book, torch: D.torch, present: D.present, lamb: D.lamb, fence: D.fence, card: D.cardback, crumple: D.crumple, fort: D.cabin, flame: D.flame, paw: D.paw, plaster: D.plasterer, teapot: D.teapot, cassette: D.cassette, bubble: D.bubble, rainbow: D.rainbow, bolt: D.bolt, candle: D.candle, feder: D.spring, zahnrad: D.gear, fisch: D.fish, iglu: D.igloo, schneeball: D.snowball, scissors: D.scissors, seam: D.seam, umbrella: D.umbrella, letter: D.letter, clock: D.clock,
   lines, spark, arm, burst, wave, trail, patch,
 } as Record<string, (k: Kit, color?: string) => THREE.Object3D>;
 
@@ -60,6 +60,6 @@ export const pictures = (name: string, list: readonly string[], art: Record<stri
   build(k): Rig { const s = new Stage(k); return { root: s.root, pose: ({ frame }) => { s.clear(); art[list[frame]](s); } }; },
 });
 export default [
-  ...(['bruno', 'okka', 'wolke', 'alle'] as const).map((h) => pictures(`karten-${h}`, cardList(h), ART, ART_SIZE, 19)),
+  ...(['bruno', 'okka', 'wolke', 'pim', 'alle'] as const).map((h) => pictures(`karten-${h}`, cardList(h), ART, ART_SIZE, 19)),
   pictures('ereignisse', Object.keys(EVENTS), EVENT_ART, EVENT_SIZE, 30),
 ];
