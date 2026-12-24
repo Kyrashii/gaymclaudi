@@ -171,3 +171,8 @@
 - Purzelwerk: puzzles are found backwards by tools/build.mjs from tools/recipes.json: let Purzel run, hang a piece in his way, repeat. Each keeps its known way, the tests replay it and the hint shows it.
 - Purzelwerk: berries add up over several runs, so nobody has to catch all three at once.
 - Purzelwerk: KINDS, the letters in sim/share.ts and days.json only grow at the end. Shared links and the calendar depend on their order.
+- Hortensia: a merge game without energy. Chests never run dry; rested ones only give better finds, so nobody has to wait or come back at a set time.
+- Hortensia: merging pulls in an equal neighbour of the new thing, and so on. That chain glow is what makes the place on the board matter, and it is previewed while dragging.
+- Hortensia: visitors never leave in anger, "Später" costs nothing, and anything put on the hoard can be taken back once.
+- Hortensia: the puzzle box uses the same board rules. All riddles were generated and picked by a solver; `rules.test.ts` proves the number of moves again.
+- Hortensia: sprites on the board are never scaled. Tablets and desktops show more of the cave and get larger menus instead.
