@@ -1,6 +1,6 @@
 import './ui.css';
 import iconsUrl from '../art/icons.png?url';
-import { DECOR, ITEMS, type DecorId } from '../sim/data';
+import { ITEMS } from '../sim/data';
 import { counted, el, icon, thing, type Kid } from './dom';
 import { ICONS } from './icons';
 
@@ -25,8 +25,8 @@ export class Ui {
     plain();
     this.show(el('section', 'bb-title', el('header', '', back), el('h2', 'bb-logo', ...[...'Butterblum'].map((c, i) => { const s = el('span', '', c); s.style.setProperty('--d', String(i)); return s; })), el('p', 'bb-tag', 'Ein Tal, ein Beet und sieben gute Nachbarn'), keys));
   }
-  placing(id: DecorId | null, left: number, put: () => void, done: () => void) {
-    this.show(el('div', 'bb-placing', el('p', '', id ? `Tipp auf einen Platz für: ${DECOR[id].name} (${left})` : 'Tipp etwas an, um es aufzuheben'), el('div', 'bb-btns', id && this.key('Hinstellen', 'bb-btn', put), this.key('Fertig', 'bb-btn plain', done))));
+  placing(id: string | null, left: number, put: () => void, done: () => void) {
+    this.show(el('div', 'bb-placing', el('p', '', id ? `Tipp auf einen Platz für: ${ITEMS[id].name} (${left})` : 'Tipp etwas an, um es aufzuheben'), el('div', 'bb-btns', id && this.key('Hinstellen', 'bb-btn', put), this.key('Fertig', 'bb-btn plain', done))));
   }
 
   private put(e: HTMLElement, seconds: number) {

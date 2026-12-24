@@ -3,6 +3,7 @@ import { describe, expect, test } from 'vitest';
 import { Rng } from '@kit/math';
 import { BUILDS, CROPS, CROP_IDS, FEAST_DAY, ITEMS, MEALS, SEASONS, WILD, WISHES, WISH_IDS, build, crop, meal, wish, type BuildId, type Season, type WishId } from './data';
 import { Catch } from './fishing';
+import { FURNITURE_IDS, HOME, goodOf } from './home';
 import { FIELDS, SEA_BRIDGE, SITES, SPOTS, START, W, at, fieldAt, nodes, wildSpots } from './map';
 import { PARTIES } from './party';
 import { route } from './path';
@@ -273,5 +274,42 @@ describe('feast games', () => {
     const gold = play(30); expect(gold.money).toBe(160); expect(w.has('pokal')).toBe(1);
     expect(play(40)).toMatchObject({ money: 0, record: true }); expect(w.has('pokal')).toBe(1);
     w.s.day = day + 1; expect(w.games()).toEqual(['fruehling']); expect(play(41)).toMatchObject({ money: 0, real: false });
+  });
+});
+
+describe('the house', () => {
+  const old = () => new World(JSON.parse(readFileSync(new URL('./old-save.json', import.meta.url), 'utf8')));
+  const opened = (w: World) => { const e = w.events.filter((x) => x.t === 'open').map((x) => ('id' in x ? x.id : '')); w.events = []; return e; };
+  const use = (w: World, id: string) => { const p = w.stube!.s.put.find((q) => q[0] === id)!; w.jobs = [w.pick((p[1] % W) + 0.5, Math.floor(p[1] / W) + 0.5)!]; w.way = []; return work(w, 20); };
+
+  test('an old save has a room with a bed, and saving in there wakes Pip outside', () => {
+    const w = old(); w.enter(); opened(w);
+    expect(use(w, 'bett')).toBe(true); expect(opened(w)).toEqual(['bett']);
+    const again = new World(JSON.parse(JSON.stringify(w.snapshot())));
+    expect(again.stube).toBeNull(); expect([again.s.x, again.s.y]).toEqual(START);
+  });
+
+  test.each([1, 2, 3, 4, 5, 6])('however someone furnishes it (%i), bed, stove and door stay in reach', (seed) => {
+    const w = old(), rng = new Rng(seed); if (seed % 2) w.s.built.haus2 = 1; w.enter();
+    for (let i = 0; i < 400; i++) { const id = rng.pick(FURNITURE_IDS); w.s.bag[goodOf(id)] = 1; const some = rng.pick(w.stube!.s.put)[1]; if (rng.chance(0.06) && !['bett', 'herd'].includes(w.stube!.piece(some)![0])) w.takeUp(some); w.putUp(id, w.stube!.snap(id, HOME.x + rng.next() * w.stube!.w, HOME.y + rng.next() * w.stube!.h)); }
+    expect(w.s.home.put.length).toBeGreaterThan(12);
+    for (const id of ['bett', 'herd']) { opened(w); expect(use(w, id), id).toBe(true); expect(opened(w)).toEqual([id]); }
+    w.tap((w.stube!.exit % W) + 0.5, Math.floor(w.stube!.exit / W) + 0.6); for (let i = 0; i < 900 && !w.events.some((e) => e.t === 'open'); i++) w.step(DT, 0, 0);
+    expect(w.events.some((e) => e.t === 'open' && e.what === 'hinaus')).toBe(true);
+  });
+
+  test('ten chairs are not cosier than one, and cosiness gives breath', () => {
+    const w = old(); w.enter(); const before = w.cozy, breath = w.maxEnergy; w.s.bag['m-stuhl'] = 10; w.s.bag['m-klavier'] = 1;
+    for (let i = 0; i < 10; i++) w.putUp('stuhl', w.stube!.spot('stuhl', at(w.s.x, w.s.y)));
+    expect(w.cozy - before).toBe(2); expect(w.putUp('klavier', w.stube!.spot('klavier', at(w.s.x, w.s.y)))).toBe(true); expect(w.maxEnergy).toBe(breath + 6);
+  });
+
+  test('a guest is inside instead of in the village, brings one present, and loves one piece once', () => {
+    const w = old(), wilma = () => w.people.find((p) => p.id === 'wilma')!; w.s.people.wilma.met = 1; w.s.daily = { gast: PERSON_IDS.indexOf('wilma') }; w.s.minute = 15 * 60; w.settle();
+    expect(wilma().home).toBe(true); w.enter(); expect(wilma().home).toBe(false); expect(w.block[at(wilma().x, wilma().y)]).toBe(0);
+    w.s.bag['m-sofa'] = 1; w.putUp('sofa', w.stube!.spot('sofa', at(w.s.x, w.s.y)));
+    const love = w.s.people.wilma.p; const first = w.talk('wilma'); expect(first.gift).toBeDefined(); const jump = w.s.people.wilma.p - love; expect(w.talk('wilma').gift).toBeUndefined();
+    w.surface(); expect(wilma().home).toBe(true);
+    w.s.daily = { gast: PERSON_IDS.indexOf('wilma') }; w.enter(); const p = w.s.people.wilma.p; w.talk('wilma'); expect(w.s.people.wilma.p - p).toBeLessThan(jump);
   });
 });

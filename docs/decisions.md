@@ -26,6 +26,9 @@
 - Kullerputt's cover comes from the game's own renderer (`tools/cover.mjs`), so it is not part of `npm run sprites`.
 - Kullerputt counts a stroke the moment it is played, and a closed tab puts the ball back where it lay.
 - Butterblum has no indoor maps. A door opens a window, which saves walking and works better with a thumb.
+- Butterblum's house is a real room now. It borrows a corner of the valley's grid like the mine, so walking, tapping and path finding stay the same code.
+- Furniture may stand anywhere as long as the door and every usable piece can still be reached; the game checks this instead of the player finding out later.
+- Cosiness counts each kind of piece once, so variety pays and ten chairs do not. It gives a little breath per level and lets neighbours visit in the afternoon.
 - Butterblum picks the tool itself. One button and a tap always do the obvious thing, holding does a whole row.
 - Butterblum stops the clock in every window and never punishes: tired mice get carried home, animals only get shy.
 - Butterblum keeps the bag without a limit, because sorting is no fun on a small screen.
