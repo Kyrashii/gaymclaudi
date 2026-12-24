@@ -22,7 +22,7 @@ export default async ({ page, check, drag }) => {
 
   await page.reload();
   await page.waitForSelector('[data-ready]');
-  await page.getByText('Weiter: 1-1').tap();
+  await page.getByText('Los geht’s').tap();
   await page.waitForTimeout(300);
   check((await at('s.sun')) === 2 && (await at('d.turns')) === 1, 'the level does not resume after a reload');
   await page.locator('[aria-label="Tipp"]').tap();

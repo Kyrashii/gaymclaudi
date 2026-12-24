@@ -64,6 +64,7 @@
 .mk-tip { align-self: center; margin: 4px 14px 0; max-width: 400px; padding: 8px 14px 9px; border-radius: 14px; background: var(--paper); color: var(--line); box-shadow: 0 4px 0 #d9b98c; font-size: 1.12rem; line-height: 1.18; text-align: center; text-wrap: balance; }
 .mk-controls { margin-top: auto; display: grid; justify-items: center; gap: 8px; padding: 6px 4px 14px; }
 .mk-row { display: flex; align-items: center; justify-content: center; gap: clamp(3px, 1.8vw, 12px); }
+@media (max-width: 350px) { .mk-row .mk-key { width: 44px; } .mk-row .mk-key.turn { width: 52px; } }
 .mk-low { min-height: 48px; padding: 0 18px 0 12px; border: 0; border-radius: 15px; background: #b4557c; color: #fff3dc; font-weight: 600; font-size: 1.1rem; display: inline-flex; align-items: center; gap: 8px; box-shadow: 0 4px 0 #74355f; }
 .mk-low:active { transform: translateY(4px); box-shadow: none; }
 .mk-low.up { background: #4e8fce; box-shadow: 0 4px 0 #315f9c; }
