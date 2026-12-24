@@ -14,7 +14,7 @@ export const LIKES = 1.5, HATES = 0.5;
 export const COMBO = 1.35;
 
 /* ------------------------------------------------ kitchen */
-export type TowerId = 'toaster' | 'honig' | 'muffin' | 'pfeffer' | 'eis' | 'tee' | 'nuss' | 'dose';
+export type TowerId = 'toaster' | 'honig' | 'muffin' | 'pfeffer' | 'eis' | 'tee' | 'nuss' | 'dose' | 'popcorn' | 'pudding';
 export interface Level {
   cost: number; range: number;
   /** Per hit, or per second for honey and tea. */
@@ -41,6 +41,12 @@ export interface Level {
   /** Multiplier against slowed or frozen guests. */
   brittle?: number;
   crit?: number;
+  /** Bites a pudding on the road can take, and seconds until it has set again. */
+  bites?: number; again?: number;
+  /** Seconds its food keeps guests sticky. */
+  glue?: number;
+  /** Servings until a show starts that everybody stops to watch. */
+  show?: number;
   /** Armour a hit removes for good. */
   crack?: number;
   pierce?: boolean;
@@ -55,6 +61,8 @@ export interface TowerDef {
   /** Shell does not help against it. */
   pure?: boolean;
   near?: number;
+  /** Stands on the road instead of beside it. */
+  road?: boolean;
   levels: [Level, Level, Level]; paths: [Branch, Branch];
 }
 export const TOWERS: Record<TowerId, TowerDef> = {
@@ -122,8 +130,26 @@ export const TOWERS: Record<TowerId, TowerDef> = {
       { name: 'Omas Kochbuch', text: 'Nachbarn servieren stärker und schneller.', levels: [{ cost: 200, range: 44, dmg: 0, cd: 0, coins: 30, boost: 0.32, haste: 0.12 }, { cost: 250, range: 52, dmg: 0, cd: 0, coins: 30, boost: 0.45, haste: 0.2 }] },
     ],
   },
+  pudding: {
+    name: 'Wackelpudding', text: 'Steht mitten auf dem Weg. Alle bleiben stehen und naschen, bis er leer ist.', taste: 'suess', air: false, ground: true, pure: true, road: true,
+    levels: [{ cost: 80, range: 15, dmg: 12, cd: 0, bites: 20, again: 12 }, { cost: 70, range: 15, dmg: 22, cd: 0, bites: 32, again: 11.5 }, { cost: 110, range: 15, dmg: 35, cd: 0, bites: 48, again: 11 }],
+    paths: [
+      { name: 'Trampolinpudding', text: 'Boing! Wirft alle Nascher regelmäßig ein gutes Stück zurück.', levels: [{ cost: 200, range: 18, dmg: 44, cd: 3.2, bites: 60, again: 10, push: 44 }, { cost: 240, range: 20, dmg: 66, cd: 2.7, bites: 84, again: 10, push: 58 }] },
+      { name: 'Puddingburg', text: 'Riesig und mit Sahne. Wer nascht, wird von allem schneller satt.', levels: [{ cost: 190, range: 18, dmg: 52, cd: 0, bites: 110, again: 13, cream: 0.25 }, { cost: 230, range: 20, dmg: 80, cd: 0, bites: 180, again: 12, cream: 0.4 }] },
+    ],
+  },
+  popcorn: {
+    name: 'Popcornmaschine', text: 'Ploppt wild auf alle in der Nähe. Je mehr Gäste, desto schneller.', taste: 'salzig', air: true, ground: true,
+    levels: [{ cost: 110, range: 54, dmg: 10, cd: 0.62 }, { cost: 90, range: 58, dmg: 17, cd: 0.58 }, { cost: 135, range: 62, dmg: 27, cd: 0.54 }],
+    paths: [
+      { name: 'Karamellpopcorn', text: 'Klebt fest. Macht langsam und bereitet Scharfes vor, auch bei Fliegern.', levels: [{ cost: 220, range: 66, dmg: 33, cd: 0.46, slow: 0.3, glue: 1.8 }, { cost: 260, range: 70, dmg: 50, cd: 0.42, slow: 0.4, glue: 2.2 }] },
+      { name: 'Kinosaal', text: 'Nach vielen Tüten beginnt der Film. Alle bleiben stehen und schauen zu.', levels: [{ cost: 230, range: 66, dmg: 36, cd: 0.48, show: 16, hold: 1.3 }, { cost: 270, range: 72, dmg: 56, cd: 0.44, show: 14, hold: 1.7 }] },
+    ],
+  },
 };
-export const TOWER_ORDER: TowerId[] = ['toaster', 'honig', 'muffin', 'pfeffer', 'eis', 'dose', 'tee', 'nuss'];
+export const TOWER_ORDER: TowerId[] = ['toaster', 'honig', 'muffin', 'pfeffer', 'eis', 'dose', 'tee', 'nuss', 'pudding', 'popcorn'];
+/** More puddings than this would simply close the road. */
+export const PUDDINGS = 3;
 export const SELL = 0.75;
 export type Aim = 'vorn' | 'stark' | 'hinten';
 export const AIMS: Record<Aim, string> = { vorn: 'Vorderste', stark: 'Stärkste', hinten: 'Hinterste' };
@@ -131,7 +157,8 @@ export const AIMS: Record<Aim, string> = { vorn: 'Vorderste', stark: 'Stärkste'
 /* ------------------------------------------------ guests */
 export type GuestId =
   | 'ameise' | 'kaefer' | 'schnecke' | 'wespe' | 'maus' | 'raupe' | 'falter' | 'krebs' | 'moewe' | 'frosch'
-  | 'igel' | 'waschbaer' | 'fledermaus' | 'pinguin' | 'elch' | 'dachs' | 'krebsbaron' | 'langfinger' | 'brummbaer';
+  | 'igel' | 'waschbaer' | 'fledermaus' | 'pinguin' | 'elch' | 'dachs' | 'krebsbaron' | 'langfinger' | 'brummbaer'
+  | 'hamster' | 'ente' | 'kueken' | 'gespenst' | 'koenigin';
 export interface GuestDef {
   name: string; line: string;
   hunger: number; speed: number; coins: number;
@@ -167,6 +194,11 @@ export const GUESTS: Record<GuestId, GuestDef> = {
   krebsbaron: { name: 'Baron von Zwack', line: 'Von altem Schalenadel.', hunger: 3000, speed: 12, coins: 160, shell: 16, boss: true, carries: 4, likes: 'scharf', gap: 6, r: 15, h: 28, trick: 'Geht hinter seinen Scheren in Deckung. Dann hilft nur dranbleiben.' },
   langfinger: { name: 'Graf Langfinger', line: 'Ein Gentleman. Mit Ihrem Kuchen.', hunger: 4600, speed: 15, coins: 200, boss: true, carries: 5, likes: 'suess', gap: 6, r: 14, h: 32, trick: 'Legt mit Rauch ganze Küchenecken lahm und ruft Mäuse.' },
   brummbaer: { name: 'Brummbär', line: 'Eigentlich wollte er nur Winterschlaf halten.', hunger: 8200, speed: 12, coins: 300, shell: 10, boss: true, warm: true, carries: 6, gap: 6, r: 17, h: 38, trick: 'Brüllt, wenn er wütend wird, und wird immer schneller. Honig liebt er sehr.' },
+  hamster: { name: 'Hamster', line: 'Nur ein Stück. Pro Backe. Und eins für später.', hunger: 185, speed: 30, coins: 14, carries: 3, likes: 'salzig', gap: 1.8, r: 9, h: 17, trick: 'Stopft drei Stücke in die Backen. Damit läuft er nur noch halb so schnell.' },
+  ente: { name: 'Mama Ente', line: 'Der Nachwuchs muss ja auch was essen.', hunger: 340, speed: 19, coins: 16, carries: 1, likes: 'scharf', gap: 5, r: 10, h: 21, slick: true, trick: 'Hat vier Küken dabei. Solange sie da ist, naschen die Küken kaum. Honig perlt an ihr ab.' },
+  kueken: { name: 'Küken', line: 'Piep.', hunger: 38, speed: 20, coins: 3, carries: 1, likes: 'suess', gap: 0.5, r: 5, h: 11, trick: 'Ist Mama satt, rennt es vor Schreck los.' },
+  gespenst: { name: 'Tischtuchgespenst', line: 'Unter dem Tuch ist bestimmt nur jemand Hungriges.', hunger: 210, speed: 20, coins: 15, carries: 1, likes: 'scharf', hates: 'salzig', gap: 2.2, r: 9, h: 20, slick: true, trick: 'Wird immer wieder unsichtbar. Dann findet es kein Gerät, nur Explosionen und Pudding treffen.' },
+  koenigin: { name: 'Königin Krümela', line: 'Man reiche Ihrer Majestät den Kuchen. Den ganzen.', hunger: 9800, speed: 11, coins: 400, shell: 8, boss: true, carries: 8, likes: 'salzig', gap: 6, r: 17, h: 36, trick: 'Ruft Leibwachen herbei. Bei jedem Drittel Hunger lässt sie ihr ganzes Volk rennen.' },
 };
 
 /* ------------------------------------------------ helpers with a cooldown */
@@ -179,7 +211,7 @@ export const SPELLS: Record<SpellId, { name: string; text: string; cd: number; t
 export const SPELL_ORDER: SpellId[] = ['pfannkuchen', 'kaffee', 'glocke'];
 
 /* ------------------------------------------------ recipe book: lasting upgrades for stars */
-export interface Mods { dmg?: number; speed?: number; range?: number; cost?: number; splash?: number; slow?: number; coins?: number; boost?: number; start?: number; spells?: number; sell?: number; cake?: number; pancake?: number }
+export interface Mods { dmg?: number; speed?: number; range?: number; cost?: number; splash?: number; slow?: number; coins?: number; boost?: number; start?: number; spells?: number; sell?: number; cake?: number; pancake?: number; bites?: number; again?: number }
 export type BookId = TowerId | 'kueche';
 export const RECIPE_COSTS = [1, 2, 2, 3];
 export const BOOK: Record<BookId, { text: string; mods: Mods }[]> = {
@@ -191,13 +223,30 @@ export const BOOK: Record<BookId, { text: string; mods: Mods }[]> = {
   dose: [{ text: 'Dose und Ausbau 10 % billiger', mods: { cost: -0.1 } }, { text: '20 % mehr Taler', mods: { coins: 0.2 } }, { text: 'Nachbarn nochmal 4 % stärker', mods: { boost: 0.04 } }, { text: '25 % mehr Taler', mods: { coins: 0.25 } }],
   tee: [{ text: 'Tee sättigt 10 % mehr', mods: { dmg: 0.1 } }, { text: '10 % mehr Reichweite', mods: { range: 0.1 } }, { text: 'Kanne und Ausbau 10 % billiger', mods: { cost: -0.1 } }, { text: 'Tee sättigt 15 % mehr', mods: { dmg: 0.15 } }],
   nuss: [{ text: 'Nüsse sättigen 12 % mehr', mods: { dmg: 0.12 } }, { text: 'Knacker und Ausbau 10 % billiger', mods: { cost: -0.1 } }, { text: '12 % schneller', mods: { speed: 0.12 } }, { text: 'Nüsse sättigen 15 % mehr', mods: { dmg: 0.15 } }],
+  pudding: [{ text: 'Pudding hält 25 % mehr Bissen aus', mods: { bites: 0.25 } }, { text: 'Pudding und Ausbau 10 % billiger', mods: { cost: -0.1 } }, { text: 'Pudding sättigt 25 % mehr', mods: { dmg: 0.25 } }, { text: 'Steht 30 % schneller wieder', mods: { again: 0.3 } }],
+  popcorn: [{ text: 'Popcorn sättigt 12 % mehr', mods: { dmg: 0.12 } }, { text: '10 % mehr Reichweite', mods: { range: 0.1 } }, { text: 'Maschine und Ausbau 10 % billiger', mods: { cost: -0.1 } }, { text: '15 % schneller', mods: { speed: 0.15 } }],
   kueche: [{ text: '30 Taler mehr zum Start', mods: { start: 30 } }, { text: 'Helfer 15 % schneller bereit', mods: { spells: 0.15 } }, { text: 'Pfannkuchen sättigt 50 % mehr', mods: { pancake: 0.5 } }, { text: 'Die Torte bekommt 2 Stücke mehr', mods: { cake: 2 } }],
 };
 export const BOOK_ORDER: BookId[] = ['kueche', ...TOWER_ORDER];
 export type Recipes = Partial<Record<BookId, number>>;
 export function modsOf(id: BookId, ranks: Recipes): Required<Mods> {
-  const m: Required<Mods> = { dmg: 0, speed: 0, range: 0, cost: 0, splash: 0, slow: 0, coins: 0, boost: 0, start: 0, spells: 0, sell: 0, cake: 0, pancake: 0 };
+  const m: Required<Mods> = { dmg: 0, speed: 0, range: 0, cost: 0, splash: 0, slow: 0, coins: 0, boost: 0, start: 0, spells: 0, sell: 0, cake: 0, pancake: 0, bites: 0, again: 0 };
   for (const r of BOOK[id].slice(0, ranks[id] ?? 0)) for (const [k, v] of Object.entries(r.mods)) m[k as keyof Mods] += v;
   return m;
 }
 export const starsFor = (left: number, of: number) => (left >= of ? 3 : left >= of * 0.6 ? 2 : left > 0 ? 1 : 0);
+
+/* ------------------------------------------------ house rules for the dish of the day */
+export type TwistId = 'eilig' | 'gross' | 'schwarm' | 'reich' | 'klein' | 'luft' | 'scharf' | 'suess' | 'kalt';
+export interface Twist { name: string; text: string; hunger?: number; speed?: number; many?: number; coins?: number; start?: number; cake?: number; taste?: Partial<Record<Taste, number>>; swap?: Partial<Record<GuestId, GuestId>>; spells?: number }
+export const TWISTS: Record<TwistId, Twist> = {
+  eilig: { name: 'Eilige Gäste', text: 'Alle laufen 35 % schneller, sind aber schneller satt.', speed: 1.35, hunger: 0.8 },
+  gross: { name: 'Große Portionen', text: 'Halb so viele Gäste, aber fast doppelt so hungrig.', many: 0.5, hunger: 1.75, coins: 2 },
+  schwarm: { name: 'Volles Haus', text: 'Doppelt so viele Gäste mit halbem Hunger.', many: 2, hunger: 0.52, coins: 0.5 },
+  reich: { name: 'Vorkasse', text: 'Viel Geld am Anfang, dafür zahlt später kaum jemand.', start: 3.2, coins: 0.35 },
+  klein: { name: 'Törtchen', text: 'Die Torte hat nur vier Stücke.', cake: 4, hunger: 0.9 },
+  luft: { name: 'Alles fliegt', text: 'Ameisen und Mäuse haben sich Flügel besorgt.', swap: { ameise: 'wespe', maus: 'fledermaus' }, hunger: 0.9 },
+  scharf: { name: 'Feuertag', text: 'Scharfes sättigt doppelt, Süßes nur halb.', taste: { scharf: 2, suess: 0.5 } },
+  suess: { name: 'Naschtag', text: 'Süßes sättigt doppelt, Salziges ein Drittel weniger.', taste: { suess: 2, salzig: 0.67 } },
+  kalt: { name: 'Schnelle Helfer', text: 'Pfannkuchen, Kaffee und Glocke sind dreimal so schnell bereit. Alle sind hungriger.', spells: 1 / 3, hunger: 1.25 },
+};

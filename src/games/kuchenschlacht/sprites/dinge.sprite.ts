@@ -1,4 +1,5 @@
 import { S, THREE, seeded, sheet, star, type Kit, type Mat, type Rig } from '@sprites';
+import { CAKES, type CakeId } from '../orden';
 import { ICONS, type Icon } from '../ui/icons';
 import { cherry, muffin, toast, waffle } from './geraete.sprite';
 import { PI, abs, cos, disc, face, limb, sin, wedge, type V } from './parts';
@@ -8,22 +9,38 @@ const still = (name: string, build: (k: Kit) => THREE.Object3D, o: { scale?: num
 const moving = (name: string, frames: number, fps: number, build: (k: Kit) => Rig, o: { scale?: number; canvas?: number; centerY?: number; pitch?: number; loop?: boolean } = {}) =>
   sheet({ name, scale: o.scale ?? 14, canvas: o.canvas ?? 40, pitch: o.pitch ?? 30, centerY: o.centerY ?? 0, clips: { idle: { frames, fps, loop: o.loop } }, build });
 
+const cubeBox = (r: number): [V, V] => [[-r, -r, -r], [r, r, r]];
+
 /* ------------------------------------------------ the cake */
-const cakeMats = (k: Kit) => ({ cream: k.mat('#fff1ea'), sponge: k.mat('#f0c07a'), jam: k.mat('#e4405f'), drip: k.mat('#ffb0c8') });
+const FLAVOUR: Record<CakeId, { cream: string; sponge: string; jam: string; drip: string[]; blob: string; top: string }> = {
+  klassisch: { cream: '#fff1ea', sponge: '#f0c07a', jam: '#e4405f', drip: ['#ffb0c8'], blob: '#ffffff', top: '#dd2f4c' },
+  schoko: { cream: '#9a5f45', sponge: '#6d3d34', jam: '#f7e2c4', drip: ['#4f2c2c'], blob: '#fff0dc', top: '#e8a04a' },
+  blaubeer: { cream: '#e9dcff', sponge: '#f3d9a0', jam: '#6a5fd0', drip: ['#a58bf0'], blob: '#ffffff', top: '#4a5fc8' },
+  minze: { cream: '#d5f6e6', sponge: '#6d3d34', jam: '#8fe0c0', drip: ['#6fd0ac'], blob: '#ffffff', top: '#5a3230' },
+  regenbogen: { cream: '#ffffff', sponge: '#ffe2a8', jam: '#ff9fc0', drip: ['#ff8f9f', '#ffb870', '#ffe27a', '#9fdc8a', '#8fcdf5', '#c3a5f5'], blob: '#ffffff', top: '#ffd05a' },
+  nacht: { cream: '#3f4686', sponge: '#8a7fd0', jam: '#ffd76e', drip: ['#2f2f66'], blob: '#c9d4ff', top: '#ffe27a' },
+};
+const cakeMats = (k: Kit, id: CakeId = 'klassisch', n = 0) => { const f = FLAVOUR[id]; return { cream: k.mat(f.cream), sponge: k.mat(f.sponge), jam: k.mat(f.jam), drip: k.mat(f.drip[n % f.drip.length]) }; };
 /** Frame n has n slices missing; they go from the front to the back. */
-const cake = (of: number) => sheet({
-  name: `torte-${of}`, scale: 19, canvas: 72, pitch: 36, centerY: 0.8, clips: { idle: { frames: of + 1, fps: 1 } },
-  build(k) {
-    const m = cakeMats(k), plate = k.mat('#8fd0c8'), rim = k.mat('#e9fbf4'), g = k.group(), white = k.mat('#ffffff');
-    g.add(k.lathe([[0.01, 0], [0.42, 0], [0.36, 0.08], [0.16, 0.16], [0.16, 0.34], [0.01, 0.36]], plate), k.lathe([[0.01, 0.34], [0.98, 0.36], [1.04, 0.42], [1, 0.46], [0.01, 0.44]], (x, _y, z) => (Math.hypot(x, z) > 0.94 ? rim : plate)));
-    const parts = Array.from({ length: of }, (_, i) => {
-      const step = (PI * 2) / of, turn = i % 2 ? Math.ceil(i / 2) : -i / 2, a = -PI / 2 + turn * step, p = k.group([0, 0.45, 0], wedge(k, 0.86, 0.52, a - step / 2, a + step / 2, m));
-      const x = cos(a), z = -sin(a); p.add(k.ball(0.115, white, [x * 0.68, 0.57, z * 0.68], [1, 0.9, 1]));
-      const c = k.ball(0.1, k.mat('#dd2f4c', { weight: 1.3 }), [x * 0.68, 0.7, z * 0.68]); p.add(c); g.add(p); return p;
-    });
-    const candle = k.group([0, 0.95, 0], k.tube(0.07, 0.07, 0.34, (_x, y) => (Math.floor(y * 12) % 2 ? white : k.mats[2]), [0, 0, 0], 10), k.ball(0.1, k.mat(['#f08a3a', '#ffb347', '#ffd76e', '#fff0a8', '#ffffff'], { glow: 1 }), [0, 0.46, 0], [0.8, 1.4, 0.8])); g.add(candle);
-    return { root: g, pose: ({ frame }) => { parts.forEach((p, i) => (p.visible = i >= frame)); candle.visible = frame < of * 0.75; } };
-  },
+const cake = (of: number, id: CakeId = 'klassisch') => sheet({
+  name: `torte-${of}${id === 'klassisch' ? '' : `-${id}`}`, scale: 19, canvas: 72, pitch: 36, centerY: 0.8, clips: { idle: { frames: of + 1, fps: 1 } },
+  build: (k) => bakeCake(k, of, id),
+});
+function bakeCake(k: Kit, of: number, id: CakeId): Rig {
+  const flavour = FLAVOUR[id], blob = k.mat(flavour.blob), m0 = cakeMats(k, id), plate = k.mat('#8fd0c8'), rim = k.mat('#e9fbf4'), g = k.group(), white = k.mat('#ffffff'), rose = k.mat('#ff8fa8');
+  g.add(k.lathe([[0.01, 0], [0.42, 0], [0.36, 0.08], [0.16, 0.16], [0.16, 0.34], [0.01, 0.36]], plate), k.lathe([[0.01, 0.34], [0.98, 0.36], [1.04, 0.42], [1, 0.46], [0.01, 0.44]], (x, _y, z) => (Math.hypot(x, z) > 0.94 ? rim : plate)));
+  const parts = Array.from({ length: of }, (_, i) => {
+    const step = (PI * 2) / of, turn = i % 2 ? Math.ceil(i / 2) : -i / 2, a = -PI / 2 + turn * step, p = k.group([0, 0.45, 0], wedge(k, 0.86, 0.52, a - step / 2, a + step / 2, flavour.drip.length > 1 ? cakeMats(k, id, i % 2 ? (i + 1) / 2 : 12 - i / 2) : m0));
+    const x = cos(a), z = -sin(a); p.add(k.ball(0.115, blob, [x * 0.68, 0.57, z * 0.68], [1, 0.9, 1]));
+    const topping = k.mat(flavour.top, { weight: 1.3, glow: id === 'nacht' ? 0.6 : 0 }), at: V = [x * 0.68, 0.7, z * 0.68], c = id === 'nacht' || id === 'regenbogen' ? k.cookie(star(5, 0.14, 0.07), 0.07, topping, at, 0.01) : id === 'minze' ? k.box(0.09, 0.2, 0.09, topping, at) : k.ball(0.1, topping, at); p.add(c); g.add(p); return p;
+  });
+  const candle = k.group([0, 0.95, 0], k.tube(0.07, 0.07, 0.34, (_x, y) => (Math.floor(y * 12) % 2 ? white : rose), [0, 0, 0], 10), k.ball(0.1, k.mat(['#f08a3a', '#ffb347', '#ffd76e', '#fff0a8', '#ffffff'], { glow: 1 }), [0, 0.46, 0], [0.8, 1.4, 0.8])); g.add(candle);
+  return { root: g, pose: ({ frame }) => { parts.forEach((p, i) => (p.visible = i >= frame)); candle.visible = frame < of * 0.75; } };
+}
+/** Menu pictures of all cakes. */
+const cakeStrip = sheet({
+  name: 'torten', standalone: true, scale: 19, canvas: 52, pitch: 30, centerY: 0.62, clips: { idle: { frames: CAKES.length, fps: 1 } },
+  build(k) { const all = CAKES.map((id) => { const rig = bakeCake(k, 12, id); rig.pose!({ clip: 'idle', t: 0, a: 0, frame: 0, yaw: 0 }); return rig.root; }); return { root: k.group([0, 0, 0], ...all), pose: ({ frame }) => all.forEach((o, i) => (o.visible = i === frame)) }; },
 });
 const slice = (k: Kit, r = 0.8) => { const g = k.group([0, 0, 0], wedge(k, r, r * 0.55, -0.42, 0.42, cakeMats(k))); g.children[0].position.set(-r * 0.5, 0, 0); const c = k.ball(r * 0.14, k.mat('#dd2f4c', { weight: 1.5 }), [r * 0.2, r * 0.62, 0]); g.add(c); g.rotation.y = -0.6; return g; };
 const dome = sheet({ name: 'haube', scale: 19, canvas: 80, pitch: 36, centerY: 0.8, outline: '#eaffff', build: (k) => {
@@ -44,6 +61,7 @@ const flying = [
   sheet({ name: 'zapfen', scale: 14, canvas: 32, pitch: 60, centerY: 0, dirs: Array.from({ length: 9 }, (_, i) => i * 22.5), build: (k) => { const m = k.tube(0.13, 0.01, 0.85, k.mat(['#5a8fd8', '#86bdf0', '#b9e2fc', '#e6f8ff', '#ffffff'], { glow: 0.5 }), [0, 0, -0.4], 6); m.rotation.x = PI / 2; return { root: k.group([0, 0, 0], m) }; } }),
   moving('nuss', 4, 18, (k) => { const a = k.mat('#c98a52'), b = k.mat('#9a5f38'), m = k.group([0, 0, 0], k.ball(0.26, (x, y) => (abs(sin(x * 16 + sin(y * 9) * 1.5)) > 0.86 ? b : a), [0, 0, 0], [0.9, 1.05, 0.9])); return { root: k.group([0, 0, 0], m), pose: ({ a: q }) => { m.rotation.z = -q; } }; }, { scale: 13 }),
   moving('watte', 2, 8, (k) => { const m = k.sdf(S.melt(0.1, S.ball(0, 0, 0, 0.26), S.ball(0.2, 0.1, 0, 0.18), S.ball(-0.18, 0.12, 0, 0.18)), k.mat('#ffb3dc'), [[-0.5, -0.4, -0.4], [0.5, 0.5, 0.4]]); return { root: k.group([0, 0, 0], m), pose: ({ t }) => { m.rotation.z = t; } }; }, { scale: 14 }),
+  moving('popcorn', 4, 16, (k) => { const m = k.sdf(S.melt(0.05, S.ball(0, 0, 0, 0.17), S.ball(0.16, 0.08, 0.02, 0.13), S.ball(-0.12, 0.12, 0.05, 0.13), S.ball(0, -0.12, 0.06, 0.12)), k.mat(['#d9a84a', '#f5d384', '#fff0c4', '#fffbea', '#ffffff']), cubeBox(0.4), 0.04); return { root: k.group([0, 0, 0], m), pose: ({ a }) => { m.rotation.z = -a; } }; }, { scale: 14 }),
   moving('taler', 6, 12, (k) => { const c = coin(k), g = k.group([0, 0, 0], c); return { root: g, pose: ({ t }) => { c.rotation.y = t * PI; } }; }, { scale: 11, pitch: 10 }),
   still('stueck', (k) => slice(k), { scale: 15, canvas: 40, centerY: 0.2 }),
   still('pfannkuchen', (k) => pancake(k), { scale: 27, canvas: 96, centerY: 0, pitch: 45 }),
@@ -87,6 +105,19 @@ const land: ReturnType<typeof still>[] = [
   still('schneehaufen', (k) => { const s = k.mat('#eef6ff'), g = k.group([0, 0, 0], k.sdf(S.melt(0.15, S.egg(0, 0.04, 0, 0.56, 0.32, 0.46), S.ball(0.34, 0.1, 0.18, 0.22), S.ball(-0.34, 0.08, 0.16, 0.22)), s, [[-0.8, -0.1, -0.7], [0.8, 0.6, 0.7]])); const c = limb(k, [0.02, 0.2, 0.1], [0.2, 0.72, 0.1], 0.06, 0.06, (_x, y) => (((y * 6) % 1) > 0.5 ? k.mats[0] : k.mat('#ef4f63'))); g.add(c); return g; }, { canvas: 40, centerY: 0.25 }),
   lollipop('lolli-a', '#ff7f9f', '#fff4f0'), lollipop('lolli-b', '#7fc8e8', '#fdf6ff'),
   still('erdloch', (k) => { const e = k.mat('#a5714c'), d = k.mat('#4a3040', { flat: true }), g = k.group([0, 0, 0], k.torus(0.5, 0.17, e)); g.children[0].rotation.x = PI / 2; g.add(k.tube(0.46, 0.46, 0.03, d)); return g; }, { scale: 17, canvas: 48, centerY: 0 }),
+  // The bakery at night.
+  still('ofen', (k) => { const c = k.mat('#5fa8a0'), d = k.mat('#3f7f80'), t = k.mat('#ffc94f'), fire = k.mat(['#b8401c', '#f0702a', '#ffa24a', '#ffd38a', '#fff6d8'], { glow: 1 }), dark = k.mat('#4a3040', { flat: true }), g = k.group([0, 0, 0], k.sdf(S.box(0, 0.56, 0, 0.62, 0.52, 0.42, 0.12), c, [[-0.8, -0.1, -0.6], [0.8, 1.25, 0.6]]), k.sdf(S.box(0, 0.44, 0.4, 0.42, 0.26, 0.06, 0.06), dark, [[-0.6, 0, 0.2], [0.6, 0.85, 0.6]], 0.04), k.box(0.66, 0.36, 0.05, fire, [0, 0.44, 0.45]), k.box(0.72, 0.06, 0.08, t, [0, 0.76, 0.48]), k.sdf(S.box(0, 1.06, 0, 0.68, 0.06, 0.48, 0.05), d, [[-0.85, 0.9, -0.65], [0.85, 1.25, 0.65]]), k.tube(0.15, 0.13, 0.7, d, [0.34, 1.06, -0.16], 14), k.tube(0.19, 0.19, 0.1, t, [0.34, 1.7, -0.16], 14)); for (const x of [-0.42, -0.2, 0.02]) g.add(k.ball(0.065, t, [x, 0.93, 0.42])); return g; }, { canvas: 64, centerY: 0.85 }),
+  still('milchflasche', (k) => { const w = k.mat('#fdfcff'), b = k.mat('#7fb8e8'), g = k.group([0, 0, 0], k.lathe([[0.01, 0], [0.38, 0], [0.42, 0.06], [0.42, 0.86], [0.2, 1.18], [0.2, 1.36], [0.01, 1.36]], (_x, y) => (y > 0.36 && y < 0.72 ? b : w)), k.tube(0.24, 0.24, 0.12, k.mat('#ef6f86'), [0, 1.34, 0], 18)); const f = face(k, { x: 0.13, y: 0.55, z: 0.41, r: 0.07, mouth: true }); g.add(f.root); return g; }, { centerY: 0.75 }),
+  still('mehlsack', (k) => { const s = k.mat('#ecd9b8'), l = k.mat('#d9b98a'), w = k.mat('#ffffff'), g = k.group([0, 0, 0], k.sdf(S.melt(0.14, S.egg(0, 0.36, 0, 0.5, 0.4, 0.4), S.egg(0, 0.76, 0, 0.3, 0.12, 0.26)), (x, y, z) => (abs(y - 0.64) < 0.05 ? l : s), [[-0.75, -0.15, -0.65], [0.75, 1.05, 0.65]]), k.ball(0.27, w, [0, 0.84, 0], [1, 0.45, 0.85]), k.ball(0.2, w, [0.42, 0.02, 0.26], [1.5, 0.4, 1])); const f = face(k, { x: 0.15, y: 0.4, z: 0.38, r: 0.075, mouth: true }); g.add(f.root); return g; }, { canvas: 48, centerY: 0.45 }),
+  still('keksstapel', (k) => { const c = k.mat('#e2a65c'), h = k.mat('#7a4636', { weight: 1.4 }), p = k.mat('#ff9fb7'), g = k.group(); for (let i = 0; i < 5; i++) { const x = sin(i * 2.4) * 0.07, r = k.ball(0.44 - (i % 2) * 0.03, i === 3 ? p : c, [x, 0.12 + i * 0.19, 0], [1, 0.27, 1]); g.add(r); for (let j = 0; j < 4; j++) { const a = j * 1.6 + i; g.add(k.ball(0.055, h, [x + cos(a) * 0.4, 0.15 + i * 0.19, sin(a) * 0.4])); } } return g; }, { canvas: 48, centerY: 0.5 }),
+  still('teigschuessel', (k) => { const b = k.mat('#ff9fb7'), w = k.mat('#fff8ee'), d = k.mat('#ffe2a8'), g = k.group([0, 0, 0], k.lathe([[0.01, 0], [0.3, 0], [0.34, 0.08], [0.62, 0.46], [0.6, 0.54], [0.54, 0.5]], (_x, y) => (abs(y - 0.3) < 0.05 ? w : b)), k.ball(0.54, d, [0, 0.48, 0], [1, 0.36, 1]), limb(k, [0.1, 0.55, 0], [0.5, 1.12, -0.1], 0.05, 0.06, k.mat('#a8693f'))); return g; }, { canvas: 48, centerY: 0.5 }),
+  still('mehlhaufen', (k) => { const s = k.mat('#fdf6ea'), g = k.group([0, 0, 0], k.sdf(S.melt(0.15, S.egg(0, 0.04, 0, 0.56, 0.36, 0.46), S.ball(0.34, 0.08, 0.18, 0.2), S.ball(-0.36, 0.06, 0.12, 0.2)), s, [[-0.8, -0.1, -0.7], [0.8, 0.65, 0.7]])); const c = limb(k, [0.02, 0.3, 0.05], [0.26, 0.78, 0.02], 0.06, 0.1, k.mat('#c98a52')); g.add(c); return g; }, { canvas: 40, centerY: 0.25 }),
+  sheet({ name: 'hebel', scale: 14, canvas: 48, pitch: 33, centerY: 0.5, clips: { vor: { frames: 1, fps: 1 }, zurueck: { frames: 1, fps: 1 } }, build(k) {
+    const box = k.mat('#8a7fb0'), gold = k.mat('#ffc94f'), red = k.mat('#ef4f6a'), dark = k.mat('#4a3348', { flat: true }), rod = k.mat('#e9eef7'), arm = k.group([0, 0.4, 0.06], k.tube(0.065, 0.055, 0.66, rod, [0, 0, 0], 10), k.ball(0.19, red, [0, 0.76, 0]));
+    const root = k.group([0, 0, 0], k.sdf(S.box(0, 0.22, 0, 0.56, 0.24, 0.42, 0.12), (_x, y) => (y < 0.1 ? gold : box), [[-0.75, -0.1, -0.6], [0.75, 0.6, 0.6]]), k.box(0.72, 0.04, 0.14, dark, [0, 0.46, 0.04]), arm); const f = face(k, { x: 0.19, y: 0.25, z: 0.42, r: 0.085, mouth: true }); root.add(f.root);
+    return { root, pose: ({ clip }) => { arm.rotation.z = clip === 'vor' ? -0.62 : 0.62; f.happy(clip !== 'vor'); } };
+  } }) as ReturnType<typeof still>,
+  still('puddingteller', (k) => { const p = k.mat('#fff6ea'), r = k.mat('#8fd0c0'), j = k.mat('#ff9fb2'), g = k.group([0, 0, 0], k.lathe([[0.01, 0], [0.4, 0], [0.74, 0.09], [0.72, 0.13], [0.4, 0.06], [0.01, 0.06]], (x, _y, z) => (Math.hypot(x, z) > 0.62 ? r : p))); for (const [x, z, q] of [[0.1, 0.1, 0.13], [-0.2, 0.2, 0.09], [0.26, -0.14, 0.07], [-0.14, -0.22, 0.08]]) g.add(k.ball(q, j, [x, 0.08, z], [1.3, 0.3, 1])); const s = k.group([0.2, 0.16, 0.12], k.ball(0.15, k.mat('#dfe6f4'), [0, 0, 0], [1.3, 0.35, 0.9]), limb(k, [0.12, 0.02, 0], [0.66, 0.16, 0.1], 0.04, 0.045, k.mats[3])); g.add(s); return g; }, { canvas: 44, centerY: 0.1 }),
   still('gartentor', (k) => { const w = k.mat('#fff4e2'), r = k.mat('#ff8f9f'), g = k.group(); for (const s of [-1, 1]) g.add(k.tube(0.09, 0.08, 1.25, w, [0.78 * s, 0, 0], 10), k.ball(0.13, r, [0.78 * s, 1.32, 0])); for (let i = 0; i < 6; i++) { const x = -0.65 + i * 0.26; g.add(k.cookie([[-0.12, 0], [0.12, 0], [0, -0.24]], 0.03, [r, w, k.mat('#7fc8c0'), k.mat('#ffd05a')][i % 4], [x, 1.2 - sin((i + 0.5) / 6 * PI) * 0.2, 0], 0.01)); } return g; }, { canvas: 56, centerY: 0.7 }),
 ];
 
@@ -118,6 +149,9 @@ const icons: Record<Icon, (k: Kit) => THREE.Object3D> = {
   tempo: (k) => { const w = k.mat('#fff6ea'), r = k.mat('#7fb8e8'), d = k.mat('#6b3a4a', { flat: true, weight: 2 }), g = k.group([0, -0.06, 0], k.torus(0.55, 0.13, r), k.ball(0.52, w, [0, 0, -0.05], [1, 1, 0.25]), k.box(0.09, 0.4, 0.06, d, [0, 0.16, 0.16]), k.box(0.28, 0.09, 0.06, d, [0.12, 0, 0.16]), k.box(0.2, 0.16, 0.16, r, [0, 0.76, 0])); return g; },
   weite: (k) => { const m = k.mat('#8fd0a0'), g = k.group(); for (const a of [0, 1, 2, 3]) { const t = k.group([0, 0, 0], k.cookie([[-0.26, 0.42], [0.26, 0.42], [0, 0.82]], 0.15, m), k.box(0.16, 0.3, 0.15, m, [0, 0.28, 0])); t.rotation.z = a * PI / 2; g.add(t); } return g; },
   klebrig: (k) => k.sdf(S.melt(0.1, S.ball(0, -0.2, 0, 0.45), S.limb([0, 0, 0], [0, 0.78, 0], 0.3, 0.03)), k.mat(['#d9861c', '#f2a51f', '#ffc338', '#ffe07a', '#fff7cf']), [[-0.6, -0.8, -0.6], [0.6, 0.95, 0.6]]),
+  orden: (k) => { const g = k.group(), r = k.mat('#ef5f78'), b = k.mat('#7fb8e8'), y = k.mat('#ffc83d'), l = k.mat('#fff0b0'); for (const q of [-1, 1]) { const t = k.box(0.3, 0.8, 0.12, q < 0 ? r : b, [0.26 * q, 0.48, -0.05]); t.rotation.z = 0.42 * q; g.add(t); } g.add(k.group([0, -0.26, 0.05], disc(k, 0.52, 0.12, y), k.cookie(star(5, 0.34, 0.17), 0.1, l, [0, 0, 0.12], 0.02))); return g; },
+  teller: (k) => { const w = k.mat('#fff6ea'), b = k.mat('#8fd0c8'), s = k.mat('#dfe6f4'), h = k.mat('#ff7f9c'), g = k.group([0, 0, 0], disc(k, 0.56, 0.1, (x, y) => (Math.hypot(x, y) > 0.42 ? b : w)), k.cookie(heartShape.map(([x, y]) => [x * 0.4, y * 0.4]), 0.08, h, [0, 0, 0.12], 0.02)); for (const x of [-0.78, 0.78]) g.add(k.tube(0.06, 0.06, 0.9, s, [x, -0.6, 0], 8), k.ball(0.13, s, [x, 0.42, 0], [1, 1.7, 0.6])); return g; },
+  eisig: (k) => k.group([0, 0, 0], k.cookie(star(6, 0.86, 0.3), 0.16, k.mat(['#4f86d0', '#7fb4ee', '#b4defa', '#e6f8ff', '#ffffff']))),
 };
 if (Object.keys(icons).join() !== ICONS.join()) throw new Error('ui/icons.ts lists the icons in another order');
 const iconSheet = sheet({
@@ -125,4 +159,4 @@ const iconSheet = sheet({
   build(k) { k.mat('#fff4dc'); k.mat('#e0637a'); const all = ICONS.map((n) => icons[n](k)); return { root: k.group([0, 0, 0], ...all), pose: ({ frame }) => all.forEach((o, i) => (o.visible = i === frame)) }; },
 });
 export { slice };
-export default [cake(10), cake(12), dome, ...flying, ...wraps, ...land, iconSheet];
+export default [cake(10), cake(12), ...CAKES.slice(1).map((id) => cake(12, id)), cakeStrip, dome, ...flying, ...wraps, ...land, iconSheet];
