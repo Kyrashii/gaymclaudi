@@ -23,11 +23,12 @@ export class Scene {
   ribbon: { sheet: string; x: number; y: number; rot: number; s: number; tied: boolean } | null = null;
   private bits: Bit[] = []; private pops: Pop[] = []; private jobs: { t: number; time: number; f: (k: number) => void; done: () => void }[] = [];
   private ring: { who: Who; t: number; hit: Beat | null; done: (b: Beat) => void; auto: boolean } | null = null;
-  private shake = 0; private dark = 0; private darkTo = 0; private key = ''; private map!: GameMap;
+  private shake = 0; private dark = 0; private darkTo = 0; private key = ''; private solo = false; private map!: GameMap;
   private horizon = 0; private light: { x: number; y: number; r: number; c: Rgb; t: number } | null = null;
   constructor(readonly r: Renderer) { const b = (): Body => ({ mon: null, x: 0, y: 0, dx: 0, dy: 0, sx: 1, sy: 1, alpha: 1, flash: 0, act: 0, rot: 0, t: 0, shield: 0 }); this.bodies = { me: b(), foe: b() }; }
 
-  open(map: GameMap) { this.map = map; this.on = true; this.bits = []; this.pops = []; this.jobs = []; this.trainer = null; this.ribbon = null; this.ring = null; this.dark = this.darkTo = 0; for (const w of ['me', 'foe'] as Who[]) { this.bodies[w].mon = null; this.reset(w); } this.layout(true); }
+  /** `solo` puts a single spot in the middle of a darkened stage, for a change of shape. */
+  open(map: GameMap, solo = false) { this.map = map; this.solo = solo; this.on = true; this.bits = []; this.pops = []; this.jobs = []; this.trainer = null; this.ribbon = null; this.ring = null; this.dark = this.darkTo = 0; for (const w of ['me', 'foe'] as Who[]) { this.bodies[w].mon = null; this.reset(w); } if (solo) this.dark = this.darkTo = 0.62; this.layout(true); }
   close() { this.on = false; this.r.dropImage('stage'); this.key = ''; for (const j of this.jobs) j.done(); this.jobs = []; }
   /** The free part of the screen: above the buttons, or beside them when the phone lies on its side. */
   get area() { const W = this.r.gl.canvas.width, H = this.r.gl.canvas.height, wide = W > H * 1.15; return { W, H, wide, w: wide ? Math.round(W * 0.56) : W, h: wide ? H : Math.round(H * 0.57) }; }
@@ -35,7 +36,8 @@ export class Scene {
     const { W, H, w, h, wide } = this.area, key = `${W}x${H}:${this.map.id}`; if (key === this.key && !force) return; this.key = key;
     const { me, foe } = this.bodies; this.horizon = Math.round(h * (wide ? 0.42 : 0.4));
     me.x = Math.round(w * 0.29); me.y = Math.round(h * (wide ? 0.9 : 0.9)); foe.x = Math.round(w * 0.71); foe.y = Math.round(h * (wide ? 0.62 : 0.57));
-    this.r.setImage('stage', paintStage(this.map, W, H, this.horizon, [[foe.x, foe.y, 46], [me.x, me.y, 56]]));
+    if (this.solo) { foe.x = Math.round(w / 2); foe.y = Math.round(h * 0.78); me.x = -200; }
+    this.r.setImage('stage', paintStage(this.map, W, H, this.horizon, [[foe.x, foe.y, this.solo ? 60 : 46], [me.x, me.y, 56]]));
   }
   reset(w: Who) { Object.assign(this.bodies[w], { dx: 0, dy: 0, sx: 1, sy: 1, alpha: 1, flash: 0, act: 0, rot: 0, shield: 0 }); }
 
@@ -149,7 +151,7 @@ export class Scene {
     if (plants.length) for (let i = 0; i < 24; i++) {
       // Spread evenly, but never under the two who fight.
       const x = ((i * 0.7549 + 0.2) % 1) * W, y = this.horizon + 14 + (i / 24) * (h - this.horizon - 8), { foe, me } = this.bodies;
-      if ([foe, me].some((b) => Math.hypot(x - b.x, (y - b.y) * 2.9) < (b === me ? 64 : 53))) continue;
+      if ([foe, me].some((b) => Math.hypot(x - b.x, (y - b.y) * 2.9) < (b === me ? 64 : this.solo ? 68 : 53))) continue;
       r.sprite(atlas.look(plants[i % plants.length], 'idle', this.time * 0.5 + i).frame, x, y, { flip: i % 2 > 0 });
     }
     if (this.trainer) { const t = this.trainer, x = lerp(w + 30, t.x, ease.out(t.k)), l = atlas.look(t.sheet, t.k < 1 && t.k > 0 ? 'walk' : 'idle', this.time, Math.PI * 0.75); r.disc(x, this.bodies.foe.y - 10, 12, 5, [0.1, 0.08, 0.2], 0.3); r.sprite(l.frame, x, this.bodies.foe.y - 10, { flip: l.flip, sx: 1.6, sy: 1.6 }); }
@@ -169,6 +171,7 @@ export class Scene {
     }
     if (this.ribbon) { const b = this.ribbon, l = atlas.look(b.sheet, 'idle', b.tied ? 0 : this.time); r.sprite(l.frame, b.x, b.y, { rot: b.rot, sx: b.s, sy: b.s, glow: 0.5 }); }
     for (const b of this.bits) r.sprite(atlas.look(b.sheet, 'idle', b.t).frame, b.x, b.y, { sx: b.s, sy: b.s, rot: b.spin * b.t, alpha: clamp((1 - b.t / b.life) * 3), glow: b.glow });
+    if (this.solo) r.light(this.bodies.foe.x, this.bodies.foe.y - 26, 120, [1, 0.92, 0.72], 0.9, 0.5);
     if (this.light) r.light(this.light.x, this.light.y, this.light.r, this.light.c, 1.1 * clamp(this.light.t * 5), 0.6);
     const g = this.ring;
     r.onTop(() => {

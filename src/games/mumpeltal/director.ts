@@ -253,14 +253,14 @@ export class Director implements Story {
   /** A creature changes its shape in front of everybody. */
   async evolve(m: Mon) {
     const { scene, ui, ctx } = this, was = nameOf(m), from = m.id, to = canEvolve(m); if (!to) return;
-    ctx.audio.play(null); this.view.fade = 1; scene.open(this.world.map); scene.speed = 1; scene.fade = 1; ui.stage(); const b = scene.bodies.foe, home = b.x; b.x = Math.round(scene.area.w / 2); b.y += 20; b.mon = { ...m };
+    ctx.audio.play(null); this.view.fade = 1; scene.open(this.world.map, true); scene.speed = 1; scene.fade = 1; ui.stage(); const b = scene.bodies.foe; b.mon = { ...m };
     ui.message(`Nanu? ${was} leuchtet!`); await scene.tween(0.4, (k) => { scene.fade = 1 - k; }); this.cry(from); await scene.wait(0.7); this.sfx('wandel');
     // Faster and faster back and forth, then the new one stays.
     await scene.tween(2.6, (k) => { b.flash = 1.2; const flip = Math.floor(k * k * 22) % 2 === 1 || k > 0.97; b.mon = { ...m, id: flip ? to : from }; b.sx = b.sy = 1 + Math.sin(k * 40) * 0.05 * k; const [x, y] = scene.chest('foe'); if (Math.random() < 0.35 + k * 0.4) scene.burst(x, y, 'fx-funkeln', 1, 70 + k * 60, { g: 0 }); });
     const moves = evolve(m); b.sx = b.sy = 1; b.mon = m; this.st.own(m.id); this.sfx('gewandelt'); ctx.haptic('cheer'); scene.rumble(4); const [x, y] = scene.chest('foe'); scene.burst(x, y, 'fx-stern', 16, 130); scene.burst(x, y, 'fx-funkeln', 16, 90); scene.shine('foe', [1, 0.95, 0.7], 160, 0.6); await scene.wait(0.3); this.cry(m.id); b.act = 0.5; ctx.audio.play(SONGS.sieg);
     await ui.tapOn(`${was} ist jetzt ein ${SPECIES[to].name}!`);
     for (const id of moves) if (m.moves.includes(id)) await ui.tapOn(`${nameOf(m)} lernt ${MOVES[id].name}!`); else { const old = await ui.learn(m, id); if (old) m.moves[m.moves.indexOf(old)] = id; }
-    await scene.tween(0.3, (k) => { scene.fade = k; }); b.x = home; ui.endFight(); scene.close(); this.save();
+    await scene.tween(0.3, (k) => { scene.fade = k; }); ui.endFight(); scene.close(); this.save();
   }
   /** The same, started from the menu. */
   async evolveNow(m: Mon) { await this.evolve(m); this.view.fade = 0; this.song(); }
