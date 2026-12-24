@@ -42,7 +42,7 @@ export class Cups {
     const line = say(c, end === 'won' ? 'ende' : end === 'lost' ? 'sieg' : me < you ? 'verloren' : me > you ? 'loch' : 'geteilt');
     ui.show(el('section', 'kp-screen kp-result', el('div', 'kp-card', el('div', 'kp-versus', ui.ball(this.p.data.skin), el('b', 'kp-big', `${a} : ${b}`), ui.ball(skin)),
       el('h2', '', end === 'won' ? (final ? 'Pokal gewonnen!' : `${name} ist besiegt!`) : end === 'lost' ? `${name} gewinnt` : me < you ? 'Deine Bahn!' : me > you ? `Bahn für ${name}` : 'Geteilt'), el('p', '', me > you && end !== 'won' ? `${name} hat ${strokesText(you)} gebraucht.` : `Du ${me}, ${name} ${you}.${extra ? ' Gleichstand, die nächste gewonnene Bahn entscheidet!' : ''}`), this.says(c, line),
-      el('div', 'kp-keys', ui.button('Aufhören', 'key quiet', o.back, 'back'), ui.button(end === 'open' ? 'Nächste Bahn' : end === 'lost' ? 'Revanche' : final ? 'Abholen' : `Zum ${STAGES[c.stage + 1]}`, 'key', o.go)))));
+      el('div', 'kp-keys', !(final && end === 'won') && ui.button('Aufhören', 'key quiet', o.back, 'back'), ui.button(end === 'open' ? 'Nächste Bahn' : end === 'lost' ? 'Revanche' : final ? 'Abholen' : `Zum ${STAGES[c.stage + 1]}`, 'key', o.go)))));
     ui.onKey = (k) => { if (k === 'Enter' || k === 'Space') o.go(); };
   }
   trophy(w: WorldId, tier: 1 | 2, buttons: number, done: () => void) {

@@ -144,6 +144,7 @@
 .kp-stars .kp-i { --z: 2.6; animation: kp-pop 0.45s calc(0.15s + var(--d) * 0.2s) cubic-bezier(0.2, 1.8, 0.4, 1) backwards; }
 .kp-stars .kp-i:nth-child(2) { --z: 3.2; margin-top: -12px; }
 .kp-keys { display: grid; grid-template-columns: 1fr 1.6fr; gap: 10px; width: 100%; }
+.kp-keys .key:only-child { grid-column: 1 / -1; }
 .kp-keys .key { padding-inline: 8px; white-space: nowrap; font-size: clamp(1rem, 4.8vw, 1.25rem); }
 .kp-gain { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; font-size: 1.15rem; }
 .kp-card .kp-news { color: #234d40; }

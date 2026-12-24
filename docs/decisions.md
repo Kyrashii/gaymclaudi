@@ -106,3 +106,8 @@
 - Plüschmut: a small card shows only its key number, the full text stands in a strip above the hand. Full card text is unreadable at 84 px.
 - Plüschmut: aimed cards can be dragged onto a foe or tapped and then the foe tapped; both ways do the same on every phone.
 - Plüschmut: balance is held by a bot that looks one card ahead; it should win some runs, but less than half.
+- Kullerputt: cup rivals replay rounds recorded offline (`tools/rivals.mjs`) on a course of their own, tick by tick with the player. No thinking on the phone, and a test proves that every round still ends in the cup.
+- Kullerputt: a lost match only repeats that match, not the whole cup.
+- Kullerputt: own holes are a 5 by 8 board with one byte per tile, so a whole hole fits into the hash of a link. No server, nothing to moderate; names are cut to 20 characters and shown as plain text. Append to `PIECES`, never reorder.
+- Kullerputt: an own hole can be sent only after its builder has holed it, so every shared hole is possible. Any change to it clears the record.
+- The page ignores `popstate` while the address has a hash, because following a link inside the open tab fires it too and looked like the back gesture.

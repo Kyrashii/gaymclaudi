@@ -41,7 +41,7 @@ export default async ({ page, check, drag }) => {
   // A progress and a half-played hole from the first release, which knew neither challenges nor parties.
   await page.evaluate(() => {
     for (const k of Object.keys(localStorage)) if (k.includes('kullerputt')) {
-      const v = JSON.parse(localStorage[k]), drop = (o) => { if (o && typeof o === 'object') { for (const f of ['tricks', 'present', 'hurried', 'parties', 'flags', 'walls', 'bumps', 'key', 'banks', 'since']) if (f !== 'key' || typeof o[f] === 'number') delete o[f]; Object.values(o).forEach(drop); } };
+      const v = JSON.parse(localStorage[k]), drop = (o) => { if (o && typeof o === 'object') { for (const f of ['tricks', 'present', 'hurried', 'parties', 'flags', 'walls', 'bumps', 'key', 'banks', 'since', 'cups', 'stages', 'built']) if (f !== 'key' || typeof o[f] === 'number') delete o[f]; Object.values(o).forEach(drop); } };
       drop(v); localStorage[k] = JSON.stringify(v);
     }
   });
