@@ -1,0 +1,190 @@
+import { Atlas, type AtlasJson, type CreateGame, type Game } from '@kit';
+import atlasJson from './art/atlas.json';
+import colorUrl from './art/atlas.png?url';
+import normalUrl from './art/atlas.n.png?url';
+import { WORLDS, levelId, type LevelRef } from './levels/index';
+import { FRESH, Progress, type RunData } from './progress';
+import { look, move, next, path, won, type Dir, type Level, type Move, type State } from './sim/rules';
+import { parse } from './sim/parse';
+import { replay, solve } from './sim/solver';
+import { TUNES, play, tune, type Sound } from './sound';
+import { Ui } from './ui/ui';
+import { CH, CW, Stage } from './view/gl';
+import { Scene } from './view/scene';
+
+const HISTORY = 400;
+
+const create: CreateGame = async (ctx) => {
+  const { audio, haptic, input, view } = ctx;
+  const atlas = await Atlas.load(atlasJson as AtlasJson, colorUrl, normalUrl), scene = new Scene(new Stage(ctx.canvas, atlas));
+  const progress = new Progress(ctx.save('fortschritt', FRESH)), run = ctx.save<RunData>('lauf', { ref: null, map: '', history: [], turns: [] });
+  const sound = (k: Sound, pitch = 0) => play(audio, k, pitch);
+
+  let mode: 'title' | 'worlds' | 'play' | 'leave' | 'done' = 'title', ref: LevelRef = { world: 0, n: 0 }, level!: Level, state!: State, par = 1, turns = 0;
+  /** Every state so far with the sun count, for undo. */
+  let past: { s: State; turns: number }[] = [];
+  let queue: Move[] = [], wait = 0, hint: { at: number; dir: number | null } | null = null, demo: Move[] = [], demoWait = 0, dragged = 0, idle = 0;
+
+  const ui = new Ui(ctx.ui, {
+    sound: (k) => sound(k), play: open, home: title, worlds,
+    turn: (by) => { queue = [{ t: 'turn', by }]; }, undo, restart, hint: showHint, drag,
+  }, haptic);
+  const pausing = [ctx.pauseAction('Rätsel neu beginnen', () => { if (mode === 'play') restart(); }), ctx.pauseAction('Zu den Welten', () => worlds(ref.world))];
+
+  /* ------------------------------------------------ screens */
+  function title() { mode = 'title'; ctx.pausable(false); ui.title(progress); attract(); tune(audio, 'menu'); }
+  function worlds(world?: number) { if (mode === 'play') store(); mode = 'worlds'; ctx.pausable(false); ui.worlds(progress, world); tune(audio, 'menu'); }
+  /** Behind the title the calf solves puzzles on its own. */
+  function attract() {
+    const w = Math.floor(Math.random() * (1 + Math.max(...WORLDS.map((_, i) => (progress.open(i) ? i : 0))))), n = Math.floor(Math.random() * 5);
+    level = parse(WORLDS[w].levels[n]); state = level.start;
+    const s = solve(level, state, { cheap: true, limit: 8000 }); demo = s ? replay(level, state, s) : []; demoWait = 1.2;
+    scene.load(level, state, w, w * 40 + n); fit();
+  }
+  function open(r: LevelRef) {
+    ref = r; const sketch = WORLDS[r.world].levels[r.n];
+    level = parse(sketch); state = level.start; par = sketch.par; turns = 0; past = []; queue = []; hint = null; idle = 0; mode = 'play';
+    const d = run.data;
+    if (d.ref && levelId(d.ref) === levelId(r) && d.history.length && d.map === sketch.map) { past = d.history.map((s, i) => ({ s, turns: d.turns[i] })); const last = past.pop()!; state = last.s; turns = last.turns; }
+    progress.data.at = r; progress.write();
+    ui.close(); ui.hud({ ref: r, name: sketch.name, par, dusk: level.dusk, tip: sketch.tip });
+    scene.load(level, state, r.world, r.world * 40 + r.n); fit(); input.release(); ctx.pausable(true); tune(audio, TUNES[r.world]);
+  }
+  function store() { const keep = [...past, { s: state, turns }].slice(-HISTORY); run.data.ref = past.length ? ref : null; run.data.map = WORLDS[ref.world].levels[ref.n].map; run.data.history = past.length ? keep.map((p) => p.s) : []; run.data.turns = past.length ? keep.map((p) => p.turns) : []; run.write(); }
+
+  /** Picks the largest whole pixel size that fits the board, then centres it. */
+  function fit() {
+    if (!level) return;
+    const dpr = window.devicePixelRatio || 1, a = ui.area(), W = level.w * CW + 14, H = level.h * CH + 44, full = Math.min(ctx.ui.clientWidth, ctx.ui.clientHeight) * dpr;
+    const k = Math.max(1, Math.min(Math.floor((a.w * dpr) / W), Math.floor((a.h * dpr) / H), Math.ceil(full / 150)));
+    const short = Math.floor(full / k);
+    if (Math.abs(short - shortNow) > 0.5) { shortNow = short; view.configure({ short }); }
+    const c = view.css;
+    scene.stage.origin = [Math.round((a.x + a.w / 2) / c - (level.w * CW) / 2), Math.round((a.y + a.h / 2) / c - (level.h * CH) / 2 + (H > a.h / c ? 0 : 5))];
+  }
+  let shortNow = 216;
+
+  /* ------------------------------------------------ playing */
+  function act(m: Move) {
+    const f = scene.field, to = move(level, state, m, f);
+    if (hint || idle > 45) ui.point();
+    hint = null; idle = 0;
+    if (typeof to === 'string') {
+      queue = []; dragged = 0;
+      scene.refuse(to, m.t === 'step' ? m.dir : undefined, m.t === 'turn' ? m.by : undefined); haptic('bump'); sound(to === 'bright' ? 'bright' : 'blocked');
+      if (m.t === 'turn') { scene.nudge = m.by * 0.42; recoil = 0.24; }
+      if (to === 'bright' && !progress.data.told) { ui.toast(m.t === 'turn' ? 'Dann stünde das Kalb in der Sonne' : 'Da scheint die Sonne hin'); if (++scares > 3) { progress.data.told = true; progress.write(); } }
+      return false;
+    }
+    past.push({ s: state, turns }); if (past.length > HISTORY) past.shift();
+    const old = state, was = f; state = to; if (m.t === 'turn') turns++;
+    scene.play(to, m); hear(old, m, was); wait = m.t === 'turn' ? 0.2 : 0.125;
+    if (won(level, to)) { queue = []; mode = 'leave'; wait = 0.2; }
+    return true;
+  }
+  let scares = 0, recoil = 0;
+  function hear(old: State, m: Move, was: ReturnType<typeof look>) {
+    const f = scene.field;
+    if (m.t === 'turn') { sound('turn', [0, 2, 4, 7][state.sun] - (state.low ? 5 : 0)); haptic('tick'); }
+    else if (state.filled.length > old.filled.length) { sound('splash'); haptic('thud'); } else if (state.crates.some((c, i) => c !== old.crates[i])) { sound('push'); haptic('tick'); } else sound('step');
+    if (state.star && !old.star) { sound('clover'); haptic('cheer'); }
+    if (state.cats.some((c, i) => c !== old.cats[i])) sound('meow');
+    if (state.beans.some((b, i) => b !== old.beans[i])) sound('grow');
+    if (state.clouds.some((c, i) => c !== old.clouds[i])) sound('puff');
+    if (level.flower.some((q, c) => q && f.shade[c] !== was.shade[c])) sound('bloom');
+    if (f.open !== was.open) sound('gate'); else if (level.runes.some((c) => f.shade[c] !== was.shade[c])) sound('rune');
+  }
+  function undo() { if (mode !== 'play' || !past.length) return; const p = past.pop()!; state = p.s; turns = p.turns; queue = []; hint = null; ui.point(); scene.show(state); sound('undo'); }
+  function restart() { if (!past.length) return; past = []; state = level.start; turns = 0; queue = []; hint = null; scene.show(state); sound('undo'); store(); }
+
+  /** Asks the solver from where the calf stands now, so a hint is never wrong. */
+  function showHint() {
+    if (mode !== 'play') return;
+    const s = solve(level, state, { limit: 60000 }) ?? solve(level, state, { cheap: true, limit: 60000 });
+    if (!s) { sound('blocked'); ui.toast('Hier geht es nicht mehr weiter. Nimm ein paar Züge zurück.', 3.5); return; }
+    const { at, move: m } = s.steps[0];
+    sound('hint'); ui.point(m?.t === 'turn' ? m.by : undefined); hint = { at, dir: m?.t === 'step' ? m.dir : null };
+    const how = m?.t === 'turn' ? (m.by === 0 ? (state.low ? 'hebe die Sonne' : 'senke die Sonne') : m.by > 0 ? 'dreh die Sonne nach rechts' : 'dreh die Sonne nach links') : m ? 'schieb in Pfeilrichtung' : 'spring in die Mondpfütze';
+    ui.toast(at === state.hero ? how[0].toUpperCase() + how.slice(1) : `Geh zum Ring, dann ${how}`, 4);
+  }
+
+  /** The finger holds the sun: it follows freely and clicks over once it is past the middle. */
+  function drag(q: number | null) {
+    if (mode !== 'play') return;
+    if (q === null) { scene.nudge = 0; dragged = 0; return; }
+    const rest = q - dragged;
+    if (Math.abs(rest) > 0.55 && !wait && !queue.length) { const by = rest > 0 ? 1 : -1; if (move(level, state, { t: 'turn', by }, scene.field) !== 'bright') { const d = dragged; act({ t: 'turn', by }); dragged = d + by; } else if (scene.nudge * by < 0.4) { sound('bright'); haptic('bump'); scene.refuse('bright'); if (!progress.data.told) ui.toast('Dann stünde das Kalb in der Sonne'); } }
+    const left = q - dragged; scene.nudge = Math.sign(left) * 0.45 * (1 - Math.exp(-Math.abs(left) * 2));
+  }
+
+  /* fingers and keys on the board */
+  let grip: { id: number; x: number; y: number; used: boolean } | null = null;
+  const offs = [
+    input.on('down', (t) => { grip ??= { id: t.id, x: t.x, y: t.y, used: false }; }),
+    input.on('move', (t) => {
+      if (mode !== 'play' || grip?.id !== t.id) return;
+      const far = 26 / view.css; let dx = t.x - grip.x, dy = t.y - grip.y;
+      while (Math.max(Math.abs(dx), Math.abs(dy)) > far) {
+        const dir = (Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 1 : 3) : dy > 0 ? 2 : 0) as Dir;
+        if (queue.length < 3) queue.push({ t: 'step', dir });
+        grip.used = true; if (dir % 2) { grip.x += Math.sign(dx) * far; grip.y = t.y; } else { grip.y += Math.sign(dy) * far; grip.x = t.x; }
+        dx = t.x - grip.x; dy = t.y - grip.y;
+      }
+    }),
+    input.on('up', (t) => { if (grip?.id === t.id) setTimeout(() => { grip = null; }); }),
+    input.on('tap', (t) => { if (mode === 'play' && !grip?.used) tapped(scene.cellAt(t.x, t.y)); }),
+    input.on('key', (k) => {
+      if (mode === 'done' && (k === 'Enter' || k === 'Space')) return;
+      if (mode !== 'play') return;
+      if (k === 'KeyQ' || k === 'Comma') queue = [{ t: 'turn', by: -1 }]; else if (k === 'KeyE' || k === 'Period') queue = [{ t: 'turn', by: 1 }]; else if (k === 'KeyF' && level.dusk) queue = [{ t: 'turn', by: 0 }];
+      else if (k === 'KeyZ' || k === 'KeyU' || k === 'Backspace') undo(); else if (k === 'KeyR') restart(); else if (k === 'KeyH') showHint();
+      else { const dir = { ArrowUp: 0, KeyW: 0, ArrowRight: 1, KeyD: 1, ArrowDown: 2, KeyS: 2, ArrowLeft: 3, KeyA: 3 }[k]; if (dir !== undefined && queue.length < 2) queue.push({ t: 'step', dir: dir as Dir }); }
+    }),
+  ];
+  function tapped(c: number) {
+    if (c < 0 || c === state.hero) return;
+    const way = path(level, state, c, scene.field);
+    if (way) { queue = way.map((dir) => ({ t: 'step', dir })); return; }
+    for (const dir of [0, 1, 2, 3] as Dir[]) if (next(level, state.hero, dir) === c) { queue = [{ t: 'step', dir }]; return; }
+    // A crate further away: walk to the near side when only one side is in reach.
+    const sides = ([0, 1, 2, 3] as Dir[]).map((dir) => ({ dir, way: next(level, c, (dir + 2) % 4) >= 0 ? path(level, state, next(level, c, (dir + 2) % 4), scene.field) : null })).filter((s) => s.way);
+    if (state.crates.some((k) => k >> 2 === c) && sides.length) { queue = sides.sort((a, b) => a.way!.length - b.way!.length)[0].way!.map((dir) => ({ t: 'step', dir })); return; }
+    if (!scene.field.shade[c] && !scene.field.block[c]) { sound('bright'); scene.refuse('bright'); if (!progress.data.told) ui.toast('Da scheint die Sonne hin'); } else sound('blocked');
+  }
+
+  function finish() {
+    mode = 'done'; ctx.pausable(false);
+    const r = progress.finish(ref, turns, par, state.star), after = progress.after(ref);
+    run.data.ref = null; run.data.history = []; run.data.turns = []; run.write();
+    sound(r.moon ? 'moon' : 'won'); haptic('cheer'); for (let i = 0; i < 3; i++) if (r.fresh & (1 << i)) setTimeout(() => sound('mark', i * 3), 420 + i * 180);
+    ui.done({ ...r, turns, par, best: progress.best(ref)!, next: after }, { again: () => open(ref), next: () => { if (r.full) ui.ending(title); else open(after!); } });
+  }
+
+  const offView = view.onResize(() => fit());
+  title();
+
+  const game: Game & { debug?: unknown } = {
+    update(dt) {
+      wait = Math.max(0, wait - dt);
+      if (recoil > 0 && (recoil -= dt) <= 0) scene.nudge = 0;
+      if (mode === 'title' || mode === 'worlds') {
+        if ((demoWait -= dt) > 0) return;
+        const m = demo.shift();
+        if (m) { const to = move(level, state, m); if (typeof to !== 'string') { state = to; scene.play(to, m); } demoWait = m.t === 'turn' ? 1 : 0.17; if (demo[0]?.t === 'turn') demoWait += 0.45; if (!demo.length) demoWait = 0.5; }
+        else if (!scene.gone) { scene.dive(); demoWait = 1.6; } else attract();
+        return;
+      }
+      if (mode === 'leave') { if (wait <= 0) { if (!scene.gone) { scene.dive(); sound('dive'); wait = 1.05; } else finish(); } return; }
+      if (mode !== 'play') return;
+      if ((idle += dt) > 45) ui.nudgeHint();
+      if (wait <= 0 && queue.length) act(queue.shift()!);
+      ui.tick({ sunAt: scene.sunAt, low: state.low, turns, par, canUndo: past.length > 0 });
+    },
+    render(_a, dt) { scene.draw(Math.min(dt, 0.05), { dots: mode === 'play', hint }); },
+    pause() { if (mode === 'play') store(); },
+    destroy() { offs.forEach((f) => f()); pausing.forEach((f) => f()); offView(); scene.stage.destroy(); },
+  };
+  if (ctx.debug) Object.assign(game, { debug: { scene, progress, open, act: (m: Move) => act(m), get mode() { return mode; }, get level() { return level; }, get state() { return state; }, get turns() { return turns; }, solve: (star?: boolean) => { const s = solve(level, state, { cheap: true, star }); return s && replay(level, state, s); } } });
+  return game;
+};
+export default create;
