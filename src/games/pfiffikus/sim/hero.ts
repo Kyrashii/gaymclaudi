@@ -5,9 +5,11 @@ export interface Pad { x: number; y: number; jump: boolean; dash: boolean }
 export const STILL: Pad = { x: 0, y: 0, jump: false, dash: false };
 
 export const RUN = 108, JUMP = 312, HALF = 5, TALL = 14;
-const UP = 900, DOWN = 1080, FALL = 265, DASH = 295, DASH_TIME = 0.16, POUND = 420, SPRING = 440;
+const UP = 900, DOWN = 1080, FALL = 265, DASH = 295, DASH_TIME = 0.16, POUND = 420, SPRING = 440, SHOT = 335, FLY = 0.42;
+/** Pixels per second that wind adds in the air. */
+export const WIND = 62;
 
-export type HeroEvent = 'jump' | 'walljump' | 'land' | 'thud' | 'dash' | 'updash' | 'pound' | 'spring' | 'bubble' | 'crumble' | 'key' | 'unlock' | 'bump' | 'puff';
+export type HeroEvent = 'jump' | 'walljump' | 'land' | 'thud' | 'dash' | 'updash' | 'pound' | 'spring' | 'bubble' | 'crumble' | 'key' | 'unlock' | 'bump' | 'puff' | 'load' | 'cannon';
 export interface Hero {
   x: number; y: number; vx: number; vy: number; face: 1 | -1;
   ground: boolean; coyote: number; buffer: number; jumpWas: boolean; dashWas: boolean; rising: boolean;
@@ -16,11 +18,13 @@ export interface Hero {
   pound: boolean; hang: number;
   /** Index of the platform underneath, or -1. */
   rides: number; surface: Cell; fan: boolean; slide: boolean;
+  /** Piping bag the kettle sits in, or -1, and for how long; the one it left last; seconds of straight flight left. */
+  gun: number; loaded: number; left: number; leftFor: number; fly: number;
 }
 export interface Skills { dashes: number; glide: boolean; /** False: the solver may not use advanced tricks. */ tricks: boolean }
 export const BASIC: Skills = { dashes: 1, glide: false, tricks: true };
 
-export const newHero = (x: number, y: number): Hero => ({ x, y, vx: 0, vy: 0, face: 1, ground: true, coyote: 0, buffer: 0, jumpWas: false, dashWas: false, rising: false, wall: 0, wallGrace: 0, lock: 0, dash: 0, dashKind: 0, dashes: 1, cool: 0, dashBuffer: 0, pound: false, hang: 0, rides: -1, surface: Cell.Solid, fan: false, slide: false });
+export const newHero = (x: number, y: number): Hero => ({ x, y, vx: 0, vy: 0, face: 1, ground: true, coyote: 0, buffer: 0, jumpWas: false, dashWas: false, rising: false, wall: 0, wallGrace: 0, lock: 0, dash: 0, dashKind: 0, dashes: 1, cool: 0, dashBuffer: 0, pound: false, hang: 0, rides: -1, surface: Cell.Solid, fan: false, slide: false, gun: -1, loaded: 0, left: -1, leftFor: 0, fly: 0 });
 
 const toward = (v: number, to: number, by: number) => (v < to ? Math.min(to, v + by) : Math.max(to, v - by));
 const over = (t: Terrain, h: Hero, x = h.x, y = h.y) => t.hits(x - HALF, y - TALL, x + HALF, y);
@@ -31,6 +35,22 @@ export function stepHero(h: Hero, pad: Pad, t: Terrain, s: Skills, dt: number, s
   h.jumpWas = pad.jump; h.dashWas = pad.dash;
   h.buffer = jumpDown ? 0.13 : h.buffer - dt; h.dashBuffer = dashDown ? 0.12 : h.dashBuffer - dt;
   h.coyote -= dt; h.wallGrace -= dt; h.lock -= dt; h.cool -= dt;
+
+  /* piping bags: in, aim, out */
+  h.leftFor -= dt;
+  if (h.gun >= 0) {
+    const g = t.level.guns[h.gun]; h.loaded += dt;
+    h.x = g.x; h.y = g.y + 7; h.vx = h.vy = 0; h.ground = false; h.rides = -1; h.dashes = s.dashes;
+    // A bag that points one way fires by itself, a swinging one waits for the thumb.
+    if (h.loaded > 0.12 && (h.buffer > 0 || h.dashBuffer > 0 || (g.angle !== null && h.loaded > 0.5))) {
+      const a = t.aim(g);
+      h.vx = Math.cos(a) * SHOT; h.vy = Math.sin(a) * SHOT; h.fly = FLY; h.left = h.gun; h.leftFor = 0.5; h.gun = -1; h.buffer = h.dashBuffer = 0; h.cool = 0.1;
+      if (Math.abs(h.vx) > 20) h.face = h.vx < 0 ? -1 : 1;
+      say('cannon', g.x, g.y);
+    }
+    return;
+  }
+  for (let i = 0; i < t.level.guns.length; i++) { const g = t.level.guns[i]; if ((i !== h.left || h.leftFor <= 0) && Math.abs(g.x - h.x) < 12 && Math.abs(g.y - (h.y - 7)) < 13) { h.gun = i; h.loaded = 0; h.dash = 0; h.fly = 0; h.pound = false; h.rising = false; h.lock = 0; h.x = g.x; h.y = g.y + 7; h.vx = h.vy = 0; h.ground = false; h.rides = -1; say('load', g.x, g.y); return; } }
 
   // Platforms carry their rider.
   if (h.rides >= 0) { const m = t.movers[h.rides]; if (!over(t, h, h.x + m.dx)) h.x += m.dx; if (!over(t, h, h.x, m.y)) h.y = m.y; }
@@ -43,9 +63,9 @@ export function stepHero(h: Hero, pad: Pad, t: Terrain, s: Skills, dt: number, s
   /* dash, up-jet and pound */
   if (h.dashBuffer > 0 && h.cool <= 0 && h.dash <= 0 && !h.pound) {
     const up = pad.y < -0.6, down = pad.y > 0.6;
-    if (down && !h.ground) { h.dashBuffer = 0; h.pound = true; h.hang = 0.1; h.vx = 0; h.vy = -60; say('pound'); }
+    if (down && !h.ground) { h.fly = 0; h.dashBuffer = 0; h.pound = true; h.hang = 0.1; h.vx = 0; h.vy = -60; say('pound'); }
     else if (!down && h.dashes > 0) {
-      h.dashBuffer = 0; h.dashes--; h.dash = DASH_TIME; h.dashKind = up ? 1 : 0; h.cool = 0.3; h.rising = false;
+      h.fly = 0; h.dashBuffer = 0; h.dashes--; h.dash = DASH_TIME; h.dashKind = up ? 1 : 0; h.cool = 0.3; h.rising = false;
       if (h.wall && !h.ground && !up) h.face = -h.wall as 1 | -1;
       if (up) { h.vx = want * RUN * 0.5; h.vy = -DASH; h.ground = false; } else { h.vx = h.face * DASH; h.vy = 0; }
       say(up ? 'updash' : 'dash');
@@ -61,6 +81,9 @@ export function stepHero(h: Hero, pad: Pad, t: Terrain, s: Skills, dt: number, s
     h.dash -= dt;
     if (h.dashKind === 0) h.vy = 0;
     if (h.dash <= 0) { if (h.dashKind === 0) h.vx = h.face * RUN * 1.15; else h.vy = -150; }
+  } else if (h.fly > 0) {
+    h.fly -= dt;
+    if (h.fly <= 0) h.vy *= 0.55;
   } else {
     const top = RUN * (honey ? 0.5 : 1), goal = want * top;
     if (h.lock <= 0) {
@@ -78,11 +101,11 @@ export function stepHero(h: Hero, pad: Pad, t: Terrain, s: Skills, dt: number, s
 
   /* steam vents lift */
   h.fan = false;
-  for (const f of t.level.fans) if (!f.hot && Math.abs(h.x - f.x) < 13 && h.y > f.top && h.y <= f.y + 1) { h.fan = true; if (!h.pound) { h.vy = toward(h.vy, h.y < f.top + 18 ? -30 : -165, 1900 * dt); h.ground = false; h.rising = false; if (h.dash <= 0) h.dashes = Math.max(h.dashes, s.dashes); } }
+  for (const f of t.level.fans) if (!f.hot && h.fly <= 0 && Math.abs(h.x - f.x) < 13 && h.y > f.top && h.y <= f.y + 1) { h.fan = true; if (!h.pound) { h.vy = toward(h.vy, h.y < f.top + 18 ? -30 : -165, 1900 * dt); h.ground = false; h.rising = false; if (h.dash <= 0) h.dashes = Math.max(h.dashes, s.dashes); } }
 
   /* walls */
   h.wall = 0; h.slide = false;
-  if (!h.ground && h.dash <= 0) {
+  if (!h.ground && h.dash <= 0 && h.fly <= 0) {
     for (const d of [-1, 1] as const) if (t.hits(d > 0 ? h.x + HALF : h.x - HALF - 1.5, h.y - TALL + 3, d > 0 ? h.x + HALF + 1.5 : h.x - HALF, h.y - 3)) h.wall = d;
     if (h.wall) {
       h.wallGrace = 0.09;
@@ -113,6 +136,8 @@ export function stepHero(h: Hero, pad: Pad, t: Terrain, s: Skills, dt: number, s
   /* move, one axis at a time and never more than 6 px at once */
   const wasGround = h.ground, fell = h.vy;
   let dx = h.vx * dt, dy = h.vy * dt;
+  const air = h.fly > 0 || h.dash > 0 || h.pound ? Cell.Air : t.at(Math.floor(h.x / T), Math.floor((h.y - 7) / T));
+  if (air === Cell.WindRight || air === Cell.WindLeft) dx += (air === Cell.WindRight ? 1 : -1) * WIND * (h.ground ? 0.55 : 1) * dt;
   if (h.ground && (h.surface === Cell.Right || h.surface === Cell.Left)) dx += (h.surface === Cell.Right ? 52 : -52) * dt;
   for (let left = Math.abs(dx), d = Math.sign(dx); left > 0; left -= 6) {
     const by = Math.min(6, left) * d;
@@ -126,7 +151,7 @@ export function stepHero(h: Hero, pad: Pad, t: Terrain, s: Skills, dt: number, s
     if (h.dash > 0) { let slip = 0; for (const s of [-1, 1, -2, 2, -3, 3, -4, 4, -5, 5]) if (!over(t, h, h.x + by, h.y + s)) { slip = s; break; } if (slip) { h.y += slip; h.x += by; continue; } }
     h.x = d > 0 ? Math.floor((h.x + by + HALF) / T) * T - HALF : Math.ceil((h.x + by - HALF) / T) * T + HALF;
     if (h.dash > 0 && h.dashKind === 0) { h.dash = 0; say('bump'); }
-    h.vx = 0;
+    h.vx = 0; h.fly = 0;
     break;
   }
   const W = t.level.w * T;
@@ -154,14 +179,14 @@ export function stepHero(h: Hero, pad: Pad, t: Terrain, s: Skills, dt: number, s
       for (const s of [1, -1, 2, -2, 3, -3, 4, -4, 5, -5]) if (!over(t, h, h.x + s, y)) { nudge = s; break; }
       if (nudge) { h.x += nudge; h.y = y; continue; }
       if (h.dash > 0 && h.dashKind === 1) { const tx = Math.floor(h.x / T), ty = Math.floor((y - TALL) / T); if (t.at(tx, ty) === Cell.Biscuit) { say('crumble', tx * T + 8, ty * T + 8, t.clear(tx, ty, 6)); left += 6; continue; } }
-      h.y = Math.ceil((y - TALL) / T) * T + TALL; h.vy = 0; h.dash = 0; h.rising = false;
+      h.y = Math.ceil((y - TALL) / T) * T + TALL; h.vy = 0; h.dash = 0; h.fly = 0; h.rising = false;
       say('bump');
     }
     break;
   }
 
   if (h.ground) {
-    h.vy = 0; h.coyote = 0.1;
+    h.fly = 0; h.vy = 0; h.coyote = 0.1;
     if (h.dash <= 0) h.dashes = s.dashes;
     const row = Math.floor((h.y + 1) / T), mid = t.at(Math.floor(h.x / T), row);
     h.surface = h.rides >= 0 ? Cell.Plank : mid !== Cell.Air && mid !== Cell.Fake ? mid : t.at(Math.floor((h.x - HALF) / T), row) || t.at(Math.floor((h.x + HALF - 0.01) / T), row);
@@ -177,7 +202,7 @@ export function stepHero(h: Hero, pad: Pad, t: Terrain, s: Skills, dt: number, s
 
 /** Thrown upwards by something bouncy. Gives the steam back. */
 export function bounce(h: Hero, speed: number, s: Skills) {
-  h.vy = -speed; h.ground = false; h.pound = false; h.dash = 0; h.rising = false; h.dashes = s.dashes; h.coyote = 0; h.rides = -1; h.cool = 0;
+  h.vy = -speed; h.ground = false; h.pound = false; h.dash = 0; h.fly = 0; h.rising = false; h.dashes = s.dashes; h.coyote = 0; h.rides = -1; h.cool = 0;
 }
 
 /** Spikes, hot liquid, steam jets or a fall out of the level. */
@@ -197,7 +222,7 @@ export function inDanger(h: Hero, t: Terrain): 'spike' | 'liquid' | 'jet' | 'fal
 }
 /** 0 = points up, then clockwise. */
 export function spikeSide(t: Terrain, tx: number, ty: number) {
-  const rock = (x: number, y: number) => { const c = t.level.at(x, y); return c !== Cell.Air && c !== Cell.Spike && c !== Cell.Liquid && c !== Cell.Fake && c !== Cell.Plank; };
+  const rock = (x: number, y: number) => { const c = t.level.at(x, y); return c !== Cell.Air && c !== Cell.Spike && c !== Cell.Liquid && c !== Cell.Fake && c !== Cell.Plank && c !== Cell.WindRight && c !== Cell.WindLeft; };
   return rock(tx, ty + 1) ? 0 : rock(tx, ty - 1) ? 2 : rock(tx - 1, ty) ? 1 : 3;
 }
 function spikeBox(t: Terrain, tx: number, ty: number): [number, number, number, number] {

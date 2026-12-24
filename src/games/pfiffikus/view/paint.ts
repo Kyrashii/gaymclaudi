@@ -38,6 +38,11 @@ export class Painter {
       if (w === 'wiese') { const s = wrap(y + Math.round(Math.sin((x / SIZE) * Math.PI * 4) * 4 + Math.sin((x / SIZE) * Math.PI * 14) * 1.5), 128); if (s < 5) c = s === 0 || s === 4 ? hex('#f3dcb4') : hex('#fff4dc'); else if (s === 5) c = b0; else if (s > 63 && s < 68) c = s === 64 ? hex('#ff8b9c') : hex('#dd5570'); else if (s === 68) c = b0; }
       else if (w === 'honig') { const hx = 32, hy = 32, k = Math.floor(y / (hy / 2)), px = wrap(x + (k % 2 ? hx / 2 : 0), hx) - hx / 2, py = wrap(y, hy / 2) - hy / 4, d = Math.max(Math.abs(px) * 0.87 + Math.abs(py) * 0.5, Math.abs(py) * 1.7); if (d > 12.2) c = mark; else if (d > 11) c = b0; else if (px < -3 && py < -2 && d > 7 && d < 9.4) c = hex('#ffcf6b'); }
       else if (w === 'eis') { const q = wrap(x + y * 0.5 + noise(x, y, 64, 5) * 20, 64), r = wrap(x * 0.5 - y + noise(x, y, 64, 6) * 24, 128); if (q < 1.2) c = hex('#e3f3ff'); else if (q < 2.2 || r < 1) c = mark; }
+      else if (w === 'sahne') {
+        // Sponge with two layers: cream and strawberry, both a little wavy.
+        const s = wrap(y + Math.round(Math.sin((x / SIZE) * Math.PI * 6) * 3 + Math.sin((x / SIZE) * Math.PI * 16) * 1.4), 64);
+        if (s < 8) c = s === 0 || s === 7 ? hex('#f3dbe6') : hex('#fffaf5'); else if (s === 8) c = b0; else if (s > 34 && s < 40) c = s === 35 ? hex('#ff9db6') : hex('#ea5f86'); else if (s === 40) c = b0;
+      }
       else { const bx = wrap(x + (Math.floor(y / 32) % 2 ? 0 : 0), 32), by = wrap(y, 32); if (bx < 2 || by < 2) c = mark; else if (bx < 4 || by < 4) c = b2; else if (bx > 29 || by > 29) c = b0; else if (bx > 8 && bx < 25 && by > 8 && by < 25) c = bx === 9 || by === 9 ? b0 : b1; else c = b1; }
       put(x, y, c);
     }
@@ -46,6 +51,7 @@ export class Painter {
       const x = Math.floor(hash2(i, 1, 3) * SIZE), y = Math.floor(hash2(i, 2, 3) * SIZE), q = hash2(i, 3, 3);
       if (w === 'wiese') { const rx = 1 + Math.floor(q * 3), ry = 1 + Math.floor(q * 1.6); for (let b = -ry; b <= ry; b++) for (let a = -rx; a <= rx; a++) if ((a / (rx + 0.3)) ** 2 + (b / (ry + 0.3)) ** 2 <= 1) put(x + a, y + b, b === ry ? b2 : mark); }
       else if (w === 'eis' && i < 60) { put(x, y, hex('#ffffff')); if (q > 0.5) { put(x + 1, y, hex('#ffffff')); put(x, y + 1, hex('#e3f3ff')); } }
+      else if (w === 'sahne' && i < 70) { const c = [hex('#ffd84f'), hex('#8fd3e8'), hex('#ffffff'), hex('#b98cf0'), hex('#7fd6a0')][i % 5]; for (let a = 0; a < 3; a++) put(x + a, y + (q > 0.6 ? a : q > 0.3 ? 0 : -a), c); }
       else if (w === 'kakao' && i < 46) { const c = [hex('#d98b52'), hex('#f0c08a'), hex('#b0563c')][i % 3]; for (let a = 0; a < 3; a++) put(x + a, y + (q > 0.5 ? a : 0), c); }
     }
     this.deep = new ImageData(SIZE, SIZE);
