@@ -14,11 +14,12 @@ export default async ({ page, check }) => {
   await page.evaluate((to) => new Promise((done) => {
     const d = __game.debug, c = document.querySelector('canvas'), css = c.getBoundingClientRect().width / d.app.view.width, { stage } = d.now, todo = stage.chart.notes.map((n) => ({ n, id: 0, x: 0 }));
     const at = (n, t) => { const p = n.path; if (!p) return n.lane; let i = p.findLastIndex((q) => q.at <= t); i = Math.max(0, Math.min(i, p.length - 2)); const u = Math.max(0, Math.min(1, (t - p[i].at) / (p[i + 1].at - p[i].at))); return p[i].lane + (p[i + 1].lane - p[i].lane) * u; };
-    const fire = (type, id, lane, y = 500) => c.dispatchEvent(new PointerEvent(type, { pointerId: id, pointerType: 'touch', bubbles: true, cancelable: true, clientX: d.scene.laneX(lane) * css, clientY: y }));
+    // Events carry the moment the thumb really landed, so a busy machine changes nothing.
+    const fire = (type, id, lane, y = 500, late = 0) => { const e = new PointerEvent(type, { pointerId: id, pointerType: 'touch', bubbles: true, cancelable: true, clientX: d.scene.laneX(lane) * css, clientY: y }); Object.defineProperty(e, 'timeStamp', { value: performance.now() - late * 1000 }); c.dispatchEvent(e); };
     let next = 50; const tick = setInterval(() => {
       const t = d.player.heard();
       for (const o of todo) { const { n } = o;
-        if (!o.id && t >= n.at) { o.id = next++; fire('pointerdown', o.id, n.lane); if (n.kind === 'flick') fire('pointermove', o.id, n.lane, 460); if (n.end <= n.at) { fire('pointerup', o.id, n.lane); o.gone = true; } }
+        if (!o.id && t >= n.at) { o.id = next++; fire('pointerdown', o.id, n.lane, 500, d.player.heard() - n.at); if (n.kind === 'flick') fire('pointermove', o.id, n.lane, 460); if (n.end <= n.at) { fire('pointerup', o.id, n.lane); o.gone = true; } }
         else if (o.id && !o.gone) { fire('pointermove', o.id, at(n, t)); if (t > n.end + 0.03) { fire('pointerup', o.id, at(n, n.end)); o.gone = true; } } }
       if (t > to) { clearInterval(tick); done(); }
     }, 4);
