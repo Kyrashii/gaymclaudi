@@ -1,11 +1,12 @@
-import { AdditiveBlending, BackSide, BufferAttribute, BufferGeometry, CanvasTexture, Color, Group, Mesh, RepeatWrapping, Sphere, SphereGeometry, Vector3, type IUniform, type ShaderMaterial } from 'three';
+import { AdditiveBlending, LineSegments, BackSide, BufferAttribute, BufferGeometry, CanvasTexture, Color, Group, Mesh, RepeatWrapping, Sphere, SphereGeometry, Vector3, type IUniform, type ShaderMaterial } from 'three';
 import { clamp, hash2, lerp, Rng } from '@kit/math';
 import { BRIDGE, GAP, OPEN, RAMP_HIGH, RAMP_LEN, TUNNEL, type Path, type Track } from '../sim/track';
 import { Clay, mixHex, rgb, type V3 } from './clay';
 import { COARSE, FENCES, FENCE_LAMPS, MARKS, PLANTS, PROPS } from './props';
 import { clayMaterial, plainMaterial, setColor, world } from './shade';
 import { patches, smooth, Terrain } from './terrain';
-import { PLACES, THEMES, type Theme } from './themes';
+import type { Sky } from '../sim/data';
+import { PLACES, themeOf, type Theme } from './themes';
 
 const { sin, cos, PI, floor, abs, hypot, max, min } = Math;
 const TILE = 70;
@@ -56,7 +57,7 @@ void main() {
   vec3 a = texture2D(uSpeck, vW.xz * 0.013).rgb, b = texture2D(uSpeck, vW.zx * 0.055).rgb;
   float tuft = max(b.g - 0.52, 0.0) * 2.0 * clamp(1.0 - vD / 70.0, 0.0, 1.0);
   vec3 base = vC * (0.9 + 0.2 * a.r) * (0.97 + 0.06 * b.r); base = mix(base, base * 1.22 + 0.03, tuft * 0.8); base += ripple(vW.xz, uTime);
-  gl_FragColor = vec4(fog(light(base, normalize(vN), normalize(cameraPosition - vW), 0.0, 0.0), vD), 1.0);
+  gl_FragColor = vec4(fog(light(base, normalize(vN), normalize(cameraPosition - vW), 0.0, 0.0) + lamp(base, vW), vD), 1.0);
 }`, { uSpeck: { value: speckles() } });
 
 /** Lines, planks, waffles and ice are worked out per pixel, so they stay sharp right under the wheels. */
@@ -64,7 +65,7 @@ const roadMaterial = (t: Theme, len: number) => plainMaterial(/* glsl */ `
 attribute vec4 dir, road; varying vec3 vN, vW; varying vec4 vR; varying float vD;
 void main() { vec4 w = modelMatrix * vec4(position, 1.0); vN = dir.xyz; vR = road; vW = w.xyz; vec4 q = viewMatrix * bend(w); vD = -q.z; gl_Position = projectionMatrix * q; }`, /* glsl */ `
 varying vec3 vN, vW; varying vec4 vR; varying float vD;
-uniform vec3 uRoad, uRoad2, uLine, uPlank, uPlank2; uniform float uStyle, uLen, uTime; uniform sampler2D uSpeck;
+uniform vec3 uRoad, uRoad2, uLine, uPlank, uPlank2, uMirror; uniform float uStyle, uLen, uTime, uRain; uniform sampler2D uSpeck;
 ${RIPPLE}
 float band(float d, float w, float aa) { return 1.0 - smoothstep(w - aa, w + aa, abs(d)); }
 void main() {
@@ -105,8 +106,16 @@ void main() {
     if (near0 < 1.8 && wood < 0.5) { float sg = s < 10.0 ? s : s - uLen; vec2 c = floor(vec2(lat / 0.9, (sg + 1.8) / 0.9)); base = mod(c.x + c.y, 2.0) < 0.5 ? vec3(0.99) : vec3(0.24, 0.17, 0.27); }
   }
   base *= 1.0 - 0.13 * smoothstep(half_ - 1.3, half_, abs(lat)) * (1.0 - glow); base += ripple(vW.xz, uTime) * 0.7;
-  gl_FragColor = vec4(fog(light(base, normalize(vN), normalize(cameraPosition - vW), glow, gloss), vD), 1.0);
-}`, { uSpeck: { value: speckles() }, uRoad: col(t.road), uRoad2: col(t.road2), uLine: col(t.line), uPlank: col(t.plank[0]), uPlank2: col(t.plank[1]), uStyle: { value: t.style }, uLen: { value: len } });
+  vec3 v = normalize(cameraPosition - vW); float pool = 0.0;
+  if (uRain > 0.5) { // wet road, puddles and the rings the drops make
+    float q = texture2D(uSpeck, vW.xz * 0.017 + 0.4).r * 0.7 + texture2D(uSpeck, vW.zx * 0.05).r * 0.3; pool = smoothstep(0.56, 0.6, q) * (1.0 - glow); base *= mix(0.84, 0.62, pool);
+    vec2 g = vW.xz * 0.9, id = floor(g); float r = fract(sin(dot(id, vec2(127.1, 311.7))) * 43758.5), k = fract(uTime * 1.3 + r * 7.0), e = length(fract(g) - 0.5 - (vec2(r, fract(r * 9.1)) - 0.5) * 0.4);
+    base += smoothstep(0.05, 0.0, abs(e - k * 0.34)) * (1.0 - k) * 0.35 * clamp(1.0 - vD / 42.0, 0.0, 1.0);
+  }
+  vec3 lit = light(base, normalize(vN), v, glow, gloss) + lamp(base, vW) * (1.0 - glow);
+  if (uRain > 0.5) { float f = pow(1.0 - max(v.y, 0.0), 3.0); lit = mix(lit, uMirror + uLight * pow(max(dot(reflect(-v, vec3(0.0, 1.0, 0.0)), uSun), 0.0), 24.0) * 0.5, clamp(f * 0.5 + pool * 0.34, 0.0, 0.75)); }
+  gl_FragColor = vec4(fog(lit, vD), 1.0);
+}`, { uMirror: col(t.sky[1]), uSpeck: { value: speckles() }, uRoad: col(t.road), uRoad2: col(t.road2), uLine: col(t.line), uPlank: col(t.plank[0]), uPlank2: col(t.plank[1]), uStyle: { value: t.style }, uLen: { value: len } });
 const col = (hex: string): IUniform => { const u = { value: new Color() }; setColor(u, hex); return u; };
 
 const waterMaterial = (t: Theme) => plainMaterial(/* glsl */ `
@@ -142,6 +151,18 @@ export const shadowMaterial = () => { const m = plainMaterial(/* glsl */ `
 attribute vec2 spot; varying vec2 vU; varying float vD; void main() { vU = spot; vec4 q = viewMatrix * bend(modelMatrix * vec4(position, 1.0)); vD = -q.z; gl_Position = projectionMatrix * q; }`, /* glsl */ `
 varying vec2 vU; varying float vD; void main() { float a = 1.0 - smoothstep(0.35, 1.0, length(vU)); gl_FragColor = vec4(uShade * 0.34, a * 0.3 * clamp(1.0 - vD / 170.0, 0.0, 1.0)); }`, {}, { transparent: true }); m.depthWrite = false; m.polygonOffset = true; m.polygonOffsetFactor = -2; m.polygonOffsetUnits = -2; return m; };
 
+/** Streaks that fall around the camera and come back at the top. */
+function rainMesh() {
+  const n = 420, p = new Float32Array(n * 6), e = new Float32Array(n * 2), r = new Rng(3);
+  for (let i = 0; i < n; i++) { const a = [r.next(), r.next(), r.next()]; p.set([...a, ...a], i * 6); e[i * 2 + 1] = 1; }
+  const g = new BufferGeometry(); g.setAttribute('position', new BufferAttribute(p, 3)); g.setAttribute('end', new BufferAttribute(e, 1));
+  const m = plainMaterial(/* glsl */ `
+attribute float end; varying float vA;
+void main() { vec3 box = vec3(34.0, 15.0, 34.0), p = position * box; p.y -= uTime * (24.0 + position.x * 9.0); p.x += uTime * 2.0; p = mod(p - cameraPosition, box) - box * 0.5; p += vec3(-0.07, 0.85, 0.0) * end; vA = (1.0 - end * 0.8) * smoothstep(1.5, 4.0, length(p.xz)); gl_Position = projectionMatrix * viewMatrix * vec4(p + cameraPosition, 1.0); }`, /* glsl */ `
+varying float vA; void main() { gl_FragColor = vec4(0.88, 0.94, 1.0, 0.42 * vA); }`, {}, { transparent: true });
+  m.depthWrite = false; const mesh = new LineSegments(g, m); mesh.frustumCulled = false; mesh.renderOrder = 4; return { mesh, m };
+}
+
 const padMaterial = () => plainMaterial(/* glsl */ `
 attribute vec2 spot; varying vec2 vU; varying float vD; void main() { vU = spot; vec4 q = viewMatrix * bend(modelMatrix * vec4(position, 1.0)); vD = -q.z; gl_Position = projectionMatrix * q; }`, /* glsl */ `
 varying vec2 vU; varying float vD; uniform float uTime;
@@ -156,11 +177,11 @@ export interface World { group: Group; theme: Theme; update(time: number, cam: V
 
 export function applyTheme(t: Theme, mirror = false) {
   setColor(world.uLight, t.light); setColor(world.uShade, t.shade); setColor(world.uBounce, t.bounce); setColor(world.uFog, t.fog);
-  world.uWet.value = t.wet ? 1 : 0; world.uFogNear.value = t.fogNear; world.uFogFar.value = t.fogFar; (world.uSun.value as Vector3).set(t.sun[0] * (mirror ? -1 : 1), t.sun[1], t.sun[2]).normalize();
+  world.uWet.value = t.wet ? 1 : 0; world.uRain.value = t.rain ? 1 : 0; world.uFogNear.value = t.fogNear; world.uFogFar.value = t.fogFar; (world.uSun.value as Vector3).set(t.sun[0] * (mirror ? -1 : 1), t.sun[1], t.sun[2]).normalize();
 }
 
-export function buildWorld(t: Track): World {
-  const theme = THEMES[t.def.theme], place = PLACES[t.def.id], group = new Group(), m = t.mirror ? -1 : 1, rng = new Rng(11), main = t.main;
+export function buildWorld(t: Track, light: Sky = 'tag'): World {
+  const theme = themeOf(t.def.theme, light), place = PLACES[t.def.id], group = new Group(), m = t.mirror ? -1 : 1, rng = new Rng(11), main = t.main;
   applyTheme(theme, t.mirror);
   const sky = t.def.theme === 'sterne', terrain = sky ? null : new Terrain(t, place, place.marks.filter(([w]) => MARKS[w].room).map(([w, x, z, , s]) => [x * m, z, MARKS[w].room * s * (w === 'haeuser' ? 1.25 : 0.9)])), level = place.water ?? -1e3, moving: Moving[] = [], halos = new Sheet(), shades = new Sheet();
   const clay = clayMaterial({ gloss: 0 }), shiny = clayMaterial({ gloss: 0.35 }), materials = new Set<ShaderMaterial>([clay, shiny]);
@@ -222,7 +243,8 @@ export function buildWorld(t: Track): World {
           const e = h + p.shoulder[i] + 0.4, a = at(e), j2 = p.idx(i + 2), [bx, bz] = [p.x[j2] - cos(p.a[j2]) * (p.half[j2] + p.shoulder[j2] + 0.4) * sd, p.z[j2] + sin(p.a[j2]) * (p.half[j2] + p.shoulder[j2] + 0.4) * sd], by = p.y[j2] + p.bank[j2] * p.half[j2] * sd, L = hypot(bx - a[0], bz - a[2]);
           if (!inside(a[0], a[2], a[1], p, 0.8) && !inside(bx, bz, by, p, 0.8)) {
             extra.at(a, () => FENCES[t.def.theme](extra, i / 2, L), [-Math.atan2(by - a[1], L), Math.atan2(bx - a[0], bz - a[2]), 0]);
-            const lamp = FENCE_LAMPS[t.def.theme]; if (lamp && (i / 2) % lamp[0] === (t.def.theme === 'wald' ? 3 : t.def.theme === 'vulkan' ? 2 : 0)) halo([a[0], a[1] + lamp[1], a[2]], lamp[2], t.def.theme === 'laternen' ? 2.6 : 1.3);
+            const lamp = FENCE_LAMPS[t.def.theme]; if (!lamp && theme.dark && (i / 2) % 5 === 0) { extra.at([a[0], a[1], a[2]], () => { extra.tube(0.08, 0.06, 1.9, theme.plank[1], [0, 0, 0], undefined, 5); extra.glow = 1; extra.ball([0.3, 0.36, 0.3], (i / 2) % 10 ? '#ffd27a' : '#ff9f8a', [0, 2.1, 0]); extra.glow = 0; }); halo([a[0], a[1] + 2.1, a[2]], '#ffb860', 2.4); }
+            if (lamp && (i / 2) % lamp[0] === (t.def.theme === 'wald' ? 3 : t.def.theme === 'vulkan' ? 2 : 0)) halo([a[0], a[1] + lamp[1], a[2]], lamp[2], t.def.theme === 'laternen' ? 2.6 : 1.3);
           }
         }
         if (deck && !(f & GAP)) extra.at(at(wide), () => { extra.box(0.5, 0.75, len * 1.05, theme.style === 4 ? '#ffd76e' : theme.plank[1], [0, -0.3, len / 2], undefined, 0.12); }, [climb, yaw, 0]);
@@ -336,6 +358,10 @@ export function buildWorld(t: Track): World {
   for (let i = 0; i < 13; i++) { const a = (i / 13) * PI * 2 + rng.next() * 0.3, R = 290, y = rng.range(55, 135), s = rng.range(8, 17); far.at([sin(a) * R, y, cos(a) * R], () => { for (const [u, v, q] of [[-1.75, -0.12, 0.55], [-0.95, 0.12, 0.85], [0, 0.42, 1.12], [1.0, 0.1, 0.8], [1.8, -0.14, 0.5], [0.45, -0.1, 0.9], [-0.5, -0.12, 0.8]]) { const w = q * rng.range(0.88, 1.12); far.ball([s * w, s * w * 0.78, s * 0.5], (_x, yy) => mixHex(theme.cloudShade, theme.clouds, clamp((yy / s + v) * 1.1 + 0.6)), [u * s, v * s, u * 1.3], undefined, 0.6); } }, [0, a, 0]); }
   const backdrop = new Mesh(far.build(), air); backdrop.frustumCulled = false; backdrop.renderOrder = -1; back.add(backdrop); group.add(back); triangles += far.build().index!.count / 3;
 
+  const rain = theme.rain ? rainMesh() : null; if (rain) { group.add(rain.mesh); materials.add(rain.m); }
+
+  // Whatever has faded into the haze is not worth drawing.
+  const scenery = group.children.filter((o): o is Mesh => o instanceof Mesh && o.frustumCulled && !!o.geometry.boundingSphere && o.geometry.boundingSphere.radius < 90 && !moving.some((v) => v.mesh === o)), haze = theme.fogNear + (theme.fogFar - theme.fogNear) * 0.86;
   // The bent world hides things a little later than the culling thinks.
   group.traverse((o) => { if (o instanceof Mesh && o.geometry.boundingSphere) (o.geometry.boundingSphere as Sphere).radius += 6; });
   for (const o of group.children) if (!moving.some((v) => v.mesh === o)) { o.updateMatrix(); if (o !== back) o.matrixAutoUpdate = false; }
@@ -343,11 +369,12 @@ export function buildWorld(t: Track): World {
     group, theme, terrain, triangles,
     update(time, cam) {
       back.position.set(cam.x, cam.y * 0.9 - 6, cam.z); back.rotation.y = time * 0.002;
+      for (const o of scenery) { const { center: c, radius } = o.geometry.boundingSphere as Sphere; o.visible = hypot(c.x - cam.x, c.z - cam.z) - radius < haze; }
       for (const v of moving) {
         const o = v.mesh, a = time * v.speed + v.phase;
         if (v.kind === 'wheel') { o.rotation.order = 'YXZ'; o.rotation.z = a; } else if (v.kind === 'bob') { o.position.y = v.y + sin(a) * 0.5; o.rotation.z = sin(a * 0.8) * 0.045; } else o.rotation.y = a;
       }
     },
-    dispose() { group.traverse((o) => { if (o instanceof Mesh) o.geometry.dispose(); }); materials.forEach((x) => x.dispose()); },
+    dispose() { group.traverse((o) => { if (o instanceof Mesh || o instanceof LineSegments) o.geometry.dispose(); }); materials.forEach((x) => x.dispose()); },
   };
 }
