@@ -212,7 +212,7 @@ export const SPELL_ORDER: SpellId[] = ['pfannkuchen', 'kaffee', 'glocke'];
 
 /* ------------------------------------------------ recipe book: lasting upgrades for stars */
 export interface Mods { dmg?: number; speed?: number; range?: number; cost?: number; splash?: number; slow?: number; coins?: number; boost?: number; start?: number; spells?: number; sell?: number; cake?: number; pancake?: number; bites?: number; again?: number }
-export type BookId = TowerId | 'kueche';
+export type BookId = TowerId | 'kueche' | 'koch';
 export const RECIPE_COSTS = [1, 2, 2, 3];
 export const BOOK: Record<BookId, { text: string; mods: Mods }[]> = {
   toaster: [{ text: 'Toast sättigt 12 % mehr', mods: { dmg: 0.12 } }, { text: 'Toaster und Ausbau 10 % billiger', mods: { cost: -0.1 } }, { text: '10 % mehr Reichweite', mods: { range: 0.1 } }, { text: '15 % schneller', mods: { speed: 0.15 } }],
@@ -225,9 +225,10 @@ export const BOOK: Record<BookId, { text: string; mods: Mods }[]> = {
   nuss: [{ text: 'Nüsse sättigen 12 % mehr', mods: { dmg: 0.12 } }, { text: 'Knacker und Ausbau 10 % billiger', mods: { cost: -0.1 } }, { text: '12 % schneller', mods: { speed: 0.12 } }, { text: 'Nüsse sättigen 15 % mehr', mods: { dmg: 0.15 } }],
   pudding: [{ text: 'Pudding hält 25 % mehr Bissen aus', mods: { bites: 0.25 } }, { text: 'Pudding und Ausbau 10 % billiger', mods: { cost: -0.1 } }, { text: 'Pudding sättigt 25 % mehr', mods: { dmg: 0.25 } }, { text: 'Steht 30 % schneller wieder', mods: { again: 0.3 } }],
   popcorn: [{ text: 'Popcorn sättigt 12 % mehr', mods: { dmg: 0.12 } }, { text: '10 % mehr Reichweite', mods: { range: 0.1 } }, { text: 'Maschine und Ausbau 10 % billiger', mods: { cost: -0.1 } }, { text: '15 % schneller', mods: { speed: 0.15 } }],
+  koch: [{ text: 'Köche sättigen 20 % mehr', mods: { dmg: 0.2 } }, { text: 'Köche halten 30 % länger durch', mods: { bites: 0.3 } }, { text: 'Köche laufen und arbeiten 15 % schneller', mods: { speed: 0.15 } }, { text: 'Spezialitäten 25 % schneller bereit', mods: { spells: 0.25 } }],
   kueche: [{ text: '30 Taler mehr zum Start', mods: { start: 30 } }, { text: 'Helfer 15 % schneller bereit', mods: { spells: 0.15 } }, { text: 'Pfannkuchen sättigt 50 % mehr', mods: { pancake: 0.5 } }, { text: 'Die Torte bekommt 2 Stücke mehr', mods: { cake: 2 } }],
 };
-export const BOOK_ORDER: BookId[] = ['kueche', ...TOWER_ORDER];
+export const BOOK_ORDER: BookId[] = ['kueche', 'koch', ...TOWER_ORDER];
 export type Recipes = Partial<Record<BookId, number>>;
 export function modsOf(id: BookId, ranks: Recipes): Required<Mods> {
   const m: Required<Mods> = { dmg: 0, speed: 0, range: 0, cost: 0, splash: 0, slow: 0, coins: 0, boost: 0, start: 0, spells: 0, sell: 0, cake: 0, pancake: 0, bites: 0, again: 0 };

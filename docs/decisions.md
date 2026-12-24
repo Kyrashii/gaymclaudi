@@ -34,6 +34,8 @@
 - The pudding in Kuchenschlacht is the only device that stands on the road, and only three fit: more would close the road for good.
 - The dish of the day in Kuchenschlacht comes from the date alone, so it needs no server. It is stored once seen, so winning a map does not change it.
 - In Kuchenschlacht a device goes back for its full price for six seconds, or until the first wave. That replaces a confirmation when building with a thumb.
+- Cooks in Kuchenschlacht are sent with two taps, face then place, instead of being dragged: a drag already moves the map on small phones.
+- Pushing and freezing the same guest works a little less each time in Kuchenschlacht. Otherwise a full kitchen keeps endless mode going for ever.
 - Its maps are 9 by 13 tiles and lie down on wide screens, so tiles stay thumb-sized in both directions.
 - Stars buy recipes and can be handed back at any time, so no choice in the recipe book is ever wrong.
 - Café Zimtschnecke saves the whole day as plain data every few seconds, so a killed tab resumes mid-order.
