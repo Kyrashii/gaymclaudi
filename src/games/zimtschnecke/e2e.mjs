@@ -69,6 +69,19 @@ export default async ({ page, check, drag }) => {
   await page.locator('.cz-sticker.ready').first().tap();
   await wait('d.stickers.length === 1', 'a finished sticker cannot be glued in');
 
+  // A cake of one's own, from the drawing board to the feast.
+  await cafe("(d.seen.push('feste'), d.rep = 4000, d.coins = 9000, d.recipes.push('haus'), d.menu = ['kaffee', 'haus'], g.page('haus'), 0)");
+  await page.locator('.cz-name').fill('Omas Wolke');
+  await page.getByText('Guss').tap();
+  await page.locator('.cz-item', { hasText: 'Minze' }).tap();
+  check((await cafe('d.house.name + d.house.glaze')) === 'Omas Wolkeminze', 'the house cake forgets its name or its glaze');
+  await cafe("g.page('reise'), 0");
+  await page.locator('.cz-feast button').tap();
+  check(await cafe('g.mode === "play" && !!g.day.feast'), 'the feast does not start');
+  await cafe('(s.plan = [], s.guests = [], s.time = s.length - 0.1, s.stats.due = 5, s.stats.points = 20, 0)');
+  await page.locator('.cz-party .m3').waitFor({ timeout: 15000 }).catch(() => check(false, 'a perfect feast brings no gold'));
+  check((await cafe('d.medals[d.place]')) === 3, 'the medal is not kept');
+
   await cafe('g.hub(), 0');
   await page.getByText('Einrichten').tap();
   const chair = 'd.room.items.findIndex((i) => i.id.startsWith("tisch"))', was = await cafe(`JSON.stringify(d.room.items[${chair}])`), count = await cafe('d.room.items.length');

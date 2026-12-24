@@ -28,6 +28,7 @@ const SONGS = {
   abend: song(72, 'Am F C G Am Dm E Am', 'E5 - - C5 A4 - - - | A4 - C5 - F5 - E5 - | G5 - E5 - C5 - - - | D5 - B4 - G4 - - - | A4 - E5 - A5 - G5 - | F5 - - D5 A4 - - - | B4 - E5 - G#5 - - - | A5 - E5 - C5 - A4 -', { bass: '1...2.3.', arp: '0..2..1..3..2.1.', swing: 0.15 }),
 };
 export type Tune = keyof typeof SONGS;
+export const JUKEBOX = Object.keys(SONGS) as (keyof typeof SONGS)[];
 export const TUNES: Tune[] = ['wiese', 'dorf', 'wiese', 'steine', 'dorf', 'steine', 'berg', 'abend', 'see', 'mond'];
 export const tune = (audio: Audio, t: Tune | null) => audio.play(t && SONGS[t]);
 
@@ -55,6 +56,10 @@ const SFX = {
   warp: { wave: 'sine', from: 260, to: 1040, time: 0.42, gain: 0.17, vibrato: 0.05, echo: 0.6 },
   beam: { wave: 'sine', from: 1175, time: 0.4, gain: 0.1, arp: [0, 7, 12], echo: 0.7, gap: 0.1 },
   hat: { wave: 'triangle', from: 587, time: 0.3, gain: 0.18, arp: [0, 4, 9], echo: 0.3 },
+  place: { wave: 'sine', from: 180, to: 110, time: 0.14, gain: 0.3, and: { wave: 'triangle', from: 660, time: 0.25, gain: 0.12, arp: [0, 7], echo: 0.4 } },
+  lift: { wave: 'triangle', from: 300, to: 520, time: 0.1, gain: 0.18 },
+  love: { wave: 'sine', from: 784, time: 0.4, gain: 0.17, arp: [0, 4, 9, 12], echo: 0.5, gap: 0.15 },
+  letter: { wave: 'noise', from: 1500, to: 700, time: 0.22, gain: 0.14, and: { wave: 'triangle', from: 523, time: 0.6, gain: 0.16, arp: [0, 7, 12, 16], echo: 0.7 } },
   hint: { wave: 'sine', from: 660, time: 0.3, gain: 0.16, arp: [0, 3, 7], echo: 0.5 },
 } satisfies Record<string, Sfx>;
 export type Sound = keyof typeof SFX;

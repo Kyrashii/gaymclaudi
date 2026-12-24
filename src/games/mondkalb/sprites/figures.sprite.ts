@@ -1,7 +1,9 @@
 import { S, THREE, sheet, star, type Kit, type Rig } from '@sprites';
 import { HATS } from '../hats';
 import { CALF_CLIPS, calf, cat, moonShape } from './calf';
+import { ITEMS } from '../garden';
 import { WEAR } from './hats';
+import { FURNITURE, mama } from './moebel';
 
 const { sin, cos, PI, max } = Math;
 /** Light from straight above, weakly baked: the live sun adds the rest. */
@@ -146,7 +148,11 @@ const hats = HATS.map((h) => sheet({ name: `hut-${h.id}`, scale: 27, canvas: 72,
   const rig = calf(k); rig.root.traverse((o) => { if (o instanceof THREE.Mesh) { o.material = hidden; o.renderOrder = -1; } }); rig.head.add(WEAR[h.id](k)); return rig;
 } }));
 
+const furniture = ITEMS.map((i) => sheet({ name: `m-${i.id}`, scale: 28, canvas: [72, 116], pitch: 50, centerY: 1, ...SOFT, clips: { idle: { frames: i.id === 'ballon' || i.id === 'zelt' ? 4 : 6, fps: i.id === 'schaukel' || i.id === 'bett' ? 4 : i.id === 'korb' ? 3 : 6 } }, build: FURNITURE[i.id] }));
+const mother = sheet({ name: 'mama', scale: 27, canvas: 96, pitch: 34, centerY: 0.7, ...SOFT, clips: { idle: CALF_CLIPS.idle, sleep: CALF_CLIPS.sleep, joy: CALF_CLIPS.joy }, build: mama });
+
 export default [
+  ...furniture, mother,
   crystal('kristall-1', PI / 4), crystal('kristall-2', -PI / 4), hole('loch-1', ['#7fd0ff', '#ffffff'], '#4f7fc9'), hole('loch-2', ['#ff9fd0', '#fff2c0'], '#c0588f'), butterfly, ...hats,
   sheet({ name: 'kalb', scale: 27, canvas: 64, pitch: 34, centerY: 0.5, dirs: [0, 62, 180], clips: CALF_CLIPS, ...SOFT, build: calf }),
   sheet({ name: 'katze', scale: 28, canvas: 52, pitch: 30, centerY: 0.35, dirs: [0, 62, 180], clips: { nap: { frames: 6, fps: 4 }, sit: { frames: 6, fps: 5 }, walk: { frames: 6, fps: 13 } }, ...SOFT, build: cat }),

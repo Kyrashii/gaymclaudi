@@ -24,6 +24,9 @@ export class Driver {
   /** Where somebody interesting is, as an angle from straight ahead. */
   gaze = 0;
 
+  /** The same shapes with fewer corners, for karts far down the road. */
+  private plain: [Mesh, BufferGeometry, BufferGeometry][] = []; private isFar = false;
+
   constructor(readonly racer: RacerId, readonly ride: BodyId, detail = 1, ghost = false, hat: HatId | '' = '') {
     const c = CHASSIS[ride], o = ghost ? { alpha: true } : { fade: true }, a = clayMaterial({ gloss: 0.75, ...o }), b = clayMaterial({ gloss: 0.12, ...o }), w = clayMaterial({ gloss: 0.35, ...o });
     this.mats = [a, b, w];
@@ -34,6 +37,11 @@ export class Driver {
     this.head = new Mesh(this.faces.calm, b); if (hat) this.head.add(new Mesh(shape(`m${hat}${racer}${detail}`, () => buildHat(hat, racer, detail)), b)); this.head.position.y = NECK; this.head.rotation.order = 'YXZ'; this.body.add(this.head);
     const wheel = shape(`w${ride}`, () => buildWheel(ride));
     for (const [x, r, z] of [c.front, c.rear]) for (const s of [1, -1]) { const m = new Mesh(wheel, w), g = new Group(); g.position.set(x * s, r, z); m.scale.set(r * 0.8, r, r); g.add(m); this.wheels.push(m); this.root.add(g); }
+    if (detail < 0.9 && !ghost) {
+      const L = 0.3, pair = (m: Mesh, key: string, make: () => BufferGeometry) => this.plain.push([m, m.geometry, shape(key, make)]);
+      pair(this.chassis, `c${ride}${racer}${L}`, () => buildChassis(ride, racer, L)); pair(this.body, `b${racer}${L}`, () => buildBody(racer, L)); pair(this.head, `h${racer}${L}${!!hat}`, () => buildHead(racer, L, 'calm', !!hat));
+      for (const w of this.wheels) pair(w, `w${ride}${L}`, () => buildWheel(ride, 0.5));
+    }
     this.tilt.add(this.chassis, this.body); this.root.add(this.tilt); this.root.rotation.order = 'YXZ';
     const film = clayMaterial({ gloss: 1.4, alpha: true }); film.uniforms.uAlpha.value = 0.3; film.depthWrite = false; this.mats.push(film);
     this.bubble = new Mesh(bubbleShape(), film); this.bubble.position.y = 1.05; this.bubble.visible = false; this.bubble.renderOrder = 6;
@@ -47,7 +55,8 @@ export class Driver {
   kick(kind: 'land' | 'boost' | 'hop' | 'trick') { if (kind === 'land') this.squash = 1; if (kind === 'boost') this.squash = -0.8; if (kind === 'hop') this.squash = -0.4; if (kind === 'trick') this.flip = 1; }
 
   glad(seconds = 1.2) { this.gladFor = seconds; }
-  private face(m: Mood, time: number, seed: number) { this.head.geometry = this.faces[m === 'calm' && (time + seed * 1.37) % (2.6 + (seed % 3) * 0.7) < 0.13 ? 'blink' : m]; }
+  far(on: boolean) { if (on === this.isFar) return; this.isFar = on; for (const [m, near, far] of this.plain) m.geometry = on ? far : near; }
+  private face(m: Mood, time: number, seed: number) { if (this.isFar) return; this.head.geometry = this.faces[m === 'calm' && (time + seed * 1.37) % (2.6 + (seed % 3) * 0.7) < 0.13 ? 'blink' : m]; }
 
   /** On show in the garage or on the podium. */
   pose(time: number, cheer: number) {
