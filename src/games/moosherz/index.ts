@@ -32,17 +32,21 @@ const create: CreateGame = async (ctx) => {
   /** The picture shows this place instead of Mirle. */
   let stage: { x: number; y: number } | null = null, blink = 0;
 
+  /** A press that came a moment too early, during a swing or a hop. It counts as soon as Mirle is free. */
+  let early: { run: () => void; t: number } | null = null;
+  const swing = () => { if (world.hero.act === 'free' || world.hero.act === 'hold') world.attack(); else early = { run: () => world.attack(), t: 0.25 }; };
+
   const ui = new Ui(ctx.ui, {
     sound: (k) => play(audio, k),
-    attack: () => { if (mode !== 'play') return; held = true; world.attack(); },
+    attack: () => { if (mode !== 'play') return; held = true; swing(); },
     release: () => { held = false; if (mode === 'play') world.release(); },
-    item: (id: ItemId) => { if (mode === 'play' && save.data.items[id] && !world.item(id) && world.rest[id] > 0.3) play(audio, 'nope'); },
+    item: (id: ItemId) => { if (mode !== 'play' || !save.data.items[id] || world.item(id)) return; if (world.rest[id] > 0.3) play(audio, 'nope'); else early = { run: () => void world.item(id), t: 0.35 }; },
     bag: () => { if (mode === 'play') bag(); },
   }, haptic);
   ui.swap(prefs.data.left);
 
-  input.on('key', (k) => { if (ui.key(k)) return; if (mode !== 'play') return; if (k === 'Space' || k === 'KeyJ') world.attack(); else if (k === 'KeyM' || k === 'Tab') bag(); });
-  input.on('tap', (t) => { if (mode === 'play' && (!t.owner || t.owner === stick)) world.attack(); });
+  input.on('key', (k) => { if (ui.key(k)) return; if (mode !== 'play') return; if (k === 'Space' || k === 'KeyJ') swing(); else if (k === 'KeyM' || k === 'Tab') bag(); });
+  input.on('tap', (t) => { if (mode === 'play' && (!t.owner || t.owner === stick)) swing(); });
   ctx.pauseAction('Zum Titelbild', () => { if (mode !== 'title') { store(); title(); } });
 
   ctx.pauseAction('Zurück zum Eingang', () => { if (mode !== 'play') return; const id = world.area.id; change(() => { if (id === 'welt' || id === 'innen') enter('welt', { link: 'innen:o' }); else enter(id, { link: id }); store(); }); });
@@ -67,7 +71,7 @@ const create: CreateGame = async (ctx) => {
 
   function enter(id: string, at: { link: string } | { x: number; y: number }) { world.enter(id, at); world.events = world.events.filter((e) => e.t !== 'area'); view.enter(world); region = ''; }
   /** Closes the curtain, runs `run` in the dark and opens it again. */
-  function change(run: () => void) { mode = 'fade'; held = false; input.release(); curtain = { t: 0, close: true, run }; }
+  function change(run: () => void) { mode = 'fade'; held = false; early = null; input.release(); curtain = { t: 0, close: true, run }; }
   function resume() { mode = 'play'; ctx.pausable(true); world.hero.safe = Math.max(world.hero.safe, 0.6); if (world.hero.act === 'hold') world.hero.act = 'free'; }
 
   /* ------------------------------------------------ scenes */
@@ -218,6 +222,7 @@ const create: CreateGame = async (ctx) => {
       if (mode === 'title' && stage && !curtain) { stage.x = (50 + Math.sin(clock * 0.09) * 9) * T; stage.y = (85 + Math.sin(clock * 0.13) * 3) * T; }
       if (view.freeze > 0) { view.freeze -= dt; return; }
       if (mode !== 'play' || stage) return;
+      if (early) { if ((early.t -= dt) < 0) early = null; else if (world.hero.act === 'free') { const { run } = early; early = null; run(); } }
       const m = stick.read(), spaced = input.keys.has('Space') || input.keys.has('KeyJ');
       if (!spaced && !held && world.hero.charge > 0) world.release();
       world.step(dt, { x: m.x, y: m.y, held: held || spaced }); drain();

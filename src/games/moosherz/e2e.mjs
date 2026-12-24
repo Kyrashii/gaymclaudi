@@ -27,9 +27,11 @@ export default async ({ page, check, drag }) => {
   await thumb.up();
   check((await page.evaluate(() => window.strikes)) === 1, 'the needle button ignores the second thumb');
   check((await game('w.hero.y')) > y + 6, 'Mirle stops while the other thumb strikes');
+  await page.evaluate(() => { const w = __game.debug.world, item = w.item.bind(w); window.thrown = 0; w.item = (id) => { const ok = item(id); if (ok) window.thrown++; return ok; }; });
+  await page.locator('.mh-attack').tap();
   await page.locator('.mh-item.ahorn').tap();
-  await page.waitForTimeout(80);
-  check(await game('!!w.wing || w.rest.ahorn > 0'), 'the item button throws nothing');
+  await page.waitForTimeout(500);
+  check((await page.evaluate(() => window.thrown)) === 1, 'an item pressed right after a strike gets lost');
 
   // The bag holds the time and gives it back.
   await page.getByLabel('Tasche und Karte').tap();
