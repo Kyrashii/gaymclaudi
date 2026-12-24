@@ -45,12 +45,17 @@ const SURFACE_VERT = /* glsl */ `
 attribute vec4 color, dir; varying vec3 vN, vC, vW; varying float vD;
 void main() { vec4 w = modelMatrix * vec4(position, 1.0); vN = dir.xyz; vC = color.rgb; vW = w.xyz; vec4 q = viewMatrix * bend(w); vD = -q.z; gl_Position = projectionMatrix * q; }`;
 
+/** Bright threads of light on the ground under water. */
+const RIPPLE = /* glsl */ `
+uniform float uWet;
+float ripple(vec2 p, float t) { if (uWet < 0.5) return 0.0; float a = texture2D(uSpeck, p * 0.021 + vec2(t * 0.011, t * 0.006)).r + texture2D(uSpeck, p.yx * 0.027 - vec2(t * 0.009, 0.0)).r - 1.0; return smoothstep(0.085, 0.0, abs(a)) * 0.17; }`;
 const groundMaterial = () => plainMaterial(SURFACE_VERT, /* glsl */ `
-varying vec3 vN, vC, vW; varying float vD; uniform sampler2D uSpeck;
+varying vec3 vN, vC, vW; varying float vD; uniform sampler2D uSpeck; uniform float uTime;
+${RIPPLE}
 void main() {
   vec3 a = texture2D(uSpeck, vW.xz * 0.013).rgb, b = texture2D(uSpeck, vW.zx * 0.055).rgb;
   float tuft = max(b.g - 0.52, 0.0) * 2.0 * clamp(1.0 - vD / 70.0, 0.0, 1.0);
-  vec3 base = vC * (0.9 + 0.2 * a.r) * (0.97 + 0.06 * b.r); base = mix(base, base * 1.22 + 0.03, tuft * 0.8);
+  vec3 base = vC * (0.9 + 0.2 * a.r) * (0.97 + 0.06 * b.r); base = mix(base, base * 1.22 + 0.03, tuft * 0.8); base += ripple(vW.xz, uTime);
   gl_FragColor = vec4(fog(light(base, normalize(vN), normalize(cameraPosition - vW), 0.0, 0.0), vD), 1.0);
 }`, { uSpeck: { value: speckles() } });
 
@@ -60,6 +65,7 @@ attribute vec4 dir, road; varying vec3 vN, vW; varying vec4 vR; varying float vD
 void main() { vec4 w = modelMatrix * vec4(position, 1.0); vN = dir.xyz; vR = road; vW = w.xyz; vec4 q = viewMatrix * bend(w); vD = -q.z; gl_Position = projectionMatrix * q; }`, /* glsl */ `
 varying vec3 vN, vW; varying vec4 vR; varying float vD;
 uniform vec3 uRoad, uRoad2, uLine, uPlank, uPlank2; uniform float uStyle, uLen, uTime; uniform sampler2D uSpeck;
+${RIPPLE}
 float band(float d, float w, float aa) { return 1.0 - smoothstep(w - aa, w + aa, abs(d)); }
 void main() {
   float lat = vR.x, s = vR.y, half_ = vR.z, kind = vR.w, al = fwidth(lat) + 1e-4, as = fwidth(s) + 1e-4;
@@ -98,7 +104,7 @@ void main() {
     float near0 = min(s, uLen - s);
     if (near0 < 1.8 && wood < 0.5) { float sg = s < 10.0 ? s : s - uLen; vec2 c = floor(vec2(lat / 0.9, (sg + 1.8) / 0.9)); base = mod(c.x + c.y, 2.0) < 0.5 ? vec3(0.99) : vec3(0.24, 0.17, 0.27); }
   }
-  base *= 1.0 - 0.13 * smoothstep(half_ - 1.3, half_, abs(lat)) * (1.0 - glow);
+  base *= 1.0 - 0.13 * smoothstep(half_ - 1.3, half_, abs(lat)) * (1.0 - glow); base += ripple(vW.xz, uTime) * 0.7;
   gl_FragColor = vec4(fog(light(base, normalize(vN), normalize(cameraPosition - vW), glow, gloss), vD), 1.0);
 }`, { uSpeck: { value: speckles() }, uRoad: col(t.road), uRoad2: col(t.road2), uLine: col(t.line), uPlank: col(t.plank[0]), uPlank2: col(t.plank[1]), uStyle: { value: t.style }, uLen: { value: len } });
 const col = (hex: string): IUniform => { const u = { value: new Color() }; setColor(u, hex); return u; };
@@ -150,7 +156,7 @@ export interface World { group: Group; theme: Theme; update(time: number, cam: V
 
 export function applyTheme(t: Theme, mirror = false) {
   setColor(world.uLight, t.light); setColor(world.uShade, t.shade); setColor(world.uBounce, t.bounce); setColor(world.uFog, t.fog);
-  world.uFogNear.value = t.fogNear; world.uFogFar.value = t.fogFar; (world.uSun.value as Vector3).set(t.sun[0] * (mirror ? -1 : 1), t.sun[1], t.sun[2]).normalize();
+  world.uWet.value = t.wet ? 1 : 0; world.uFogNear.value = t.fogNear; world.uFogFar.value = t.fogFar; (world.uSun.value as Vector3).set(t.sun[0] * (mirror ? -1 : 1), t.sun[1], t.sun[2]).normalize();
 }
 
 export function buildWorld(t: Track): World {
@@ -216,7 +222,7 @@ export function buildWorld(t: Track): World {
           const e = h + p.shoulder[i] + 0.4, a = at(e), j2 = p.idx(i + 2), [bx, bz] = [p.x[j2] - cos(p.a[j2]) * (p.half[j2] + p.shoulder[j2] + 0.4) * sd, p.z[j2] + sin(p.a[j2]) * (p.half[j2] + p.shoulder[j2] + 0.4) * sd], by = p.y[j2] + p.bank[j2] * p.half[j2] * sd, L = hypot(bx - a[0], bz - a[2]);
           if (!inside(a[0], a[2], a[1], p, 0.8) && !inside(bx, bz, by, p, 0.8)) {
             extra.at(a, () => FENCES[t.def.theme](extra, i / 2, L), [-Math.atan2(by - a[1], L), Math.atan2(bx - a[0], bz - a[2]), 0]);
-            const lamp = FENCE_LAMPS[t.def.theme]; if (lamp && (i / 2) % lamp[0] === (t.def.theme === 'wald' ? 3 : 0)) halo([a[0], a[1] + lamp[1], a[2]], lamp[2], t.def.theme === 'laternen' ? 2.6 : 1.3);
+            const lamp = FENCE_LAMPS[t.def.theme]; if (lamp && (i / 2) % lamp[0] === (t.def.theme === 'wald' ? 3 : t.def.theme === 'vulkan' ? 2 : 0)) halo([a[0], a[1] + lamp[1], a[2]], lamp[2], t.def.theme === 'laternen' ? 2.6 : 1.3);
           }
         }
         if (deck && !(f & GAP)) extra.at(at(wide), () => { extra.box(0.5, 0.75, len * 1.05, theme.style === 4 ? '#ffd76e' : theme.plank[1], [0, -0.3, len / 2], undefined, 0.12); }, [climb, yaw, 0]);
@@ -226,9 +232,9 @@ export function buildWorld(t: Track): World {
         if (i % 6 === 0 && !sky) for (const sd of [-1, 1]) { const [x, z] = spot(i, (wide - 0.8) * sd), b = max(land(x, z), level - 4) - 1, top = p.y[i] - 0.5; if (top - b > 0.8 && !inside(x, z, b + 1, p, 1.6)) extra.tube(0.55, 0.45, top - b, mixHex(theme.plank[1], '#5a4058', 0.25), [x, b, z], undefined, 8); }
       }
       if (f & TUNNEL && i % 1 === 0) {
-        const R = wide + p.shoulder[i] + 0.5, N = 9, hole = t.def.theme === 'wald' ? ['#7a5240', '#a8744f', '#c99a68'] : t.def.theme === 'schnee' ? ['#a9c6ee', '#c9ddf8', '#ffffff'] : ['#584a80', '#7a68a8', '#e2566a'], edge = !(p.flags[p.idx(i - 1)] & TUNNEL) || !(p.flags[p.idx(i + 1)] & TUNNEL);
+        const R = wide + p.shoulder[i] + 0.5, N = 9, hole = theme.tunnel ?? ['#584a80', '#7a68a8', '#e2566a', '#ffc070'], edge = !(p.flags[p.idx(i - 1)] & TUNNEL) || !(p.flags[p.idx(i + 1)] & TUNNEL);
         extra.at([p.x[i], p.y[i], p.z[i]], () => { for (let k = 0; k <= N; k++) { const a = (k / N) * PI, c = -cos(a) * R, y = sin(a) * 7.6; extra.box(R * PI / N * 1.12, edge ? 1.5 : 0.8, len * 1.12, edge ? hole[2] : hole[(k + (i >> 1)) % 2], [c, y, len / 2], [0, 0, PI / 2 - a], 0.12); } }, [climb, yaw, 0]);
-        if (i % 5 === 0) halo([p.x[i], p.y[i] + 6, p.z[i]], t.def.theme === 'schnee' ? '#9fd0ff' : '#ffc070', 5);
+        if (i % 5 === 0) halo([p.x[i], p.y[i] + 6, p.z[i]], hole[3], 5);
       }
     }
     put(road.geometry(['road', 4]), surface);

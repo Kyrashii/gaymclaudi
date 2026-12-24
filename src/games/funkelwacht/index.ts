@@ -4,7 +4,7 @@ import colorUrl from './art/atlas.png?url';
 import normalUrl from './art/atlas.n.png?url';
 import { FRESH, Progress } from './progress';
 import { pick, steer } from './sim/bot';
-import { STAGES, type HeroId, type StageId } from './sim/data';
+import { GUESTS, LIGHTS, MOONS, STAGES, type HeroId, type StageId } from './sim/data';
 import { NOVA_COST, World, type Offer, type RunSetup, type SimEvent, type Snapshot } from './sim/world';
 import { SONGS, play } from './sound';
 import { Ui } from './ui/ui';
@@ -18,10 +18,10 @@ const create: CreateGame = async (ctx) => {
   const run = ctx.save<{ night: Snapshot | null }>('nacht', { night: null });
   const stick = new FloatingStick(input, ctx.view);
 
-  let mode: 'title' | 'night' | 'card' | 'over' = 'title', world!: World, clock = 0, saveIn = 0, wait = 0, after: (() => void) | null = null, demo = { x: 0, y: 0 }, novaTold = false, hintAt = 0;
+  let mode: 'title' | 'night' | 'card' | 'over' = 'title', world!: World, clock = 0, saveIn = 0, wait = 0, after: (() => void) | null = null, demo = { x: 0, y: 0 }, novaTold = false, hintAt = 0, beat = 0;
   const HINTS: [number, string][] = [[0.6, 'Zieh irgendwo, um zu laufen'], [5.5, 'Geleuchtet wird ganz von allein'], [11, 'Sammle Funkel für neue Gaben'], [17, 'Der Pfeil zeigt zur nächsten Laterne']];
 
-  const ui = new Ui(ctx.ui, {
+  const ui = new Ui(ctx.ui, atlas, {
     sound: (k) => play(audio, k),
     start: (o) => begin({ ...o, perms: { ...progress.data.perms } }),
     resume: () => { const n = run.data.night; if (n) begin(n.setup, n); },
@@ -65,7 +65,7 @@ const create: CreateGame = async (ctx) => {
     }, () => { world.rerolls--; offer(); });
   }
   function nova() {
-    if (mode !== 'night') return;
+    if (mode !== 'night' || view.intro) return;
     if (!world.releaseNova()) { if (world.nova < NOVA_COST) play(audio, 'nope'); return; }
     haptic('thud');
   }
@@ -76,7 +76,7 @@ const create: CreateGame = async (ctx) => {
     const { setup } = world, r = progress.finish(world);
     if (r.quests.length) play(audio, 'chest');
     audio.play(SONGS.menu);
-    ui.over(world, { ...r, opened: r.stage ? `Neuer Ort: ${STAGES[r.stage].name}` : null }, () => begin({ ...setup, stage: r.stage ?? setup.stage, endless: setup.endless && !r.stage, perms: { ...progress.data.perms }, seed: undefined }), title);
+    ui.over(world, { ...r, opened: r.stage ? `Neuer Ort: ${STAGES[r.stage].name}` : r.moon ? `Neue Mondphase: ${MOONS[r.moon]}` : null }, () => begin({ ...setup, stage: r.stage ?? setup.stage, moon: r.stage ? 0 : setup.moon, endless: setup.endless && !r.stage, perms: { ...progress.data.perms }, seed: undefined }), title);
   }
 
   function hear(e: SimEvent) {
@@ -86,12 +86,20 @@ const create: CreateGame = async (ctx) => {
       case 'shoot': if (e.kind !== 'gluehwurm' && e.kind !== 'schein' && e.kind !== 'stern') play(audio, e.kind); break;
       case 'boom': play(audio, e.kind === 'blase' ? 'plopp' : e.kind === 'stern' ? 'stern' : 'puff'); break;
       case 'ouch': play(audio, 'ouch'); haptic('bump'); break;
-      case 'pick': if (e.kind === 'funkel') play(audio, 'pick', Math.min(12, (world.xp / world.need()) * 12)); else if (e.kind !== 'truhe') play(audio, e.kind === 'herz' ? 'heart' : e.kind === 'staub' ? 'dust' : 'magnet'); break;
+      case 'pick': if (e.kind === 'funkel') play(audio, 'pick', Math.min(12, (world.xp / world.need()) * 12)); else if (e.kind !== 'truhe' && e.kind !== 'glas') play(audio, e.kind === 'herz' ? 'heart' : e.kind === 'staub' ? 'dust' : 'magnet'); break;
       case 'level': play(audio, 'level'); wait = 0.28; after = offer; break;
-      case 'lantern': play(audio, 'lantern'); haptic('cheer'); ui.toast(e.n < 6 ? `Laterne ${e.n} von 6 brennt` : 'Alle Laternen brennen!'); break;
+      case 'lantern': play(audio, 'lantern'); haptic('cheer'); ui.toast(`${LIGHTS[e.light].name}: ${LIGHTS[e.light].text}`, 3); if (e.n === 6) ui.toast('Alle sechs Laternen brennen!', 3); break;
+      case 'guest': play(audio, 'guest'); ui.toast(GUESTS[e.kind].call, 3.4); break;
+      case 'guestdone': play(audio, 'guestdone'); haptic('cheer'); ui.toast(GUESTS[e.kind].done); break;
+      case 'guestgone': play(audio, 'back'); ui.toast(e.kind === 'stibitz' ? 'Stibitz ist entwischt' : e.kind === 'schnuppe' ? 'Die Sternschnuppe ist verglüht' : e.kind === 'mondkreis' ? 'Der Mondkreis ist verblasst' : 'Die Lichtlein fanden allein heim'); break;
+      case 'light': play(audio, 'light', e.n * 2); haptic('tick'); break;
+      case 'jar': play(audio, e.bang ? 'bang' : 'jar'); if (e.bang) haptic('bump'); break;
+      case 'dodge': play(audio, 'dodge'); break;
+      case 'pop': play(audio, 'pop'); break;
+      case 'angry': play(audio, 'angry'); haptic('thud'); ui.toast('Jetzt ist der Boss wütend!'); break;
       case 'nova': play(audio, 'nova'); break;
       case 'beat': play(audio, 'beat'); ui.toast(e.kind === 'ring' ? 'Sie kommen von allen Seiten!' : 'Ein Schwarm zieht vorbei!'); break;
-      case 'boss': play(audio, 'boss'); haptic('thud'); audio.play(SONGS.boss); audio.layer('drums', 1); audio.layer('hot', 1); ui.bossName(e.name); ui.toast(`${e.name} ist aufgewacht!`, 3.2); break;
+      case 'boss': play(audio, 'boss'); haptic('thud'); audio.play(SONGS.boss); audio.layer('drums', 1); audio.layer('hot', 1); ui.bossName(e.name); ui.intro(e.name); input.release(); break;
       case 'bosscast': play(audio, 'cast'); break;
       case 'land': play(audio, 'land'); haptic('thud'); break;
       case 'bossdown': play(audio, 'won'); haptic('cheer'); audio.play(world.setup.endless ? SONGS[world.setup.stage] : null); break;
@@ -110,6 +118,8 @@ const create: CreateGame = async (ctx) => {
     update(dt) {
       clock += dt;
       if (view.freeze > 0) { view.freeze -= dt; return; }
+      // The end of a boss plays at a third of the speed.
+      if (view.slow > 0) { view.slow -= dt; if (++beat % 3) return; }
       if (mode === 'title') {
         // Behind the title the game plays itself.
         if (world.phase === 'choose') world.choose(pick(world, world.offers()));

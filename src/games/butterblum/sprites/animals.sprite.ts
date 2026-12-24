@@ -62,6 +62,28 @@ const beasts: Beast[] = [
     face: (k, h) => { const p = k.mat('#f9b4b8'), n = k.mat('#ee8591', { weight: 1.3 }), d = k.mat('#a84a5e', { weight: 3 }); const sn = k.tube(0.16, 0.15, 0.16, n, [0, -0.05, 0.28], 16); sn.rotation.x = PI / 2; h.add(k.ball(0.35, p, [0, 0.02, 0], [1.05, 0.95, 0.95]), sn, eyes(k, 0.19, 0.12, 0.29, 0.07), k.ball(0.035, d, [0.06, -0.05, 0.45]), k.ball(0.035, d, [-0.06, -0.05, 0.45])); for (const s of [-1, 1]) { const e = k.cookie([[-0.11, 0], [0.11, 0], [0.03 * s, 0.24]], 0.05, n, [0.22 * s, 0.27, 0.06], 0.03); e.rotation.set(0.4, 0, -0.3 * s); h.add(e); } },
     tail: (k) => { const t = k.torus(0.09, 0.035, k.mat('#ee8591', { weight: 1.5 }), [0, 0.14, -0.12]); t.rotation.y = PI / 2; return k.group([0, 0, 0], t); } }) },
 ];
+/** Krümel, the cat from the shelf, small enough to follow a mouse. */
+const kruemel = (held: boolean) => sheet({ ...(held ? { name: 'held-katze', scale: 48, canvas: 84, pitch: 10, centerY: 0.72, clips: { idle: { frames: 4, fps: 4 } }, standalone: true } : { name: 'katze', scale: 15, canvas: 64, pitch: 32, centerY: 0.6, dirs: [0, 45, 90, 135, 180], contrast: 0.9, clips: { idle: { frames: 6, fps: 4 }, walk: { frames: 6, fps: 12 }, nap: { frames: 4, fps: 2 }, dig: { frames: 4, fps: 11 }, happy: { frames: 6, fps: 9 } } }), build(k) {
+  const fur = k.mat('#f0d9bd'), patch = k.mat('#c9814f'), dark = k.mat('#7a4b46'), pink = k.mat('#f2929b', { weight: 1.5 }), line = k.mat('#5b3440', { flat: true, weight: 4, soft: true }), red = k.mat('#d9536f'), bell = k.mat('#ffcf4a', { weight: 2 });
+  const spot = (x: number, y: number, z: number) => (sin(x * 4 + 1) + cos(y * 5) + sin(z * 4.6 + x) > 0.95 ? patch : fur);
+  const root = k.group(), body = k.group([0, 0.42, 0], k.sdf(S.egg(0, 0, 0, 0.3, 0.29, 0.44), spot, [[-0.5, -0.5, -0.65], [0.5, 0.5, 0.65]], 0.045));
+  const head = k.group([0, 0.3, 0.4], k.sdf(S.melt(0.08, S.egg(0, 0.06, 0, 0.42, 0.34, 0.34), S.limb([-0.25, 0.26, 0], [-0.33, 0.52, 0], 0.13, 0.03), S.limb([0.25, 0.26, 0], [0.33, 0.52, 0], 0.13, 0.03)), (x, y) => (y > 0.42 ? dark : x > 0.08 && y > 0.05 ? patch : fur), [[-0.65, -0.45, -0.5], [0.65, 0.7, 0.5]], 0.04), k.ball(0.045, pink, [0, 0, 0.35]));
+  const open = k.group([0, 0, 0], ...[-1, 1].map((s) => k.ball(0.095, k.mat('#2b1d33', { flat: true, weight: 5, soft: true }), [0.17 * s, 0.13, 0.3], [0.85, 1.35, 0.5]))), shut = k.group([0, 0, 0], ...[-1, 1].map((s) => { const a = k.geo(new THREE.TorusGeometry(0.095, 0.036, 6, 12, PI), line, [0.18 * s, 0.1, 0.32]); a.rotation.z = PI; return a; }));
+  if (held) { const w = k.mat('#ffffff', { flat: true, weight: 9, soft: true }), m = k.mat('#7a4b46', { flat: true, weight: 3, soft: true }); for (const s of [-1, 1]) { open.add(k.ball(0.03, w, [0.17 * s - 0.03, 0.19, 0.345])); const a = k.geo(new THREE.TorusGeometry(0.045, 0.014, 6, 10, PI), m, [0.045 * s, -0.05, 0.345]); a.rotation.z = PI; head.add(a); } }
+  head.add(open, shut, ...[-1, 1].map((s) => k.ball(0.06, pink, [0.29 * s, -0.04, 0.26], [1.1, 0.6, 0.5])));
+  const band = k.torus(0.24, 0.05, red, [0, 0.12, 0.3]); band.rotation.x = PI / 2 - 0.5; body.add(band, k.ball(0.065, bell, [0, -0.02, 0.5]), head);
+  const tail = Array.from({ length: 6 }, (_, i) => k.ball(0.1 - i * 0.006, i > 3 ? dark : i % 2 ? patch : fur)); for (const q of tail) body.add(q);
+  const legs = [[-1, 1], [1, 1], [-1, -1], [1, -1]].map(([x, z]) => { const g = k.group([x * 0.17, 0.26, z * 0.24], k.tube(0.08, 0.085, 0.24, fur, [0, -0.24, 0], 10), k.ball(0.095, fur, [0, -0.2, 0.04], [1, 0.7, 1.3])); root.add(g); return g; });
+  root.add(body);
+  return { root, pose({ clip, a, frame }: Pose) {
+    const go = clip === 'walk', nap = clip === 'nap', dig = clip === 'dig', joy = clip === 'happy', sit = clip === 'idle' || joy, s = sin(a);
+    const blink = held && frame === 3; open.visible = !nap && !joy && !blink; shut.visible = nap || joy || blink;
+    body.position.y = nap ? 0.24 + s * 0.012 : sit ? 0.38 : dig ? 0.36 : 0.42 + (go ? abs(s) * 0.05 : 0); body.rotation.set(sit ? -0.5 : dig ? 0.42 : 0, 0, go ? s * 0.05 : 0); body.scale.set(1, nap ? 0.86 + s * 0.03 : 1, 1);
+    head.position.set(nap ? 0.12 : 0, nap ? 0.06 : 0.3, sit ? 0.3 : 0.4); head.rotation.set(sit ? 0.18 : nap ? 0.1 : dig ? -0.3 : -0.28, nap ? 0.5 : 0, joy ? s * 0.22 : nap ? -0.25 : sit ? s * 0.05 : 0);
+    legs.forEach((l, i) => { const front = i < 2; l.visible = !nap; l.position.z = front ? (sit ? 0.2 : 0.24) : sit ? -0.06 : -0.24; l.position.x = (i % 2 ? 1 : -1) * (sit && !front ? 0.26 : 0.17); l.position.y = 0.26; l.rotation.x = go ? sin(a + (i === 0 || i === 3 ? 0 : PI)) * 0.7 : dig && front ? -0.7 + sin(a + i * PI) * 0.6 : 0; });
+    tail.forEach((m, i) => { const u = i / 5; if (nap) m.position.set(-0.28 - sin(u * 2.6) * 0.14, -0.12, -0.34 + u * 0.75); else m.position.set(sin(a * (go ? 1 : 0.5) + u * 2) * 0.16 * u, (sit ? -0.2 : 0.05) + (sit ? u * u * 0.5 : u * 0.55), -0.42 - sin(u * 2.2) * 0.2); });
+  } };
+} });
 const make = (b: Beast, baby: boolean): SheetDef => sheet({ name: baby ? `${b.name}-klein` : b.name, scale: baby ? (b.small ?? b.scale * 0.68) : b.scale, canvas: 64, pitch: 32, centerY: 0.6, dirs: [0, 45, 90, 135, 180], contrast: 0.9, clips: { idle: { frames: 6, fps: 3 }, walk: { frames: 6, fps: 9 }, happy: { frames: 6, fps: 11 } }, build: (k) => b.build(k, baby) });
 export { beasts };
-export default beasts.flatMap((b) => [make(b, false), make(b, true)]);
+export default [kruemel(false), kruemel(true), ...beasts.flatMap((b) => [make(b, false), make(b, true)])];
