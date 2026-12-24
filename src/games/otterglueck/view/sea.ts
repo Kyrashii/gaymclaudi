@@ -1,7 +1,8 @@
-import { TAU, clamp, damp, hash2, lerp, rgb, type Renderer, type Rgb } from '@kit';
+import { TAU, clamp, damp, hash2, lerp, rgb, type FloatingStick, type Renderer, type Rgb } from '@kit';
 import { ISLANDS, REGIONS, REGION_IDS, creature, ofRegion, type Island, type RegionId } from '../sim/data';
 import { SQUASH, coast, shore, trespass, type Sea } from '../sim/sea';
 import { C, DUSK, LOOK, NIGHT, mix } from './palette';
+import { drawStick } from './stick';
 import { WAVE, WAVE_FRAMES, island, patches, waves, type Painted } from './paint';
 
 interface Prop { name: string; x: number; y: number; flip?: boolean; light?: [Rgb, number, number]; who?: string; off?: number }
@@ -56,9 +57,8 @@ export class SeaView {
   }
 
   /** `covered` is the share of the height a menu hides at the bottom. */
-  draw(sea: Sea, dt: number, o: { tier: number; light: number; target: { x: number; y: number } | null; covered?: number; hint?: boolean; zoomTo?: Island | null }) {
+  draw(sea: Sea, dt: number, o: { tier: number; light: number; target: { x: number; y: number } | null; covered?: number; zoomTo?: Island | null; stick?: FloatingStick['base']; css?: number }) {
     const { r } = this, { s } = sea; this.time += dt; const t = this.time;
-    this.r.width = this.r.width || 1;
     const W = r.gl.canvas.width, H = r.gl.canvas.height, lead = 0.42;
     const fx = o.zoomTo ? o.zoomTo.x : s.x + sea.vx * lead, fy = o.zoomTo ? o.zoomTo.y : s.y + sea.vy * lead;
     this.camX = damp(this.camX, fx, 3.4, dt); this.camY = damp(this.camY, fy, 3.4, dt); this.shake = damp(this.shake, 0, 8, dt);
@@ -70,7 +70,7 @@ export class SeaView {
     r.begin(x0, y0);
     const water = sea.rain ? mix(T.sea, [0.3, 0.42, 0.55], 0.3) : T.sea;
     this.tile('flecken', 256, 0, x0, y0, t * 1.5, 0, { tint: mix(water, C.dark, 0.35), alpha: 0.3 });
-    const f = Math.floor(t * 5) % WAVE_FRAMES; this.tile('wellen', WAVE, f, x0, y0, t * 3, t * 1.4, { tint: T.wave, alpha: 0.34 }); this.tile('wellen', WAVE, (f + 3) % WAVE_FRAMES, x0 + 57, y0 + 31, -t * 2, t * 2.2, { tint: T.wave, alpha: 0.16 });
+    const f = Math.floor(t * 5) % WAVE_FRAMES; this.tile('wellen', WAVE, f, x0, y0, t * 3, t * 1.4, { tint: T.wave, alpha: 0.3 }); this.tile('wellen', WAVE, (f + 3) % WAVE_FRAMES, x0 + 57, y0 + 31, -t * 2, t * 2.2, { tint: T.wave, alpha: 0.14 });
     if (sea.region === 'stern') for (let i = 0; i < 46; i++) { const x = mod(hash2(i, 5) * 400 - x0 * 0.7, W + 20) - 10, y = mod(hash2(i, 6) * 700 - y0 * 0.7, H + 20) - 10; if (Math.sin(t * 1.6 + i * 2.3) > -0.2) r.rectAt(Math.round(x), Math.round(y), i % 7 ? 1 : 2, i % 7 ? 1 : 2, C.gold, 0.75); }
 
     /* shoals, beaches and what lives at a fishing place */
@@ -103,6 +103,7 @@ export class SeaView {
     this.sky(sea, x0, y0, W, H, t, dt, dark);
     r.light(s.x + Math.cos(s.heading) * 14, s.y - 10, o.light * (0.97 + Math.sin(t * 9) * 0.02), LAMP, dark * 1.05, 0.7);
     r.onTop(() => {
+      drawStick(r, o.stick ?? null, o.css ?? 1);
       if (o.target && !o.zoomTo) this.arrow(s, o.target, t);
       for (const b of this.bits) {
         const u = b.t / b.life; if (b.t < 0) continue;

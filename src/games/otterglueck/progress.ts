@@ -14,11 +14,13 @@ export interface Data {
   open: string[]; done: string[]; seen: string[];
   /** When the hotel tips were last picked up, in game days. */
   tips: number; stars: number; map: string; earned: number;
+  /** Guardians that got away. */
+  tries: Record<string, number>;
 }
 export const FRESH: Data = {
-  sea: { x: 0, y: 128, heading: Math.PI / 2, clock: 0.08, empty: {} }, pearls: 0, bucket: [], log: {}, guests: {},
+  sea: { x: 14, y: 146, heading: 0.7, clock: 0.08, empty: {} }, pearls: 0, bucket: [], log: {}, guests: {},
   gear: { schnur: 0, rute: 0, spule: 0, segel: 0, eimer: 0, laterne: 0, anhaenger: 0 }, lures: ['krume'], lure: 'krume', gates: [],
-  islands: [], chests: 0, perfects: 0, open: [], done: [], seen: [], tips: 0, stars: 0, map: '', earned: 0,
+  islands: [], chests: 0, perfects: 0, open: [], done: [], seen: [], tips: 0, stars: 0, map: '', earned: 0, tries: {},
 };
 /** Logbook stars and what the harbour master gives for them. */
 export const STAR_GIFTS: [stars: number, pearls: number][] = [[10, 150], [25, 400], [45, 1000], [70, 2400], [100, 5000], [135, 9000], [170, 15000], [216, 40000]];
@@ -45,7 +47,7 @@ export class Progress {
   note(c: Catch) {
     const { log } = this.data, old = log[c.id], k = creature(c.id), e: Entry = old ?? { n: 0, best: 0, perfect: false, shiny: false }, before = this.starsOf(c.id);
     const fresh = !old, record = c.cm > e.best && !fresh;
-    log[c.id] = { n: e.n + 1, best: Math.max(e.best, c.cm), perfect: e.perfect || c.perfect, shiny: e.shiny || c.shiny };
+    log[c.id] = { n: e.n + 1, best: Math.max(e.best, c.cm), perfect: e.perfect || c.perfect || c.id === 'luma', shiny: e.shiny || c.shiny };
     if (c.perfect) this.data.perfects++;
     if (k.rarity < 4 && !this.full) this.data.bucket.push(c);
     return { fresh, record, stars: this.starsOf(c.id), before };
@@ -118,6 +120,8 @@ export class Progress {
   get wanted() { return this.active.flatMap((q) => (q.goal.t === 'caught' || q.goal.t === 'trophy') && !this.ready(q) ? [q.goal.id] : []); }
   /** The guardian that shows itself because the story has got there. */
   get lair(): RegionId | null { const q = this.active.find((a) => a.goal.t === 'guardian'); return q && !this.ready(q) ? (q.goal as { r: RegionId }).r : null; }
+  /** Tamed guardians drop by again until their page has all three stars. */
+  get lairs(): RegionId[] { const { lair } = this; return REGION_IDS.filter((r) => r === lair || (this.data.log[GUARDIANS[r]] && !this.data.log[GUARDIANS[r]].perfect)); }
   /** Harbours with a lit tower, for the gull post. */
   get harbors() { return REGION_IDS.filter((r) => this.data.islands.includes(harborOf(r).id)); }
   get ended() { return this.data.done.includes('s3'); }

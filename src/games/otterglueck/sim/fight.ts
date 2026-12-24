@@ -30,7 +30,7 @@ export class Fight {
   strain = 0; slack = 0; time = 0; goldTime = 0; clean = true;
   private held = 0; private lastDir: -1 | 1 = 1; private chain = 0; private stage = 0; private inGold = false;
   end: End | null = null; events: FightEvent[] = [];
-  static SNAP = 0.55; static SLIP = 2.6;
+  static SNAP = 0.75; static SLIP = 2.6;
 
   /** `c` is null for a chest, which is heavy but does not argue. */
   constructor(readonly c: Creature | null, cm: number, private gear: Tackle, public x: number, public y: number, private rng: Rng) {
@@ -71,7 +71,7 @@ export class Fight {
       if (this.stamina <= 0) { this.phase = 'tired'; this.left = boss ? 3 : 3.6; this.chain = 0; this.events.push({ t: 'tired' }); }
     }
     let vy = 0;
-    if (hold) vy -= this.gear.reel * (rush ? 0.12 : this.phase === 'tired' ? 1.75 : 1) * (gold ? 1.4 : 1) * (this.c ? 1 : 0.8) * (this.c?.style === 'schwer' ? 0.88 : 1);
+    if (hold) vy -= this.gear.reel * (boss ? 0.3 : this.c ? 0.58 / (0.75 + this.load * 0.5) : 1) * (rush ? 0.12 : this.phase === 'tired' ? 1.75 : 1) * (gold ? 1.4 : 1) * (this.c ? 1 : 0.8) * (this.c?.style === 'schwer' ? 0.88 : 1);
     if (rush) vy += (26 + 30 * Math.min(1.3, q)) * beat.dive * (hold ? 0.5 : 1) * (1 - counter * 0.55);
     else if (!hold && this.phase !== 'tired') vy += 9;
     this.y = Math.min(this.y0 + 40, this.y + vy * dt);

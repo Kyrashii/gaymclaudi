@@ -43,7 +43,7 @@ export class Sea {
   vx = 0; vy = 0; speed = 0; boost = 0; floats: Float[] = []; events: SeaEvent[] = []; region: RegionId; rain: boolean; part: string;
   private rng = new Rng(); private spotCache = new Map<string, (Spot & { x: number; y: number }) | null>(); private epoch = -1; private nextFloat = 3; private ids = 1; private told = 0; private travelled = 0;
 
-  constructor(public s: SeaState, private o: { speed(): number; has(g: GateId): boolean; wanted(): RegionId | null }) { this.region = regionAt(s.x, s.y); this.rain = rainAt(s.clock); this.part = partOf(this.hour); }
+  constructor(public s: SeaState, private o: { speed(): number; has(g: GateId): boolean; wanted(): RegionId[] }) { this.region = regionAt(s.x, s.y); this.rain = rainAt(s.clock); this.part = partOf(this.hour); }
   get hour() { return hourOf(this.s.clock); }
   /** In the star deep the sun never comes up. */
   get dark() { return this.region === 'stern' ? 1 : darkness(this.hour); }
@@ -112,7 +112,7 @@ export class Sea {
   }
 
   /** The island one could land on right now. */
-  get berth(): Island | null { const { x, y } = this.s; let best: Island | null = null, d = 42; for (const i of ISLANDS) { if (Math.abs(i.x - x) > 200 || Math.abs(i.y - y) > 180) continue; const n = shore(i, x, y); if (n < d) { d = n; best = i; } } return best; }
+  get berth(): Island | null { const { x, y } = this.s; let best: Island | null = null, d = Infinity; for (const i of ISLANDS) { if (Math.abs(i.x - x) > 200 || Math.abs(i.y - y) > 180) continue; const n = shore(i, x, y); if (n < (i.harbor ? 82 : 44) && n < d) { d = n; best = i; } } return best; }
 
   /** Lone rocks, floes and lily pads between the islands. They stay where they are. */
   private reef = new Map<string, { x: number; y: number; r: RegionId; flip: boolean } | null>();
@@ -146,8 +146,7 @@ export class Sea {
   spots(x0: number, y0: number, x1: number, y1: number) {
     const out: (Spot & { x: number; y: number })[] = [];
     for (let cy = Math.floor(y0 / CELL); cy <= Math.floor(y1 / CELL); cy++) for (let cx = Math.floor(x0 / CELL); cx <= Math.floor(x1 / CELL); cx++) { const p = this.spot(cx, cy); if (p && !(this.s.empty[p.key] > this.s.clock) && this.open(p.region)) out.push(p); }
-    const w = this.o.wanted();
-    if (w) { const x = REGIONS[w].x + LAIRS[w][0], y = REGIONS[w].y + LAIRS[w][1]; if (x > x0 && x < x1 && y > y0 && y < y1) out.push({ key: `lair-${w}`, region: w, kind: 'waechter', x, y, depth: { heimat: 29, koralle: 43, nebel: 58, eis: 77, glut: 97, stern: 120 }[w], seed: 5, charge: 9 }); }
+    for (const w of this.o.wanted()) { const x = REGIONS[w].x + LAIRS[w][0], y = REGIONS[w].y + LAIRS[w][1]; if (x > x0 && x < x1 && y > y0 && y < y1) out.push({ key: `lair-${w}`, region: w, kind: 'waechter', x, y, depth: { heimat: 29, koralle: 43, nebel: 58, eis: 77, glut: 97, stern: 120 }[w], seed: 5, charge: 9 }); }
     return out;
   }
   get near() { const { x, y } = this.s; let best: (Spot & { x: number; y: number }) | null = null, d = 38; for (const p of this.spots(x - 60, y - 60, x + 60, y + 60)) { const n = Math.hypot(p.x - x, p.y - y) - (p.kind === 'waechter' ? 18 : 0); if (n < d) { d = n; best = p; } } return best; }

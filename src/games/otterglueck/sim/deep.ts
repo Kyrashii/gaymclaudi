@@ -5,7 +5,7 @@ import { Fight, type End, type FightEvent } from './fight';
 
 export type SpotKind = 'schwarm' | 'blasen' | 'glitzer' | 'waechter';
 export interface Spot { key: string; region: RegionId; kind: SpotKind; depth: number; seed: number; charge: number }
-export interface Kit { line: number; rod: number; reel: number; light: number; luck: number; lure: LureId }
+export interface Kit { line: number; rod: number; reel: number; light: number; luck: number; lure: LureId; /** Lost tries against this guardian; each one makes the next a little kinder. */ tries?: number }
 /** What decides who is at home. */
 export interface Hour { night: boolean; dusk: boolean; rain: boolean }
 export type Mood = 'swim' | 'curious' | 'nibble' | 'bite' | 'flee' | 'hooked' | 'gone';
@@ -81,7 +81,7 @@ export class Deep {
   }
   private hookUp(f: Fish, quick: boolean) {
     f.mood = 'hooked'; this.on = f; this.phase = 'fight'; this.t = 0; this.grace = 0.55;
-    this.fight = new Fight(f.c, f.cm, { rod: this.kit.rod, reel: this.kit.reel }, this.hook.x, this.hook.y, this.rng);
+    this.fight = new Fight(f.c, f.cm, { rod: this.kit.rod * (f.c.rarity === 4 ? 1 + 0.09 * Math.min(6, this.kit.tries ?? 0) : 1), reel: this.kit.reel }, this.hook.x, this.hook.y, this.rng);
     if (quick) this.fight.stamina *= 0.8;
     for (const o of this.fish) if (o !== f && Math.hypot(o.x - f.x, o.y - f.y) < 90) { o.mood = 'flee'; o.t = 0; }
     this.events.push({ t: 'hook', fish: f });

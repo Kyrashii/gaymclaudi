@@ -25,7 +25,7 @@ export function waves() {
         if (q < a) { b = a; a = q; } else if (q < b) b = q;
       }
       const fade = noise(x / 32, y / 32, 9, 4), o = (y * WAVE * WAVE_FRAMES + f * WAVE + x) * 4;
-      if (b - a < 1.7 * fade * 1.5 && fade > 0.42) { d[o] = d[o + 1] = d[o + 2] = 255; d[o + 3] = 255; }
+      if (b - a < 3.4 * (fade - 0.36) * (0.7 + 0.6 * hash2(Math.floor(x / 3), Math.floor(y / 3), 6)) && fade > 0.44) { d[o] = d[o + 1] = d[o + 2] = 255; d[o + 3] = 255; }
     }
   }
   return img;
@@ -80,12 +80,19 @@ export function column(region: (typeof REGION_IDS)[number], height: number) {
   }
   return img;
 }
+/** Evening glow at the bottom, plain colour at the top; repeats sideways. */
+export const SKY = 200;
+export function heaven(region: (typeof REGION_IDS)[number]) {
+  const c = LOOK[region].sky.map(bytes), w = 32, img = new ImageData(w, SKY), d = img.data;
+  for (let y = 0; y < SKY; y++) for (let x = 0; x < w; x++) { const q = Math.min(1.999, Math.max(0, (Math.floor((y / SKY) * 12 + BAYER[(x & 3) + (y & 3) * 4] - 0.5) / 11) * 2)), i = Math.floor(q), o = (y * w + x) * 4; for (let k = 0; k < 3; k++) d[o + k] = lerp(c[i][k], c[i + 1][k], q - i); d[o + 3] = 255; }
+  return img;
+}
 /** Rock walls left and right, in two depths, as white shapes that are tinted while drawing. */
-export function cliffs(height: number, seed: number) {
+export function cliffs(height: number, seed: number, mirror = false) {
   const w = 96, img = new ImageData(w * 2, height), d = img.data;
   for (let layer = 0; layer < 2; layer++) for (let y = 0; y < height; y++) {
     const e = 14 + noise(y / 46, layer * 7, seed + layer) * 46 + noise(y / 13, layer * 3, seed + 5) * 13 + (layer ? 0 : 18) - 14 * Math.max(0, 1 - y / 90);
-    for (let x = 0; x < Math.min(w, e); x++) { const o = (y * w * 2 + layer * w + x) * 4, edge = e - x < 3, v = edge ? 255 : noise(x / 12, y / 8, seed + 9) > 0.62 ? 214 : 232; d[o] = d[o + 1] = d[o + 2] = v; d[o + 3] = 255; }
+    for (let x = 0; x < Math.min(w, e); x++) { const o = (y * w * 2 + layer * w + (mirror ? w - 1 - x : x)) * 4, edge = e - x < 3, v = edge ? 255 : noise(x / 12, y / 8, seed + 9) > 0.62 ? 214 : 232; d[o] = d[o + 1] = d[o + 2] = v; d[o + 3] = 255; }
   }
   return img;
 }
