@@ -38,4 +38,8 @@ export const THEMES: Record<WorldId, Theme> = {
     ...base, felt: '#52aca4', ice: '#8fd8f0', sand: '#b8a8d8', wood: '#8a94c4', curb: ['#e8ecff', '#ff8f5c'], skirt: '#6a6aa8', land: ['#a79cc9', '#978cbd'], rock: ['#83779f', '#6b608c', '#554c78', '#403a63'], water: '#7fe0d0', flag: '#7ff0d8', bits: ['#7ff0d8', '#ffcf5c', '#ff8fc4', '#8fb4ff'], lamp: '#6fd8ff',
     mood: { sky: ['#16143a', '#3c2a68'], cloud: '#553a86', stars: 1, sun: '#eef0ff', half: '#bcbfee', shade: '#7776b8', outline: '#241d4c', light: [0.5, 0.76, 0.45] },
   },
+  spiel: {
+    ...base, felt: '#7db4ec', ice: '#c4ecf7', sand: '#ecd3a4', wood: '#d6a06a', curb: ['#fff1d6', '#ef6a5a'], skirt: '#c98a5c', land: ['#f9d189', '#f4c474'], rock: ['#e0695c', '#4d9ccb', '#f0bd52', '#66b98a'], water: '#6fd0e8', flag: '#ffcf4a', bits: ['#ff7f8f', '#5fc9a8', '#ffcf4a', '#a88bf0', '#ff9d5c'],
+    mood: { sky: ['#f7a987', '#ffe6bf'], cloud: '#ffd3a6', stars: 0, sun: '#fffaf0', half: '#f3dfd6', shade: '#b18db0', outline: '#6b3f5e', light: [-0.5, 0.78, 0.45] },
+  },
 };

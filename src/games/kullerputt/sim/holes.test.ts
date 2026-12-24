@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { ALL, WORLDS, courseOf, parse } from './holes';
 import solutions from './solutions.json';
 import { putt, settle, type Shot } from './solve';
+import { TRICKS, courseOfTrick, judge } from './tricks';
 import { World } from './world';
 
 const known = solutions as unknown as Record<string, Shot[]>;
@@ -31,6 +32,12 @@ describe.each(WORLDS)('%s', (name) => {
       }
     }
   }, 60_000);
+});
+
+it.each(TRICKS.map((t, i) => [t.name, i] as const))('challenge "%s" can be done', (_name, i) => {
+  const t = TRICKS[i], w = new World(courseOfTrick(t));
+  for (const s of known[`trick/${i}`]) { expect(judge(t, w.s)).toBe('open'); if (putt(w, s) === 'cup') break; }
+  expect(judge(t, w.s)).toBe('won');
 });
 
 it('goes on exactly the same from a saved state', () => {

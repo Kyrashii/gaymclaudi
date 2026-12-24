@@ -52,6 +52,11 @@
 - Pfiffikus paints its terrain at runtime from text maps, so a level costs a few lines and no art.
 - A solver plays the real movement rules to prove that every light, spoon and exit in Pfiffikus can be reached. It ignores foes; the ways it finds are stored in wege.json so the test takes a second.
 - An open Pfiffikus boss does not hurt on touch, and stays harmless for a moment after it closes.
+- Kullerputt: a seventh world comes last and needs 84 stars, so hole keys and thresholds of saved games stay as they are.
+- Kullerputt: challenges are stored by their place in `TRICKS`; append new ones, never reorder. Each has a stored solution that a test replays.
+- Kullerputt: the party mode passes one phone round, everyone finishes a hole before handing over. No network play.
+- Kullerputt: the course clock changes speed (slow at the cup, fast under a resting thumb) by running fewer or more fixed steps, so physics and stored solutions are unaffected.
+- Kullerputt: the winter present (24 December to 6 January) only gives something early that is in the gumball machine all year.
 - Funkelwacht's trails, ponds and groves come from the seed, and the view paints them in small tiles ahead of the camera. Nothing about the land is stored.
 - Every lantern in Funkelwacht has its own colour and blessing, so the order of lighting them is a choice. Nights stored before that get colours in a fixed order.
 - Something visits a Funkelwacht night every minute (star, lost lights, moon circle, thief), because the lanterns are usually all lit by minute three.
