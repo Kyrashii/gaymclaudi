@@ -74,6 +74,8 @@ export class WorldView {
     for (const b of m.berries) { const x = b.x * TILE + 8, y = b.y * TILE + 12; if (see(x, y)) put(y, () => r.sprite(atlas.look((d.berries[b.id] ?? 0) <= d.time ? 'beeren-voll' : 'beeren-leer', 'idle', 0).frame, x, y)); }
     for (let y = Math.max(0, y0); y < Math.min(m.h, y1); y++) for (let x = Math.max(0, x0); x < Math.min(m.w, x1); x++) if (m.tall[y * m.w + x]) {
       const gx = x * TILE + 8, gy = (y + 1) * TILE - 2, h = hash2(x, y, 8), who = Math.abs(w.x - gx) < 11 && Math.abs(w.y - gy + 5) < 9 && w.moving, l = atlas.look(h > 0.86 && m.biome.tall === 'gras' ? 'gras-blume' : m.biome.tall, 'idle', t * 0.7 + (x + y * 0.6) * 0.21 + (who ? t * 3 : 0));
+      // A second tuft between four others closes the gaps between the rows.
+      if (y && m.tall[(y - 1) * m.w + x] && m.tall[y * m.w + x + 1]) put(gy - 10, () => r.sprite(l.frame, gx + 8, gy - 8, { flip: h > 0.4 }));
       put(gy - 2, () => r.sprite(l.frame, gx + Math.round((h - 0.5) * 3), gy, { flip: h > 0.5, rot: who ? Math.sin(t * 22) * 0.12 : 0 }));
     }
     for (const a of w.actors) if (see(a.x, a.y)) put(a.y, () => {

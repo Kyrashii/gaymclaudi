@@ -21,7 +21,7 @@ export const wait = (s: number) => new Promise<void>((r) => setTimeout(r, s * 10
 
 /** Pictures from the game's atlas for the menus. */
 export class Pictures {
-  constructor(private atlas: Atlas) {}
+  constructor(readonly atlas: Atlas) {}
   /** A canvas with one frame, cropped to it. `zoom` is CSS pixels per picture pixel. */
   shot(sheet: string, o: { zoom?: number; clip?: string; heading?: number; gold?: boolean; dark?: boolean; time?: number; box?: number } = {}) {
     const c = el('canvas', `mt-shot${o.gold ? ' gold' : ''}${o.dark ? ' dark' : ''}`), look = this.atlas.look(sheet, o.clip ?? 'idle', o.time ?? 0, o.heading), f = look.frame * 6, j = this.atlas.json.frames, s = this.atlas.size(look.frame), z = o.zoom ?? 2;

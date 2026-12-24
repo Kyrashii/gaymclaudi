@@ -10,6 +10,7 @@ import { NATURES, TOP, alive, canEvolve, maxHp, nameOf, stat, xpFor, type Mon } 
 import { TEAM, clock, goal, type State } from '../state';
 import { maps } from '../world/maps';
 import { Pictures, bar, button, el, icon, moveCard, pips, row, typesOf, xpPart } from './dom';
+import { paintChart } from './chart';
 import { ICONS, type Icon } from './icons';
 
 export type Tone = 'tap' | 'back' | 'nope' | 'text' | 'buy' | 'open';
@@ -176,9 +177,9 @@ export class Ui {
   }
   /** Map of the valley; with `fly` one can travel to every town one has been to. */
   chart(fly = false) {
-    const { d } = this.st, here = d.at.map, towns = Object.values(maps()).filter((m) => m.town && (m.id !== 'sternenwiese' || d.flags.walzer)), way = towns.filter((t) => t.id !== 'sternenwiese').map((t) => t.town!.map), svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), line = document.createElementNS('http://www.w3.org/2000/svg', 'polyline');
-    svg.setAttribute('viewBox', '0 0 100 100'); svg.setAttribute('preserveAspectRatio', 'none'); line.setAttribute('points', [...way, [56, 10]].map((p) => p.join(',')).join(' ')); svg.append(line);
-    const box = el('div', 'mt-chart', svg as unknown as HTMLElement, el('span', 'mt-sea', 'Kieselküste'), el('span', 'mt-tower', this.pics.shot('spielturm', { zoom: 0.5 })));
+    const { d } = this.st, here = d.at.map, towns = Object.values(maps()).filter((m) => m.town && (m.id !== 'sternenwiese' || d.flags.walzer)), way = towns.filter((t) => t.id !== 'sternenwiese').map((t) => t.town!.map), land = el('canvas', 'mt-land');
+    paintChart(land, this.pics.atlas, [...way, [56, 12]]);
+    const box = el('div', 'mt-chart', land);
     for (const t of towns) { const known = !!d.flags[`ort:${t.id}`] || t.id === 'sternenwiese', b = button(`mt-town${t.id === here ? ' here' : ''}`, () => { if (!fly || !known || t.id === here) { this.on.sound('nope'); return; } this.on.sound('tap'); this.clear(); this.on.travel(t.id); }, el('i'), el('span', '', known ? t.name : '???')); b.style.left = `${t.town!.map[0]}%`; b.style.top = `${t.town!.map[1]}%`; b.disabled = fly ? !known || t.id === here : !known; box.append(b); }
     this.sheet(fly ? 'Wohin fliegen wir?' : 'Karte', fly ? null : () => this.menu(), box, el('div', 'mt-goal', icon('fuss', 1.4), el('p', '', fly ? 'Der Ballon bringt dich in jeden Ort, den du schon besucht hast.' : goal(d.flags))));
   }
