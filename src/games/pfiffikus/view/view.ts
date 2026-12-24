@@ -17,7 +17,8 @@ const calm = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
 const { sin, cos, abs, floor, round, max, min, hypot } = Math;
 const mod = (v: number, n: number) => ((v % n) + n) % n;
 
-export interface Frame { hud: boolean; controls: Controls | null; skin: SkinId; alpha: number; /** Extra text over the picture. */ hint?: string }
+export interface Frame { hud: boolean; controls: Controls | null; skin: SkinId; alpha: number; /** Extra text over the picture. */ hint?: string; /** Game pixels at the bottom that a menu covers. */ panel?: number; /** Map screens: what every tea light stands for. */ nodes?: MapNode[] }
+export interface MapNode { state: 'zu' | 'offen' | 'fertig'; here: boolean }
 
 /** Draws a World and turns its events into sparkle. The rules never look in here. */
 export class View {
@@ -139,7 +140,7 @@ export class View {
     const { r } = this, h = w.hero, t = (this.time += dt), at = r.atlas, lk = this.look, l = w.level;
     // The renderer takes its size over in end(), so ask the canvas.
     const VW = r.gl.canvas.width, VH = r.gl.canvas.height;
-    this.viewH = VH - (f.controls?.panel ?? 0);
+    this.viewH = VH - (f.controls?.panel ?? f.panel ?? 0);
     const a = f.alpha; this.hx = this.px + (h.x - this.px) * a; this.hy = this.py + (h.y - this.py) * a; if (hypot(h.x - this.px, h.y - this.py) > 24) { this.hx = h.x; this.hy = h.y; }
     this.aim(w, dt);
     this.shake = max(0, this.shake - dt * 18); this.flash = max(0, this.flash - dt); this.iris = min(1, this.iris + dt * 2.2);
@@ -167,7 +168,7 @@ export class View {
     w.terrain.movers.forEach((m, i) => { if (m.x < cx - 40 || m.x > cx + VW + 40) return; const d = l.movers[i]; for (let q = 0; q <= 1; q += 1 / max(1, floor(hypot(d.bx - d.ax, d.by - d.ay) / 10))) r.rect(d.ax + (d.bx - d.ax) * q, d.ay + (d.by - d.ay) * q + 5, 2, 2, C.white, 0.35); r.sprite(at.look('keksflug', 'idle', 0).frame, m.x, m.y, {}); });
 
     /* things */
-    l.lamps.forEach((s, i) => { const on = i <= w.lamp, pop = i === w.lamp ? this.lampPop : 0; r.sprite(at.look(on ? 'stoevchen-an' : 'stoevchen-aus', 'idle', t + i).frame, s.x, s.y, { sy: 1 + sin(pop * 9) * pop * 0.25, sx: 1 - sin(pop * 9) * pop * 0.2 }); if (on) { r.light(s.x, s.y - 9, 62 + sin(t * 8 + i) * 2, C.ember, 0.85, 0.5); if (Math.random() < dt * 2) this.add({ x: s.x, y: s.y - 14, vy: -18, color: C.gold, size: 1, life: 0.9, drag: 0 }); } });
+    l.lamps.forEach((s, i) => { const node = f.nodes?.[i], on = node ? node.state === 'fertig' : i <= w.lamp, pop = i === w.lamp ? this.lampPop : 0; r.sprite(at.look(on ? 'stoevchen-an' : 'stoevchen-aus', 'idle', t + i).frame, s.x, s.y, { sy: 1 + sin(pop * 9) * pop * 0.25, sx: 1 - sin(pop * 9) * pop * 0.2 }); if (on) { r.light(s.x, s.y - 9, 62 + sin(t * 8 + i) * 2, C.ember, 0.85, 0.5); if (Math.random() < dt * 2) this.add({ x: s.x, y: s.y - 14, vy: -18, color: C.gold, size: 1, life: 0.9, drag: 0 }); } if (node && !node.here) { if (node.state === 'zu') r.onTop(() => r.sprite(at.look('schloss', 'idle', 0).frame, s.x, s.y - 24, { sx: 0.75, sy: 0.75 })); else if (node.state === 'offen') this.arrow(s.x, s.y - 26 + sin(t * 4) * 3, C.gold); } });
     if (l.exit) { r.sprite(at.look('tasse-ziel', 'idle', t).frame, l.exit.x, l.exit.y); r.light(l.exit.x, l.exit.y - 14, 56, C.gold, 0.6, 0.6); if (Math.random() < dt * 7) this.add({ x: l.exit.x + (Math.random() - 0.5) * 18, y: l.exit.y - 20, vy: -22, vx: sin(t * 3) * 6, size: 4, life: 0.9, kind: 'puff', color: C.cream, drag: 0.6 }); if (w.phase !== 'won') this.arrow(l.exit.x, l.exit.y - 40 + sin(t * 4) * 3, C.gold); }
     l.sugar.forEach((s, i) => { if (w.gotSugar.has(i)) return; const p = w.pulled.get(i), x = p?.x ?? s.x, y = p ? p.y + 5 : s.y - 3 + sin(t * 3 + s.x * 0.05) * 1.5; if (x < cx - 9 || x > cx + VW + 9) return; r.sprite(at.look('zucker', 'idle', t + s.x * 0.013).frame, x, y); });
     l.spoons.forEach((s, i) => { if (w.gotSpoons.has(i) || s.x < cx - 40 || s.x > cx + VW + 40) return; const y = s.y - 2 + sin(t * 2.4) * 2; r.light(s.x, y - 9, 44 + sin(t * 4) * 4, C.gold, 0.8, 0.6); r.disc(s.x, y - 9, 13 + sin(t * 4), 13 + sin(t * 4), C.gold, 0.16); r.sprite(at.look('loeffel', 'idle', t).frame, s.x, y, {}); if (Math.random() < dt * 4) this.add({ x: s.x + (Math.random() - 0.5) * 20, y: y - 9 + (Math.random() - 0.5) * 20, color: C.gold, kind: 'star', size: 2, life: 0.5, vy: -8 }); });

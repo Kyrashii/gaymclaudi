@@ -17,7 +17,7 @@ export type Ev =
   | { t: 'sugar' | 'lamp' | 'spoon' | 'pop' | 'squish' | 'shoot' | 'splat' | 'charge' | 'drip' | 'clank' | 'bosswake' | 'bosshit' | 'bossdown' | 'bosscast' | 'bossland' | 'beat' | 'won' | 'ouch' | 'poof' | 'back' | 'dead' | 'jet'; x: number; y: number; n?: number; kind?: string };
 
 export interface Snapshot { level: string; lamp: number; sugar: number[]; spoons: number[]; keys: number[]; time: number; hits: number }
-export interface Options { teas?: TeaId[]; easy?: boolean; seed?: number; from?: Snapshot | null }
+export interface Options { teas?: TeaId[]; easy?: boolean; seed?: number; from?: Snapshot | null; /** Spoons from earlier visits; they are not in the level any more. */ owned?: number[] }
 type Phase = 'play' | 'poof' | 'dead' | 'won';
 
 export const FLOATS: FoeKind[] = ['wespe', 'geist', 'tropfen'];
@@ -56,6 +56,7 @@ export class World {
     this.maxHp = this.hp = 3 + (o.easy ? 3 : 0) + (this.has('hagebutte') ? 1 : 0);
     this.skills = { ...BASIC, dashes: this.has('minze') ? 2 : 1, glide: this.has('lavendel') };
     const f = o.from;
+    o.owned?.forEach((i) => this.gotSpoons.add(i));
     if (f && f.level === def.id) {
       this.lamp = f.lamp < this.level.lamps.length ? f.lamp : -1; this.time = f.time; this.hits = f.hits;
       f.sugar.forEach((i) => this.gotSugar.add(i)); f.spoons.forEach((i) => this.gotSpoons.add(i));

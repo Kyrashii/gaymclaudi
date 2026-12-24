@@ -33,7 +33,7 @@ export function kettle(k: Kit, skin: (typeof SKINS)[number]) {
   const lid = k.group([0, 0.36, 0]);
   lid.add(k.lathe([[0.32, 0], [0.34, 0.04], [0.26, 0.1], [0.12, 0.14], [0.01, 0.15]], (_x, y) => (y < 0.055 ? trim : body)), k.ball(0.1, knob, [0, 0.21, 0]));
   pot.add(lid);
-  const handle = k.group([0, 0.16, 0]), arc = k.geo(new THREE.TorusGeometry(0.5, 0.055, 10, 28, PI), trim); arc.rotation.y = PI / 2; arc.scale.y = 1.5; handle.add(arc); pot.add(handle);
+  const handle = k.group([0, 0.2, 0]), arc = k.geo(new THREE.TorusGeometry(0.46, 0.055, 10, 28, PI), trim); arc.scale.y = 1.42; handle.add(arc); pot.add(handle);
   const fire = k.ball(0.3, ember, [0, -0.44, 0], [1.25, 0.36, 1.25]); pot.add(fire);
   const feet = [-1, 1].map((s) => k.group([0.2 * s, 0.12, 0], k.ball(0.15, shoe, [0, -0.01, 0.05], [0.95, 0.8, 1.35])));
   const root = k.group([0, 0, 0], pot, ...feet);
@@ -65,5 +65,5 @@ export function kettle(k: Kit, skin: (typeof SKINS)[number]) {
 
 export default SKINS.flatMap((skin): SheetDef[] => [
   sheet({ name: `held-${skin.id}`, scale: 15, canvas: 60, pitch: 8, centerY: 0.8, dirs: [40], clips: HERO_CLIPS, contrast: 0.95, build: (k) => kettle(k, skin) }),
-  sheet({ name: `kanne-${skin.id}`, standalone: true, scale: 32, canvas: 64, pitch: 10, centerY: 0.82, dirs: [32], clips: { idle: HERO_CLIPS.idle }, build: (k) => kettle(k, skin) }),
+  sheet({ name: `kanne-${skin.id}`, standalone: true, scale: 36, canvas: 64, pitch: 10, centerY: 0.74, dirs: [20], clips: { idle: HERO_CLIPS.idle }, build: (k) => kettle(k, skin) }),
 ]);
