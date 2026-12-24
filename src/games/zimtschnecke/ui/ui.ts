@@ -6,21 +6,22 @@ import {
 } from '../sim/data';
 import { stationOpen, type DaySetup, type DayStats } from '../sim/day';
 import { STICKERS, TROPHIES, wishHave, wishIcon, wishText, type Wish } from '../sim/album';
+import { CHARMS, LIVES, NIGHT_GIFTS, twistOf, type CharmId, type NightState } from '../sim/nacht';
+import { TALES, type Line } from '../sim/geschichten';
 import { FEASTS, medalOf, MEDALS, MEDAL_NAMES } from '../sim/feste';
 import { GLAZES, NAMES, NAME_MAX, housePrice, ownsPart, partKeys, partOf, type PartKind } from '../sim/haus';
 import { cosiness } from '../sim/room';
-import type { DayResult, Lock, Progress } from '../progress';
+import type { DayResult, Lock, NightResult, Progress } from '../progress';
 import type { Sound } from '../sound';
 import { el, type Kid, type Pictures } from './dom';
 
-export type Page = 'karte' | 'einrichten' | 'werkstatt' | 'team' | 'reise' | 'gaeste' | 'haus';
+export type Page = 'karte' | 'einrichten' | 'werkstatt' | 'team' | 'reise' | 'gaeste' | 'haus' | 'nacht';
 export interface Actions {
   sound(s: Sound): void; tick(): void;
-  enter(): void; open(): void; feast(): void; page(p: Page | null): void; travel(p: PlaceId): void; changed(): void; reset(): void;
+  enter(): void; open(): void; feast(): void; midnight(): void; tale(id: string): void; page(p: Page | null): void; travel(p: PlaceId): void; changed(): void; reset(): void;
   glue(id: string): { pay: number; gift: FurnitureId | null } | null;
   edit: { pick(id: FurnitureId): void; drop(): boolean; store(): void; turn(): void; cancel(): void };
 }
-type Line = { who: 'nelke' | 'zimta' | Kind; text: string };
 const num = (n: number) => n.toLocaleString('de-DE');
 
 /** Long dish names may break where a German reader would break them. */
@@ -29,12 +30,12 @@ const soft = (t: string) => t.replace(/(Pfannkuchen|Kirschblüten|Regenbogen|Sch
 export class Ui {
   private screen: HTMLElement | null = null; private hudEl: HTMLElement; private toastEl = el('p', 'cz-toast'); private tipEl = el('p', 'cz-tip'); private toastTimer = 0; private bits: Record<string, HTMLElement> = {}; private shown: Record<string, string> = {};
   onBack: (() => void) | null = null;
-  private tab: 'floor' | 'rug' | 'wall' | 'surface' = 'floor'; private cakeTab: PartKind = 'form'; private bookTab: 'gaeste' | 'album' = 'gaeste'; private kitchenTab: 'ofen' | 'tasse' | 'eisen' | 'schuessel' | 'top' = 'tasse';
+  private tab: 'floor' | 'rug' | 'wall' | 'surface' = 'floor'; private cakeTab: PartKind = 'form'; private bookTab: 'gaeste' | 'tales' | 'album' = 'gaeste'; private kitchenTab: 'ofen' | 'tasse' | 'eisen' | 'schuessel' | 'top' = 'tasse';
 
   constructor(private root: HTMLElement, private act: Actions, private p: Pictures) {
     const coins = el('b', '', '0'), sun = el('i', 'cz-sun'), track = el('div', 'cz-track', sun), day = el('span', 'cz-daynum');
     const wish = el('div', 'cz-hudwish'); this.bits = { coins, sun, track, day, wish };
-    this.hudEl = el('div', 'cz-hud', wish, el('div', 'cz-purse', p.pic('taler', 1.5), coins), track, day);
+    this.hudEl = el('div', 'cz-hud', wish, el('div', 'cz-purse', p.pic('taler', 1.5, { cls: 'day' }), p.pic('stern', 1.5, { cls: 'late' }), coins), track, day);
     this.toastEl.setAttribute('role', 'status'); this.hudEl.hidden = true; this.tipEl.hidden = true;
     root.append(this.hudEl, this.toastEl, this.tipEl);
   }
@@ -51,7 +52,7 @@ export class Ui {
   tip(text: string | null, bottom = 0) { if (this.set('tip', text ?? '')) { this.tipEl.hidden = !text; this.tipEl.textContent = text ?? ''; } if (text && this.set('tipAt', String(bottom))) this.tipEl.style.bottom = `${bottom}px`; }
 
   /* ------------------------------------------------ during the day */
-  hud(on: boolean) { this.hudEl.hidden = !on; if (!on) this.tip(null); this.shown = {}; }
+  hud(on: boolean, night = false) { this.hudEl.hidden = !on; this.hudEl.classList.toggle('night', night); this.bits.track.classList.remove('late'); if (!on) this.tip(null); this.shown = {}; }
   tick(coins: number, share: number, day: number) {
     if (this.set('coins', String(coins))) this.bits.coins.textContent = num(coins);
     const s = (Math.min(1, share) * 100).toFixed(1); if (this.set('sun', s)) { this.bits.track.style.setProperty('--t', `${s}%`); this.bits.track.classList.toggle('late', share > 0.75); }
@@ -66,6 +67,14 @@ export class Ui {
   feastMeter(share: number) {
     const pct = Math.round(share * 100), m = medalOf(share);
     if (this.set('wish', `fest${pct}`)) { const bar = el('i'); bar.style.width = `${pct}%`; this.bits.wish.replaceChildren(el('span', 'cz-run', this.medal(m), el('div', 'cz-meter', bar, ...MEDALS.map((n) => { const t = el('b'); t.style.left = `${n * 100}%`; return t; })))); }
+  }
+  /** Midnight has no clock and no money: points, the round, and hearts that must not run out. */
+  nightHud(n: NightState, share: number) {
+    if (this.set('coins', String(n.score))) this.bits.coins.textContent = num(n.score);
+    if (this.set('day', `r${n.round}`)) this.bits.day.textContent = `Runde ${n.round}`;
+    const s = (share * 100).toFixed(0); if (this.set('sun', s)) this.bits.track.style.setProperty('--t', `${s}%`);
+    const twist = twistOf(n.round);
+    if (this.set('wish', `nacht${n.lives}${n.round}`)) this.bits.wish.replaceChildren(el('span', 'cz-lives', ...Array.from({ length: Math.max(LIVES, n.lives) }, (_, i) => this.p.pic(i < n.lives ? 'herz' : 'herzleer', 1.5))), ...(twist ? [el('span', 'cz-twist', twist.name)] : []));
   }
   bump() { const b = this.bits.coins.parentElement!; b.classList.remove('bump'); void b.offsetWidth; b.classList.add('bump'); }
 
@@ -99,7 +108,7 @@ export class Ui {
       werkstatt: UPGRADE_IDS.some((u) => this.canUpgrade(pr, u)), team: HELPER_IDS.some((h) => { const c = pr.helperCost(h); return c !== null && !data.helpers[h] && !pr.lock(HELPERS[h]) && data.coins >= c; }),
       reise: !!pr.next || (!pr.feastLock && !pr.medals(data.place) && data.coins >= pr.feastCost), gaeste: pr.readyStickers > 0 || KINDS.some((k) => pr.hearts(k) > 0 && !data.seen.includes(`herz:${k}:${pr.hearts(k)}`)),
     };
-    const nav = (id: Page, label: string, icon: string) => this.button([this.icon(icon, id === 'team' ? 1 : 2), el('span', '', label), id !== 'haus' && canBuy[id] ? el('b', 'cz-dot') : null], 'cz-nav', () => this.act.page(id));
+    const nav = (id: Page, label: string, icon: string) => this.button([this.icon(icon, id === 'team' ? 1 : 2), el('span', '', label), id !== 'haus' && id !== 'nacht' && canBuy[id] ? el('b', 'cz-dot') : null], 'cz-nav', () => this.act.page(id));
     const level = el('div', 'cz-level', el('b', '', this.icon('stern', 1.5), `Stufe ${lvl}`), el('div', 'cz-meter', (() => { const i = el('i'); i.style.width = `${lvl >= MAX_LEVEL ? 100 : ((data.rep - from) / (to - from)) * 100}%`; return i; })()));
     const home = el('a', 'cz-out', '‹'); home.href = '/'; home.ariaLabel = 'Zurück zum Setzkasten';
     this.show(el('section', 'cz-hub', el('header', 'cz-top', home, level, this.money(data.coins, 'big')),
@@ -107,7 +116,7 @@ export class Ui {
         el('div', 'cz-today', el('div', '', el('strong', '', `Tag ${data.day}: ${ev.name}`), el('small', '', data.tomorrow.craving ? `Alle wollen ${DISHES[data.tomorrow.craving].name}!${menu.includes(data.tomorrow.craving) ? '' : ' Steht noch nicht auf der Karte.'}` : data.tomorrow.event === 'normal' ? `${place.name}: Hier mag man ${TAGS[place.demand]}.` : ev.text)), el('div', 'cz-menu', ...menu.map((d) => this.p.pic(`d-${d}`, 1.5, { box: 36 })))),
         data.wishes.length ? el('div', 'cz-wishes', ...data.wishes.map((w) => el('div', '', this.p.pic(wishIcon(w), 1.5, { box: 24 }), el('span', '', soft(wishText(w))), el('b', '', `+${num(w.pay)}`)))) : null,
         el('nav', 'cz-navs', nav('karte', 'Karte', 'ic-karte'), nav('einrichten', 'Einrichten', 'ic-sessel'), nav('werkstatt', 'Werkstatt', 'ic-werk'), nav('team', 'Team', 'kellner'), nav('reise', 'Reise', 'ic-koffer'), nav('gaeste', 'Gäste', 'ic-freunde')),
-        this.button('Café öffnen', 'key cz-main', () => this.act.open()))));
+        el('div', 'cz-open', this.button('Café öffnen', 'key cz-main', () => this.act.open()), pr.nightLock ? null : this.button([this.p.pic('i-mondlampe', 1.5, { box: 32 }), el('span', '', 'Nacht')], 'cz-nav cz-moon', () => this.act.page('nacht'))))));
   }
   private canUpgrade(pr: Progress, u: UpgradeId) { const s = pr.nextStep(u); return !!s && !pr.lock(s) && pr.data.coins >= s.cost && !(u === 'platte' && !pr.data.up.eisen) && !(u === 'besen' && !pr.data.up.schuessel); }
   get board() { return this.screen?.querySelector<HTMLElement>('.cz-board, .cz-shop')?.offsetHeight ?? 0; }
@@ -163,6 +172,32 @@ export class Ui {
     return list;
   }
 
+  /** The door to midnight: the record, and what further rounds bring. */
+  nacht(pr: Progress): HTMLElement {
+    const best = pr.data.night, go = this.button('Um Mitternacht öffnen', 'key cz-main', () => this.act.midnight(), null);
+    const rows = NIGHT_GIFTS.map(({ round, gift, coins }) => { const ok = best.round >= round; return el('div', `cz-row${ok ? ' on' : ''}`, gift ? this.p.pic(`i-${gift}`, 1.5, { box: 56, cls: ok ? '' : 'dark' }) : this.p.pic('talerberg', 2, { box: 56 }), el('span', 'cz-text', el('strong', '', `Runde ${round}`), el('small', '', gift ? (ok ? furniture(gift).name : 'Ein Möbelstück, das es nirgends zu kaufen gibt') : `${num(coins!)} Taler`)), ok ? this.icon('haken') : null); });
+    const list = this.page('Mitternacht', pr, [el('div', 'cz-nightcard', el('p', '', 'Das Team schläft, die Stadt nicht. Runde um Runde kommen mehr Gäste. Nach jeder Runde nimmst du einen Zauber mit. Gehen drei Gäste hungrig, ist die Nacht vorbei.'), el('div', '', el('span', '', el('small', '', 'Weiteste Runde'), el('b', '', best.round ? num(best.round) : '–')), el('span', '', el('small', '', 'Meiste Punkte'), el('b', '', best.score ? num(best.score) : '–')))), ...rows]);
+    list.after(go); return list;
+  }
+  /** A breath between two rounds: take one of three. */
+  charms(n: NightState, pick: (id: CharmId) => void) {
+    const next = twistOf(n.round + 1), own = Object.entries(n.charms) as [CharmId, number][];
+    this.toastEl.classList.remove('on');
+    this.show(el('section', 'cz-veil cz-breath', el('div', 'cz-card', el('h2', '', `Runde ${n.round} geschafft!`), el('div', 'cz-lives', ...Array.from({ length: Math.max(LIVES, n.lives) }, (_, i) => this.p.pic(i < n.lives ? 'herz' : 'herzleer', 2))),
+      next ? el('p', 'cz-next', el('strong', '', `Gleich: ${next.name}`), el('small', '', next.text)) : el('p', '', 'Such dir einen Zauber aus.'),
+      ...n.offer!.map((id, i) => { const c = CHARMS[id], have = n.charms[id] ?? 0, b = this.button([this.p.pic(c.pic, 2, { box: 54 }), el('span', 'cz-text', el('strong', '', c.name), el('small', '', c.text)), have && id !== 'schnuppe' && id !== 'herz' ? el('em', '', `Stufe ${have + 1}`) : null], 'cz-row cz-charm', () => { this.close(); pick(id); }, 'wish'); b.style.setProperty('--d', String(i)); return b; }),
+      own.length ? el('div', 'cz-own', ...own.map(([id, k]) => el('span', '', this.p.pic(CHARMS[id].pic, 1, { box: 28 }), k > 1 ? el('b', '', String(k)) : null))) : null)));
+  }
+  nightResult(r: NightResult, again: () => void, done: () => void) {
+    this.toastEl.classList.remove('on');
+    const far = r.round > r.best.round, high = r.score > r.best.score, next = NIGHT_GIFTS.find((g) => g.round > Math.max(r.round, r.best.round));
+    this.show(el('section', 'cz-veil', el('div', 'cz-card cz-bill cz-dawn', el('div', 'cz-awning'), el('h2', '', 'Der Morgen graut'), el('div', 'cz-nightcard', el('div', '', el('span', far ? 'new' : '', el('small', '', far ? 'Neuer Rekord: Runde' : 'Runde'), el('b', '', num(r.round))), el('span', high ? 'new' : '', el('small', '', high ? 'Neuer Rekord: Punkte' : 'Punkte'), el('b', '', num(r.score))))),
+      el('p', '', `${num(r.plates)} Teller um Mitternacht. ${far || high ? 'So lang war noch keine Nacht!' : `Dein Rekord: Runde ${num(r.best.round)}, ${num(r.best.score)} Punkte.`}`),
+      ...r.won.map(({ gift, coins }) => el('p', 'cz-news gold', gift ? this.p.pic(`i-${gift}`, 1, { box: 34 }) : this.icon('taler', 1.5), gift ? `Geschenk: ${furniture(gift).name}. Steht im Lager.` : `${num(coins!)} Taler für Runde ${NIGHT_GIFTS.find((g) => g.coins === coins)!.round}`)),
+      next ? el('small', 'cz-soft', `Das nächste Geschenk wartet in Runde ${next.round}.`) : null, this.button('Noch eine Nacht', 'key cz-main', again, null), this.button('Schlafen gehen', 'cz-link', done, 'back'))));
+    this.onBack = done;
+  }
+
   werkstatt(pr: Progress): HTMLElement {
     const { data } = pr, icons: Record<UpgradeId, string> = { raum: 'door', karte: 'ic-karte', eisen: 'st-platte', schuessel: 'st-schuessel-k', ofen: 'st-ofen-k', glut: 'i-kamin', platte: 'd-waffel', tablett: 'd-keks', kanne: 'st-tasse-k', besen: 'besen', team: 'kellner', zauber: 'z-wald' };
     const list = [...UPGRADE_IDS].sort((a, b) => rank(a) - rank(b)); function rank(u: UpgradeId) { const s = pr.nextStep(u); return !s ? 9e5 : s.level * 1000 + s.cost / 10; }
@@ -198,7 +233,7 @@ export class Ui {
     const b = here && !lock ? this.button(['Fest feiern', this.money(pr.feastCost)], `cz-small${pr.data.coins >= pr.feastCost ? ' can' : ''}`, () => { if (pr.data.coins < pr.feastCost) { this.shakeNo(b!); this.toast('Dafür reichen die Taler noch nicht'); } else this.act.feast(); }, null) : null;
     return el('div', 'cz-feast', this.medal(best), el('div', '', el('strong', '', F.name), el('small', '', lock ? `Ab ${this.lockText(lock)}` : F.rule), here && !lock ? el('small', '', best < 3 ? `Gold bringt: ${furniture(F.prize).name}` : 'Gold! Schöner geht es nicht.') : null, b));
   }
-  private bookTabs(pr: Progress) { return this.tabs([['gaeste', 'Stammgäste', null], ['album', pr.readyStickers ? `Album (${pr.readyStickers})` : 'Album', null]], this.bookTab, (id) => { this.bookTab = id as 'gaeste'; this.gaeste(pr); }); }
+  private bookTabs(pr: Progress) { return this.tabs([['gaeste', 'Stammgäste', null], ['tales', 'Plausch', null], ['album', pr.readyStickers ? `Album (${pr.readyStickers})` : 'Album', null]], this.bookTab, (id) => { this.bookTab = id as 'gaeste'; this.gaeste(pr); }); }
   /** Sticker book. Finished ones wait to be glued in by hand, that is the fun of it. */
   private album(pr: Progress, last = ''): HTMLElement {
     const n = pr.data.stickers.length, next = TROPHIES.find(([k]) => n < k && pr.data.stickers.length < k), order = { ready: 0, open: 1, glued: 1 };
@@ -211,7 +246,15 @@ export class Ui {
     }), { tabs: this.bookTabs(pr), note: next ? `${n} von ${STICKERS.length} Stickern. Bei ${next[0]} gibt es ein Geschenk.` : n < STICKERS.length ? `${n} von ${STICKERS.length} Stickern` : 'Alle Sticker eingeklebt. Was für ein Album!' });
     list.classList.add('cz-stickers'); return list;
   }
+  /** Stories told after closing time, to read again. */
+  private tales(pr: Progress): HTMLElement {
+    const rows = TALES.map((t) => { const told = pr.data.tales.includes(t.id), faces = el('span', 'cz-duo', ...t.who.map((k) => this.p.pic(`${k}-f-s`, 1.5, { box: 46, cls: pr.hearts(k) ? '' : 'dark' })));
+      const need = t.who.filter((k) => pr.hearts(k) < t.hearts).map((k) => (pr.data.friends[k] ? FRIENDS[k].name : '???')), text = told ? 'Noch einmal lauschen' : need.length ? `${need.join(' und ')}: ${t.hearts} ${t.hearts > 1 ? 'Herzen' : 'Herz'} nötig` : 'Kommt an einem der nächsten Abende';
+      return told ? this.button([faces, el('span', 'cz-text', el('strong', '', t.name), el('small', '', text)), el('em', '', '›')], 'cz-row on', () => this.act.tale(t.id)) : el('div', 'cz-row shut', faces, el('span', 'cz-text', el('strong', '', '???'), el('small', '', text))); });
+    return this.page('Gästebuch', pr, rows, { tabs: this.bookTabs(pr), note: `${pr.data.tales.length} von ${TALES.length} Geschichten nach Ladenschluss` });
+  }
   gaeste(pr: Progress): HTMLElement {
+    if (this.bookTab === 'tales') return this.tales(pr);
     if (this.bookTab === 'album') return this.album(pr);
     const list = this.page('Gästebuch', pr, KINDS.map((k) => {
       const F = FRIENDS[k], n = pr.data.friends[k] ?? 0, h = pr.hearts(k), met = n > 0;

@@ -124,3 +124,6 @@
 - Sternputzer: a flight can go on from the last section after the hearts run out, but such a patched flight wins no medal.
 - Sternputzer: medal thresholds come from what a bot scores, and tests hold that every ship can win every stage and every star piece can be won.
 - Sternputzer: the daily flight ignores shelf upgrades, so its scores compare fairly between days.
+- The midnight café counts points instead of coins and costs no day, so it can be played endlessly without upsetting the balance. Presents come once, for the round reached.
+- At midnight the helpers sleep. The charms decide how the kitchen plays, and records stay comparable.
+- Café stories after closing time come at most one per evening and never on an evening with a new friendship heart.

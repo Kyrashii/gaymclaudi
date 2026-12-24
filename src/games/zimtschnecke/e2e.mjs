@@ -82,6 +82,26 @@ export default async ({ page, check, drag }) => {
   await page.locator('.cz-party .m3').waitFor({ timeout: 15000 }).catch(() => check(false, 'a perfect feast brings no gold'));
   check((await cafe('d.medals[d.place]')) === 3, 'the medal is not kept');
 
+  // Midnight: a round, a charm, a closed tab, and the end of the night.
+  await cafe("(d.seen.push('nacht'), d.rep = 9000, g.progress.write(), g.hub(), 0)");
+  await page.locator('.cz-moon').tap();
+  await page.getByText('Um Mitternacht öffnen').tap();
+  await wait('g.mode === "play" && s.night?.round === 1', 'the midnight café does not open');
+  await cafe('(s.plan = [], s.guests = [], 0)');
+  await page.locator('.cz-charm').nth(2).waitFor();
+  await page.waitForTimeout(400);
+  await page.reload();
+  await page.waitForSelector('[data-ready]');
+  await page.locator('.cz-start .key').tap();
+  await page.locator('.cz-charm').first().tap();
+  await wait('s.night.round === 2 && !s.night.offer && Object.keys(s.night.charms).length === 1', 'a charm cannot be taken after closing the tab');
+  const purse = await cafe('d.coins');
+  await cafe('(s.night.lives = 1, s.night.charms = {}, s.guests = [{ ...s.guests[0], id: 990, kind: "maus", friend: false, critic: false, seat: 0, phase: "wait", t: 0, x: 0, y: 0, step: 0, heading: 0, dish: "kaffee", tops: [], left: 0.05, max: 30, rounds: 1, mood: 0, q: 0, pays: 0 }], 0)');
+  await page.getByText('Schlafen gehen').waitFor({ timeout: 15000 }).catch(() => check(false, 'the last lost guest does not end the night'));
+  check((await cafe('d.night.round')) === 2 && (await cafe('d.coins')) === purse, 'the night is not recorded, or it touched the till');
+  await page.getByText('Schlafen gehen').tap();
+  await wait('g.mode === "hub"', 'no way home after midnight');
+
   await cafe('g.hub(), 0');
   await page.getByText('Einrichten').tap();
   // The room only moves to its new spot with the next picture, so look for the table after that.
