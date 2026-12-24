@@ -1,9 +1,10 @@
 import { Rng } from '@kit/math';
 import { CARDS } from './cards';
-import { EFFECTS } from './effects';
+import { EFFECTS, SPRING } from './effects';
 import { FOES, type Move } from './foes';
 import { RELICS } from './relics';
 import type { BattleState, CardDef, CardInst, Ev, Face, Fighter, Foe, Hooks, Party, Pick, Pile, RelicInst, SheepKind, Vals, Who } from './types';
+import { WONDERS } from './wonders';
 
 export const HAND_MAX = 10;
 export const PEN_MAX = 6;
@@ -15,6 +16,9 @@ export const pickOf = <T>(v: T | [T, T] | undefined, up: boolean) => (Array.isAr
 export const valsOf = (d: CardDef, up: boolean): Vals => Object.fromEntries(Object.entries(d.v ?? {}).map(([k, v]) => [k, pickOf(v, up)]));
 export const isOnce = (c: CardInst) => !!pickOf(CARDS[c.id].once, c.up);
 export const canSew = (c: CardInst) => !c.up && CARDS[c.id].type !== 'plunder';
+
+/** What a sheep gives every round, and what it gives when it jumps. A black one jumps with all it has gathered. */
+export const SHEEP = { woll: [4, 7], bock: [5, 10], schwarz: [6, 6] } as const;
 
 /** One fight. All state lives in `party.battle` as plain JSON, so a fight can be saved and resumed at any moment. */
 export class Battle {
@@ -34,7 +38,7 @@ export class Battle {
     const hero: Fighter = { hp: party.hp, max: party.max, block: 0, st: {}, fresh: [] };
     party.battle = {
       hero, foes: [], puste: 0, turn: 0, phase: 'play', draw: party.deck.map((c) => ({ u: c.u, id: c.id, up: c.up })), hand: [], discard: [], gone: [],
-      sheep: [], slots: party.hero === 'wolke' ? 3 : 0, picks: [], rng: seed >>> 0, uid: 100000, played: 0, hiebe: 0, kniffe: 0, shuffles: 0, kind,
+      sheep: [], slots: party.hero === 'wolke' ? 3 : WONDERS[party.wonder!]?.mixed ? 2 : 0, picks: [], rng: seed >>> 0, uid: 100000, played: 0, hiebe: 0, kniffe: 0, shuffles: 0, kind,
     };
     const b = new Battle(party), { s } = b;
     foes.forEach((id) => b.spawn(id));
@@ -43,12 +47,15 @@ export class Battle {
     const first = (c: CardInst) => Number(!!pickOf(CARDS[c.id].first, c.up));
     s.draw.sort((x, y) => first(x) - first(y));
     b.fire('start');
+    b.odd?.fight?.(b);
     b.turnStart();
     b.keep();
     return b;
   }
 
   private keep() { this.s.rng = this.rng.state; }
+  /** The odd rules of this dream, if it has any. */
+  get odd() { return this.party.wonder ? WONDERS[this.party.wonder] : undefined; }
   get hero() { return this.s.hero; }
   get over() { return this.s.phase !== 'play'; }
   get alive() { return this.s.foes.filter((f) => !f.gone); }
@@ -78,7 +85,7 @@ export class Battle {
   /* ------------------------------------------------ numbers */
   /** What a blow of `base` really does. Leave `to` out for the number on a card without a target. */
   power(base: number, from: Fighter, to?: Fighter | null, mumm = 1) {
-    let d = base + this.st(from, 'mumm') * mumm;
+    let d = base + this.st(from, 'mumm') * mumm + (this.st(from, 'schwung') ? SPRING.push + this.st(from, 'feinmechanik') : 0);
     if (this.st(from, 'muede')) d *= 0.75;
     if (to && this.st(to, 'naht')) d *= from === this.s.hero && this.has('lupe') ? 1.75 : 1.5;
     if (from === this.s.hero && this.party.relics.some((r) => r.id === 'stimmgabel' && r.n >= 9)) d *= 2;
@@ -91,7 +98,7 @@ export class Battle {
     return Math.max(0, Math.floor(this.st(this.s.hero, 'knautsch') ? n * 0.75 : n));
   }
   foeHit(f: Foe, m: Move) { return m.hit === undefined ? 0 : this.power(Math.round((m.hit + (m.grow ?? 0) * f.turns) * this.might()), f, this.s.hero); }
-  private might() { const l = this.party.level; return 1 + (l >= 2 ? 0.1 : 0) + (l >= 8 ? 0.1 : 0); }
+  private might() { const l = this.party.level; return (1 + (l >= 2 ? 0.1 : 0) + (l >= 8 ? 0.1 : 0)) * (this.odd?.foeHit ?? 1); }
   move(f: Foe): Move { return FOES[f.id].moves[f.move]; }
 
   /** Numbers for a card's text right now. */
@@ -127,7 +134,11 @@ export class Battle {
     if (this.st(s.hero, 'nochmal') >= s.played) times++;
     if (d.type === 'kniff' && this.st(s.hero, 'doppelkniff')) { times++; this.add(s.hero, 'doppelkniff', -1); }
     this.card = c;
-    for (let k = 0; k < times && !this.over; k++) d.play?.(this, v, t as Foe, c);
+    for (let k = 0; k < times && !this.over; k++) {
+      const wound = d.type === 'hieb' && !d.smooth && this.st(s.hero, 'schwung') > 0 && !this.st(s.hero, 'perpetuum');
+      d.play?.(this, v, t as Foe, c);
+      if (wound && !this.over && this.st(s.hero, 'schwung')) this.add(s.hero, 'schwung', -1);
+    }
     this.card = null;
     delete c.now;
     if (d.type !== 'traum') { if (isOnce(c)) this.use(c); else s.discard.push(c); }
@@ -172,10 +183,10 @@ export class Battle {
     if (this.st(h, 'kitzel')) this.tickle(h);
     if (this.over) return;
     this.fire('turnStart');
-    this.draw(5 + this.party.relics.filter((r) => r.id === 'dritterarm').length + this.st(h, 'vorlesen') - this.st(h, 'schlapp'));
+    this.draw(5 + (this.odd?.draw ?? 0) + this.party.relics.filter((r) => r.id === 'dritterarm').length + this.st(h, 'vorlesen') - this.st(h, 'schlapp'));
     if (h.st.schlapp) this.add(h, 'schlapp', -h.st.schlapp);
   }
-  pusteMax() { return 3 + this.party.relics.reduce((n, r) => n + (RELICS[r.id]?.puste ?? 0), 0); }
+  pusteMax() { return 3 + (this.odd?.puste ?? 0) + this.party.relics.reduce((n, r) => n + (RELICS[r.id]?.puste ?? 0), 0); }
 
   private foeTurn(f: Foe) {
     if (f.block) { f.block = 0; this.ev.push({ t: 'sync', who: f.key, face: this.face(f) }); }
@@ -217,7 +228,7 @@ export class Battle {
     let hp = this.rng.int(d.hp[0], d.hp[1]) * (1 + (l >= 3 ? 0.08 : 0) + (l >= 9 ? 0.08 : 0));
     if (s.kind === 'boss' && l >= 4) hp *= 1.1;
     if (s.kind === 'elite' && this.has('steckenpferd')) hp *= 0.75;
-    hp = Math.round(hp);
+    hp = Math.round(hp * (this.odd?.foeHp ?? 1));
     const f: Foe = { key: s.uid++, id, hp, max: hp, block: 0, st: {}, fresh: [], move: '', turns: 0, last: [], gone: false, mem: {} };
     if (at === undefined) s.foes.push(f); else s.foes.splice(at, 0, f);
     for (const [k, n] of Object.entries(d.st ?? {})) f.st[k] = n;
@@ -365,6 +376,17 @@ export class Battle {
     const v = (f.st[id] ?? 0) + n;
     if (v === 0 || (v < 0 && id !== 'mumm' && id !== 'flausch' && id !== 'zaehlkunst')) delete f.st[id]; else f.st[id] = v;
     this.ev.push({ t: 'st', who: this.who(f), id, n, face: this.face(f) });
+    if (id === 'schwung' && n > 0 && v >= this.brink) { this.unwind(); this.boing(); }
+  }
+  /** How much Schwung the spring takes before it goes off. */
+  get brink() { return this.has('schneekugel') ? SPRING.snow : SPRING.full; }
+  /** All Schwung is gone. Returns how much it was. */
+  unwind() { const n = this.st(this.s.hero, 'schwung'); if (n) this.add(this.s.hero, 'schwung', -n); return n; }
+  boing() {
+    if (this.over) return;
+    this.ev.push({ t: 'boing' });
+    this.bumpAll(SPRING.burst + this.st(this.s.hero, 'federkraft') + (this.has('schneekugel') ? SPRING.extra : 0));
+    if (!this.over) this.fire('sprung');
   }
 
   puste(n: number) { this.s.puste = Math.max(0, this.s.puste + n); this.ev.push({ t: 'puste', n }); }
@@ -403,7 +425,7 @@ export class Battle {
   count(k: SheepKind, jump: boolean) {
     const z = this.st(this.s.hero, 'zaehlkunst');
     if (k === 'traum') return jump ? 2 : 1;
-    return Math.max(0, (k === 'woll' ? (jump ? 6 : 3) : k === 'bock' ? (jump ? 9 : 4) : 6) + z);
+    return Math.max(0, SHEEP[k][Number(jump)] + z);
   }
   call(k: SheepKind) {
     const { s } = this;

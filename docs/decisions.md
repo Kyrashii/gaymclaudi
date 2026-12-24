@@ -111,6 +111,8 @@
 - Otterglück: every lost guardian fight makes the rod a little stronger for the next try against that guardian, so nobody gets stuck. It is not announced.
 - Otterglück: small fish leave the bait alone while a guardian is around, otherwise they snatch it away every time.
 - Otterglück: a bot plays the whole story on paper (real fishing, sailing as distance over speed). It sets prices and strength and catches dead ends.
+- Plüschmut: Pim's Schwung is one counter that helps every blow and bursts at ten, so both hoarding and overwinding are worth a deck. The numbers live in `SPRING` and the texts read them.
+- Plüschmut: odd dreams (Wunderträume) are data in `sim/wonders.ts`, give a medal per floor reached and never open an Albtraum. The daily dream moved into the same list to keep the title at three buttons.
 - Kullerputt: cup rivals replay rounds recorded offline (`tools/rivals.mjs`) on a course of their own, tick by tick with the player. No thinking on the phone, and a test proves that every round still ends in the cup.
 - Kullerputt: a lost match only repeats that match, not the whole cup.
 - Kullerputt: own holes are a 5 by 8 board with one byte per tile, so a whole hole fits into the hash of a link. No server, nothing to moderate; names are cut to 20 characters and shown as plain text. Append to `PIECES`, never reorder.

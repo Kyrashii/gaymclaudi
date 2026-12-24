@@ -1,7 +1,7 @@
 /** Thumbs on cards, a killed tab in the middle of a fight, and a way through every kind of screen. */
 export default async ({ page, check, drag }) => {
   const game = (f) => page.evaluate(`(() => { const d = __game.debug, r = d.run, s = r?.s, b = r?.battle, f = d.fightUi; return ${f}; })()`);
-  const calm = async () => { await page.waitForFunction(() => { const f = __game.debug.fightUi; return f.open && !f.busy && !f.locked && document.querySelectorAll('.pm-hand .pm-card:not(.gone)').length === f.b.s.hand.length; }); await page.waitForTimeout(260); };
+  const calm = async () => { await page.waitForFunction(() => { const f = __game.debug.fightUi; return f.open && !f.busy && !f.locked && document.querySelectorAll('.pm-hand .pm-card:not(.gone)').length === f.b.s.hand.length; }); await page.waitForFunction(() => !document.getAnimations().some((a) => a.effect?.target?.closest?.('.pm-hand'))); };
   /** Middle of the visible part of a card, in fractions of the screen. */
   const card = (id) => page.evaluate((id) => { const e = [...document.querySelectorAll('.pm-hand .pm-card:not(.gone)')].find((x) => __game.debug.run.battle.s.hand.some((c) => c.u === +x.dataset.u && c.id === id)), r = e.getBoundingClientRect(); return [(r.x + 14) / innerWidth, (r.y + 60) / innerHeight]; }, id);
   const foe = (i) => page.evaluate((i) => { const r = document.querySelectorAll('.pm-zone')[i + 1].getBoundingClientRect(); return [(r.x + r.width / 2) / innerWidth, (r.y + r.height * 0.6) / innerHeight]; }, i);
@@ -37,7 +37,12 @@ export default async ({ page, check, drag }) => {
   await calm();
   check((await game('JSON.stringify([s.hp, b.s.turn, b.s.puste, b.s.hand, b.s.draw, b.s.foes])')) === before, 'the fight is not where it was after a reload');
 
+  // The rules finish the round at once; the numbers on screen must not run ahead of the pictures.
+  const shown = () => page.evaluate(() => [document.querySelector('[aria-label=Watte]')?.textContent, document.querySelector('.pm-puste span').textContent].join(' '));
+  await game('(b.alive.forEach((x) => { x.move = "huschen"; }), 0)');
+  const was = await shown();
   await page.locator('.pm-end').tap();
+  check((await shown()) === was, 'the end of a round is told before the foes have moved');
   await page.waitForFunction(() => __game.debug.run.battle.s.turn === 2);
   await calm();
   check((await game('s.hp - b.hero.hp')) >= 0 && (await game('b.s.hand.length')) === 5, 'the next turn does not deal five cards');
