@@ -1,22 +1,28 @@
 import { TAU, clamp, ease, lerp } from '@kit/math';
 import { Atlas, Renderer, rgb, type Rgb, type FloatingStick } from '@kit';
-import { STAGES, TOP_LEVEL, type FoeId, type StageId } from '../sim/data';
-import { CELL, propAt } from '../sim/terrain';
+import { GUESTS, LIGHTS, TOP_LEVEL, type StageId } from '../sim/data';
+import { CELL, type Prop } from '../sim/terrain';
 import type { Body, Foe, SimEvent, World } from '../sim/world';
 import { makeGround } from './ground';
+import { Painter } from './paint';
 
 interface Bit { x: number; y: number; vx: number; vy: number; g: number; age: number; life: number; size: number; color: Rgb; add: boolean }
-interface Label { x: number; y: number; text: string; age: number; color: Rgb; scale: number }
+interface Label { x: number; y: number; text: string; age: number; color: Rgb; scale: number; /** Hits on the same Grummel add up instead of piling up. */ id?: number; sum?: number }
 interface Wave { x: number; y: number; r: number; age: number; life: number; color: Rgb; flat: number }
 interface Sleeper { x: number; y: number; sheet: string; heading: number; age: number; big: number }
 
-const MOOD: Record<StageId, { ambient: Rgb; haze: Rgb; weather: 'fireflies' | 'mist' | 'snow'; lamp: Rgb }> = {
+const MOOD: Record<StageId, { ambient: Rgb; haze: Rgb; weather: 'fireflies' | 'mist' | 'snow' | 'breeze'; lamp: Rgb }> = {
   garten: { ambient: [0.62, 0.64, 1], haze: [0.07, 0.045, 0.02], weather: 'fireflies', lamp: rgb('#ffcf8a') },
   moor: { ambient: [0.6, 0.74, 0.88], haze: [0.045, 0.055, 0.04], weather: 'mist', lamp: rgb('#ffd38a') },
-  gipfel: { ambient: [0.5, 0.56, 0.92], haze: [0.05, 0.04, 0.04], weather: 'snow', lamp: rgb('#ffc890') },
+  gipfel: { ambient: [0.42, 0.47, 0.82], haze: [0.03, 0.02, 0.015], weather: 'snow', lamp: rgb('#f2b880') },
+  strand: { ambient: [0.56, 0.52, 0.94], haze: [0.05, 0.03, 0.035], weather: 'breeze', lamp: rgb('#ffc58a') },
 };
+/** Sprouts around a lantern once it burns. */
+const BLOOM: Record<StageId, string[]> = { garten: ['blume-a', 'blume-b', 'blume-a', 'gras'], moor: ['leuchtpilz', 'moorgras', 'blume-b'], gipfel: ['blume-b', 'frostgras', 'blume-a'], strand: ['blume-a', 'muschel-boden', 'strandgras'] };
+const GLOW = Object.fromEntries(Object.entries(LIGHTS).map(([k, v]) => [k, rgb(v.color)])) as Record<keyof typeof LIGHTS, Rgb>;
+const CALLS = Object.fromEntries(Object.entries(GUESTS).map(([k, v]) => [k, rgb(v.color)])) as Record<keyof typeof GUESTS, Rgb>;
 const C = {
-  gold: rgb('#ffd76e'), cream: rgb('#fff3d6'), white: rgb('#ffffff'), red: rgb('#ff6b81'), pink: rgb('#ff9bdc'), blue: rgb('#86d0ff'), green: rgb('#92f59b'), violet: rgb('#c58cf0'), ink: rgb('#1a1230'), bubble: rgb('#bfe8ff'), danger: rgb('#ff5a7a'), mint: rgb('#a9f5dd'), spore: rgb('#c48af0'),
+  gold: rgb('#ffd76e'), cream: rgb('#fff3d6'), white: rgb('#ffffff'), red: rgb('#ff6b81'), pink: rgb('#ff9bdc'), blue: rgb('#86d0ff'), green: rgb('#92f59b'), violet: rgb('#c58cf0'), ink: rgb('#1a1230'), bubble: rgb('#bfe8ff'), danger: rgb('#ff5a7a'), mint: rgb('#a9f5dd'), spore: rgb('#c48af0'), dirt: rgb('#c9a184'),
 };
 const TIERS = [C.blue, C.green, C.pink];
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
@@ -27,14 +33,23 @@ export class View {
   time = 0; shake = 0; flash = 0; camX = 0; camY = 0;
   /** Seconds the rules should stand still, for weight on big moments. */
   freeze = 0;
+  /** Seconds of slow motion left. */
+  slow = 0;
+  /** The camera visits a boss that has just woken up. */
+  intro: { foe: Foe; name: string; age: number } | null = null;
   private stage: StageId | null = null;
   private heroClock = 0;
   private glow = 1;
+  private painter: Painter;
+  private lit = new Map<object, number>();
+  private steps = 0;
 
-  constructor(readonly r: Renderer) {}
+  constructor(readonly r: Renderer) { this.painter = new Painter(r); }
 
   reset(w: World) {
-    this.bits = []; this.labels = []; this.waves = []; this.sleepers = []; this.bolts = []; this.shake = this.flash = this.freeze = 0;
+    this.bits = []; this.labels = []; this.waves = []; this.sleepers = []; this.bolts = []; this.shake = this.flash = this.freeze = this.slow = 0; this.intro = null; this.lit.clear();
+    for (const l of w.lanterns) if (l.lit) this.lit.set(l, 9);
+    this.painter.use(w.land);
     this.camX = w.hero.x; this.camY = w.hero.y;
     if (this.stage !== w.setup.stage) { this.stage = w.setup.stage; this.r.setGround(makeGround(this.stage)); }
   }
@@ -47,8 +62,13 @@ export class View {
   on(e: SimEvent, w: World) {
     switch (e.t) {
       case 'hit':
-        if (this.labels.length < 28) this.labels.push({ x: e.x + (Math.random() - 0.5) * 10, y: e.y - (e.big ? 48 : 20), text: String(e.dmg), age: 0, color: e.crit ? C.gold : C.cream, scale: 1 });
-        if (Math.random() < 0.5) this.burst(e.x, e.y - 8, 2, C.cream, 50, 1, 0.25);
+        {
+          const old = this.labels.find((l) => l.id === e.id && l.age < 0.3);
+          if (old) { old.sum! += e.dmg; old.text = String(old.sum); old.age = Math.min(old.age, 0.12); if (e.crit) old.color = C.gold; }
+          // In a big crowd only the hits worth noticing get a number.
+          else if (this.labels.length < 9 || (e.crit && this.labels.length < 18) || e.big) this.labels.push({ id: e.id, sum: e.dmg, x: e.x + (Math.random() - 0.5) * 8, y: e.y - (e.big ? 48 : 20), text: String(e.dmg), age: 0, color: e.crit ? C.gold : C.cream, scale: 1 });
+        }
+        if (this.bits.length < 160 && Math.random() < 0.5) this.burst(e.x, e.y - 8, 2, C.cream, 50, 1, 0.25);
         break;
       case 'sleep': {
         const f = e.foe;
@@ -63,15 +83,22 @@ export class View {
         break;
       }
       case 'bolt': this.bolts.push({ pts: e.pts, age: 0 }); break;
-      case 'ouch': this.shake = 4; this.flash = 0.3; this.freeze = 0.045; this.burst(w.hero.x, w.hero.y - 10, 8, C.red, 80); this.labels.push({ x: w.hero.x, y: w.hero.y - 34, text: `-${e.dmg}`, age: 0, color: C.red, scale: 1 }); break;
-      case 'pick': this.burst(w.hero.x, w.hero.y - 8, e.kind === 'funkel' ? 2 : 8, e.kind === 'herz' ? C.red : e.kind === 'staub' ? C.gold : TIERS[e.tier - 1], 45, 1, 0.35); break;
-      case 'lantern': this.freeze = 0.08; this.shake = 3; this.wave(e.x, e.y, 110, C.gold, 0.7); this.wave(e.x, e.y, 70, C.cream, 0.5); this.burst(e.x + 9, e.y - 28, 46, C.gold, 130, 2, 0.9); break;
+      case 'ouch': this.shake = 4; this.flash = 0.3; this.freeze = 0.07; this.burst(w.hero.x, w.hero.y - 10, 8, C.red, 80); this.labels.push({ x: w.hero.x, y: w.hero.y - 34, text: `-${e.dmg}`, age: 0, color: C.red, scale: 1 }); break;
+      case 'pick': this.burst(w.hero.x, w.hero.y - 8, e.kind === 'funkel' ? 2 : 8, e.kind === 'herz' ? C.red : e.kind === 'staub' || e.kind === 'glas' ? C.gold : TIERS[e.tier - 1], 45, 1, 0.35); break;
+      case 'lantern': { const c = GLOW[e.light]; this.freeze = 0.1; this.shake = 3; this.wave(e.x, e.y, 130, c, 0.9); this.wave(e.x, e.y, 80, C.cream, 0.5); this.burst(e.x + 9, e.y - 28, 60, c, 140, 2, 1); this.burst(e.x, e.y, 24, C.green, 90, 2, 1.1); break; }
+      case 'guest': this.wave(w.hero.x, w.hero.y, 70, CALLS[e.kind], 0.6); break;
+      case 'guestdone': { const c = CALLS[e.kind]; this.freeze = 0.08; this.shake = 3; for (const k of [40, 80, 120]) this.wave(e.x, e.y, k, c, 0.4 + k / 250); this.burst(e.x, e.y - 8, 60, c, 150, 2, 1); break; }
+      case 'light': this.wave(e.x, e.y, 34, CALLS.lichtlein, 0.4); this.burst(e.x, e.y - 6, 14, CALLS.lichtlein, 80, 2, 0.6); break;
+      case 'jar': this.burst(e.x, e.y - 6, 16, C.bubble, 95, 2, 0.5, 140); this.burst(e.x, e.y - 6, 10, C.gold, 60, 2, 0.6); if (e.bang) { this.shake = 4; this.wave(e.x, e.y, 92, C.gold, 0.4); this.burst(e.x, e.y, 40, C.gold, 210, 2, 0.5); } break;
+      case 'dodge': this.labels.push({ x: w.hero.x, y: w.hero.y - 34, text: 'Hui!', age: 0, color: C.mint, scale: 1 }); this.burst(w.hero.x, w.hero.y - 8, 8, C.mint, 70, 2, 0.4); break;
+      case 'pop': this.burst(e.x, e.y, 9, w.setup.stage === 'strand' ? C.pink : C.dirt, 85, 2, 0.45, 160); break;
+      case 'angry': this.freeze = 0.12; this.shake = 8; this.flash = 0.2; for (const k of [50, 90, 140]) this.wave(e.x, e.y - 14, k, C.danger, 0.35 + k / 280); this.burst(e.x, e.y - 24, 50, C.danger, 190, 3, 0.8); break;
       case 'nova': this.freeze = 0.07; this.shake = 5; this.glow = 3.2; for (const k of [0.5, 0.8, 1]) this.wave(w.hero.x, w.hero.y, 135 * w.stats.area * k, k === 1 ? C.gold : C.cream, 0.45 + k * 0.2); this.burst(w.hero.x, w.hero.y - 8, 60, C.cream, 210, 2, 0.7); break;
       case 'revive': this.glow = 3; this.wave(w.hero.x, w.hero.y, 150, C.gold, 0.8); this.burst(w.hero.x, w.hero.y - 8, 60, C.gold, 180, 2, 0.9); break;
       case 'level': this.wave(w.hero.x, w.hero.y, 46, C.blue, 0.5); this.burst(w.hero.x, w.hero.y - 10, 22, C.blue, 90, 2, 0.7); break;
-      case 'boss': this.shake = 6; break;
+      case 'boss': this.shake = 6; this.intro = { foe: e.foe, name: e.name, age: 0 }; this.freeze = 2.3; break;
       case 'land': this.shake = 7; this.wave(e.x, e.y, 60, C.mint, 0.45); this.burst(e.x, e.y, 24, C.mint, 120, 2, 0.5); break;
-      case 'bossdown': this.freeze = 0.22; this.shake = 9; this.glow = 3; for (const k of [60, 110, 170]) this.wave(e.x, e.y, k, C.gold, 0.5 + k / 200); this.burst(e.x, e.y - 20, 110, C.gold, 190, 3, 1.4); this.burst(e.x, e.y - 20, 60, C.pink, 150, 2, 1.6); break;
+      case 'bossdown': this.freeze = 0.22; this.slow = 1.3; this.shake = 9; this.glow = 3; for (const k of [60, 110, 170]) this.wave(e.x, e.y, k, C.gold, 0.5 + k / 200); this.burst(e.x, e.y - 20, 110, C.gold, 190, 3, 1.4); this.burst(e.x, e.y - 20, 60, C.pink, 150, 2, 1.6); break;
     }
   }
 
@@ -81,15 +108,22 @@ export class View {
     const X = (b: Body) => lerp(b.px, b.x, a), Y = (b: Body) => lerp(b.py, b.y, a);
     const hx = X(h), hy = Y(h);
     this.camX = hx; this.camY = hy;
+    if (this.intro) {
+      const i = this.intro, k = ease.out(clamp(i.age / 0.55)) * (1 - ease.out(clamp((i.age - 1.8) / 0.5)));
+      i.age += dt; this.camX = lerp(hx, i.foe.x, k); this.camY = lerp(hy, i.foe.y - 10, k);
+      if (i.age > 2.3) this.intro = null;
+    }
     this.shake = Math.max(0, this.shake - dt * 14); this.flash = Math.max(0, this.flash - dt); this.glow += (1 - this.glow) * Math.min(1, dt * 3.5);
     const sh = calm.matches ? 0 : this.shake, cx = this.camX - r.width / 2 + Math.sin(t * 71) * sh * 0.6, cy = this.camY - 8 - r.height / 2 + (o.lift ?? 0) + Math.cos(t * 83) * sh * 0.6;
-    r.begin(cx, cy); r.ground();
+    r.begin(cx, cy); r.ground(); this.painter.draw();
 
     /* flat on the ground */
     for (const l of w.lanterns) if (!l.lit) {
-      r.ring(l.x, l.y, 36, 27, C.gold, 0.16 + 0.12 * Math.sin(t * 3), 1);
-      if (l.progress > 0) r.disc(l.x, l.y, 36 * l.progress, 27 * l.progress, C.gold, 0.24);
-    } else r.ring(l.x, l.y, 78, 60, C.gold, 0.14, 1);
+      r.ring(l.x, l.y, 36, 27, GLOW[l.light], 0.26 + 0.14 * Math.sin(t * 3), 1);
+      if (l.progress > 0) r.disc(l.x, l.y, 36 * l.progress, 27 * l.progress, GLOW[l.light], 0.24);
+    } else r.ring(l.x, l.y, 78, 60, GLOW[l.light], 0.16, 1);
+    this.pondLight(w, t);
+    if (w.guest?.kind === 'mondkreis') this.moonCircle(w, t);
     for (const z of w.zones) this.zone(z, t);
     const shadow = (x: number, y: number, s: number, k = 0.32) => r.disc(x, y, s, s * 0.45, C.ink, k);
     const schein = w.weapons.find((x) => x.id === 'schein');
@@ -98,30 +132,45 @@ export class View {
     /* everything that stands, sorted by its feet */
     const list: { y: number; d: () => void }[] = [];
     const x0 = Math.floor((r.camX - 50) / CELL), x1 = Math.floor((r.camX + r.width + 50) / CELL), y0 = Math.floor((r.camY - 20) / CELL), y1 = Math.floor((r.camY + r.height + 90) / CELL);
-    for (let j = y0; j <= y1; j++) for (let i = x0; i <= x1; i++) {
-      const p = propAt(w.setup.stage, w.seed, i, j);
-      if (!p || w.lanterns.some((l) => Math.abs(l.x - p.x) < 30 && Math.abs(l.y - p.y) < 26)) continue;
-      const tall = p.sheet.includes('baum') || p.sheet.includes('tanne');
+    const plant = (p: Prop) => {
+      const tall = p.sheet.includes('baum') || p.sheet.includes('tanne') || p.sheet === 'palme' || p.sheet.startsWith('zelt') || p.sheet === 'brunnen';
       // Trees turn see-through when the hero walks behind them.
       const hides = tall && Math.abs(p.x - hx) < 26 && p.y > hy && p.y - hy < 62;
       if (p.solid || p.sheet.includes('busch')) shadow(p.x, p.y, tall ? 15 : 11, 0.28);
-      list.push({ y: p.y, d: () => r.sprite(at.look(p.sheet, 'idle', 0).frame, p.x, p.y, { flip: p.flip, alpha: hides ? 0.45 : 1, rot: 0 }) });
-      if (p.glow) r.light(p.x, p.y - 6, 34, w.setup.stage === 'gipfel' ? C.blue : C.mint, 0.6 + Math.sin(t * 2 + p.x) * 0.12, 0.5);
+      // Crowns sway a little, grass bends away from the hero.
+      const near = !p.solid && !tall ? clamp(1 - Math.hypot(p.x - hx, p.y - hy) / 16) : 0, rot = near ? Math.sign(p.x - hx || 1) * near * 0.5 : p.solid && !p.sheet.includes('baum') && p.sheet !== 'palme' ? 0 : Math.sin(t * 1.3 + p.x * 0.05) * 0.025;
+      list.push({ y: p.y, d: () => r.sprite(at.look(p.sheet, 'idle', 0).frame, p.x, p.y, { flip: p.flip, alpha: hides ? 0.45 : 1, rot }) });
+      if (p.glow) r.light(p.x, p.y - 6, 34, w.setup.stage === 'gipfel' ? C.blue : w.setup.stage === 'strand' ? C.pink : C.mint, 0.6 + Math.sin(t * 2 + p.x) * 0.12, 0.5);
+      if (p.sheet.startsWith('zelt') || p.sheet === 'iglu') r.light(p.x, p.y + 8, 42, C.gold, 0.55 + Math.sin(t * 3 + p.x) * 0.06, 0.5);
+    };
+    for (let j = y0; j <= y1; j++) for (let i = x0; i <= x1; i++) { const p = w.land.prop(i, j); if (p) plant(p); }
+    for (const p of w.land.scenery) if (p.x > r.camX - 60 && p.x < r.camX + r.width + 60 && p.y > r.camY - 20 && p.y < r.camY + r.height + 90) plant(p);
+    const bloom = BLOOM[w.setup.stage];
+    for (const l of w.lanterns) if (l.lit) {
+      const age = (this.lit.get(l) ?? 0) + dt; this.lit.set(l, age);
+      if (Math.abs(l.x - hx) > 220 || Math.abs(l.y - hy) > 380) continue;
+      for (let i = 0; i < 15; i++) {
+        const u = i * 2.39996 + l.x, q = 24 + Math.sqrt((i + 0.6) / 15) * 46, k = clamp((age - 0.15 - q * 0.011) / 0.35), x = l.x + Math.cos(u) * q, y = l.y + Math.sin(u) * q * 0.76;
+        if (k > 0) list.push({ y, d: () => { const z = k < 1 ? k * (1.6 - k * 0.6) : 1; r.sprite(at.look(bloom[i % bloom.length], 'idle', 0).frame, x, y, { sx: z, sy: z, flip: i % 2 > 0, rot: Math.sin(t * 1.6 + i) * 0.06 }); } });
+      }
     }
     for (const l of w.lanterns) {
       shadow(l.x, l.y, 12);
       const f = at.look(l.lit ? 'laterne-an' : 'laterne-aus', 'idle', t + l.x).frame;
       list.push({ y: l.y, d: () => r.sprite(f, l.x, l.y) });
-      if (l.lit) { r.light(l.x + 9, l.y - 22, 120 + Math.sin(t * 7 + l.x) * 3, mood.lamp, 1.05, 0.5); r.light(l.x, l.y, 92, C.gold, 0.35, 0.9); }
-      else if (l.progress > 0) r.light(l.x + 9, l.y - 26, 20 + 60 * l.progress, C.gold, l.progress, 0.5);
+      if (l.lit) { r.light(l.x + 9, l.y - 22, 120 + Math.sin(t * 7 + l.x) * 3, GLOW[l.light], 1, 0.5); r.light(l.x, l.y, 92, mood.lamp, 0.45, 0.9); list.push({ y: l.y + 1, d: () => r.disc(l.x + 9, l.y - 24, 6, 7, GLOW[l.light], l.light === 'gold' ? 0 : 0.55) }); }
+      else if (l.progress > 0) r.light(l.x + 9, l.y - 26, 20 + 60 * l.progress, GLOW[l.light], l.progress, 0.5);
+      else r.light(l.x + 9, l.y - 24, 20, GLOW[l.light], 0.4 + 0.2 * Math.sin(t * 3));
     }
     for (const d of w.drops) {
       const x = X(d), y = Y(d), pop = d.age < 0.25 ? Math.sin((d.age / 0.25) * Math.PI) * 10 : 0;
       if (d.kind === 'truhe') { shadow(x, y, 10); list.push({ y, d: () => r.sprite(at.look('truhe', 'idle', 0).frame, x, y - Math.abs(Math.sin(t * 3)) * 3, { glow: 0.3 }) }); r.light(x, y - 6, 48, C.gold, 0.8 + Math.sin(t * 5) * 0.15); continue; }
+      if (d.kind === 'glas') { shadow(x, y, 7); list.push({ y, d: () => r.sprite(at.look('glas', 'idle', t + d.x).frame, x, y - pop) }); r.light(x, y - 6, 30, C.gold, 0.6 + Math.sin(t * 5 + d.x) * 0.15); continue; }
       const sheet = d.kind === 'funkel' ? `funkel-${d.tier}` : d.kind;
       r.sprite(at.look(sheet, 'idle', t + (d.x * 13 + d.y * 7) * 0.01).frame, x, y - pop, { rot: 0 });
-      if (d.kind !== 'funkel' || d.tier > 1) r.light(x, y - 4, 26, d.kind === 'herz' ? C.red : d.kind === 'magnet' ? C.red : d.kind === 'staub' ? C.gold : TIERS[d.tier - 1], 0.5);
+      if (d.kind !== 'funkel' || d.tier > 2 || (d.tier > 1 && w.drops.length < 60)) r.light(x, y - 4, 24, d.kind === 'herz' ? C.red : d.kind === 'magnet' ? C.red : d.kind === 'staub' ? C.gold : TIERS[d.tier - 1], 0.42);
     }
+    this.guest(w, X, Y, t, list, shadow);
     for (const s of this.sleepers) {
       s.age += dt;
       const k = clamp(s.age / 0.45), look = at.look(s.sheet, 'move', 0, s.heading);
@@ -130,11 +179,18 @@ export class View {
     for (const f of w.foes) this.foe(f, X(f), Y(f), t, list, shadow);
 
     /* hero */
+    const wet = w.land.wet(hx, hy);
+    if (h.moving && w.phase === 'play' && Math.floor(t * 7) !== this.steps) {
+      // Every step leaves a trace: dust, snow or rings on the water.
+      this.steps = Math.floor(t * 7);
+      if (wet) this.waves.push({ x: hx, y: hy, r: 12, age: 0, life: 0.5, color: C.bubble, flat: 0.55 });
+      else for (let i = 0; i < 2; i++) this.bits.push({ x: hx - Math.cos(h.aim) * 5 + (Math.random() - 0.5) * 6, y: hy + 1, vx: -Math.cos(h.aim) * 14, vy: -8 - Math.random() * 8, g: 20, age: 0, life: 0.38, size: 2, color: w.setup.stage === 'gipfel' ? C.white : C.dirt, add: false });
+    }
     this.heroClock = h.moving ? this.heroClock + dt * w.stats.speed : t;
     const look = at.look(w.setup.hero, h.moving ? 'run' : 'idle', this.heroClock, h.moving ? h.aim : Math.PI / 2 + Math.sin(h.aim) * 0.01);
     const down = w.phase === 'dead', blink = h.safe > 0 && h.hurt <= 0 && Math.sin(t * 38) > 0.2 && !down;
     if (o.lift === undefined) shadow(hx, hy, 9, 0.4);
-    if (o.lift === undefined) list.push({ y: hy, d: () => r.sprite(look.frame, hx, hy, { flip: look.flip, alpha: blink ? 0.55 : 1, tint: h.hurt > 0 ? C.red : C.white, flash: h.hurt > 0 ? 0.65 : 0, rot: down ? 1.35 : 0 }) });
+    if (o.lift === undefined) list.push({ y: hy, d: () => r.sprite(look.frame, hx, hy + (wet ? 2 : 0), { flip: look.flip, alpha: blink ? 0.55 : 1, tint: h.hurt > 0 ? C.red : C.white, flash: h.hurt > 0 ? 0.65 : 0, rot: down ? 1.35 : 0 }) });
     const flick = 1 + Math.sin(t * 9) * 0.015 + Math.sin(t * 23) * 0.012, R = (112 + 16 * w.stats.area) * flick * (down ? 0.55 : 1);
     r.light(hx + Math.cos(h.aim) * 6, hy - 10, R * lerp(1, 1.25, clamp(this.glow - 1)), mood.lamp, 1.12 * this.glow, 0.42);
     r.light(hx, hy - 6, 44, C.cream, 0.32, 0.9);
@@ -151,6 +207,18 @@ export class View {
         const R0 = (s.mini ? 5 : 8) * (1 + Math.sin(s.age * 6) * 0.05) * Math.min(1, s.age * 6 + 0.3), hue = s.evo ? [C.pink, C.blue, C.green, C.gold][s.id % 4] : C.bubble;
         list.push({ y: y + 9, d: () => { r.disc(x, y, R0, R0, hue, 0.22); r.ring(x, y, R0, R0, hue, 0.95, 1); r.rect(x - R0 * 0.4, y - R0 * 0.45, 2, 2, C.white, 1); } });
         r.light(x, y, 26, hue, 0.4); continue;
+      }
+      if (s.kind === 'flieger') {
+        const f = at.look('flieger', 'idle', 0, Math.atan2(s.vy, s.vx)); shadow(x, y + 16, 5, 0.2);
+        list.push({ y: y + 9, d: () => r.sprite(f.frame, x, y, { flip: f.flip, tint: s.evo ? C.gold : C.white, glow: 0.5 }) });
+        if (Math.random() < dt * 22) this.bits.push({ x, y, vx: 0, vy: 0, g: 0, age: 0, life: 0.4, size: s.evo ? 2 : 1, color: s.evo ? C.gold : C.bubble, add: true });
+        r.light(x, y, 22, s.evo ? C.gold : C.blue, 0.4); continue;
+      }
+      if (s.kind === 'wolle') {
+        const z = s.r / 7, hopY = Math.abs(Math.sin(s.age * 9)) * 6; shadow(x, y + 9, 6 * z, 0.25);
+        list.push({ y: y + 9, d: () => r.sprite(at.look('wolle', 'idle', s.age * 1.4).frame, x, y - hopY, { sx: z, sy: z }) });
+        if (Math.random() < dt * 30) this.bits.push({ x, y, vx: 0, vy: 0, g: 0, age: 0, life: 0.45, size: 2, color: C.pink, add: true });
+        r.light(x, y, 24 * z, C.pink, 0.4); continue;
       }
       const big = s.kind === 'ruebe' ? s.r / 8 : s.kind === 'funke' ? Math.max(1, s.r / 6.5) : 1, spr = at.look(s.kind, 'idle', s.age, s.kind === 'stachel' ? Math.atan2(s.vy, s.vx) : undefined);
       list.push({ y: y + 9, d: () => r.sprite(spr.frame, x, y, { sx: big, sy: big, tint: s.evo && s.kind === 'ruebe' ? C.gold : C.white, glow: 0.5 }) });
@@ -176,6 +244,7 @@ export class View {
       if (o.hud) this.hud(w, hx, hy, t, o.stick ?? null);
       if (this.flash > 0) r.rectAt(0, 0, r.width, r.height, C.danger, this.flash * 0.6);
     });
+    if (this.intro) this.card(this.intro);
     this.labels = this.labels.filter((l) => l.age < 0.65); this.sleepers = this.sleepers.filter((s) => s.age < 0.9);
     const danger = clamp(1 - h.hp / h.maxHp / 0.3), pulse = o.hud && !down ? danger * (0.5 + 0.5 * Math.sin(t * 6)) : 0;
     r.end({ ambient: [mood.ambient[0] + pulse * 0.16, mood.ambient[1], mood.ambient[2]], haze: mood.haze, vignette: 0.32 });
@@ -184,16 +253,25 @@ export class View {
   private foe(f: Foe, x: number, y: number, t: number, list: { y: number; d: () => void }[], shadow: (x: number, y: number, s: number, k?: number) => void) {
     const { r } = this, at = r.atlas, boss = f.def.brain === 'boss', big = f.elite ? 1.5 : 1;
     const cast = boss && f.mode !== 0 && f.z === 0 && !(f.mode === 2 && f.count % 2 === 1), look = at.look(f.def.sheet, cast ? 'cast' : 'move', f.stun > 0 ? 0 : f.age * (f.mode === 2 && !boss ? 2.4 : 1), f.heading);
-    const windup = !boss && f.mode === 1 ? Math.sin(t * 60) * 1.4 : 0;
+    const { brain } = f.def, dug = brain === 'dig' && f.mode < 2, winds = (brain === 'charge' || brain === 'roll' || brain === 'puff') && f.mode === 1, windup = winds ? Math.sin(t * 60) * 1.4 : 0;
+    if (dug) {
+      list.push({ y, d: () => { r.sprite(at.look('erdhuegel', 'idle', t + f.seed).frame, x + (f.mode === 1 ? Math.sin(t * 50) : 0), y); if (f.mode === 1) r.text('!', x, y - 24, { color: C.danger }); } });
+      if (Math.random() < 0.25) this.bits.push({ x: x + (Math.random() - 0.5) * 12, y, vx: 0, vy: -26, g: 90, age: 0, life: 0.4, size: 2, color: C.dirt, add: false });
+      return;
+    }
+    // A hit squashes for a blink, a pufferfish swells before it bursts, a snowball grows while it rolls.
+    const jolt = f.hurt > 0 && !boss ? f.hurt / 0.12 : 0, swell = brain === 'puff' && f.mode === 1 ? 1 + (0.9 - Math.max(0, f.timer)) * 0.55 : f.kind === 'lawinchen' && f.mode === 2 ? 1 + f.count * 0.5 : 1, air = f.z > 0 && !boss ? 1.12 : 1, spin = brain === 'roll' && f.mode === 2 ? f.age * 11 * (f.vx < 0 ? -1 : 1) : 0;
+    if (spin && Math.random() < 0.4) this.bits.push({ x, y, vx: 0, vy: -14, g: 40, age: 0, life: 0.4, size: 2, color: f.kind === 'lawinchen' ? C.white : C.gold, add: false });
     shadow(x, y, f.def.r * big * (1 - f.z / 200), f.ghost > 0 ? 0.12 : 0.34);
     list.push({ y, d: () => {
-      r.sprite(look.frame, x + windup, y - f.z, { flip: look.flip, sx: big, sy: big, alpha: f.ghost > 0 ? 0.35 : 1, tint: f.hurt > 0 ? C.white : f.stun > 0.05 ? C.bubble : C.white, flash: f.hurt > 0 ? (boss ? 0.16 : f.elite ? 0.35 : 0.85) : f.stun > 0.05 ? 0.22 : 0 });
-      if (f.elite || (boss && f.hp < f.maxHp)) { const w = boss ? 44 : 24, Y = y + 5; r.rect(x, Y, w + 2, 4, C.ink, 1); const k = clamp(f.hp / f.maxHp); r.rect(x - (w * (1 - k)) / 2, Y, w * k, 2, C.red, 1); }
-      if (!boss && f.mode === 1) r.text('!', x, y - 34, { color: C.danger });
+      r.sprite(look.frame, x + windup, y - f.z, { flip: look.flip, sx: big * swell * (1 + jolt * 0.16) / air, sy: big * swell * (1 - jolt * 0.16) * air, rot: spin ? Math.round(spin / 0.4) * 0.4 : 0, alpha: f.ghost > 0 ? 0.35 : 1, tint: f.hurt > 0 ? C.cream : f.stun > 0.05 ? C.bubble : C.white, flash: f.hurt > 0 ? (boss ? 0.16 : f.elite ? 0.3 : 0.55) : f.stun > 0.05 ? 0.22 : 0 });
+      if (f.elite || brain === 'thief' || (boss && f.hp < f.maxHp)) { const w = boss ? 44 : 24, Y = y + 5; r.rect(x, Y, w + 2, 4, C.ink, 1); const k = clamp(f.hp / f.maxHp); r.rect(x - (w * (1 - k)) / 2, Y, w * k, 2, C.red, 1); }
+      if (winds) r.text('!', x, y - 34, { color: C.danger });
     } });
     if (f.elite) { r.light(x, y - 8, 50, C.violet, 0.8); if (Math.random() < 0.12) this.bits.push({ x: x + (Math.random() - 0.5) * 24, y: y - 4, vx: 0, vy: -22, g: 0, age: 0, life: 0.7, size: 2, color: C.violet, add: true }); }
-    if (boss) r.light(x, y - 24, 95, { mottenkoenigin: C.violet, moorkoenig: C.mint, nachtbaer: C.blue }[f.kind as 'nachtbaer'], 0.7, 0.6);
-    if (f.kind === 'irrlicht') r.light(x, y - 10, 30, C.mint, 0.6); else if (f.kind === 'zapfen') r.light(x, y - 10, 24, C.blue, 0.4);
+    if (boss) r.light(x, y - 24, 95, { mottenkoenigin: C.violet, moorkoenig: C.mint, nachtbaer: C.blue, flutkrake: C.pink }[f.kind as 'nachtbaer'], 0.7, 0.6);
+    if (brain === 'thief') { r.light(x, y - 10, 44, C.gold, 0.8); if (Math.random() < 0.2) this.bits.push({ x, y: y - 10, vx: 0, vy: 0, g: 30, age: 0, life: 0.6, size: 2, color: C.gold, add: true }); }
+    if (f.kind === 'maulwurf') r.light(x, y - 14, 30, C.gold, 0.5); else if (f.kind === 'qualle') r.light(x, y - 12, 26, C.violet, 0.5); else if (f.kind === 'irrlicht') r.light(x, y - 10, 30, C.mint, 0.6); else if (f.kind === 'zapfen') r.light(x, y - 10, 24, C.blue, 0.4);
   }
 
   private zone(z: World['zones'][number], t: number) {
@@ -207,6 +285,16 @@ export class View {
       this.bits.push({ x, y, vx: 0, vy: 0, g: 0, age: 0, life: 0.25, size: 2, color: C.gold, add: true });
     } else if (z.kind === 'warnung') {
       r.disc(z.x, z.y, z.r, z.r, C.danger, 0.16); r.disc(z.x, z.y, z.r * k, z.r * k, C.danger, 0.28); r.ring(z.x, z.y, z.r, z.r, C.danger, 0.95, 1); r.light(z.x, z.y, z.r * 1.3, C.danger, 0.35, 0.8);
+    } else if (z.kind === 'arm') {
+      const up = z.life - 0.35, out = z.age - up;
+      if (out < 0) { const q = z.age / up; r.disc(z.x, z.y, z.r, z.r * 0.8, C.danger, 0.16); r.disc(z.x, z.y, z.r * q, z.r * 0.8 * q, C.danger, 0.28); r.ring(z.x, z.y, z.r, z.r * 0.8, C.danger, 0.95, 1); }
+      else r.onTop(() => { const q = Math.sin(clamp(out / 0.35) * Math.PI); r.sprite(r.atlas.look('tentakel', 'idle', t + z.x).frame, z.x, z.y + 4, { sy: Math.max(0.05, Math.min(1, q * 1.5)), flip: z.x % 2 > 1 }); });
+      r.light(z.x, z.y, 34, C.danger, 0.4);
+    } else if (z.kind === 'klang') {
+      if (z.age < 0) return;
+      const R = z.r * k, c = z.evo ? [C.pink, C.blue, C.gold][Math.abs(Math.round(z.x)) % 3] : C.violet;
+      r.ring(z.x, z.y, R, R * 0.92, c, 0.8 * (1 - k), 2); r.ring(z.x, z.y, R * 0.86, R * 0.8, c, 0.4 * (1 - k), 1); r.light(z.x, z.y, R * 1.2, c, 0.5 * (1 - k), 0.8);
+      r.onTop(() => { for (let i = 0; i < 5; i++) { const a = i * 1.257 + z.x + k * 1.4, x = z.x + Math.cos(a) * R, y = z.y + Math.sin(a) * R * 0.9; r.disc(x, y, 2, 1.6, c, 1 - k); r.rect(x + 1.5, y - 3.5, 1, 7, c, 1 - k); r.rect(x + 3, y - 6.5, 3, 1.5, c, 1 - k); } });
     } else if (z.kind === 'strich') {
       const dx = z.x2! - z.x, dy = z.y2! - z.y; r.rect((z.x + z.x2!) / 2, (z.y + z.y2!) / 2, Math.hypot(dx, dy), z.r * 2, C.danger, 0.14 + 0.2 * k, Math.atan2(dy, dx));
     } else if (z.kind === 'pilz') { r.sprite(r.atlas.look('sporenpilz', 'idle', z.age).frame, z.x, z.y, { alpha: z.life - z.age < 1 ? 0.6 : 1 }); r.light(z.x, z.y - 5, 24, C.spore, 0.5); }
@@ -215,6 +303,48 @@ export class View {
       r.disc(z.x, z.y, z.r, z.r * 0.85, c, 0.17 * fade); r.light(z.x, z.y, z.r * 1.5, c, 0.4 * fade, 0.8);
       if (Math.random() < 0.35) this.bits.push({ x: z.x + (Math.random() - 0.5) * z.r * 1.5, y: z.y + (Math.random() - 0.5) * z.r * 1.2, vx: 0, vy: -14, g: 0, age: 0, life: 0.6, size: 2, color: c, add: true });
     }
+  }
+
+  /** Stars mirrored in the ponds. */
+  private pondLight(w: World, t: number) {
+    const { r } = this;
+    for (const p of w.land.pondsNear(r.camX, r.camY, r.camX + r.width, r.camY + r.height)) for (let i = 0; i < 6; i++) {
+      const a = i * 2.4 + p.seed, q = p.r * (0.2 + (i % 3) * 0.22), k = Math.max(0, Math.sin(t * 1.3 + i * 1.9 + p.seed)), x = p.x + Math.cos(a) * q, y = p.y + Math.sin(a) * q * 0.62;
+      if (k > 0.1) { r.rect(x, y, 5 * k + 1, 1, C.white, 0.75 * k); if (i % 2) r.rect(x, y, 1, 3, C.white, 0.6 * k); }
+    }
+  }
+
+  private moonCircle(w: World, t: number) {
+    const { r } = this, g = w.guest!, k = clamp(g.n / 11), c = CALLS.mondkreis;
+    r.disc(g.x, g.y, 58, 58 * 0.86, c, 0.1); r.disc(g.x, g.y, 58 * k, 50 * k, c, 0.2); r.ring(g.x, g.y, 58, 50, c, 0.8, 1); r.ring(g.x, g.y, 53, 45, c, 0.35, 1);
+    for (let i = 0; i < 12; i++) { const a = (i / 12) * TAU + t * 0.25; if (i / 12 < k) r.rect(g.x + Math.cos(a) * 58, g.y + Math.sin(a) * 50, 4, 4, C.white, 1, a); else r.rect(g.x + Math.cos(a) * 58, g.y + Math.sin(a) * 50, 2, 2, c, 0.8, a); }
+    r.light(g.x, g.y, 100, c, 0.75 + Math.sin(t * 3) * 0.1, 0.9);
+  }
+
+  private guest(w: World, X: (b: Body) => number, Y: (b: Body) => number, t: number, list: { y: number; d: () => void }[], shadow: (x: number, y: number, s: number, k?: number) => void) {
+    const g = w.guest, { r } = this, at = r.atlas;
+    if (g?.kind === 'schnuppe') {
+      // Falls for a second, then waits and blinks faster and faster.
+      const k = clamp(g.age), x = g.x + (1 - k) * 160, y = g.y - (1 - k) * 330 - 6 - Math.abs(Math.sin(t * 3)) * 4;
+      if (k < 1) { for (let i = 0; i < 3; i++) this.bits.push({ x: x + Math.random() * 6, y: y - Math.random() * 6, vx: 30, vy: -50, g: 0, age: 0, life: 0.7, size: 3, color: CALLS.schnuppe, add: true }); }
+      else { shadow(g.x, g.y, 10); r.ring(g.x, g.y, 18 + Math.sin(t * 4) * 3, 14 + Math.sin(t * 4) * 2, CALLS.schnuppe, 0.6, 1); }
+      if (g.left > 5 || Math.sin(t * 18) > -0.3) list.push({ y: g.y, d: () => r.sprite(at.look('schnuppe', 'idle', t).frame, x, y) });
+      r.light(x, y, 90, CALLS.schnuppe, 1 + Math.sin(t * 6) * 0.2);
+    }
+    if (g?.kind === 'lichtlein') for (const [i, l] of g.lights.entries()) {
+      const x = X(l), y = Y(l), up = 6 + Math.sin(t * 4 + i) * 2.5; shadow(x, y, 5, 0.25);
+      list.push({ y, d: () => { r.sprite(at.look('lichtlein', 'idle', t + i * 0.3).frame, x, y - up); if (!l.found) r.text('?', x, y - up - 24, { color: CALLS.lichtlein }); } });
+      r.light(x, y - up, l.found ? 36 : 54, CALLS.lichtlein, 0.8 + Math.sin(t * 5 + i) * 0.15);
+    }
+  }
+
+  /** Name plate while the camera looks at the boss. */
+  private card(i: { name: string; age: number }) {
+    const { r } = this, k = ease.out(clamp(i.age / 0.35)) * (1 - clamp((i.age - 1.9) / 0.35)), h = Math.round(46 * k);
+    r.onTop(() => {
+      r.rectAt(0, 0, r.width, h, C.ink, 1); r.rectAt(0, r.height - h * 2, r.width, h * 2, C.ink, 1);
+      if (k > 0.5) { const w = r.measure(i.name), s = w * 2 < r.width - 16 ? 2 : 1; r.text(i.name, r.width / 2, r.height - h * 2 + 32, { color: C.gold, scale: s, screen: true, alpha: k }); r.text('ist aufgewacht', r.width / 2, r.height - h * 2 + 58, { color: C.cream, screen: true, alpha: k }); }
+    });
   }
 
   private effects(dt: number, t: number) {
@@ -236,31 +366,41 @@ export class View {
     this.bolts = this.bolts.filter((b) => b.age < 0.2);
   }
 
-  private weather(kind: 'fireflies' | 'mist' | 'snow', t: number, _dt: number) {
+  private weather(kind: 'fireflies' | 'mist' | 'snow' | 'breeze', t: number, _dt: number) {
     const { r } = this, W = r.width + 40, H = r.height + 40, wrap = (v: number, m: number) => ((v % m) + m) % m;
     if (kind === 'fireflies') for (let i = 0; i < 9; i++) {
       const x = wrap(i * 97 + Math.sin(t * 0.4 + i) * 40 - r.camX, W) - 20 + r.camX, y = wrap(i * 151 + Math.cos(t * 0.33 + i * 2) * 40 - r.camY, H) - 20 + r.camY, k = Math.max(0, Math.sin(t * 1.6 + i * 1.7));
       if (k > 0.05) { r.onTop(() => r.rect(x, y, 1, 1, C.gold, k)); r.light(x, y, 18, C.gold, 0.4 * k); }
-    } else if (kind === 'snow') r.onTop(() => { for (let i = 0; i < 46; i++) { const z = 0.6 + (i % 5) * 0.16, x = wrap(i * 53 + Math.sin(t * 0.8 + i) * 14 + t * 9 - r.camX * z, W) - 20, y = wrap(i * 89 + t * (18 + (i % 4) * 9) - r.camY * z, H) - 20; r.rectAt(Math.round(x), Math.round(y), i % 5 === 4 ? 2 : 1, i % 5 === 4 ? 2 : 1, C.white, 0.35 + (i % 5) * 0.12); } });
+    }
+    else if (kind === 'breeze') r.onTop(() => { for (let i = 0; i < 16; i++) { const z = 0.9 + (i % 3) * 0.15, x = wrap(i * 67 + t * (26 + (i % 4) * 8) - r.camX * z, W) - 20, y = wrap(i * 103 + Math.sin(t * 0.9 + i) * 16 - r.camY * z, H) - 20, k = 0.4 + 0.4 * Math.sin(t * 2 + i); r.rectAt(Math.round(x), Math.round(y), i % 3 ? 1 : 2, 1, i % 4 ? C.cream : C.pink, k); } });
+    else if (kind === 'snow') r.onTop(() => { for (let i = 0; i < 46; i++) { const z = 0.6 + (i % 5) * 0.16, x = wrap(i * 53 + Math.sin(t * 0.8 + i) * 14 + t * 9 - r.camX * z, W) - 20, y = wrap(i * 89 + t * (18 + (i % 4) * 9) - r.camY * z, H) - 20; r.rectAt(Math.round(x), Math.round(y), i % 5 === 4 ? 2 : 1, i % 5 === 4 ? 2 : 1, C.white, 0.35 + (i % 5) * 0.12); } });
     else r.onTop(() => { for (let i = 0; i < 9; i++) { const x = wrap(i * 131 + t * (5 + i) - r.camX * 1.1, W + 160) - 100, y = wrap(i * 83 - r.camY * 1.1, H + 40) - 30, w = 60 + (i % 3) * 26; for (let q = 0; q < 3; q++) r.rectAt(Math.round(x + q * 7), Math.round(y + q * 4), w - q * 18, 4, C.mint, 0.035); } });
+  }
+
+  /** Arrow at the rim of the screen. Returns false when the goal is in sight and needs none. */
+  private pointer(gx: number, gy: number, c: Rgb, note: string | null, t: number) {
+    const { r } = this, sx = gx - r.camX, sy = gy - r.camY, inset = 16, top = 62, bottom = 30;
+    if (sx >= 0 && sy >= top - 20 && sx <= r.width && sy <= r.height) return false;
+    const mx = r.width / 2, my = r.height / 2, dx = sx - mx, dy = sy - my, k = Math.min((mx - inset) / Math.abs(dx || 1e-6), (dy < 0 ? my - top : my - bottom) / Math.abs(dy || 1e-6)), x = mx + dx * k, y = my + dy * k, a = Math.atan2(dy, dx), b = Math.sin(t * 5) * 1.5;
+    for (let i = 0; i < 5; i++) r.rect(r.camX + x + Math.cos(a) * (b - i * 2 + 4), r.camY + y + Math.sin(a) * (b - i * 2 + 4), 2, 2 + i * 2.4, c, 1, a);
+    if (note) r.text(note, r.camX + clamp(x - Math.cos(a) * 24, 14, r.width - 14), r.camY + y - Math.sin(a) * 26 - 8, { color: c });
+    return true;
   }
 
   private hud(w: World, hx: number, hy: number, t: number, stick: FloatingStick | null) {
     const { r } = this, h = w.hero;
     if (h.hp < h.maxHp && w.phase !== 'dead') { r.rect(hx, hy + 7, 24, 4, C.ink, 0.9); const k = clamp(h.hp / h.maxHp); r.rect(hx - 11 * (1 - k), hy + 7, 22 * k, 2, k < 0.3 ? C.red : C.green, 1); }
-    // Arrow at the rim of the screen towards the closest dark lantern, or the boss.
-    const boss = w.boss, goal = boss ?? w.lanterns.filter((l) => !l.lit).sort((p, q) => Math.hypot(p.x - h.x, p.y - h.y) - Math.hypot(q.x - h.x, q.y - h.y))[0];
-    if (goal) {
-      const sx = goal.x - r.camX, sy = goal.y - r.camY - (boss ? 20 : 26), inset = 16, top = 62, bottom = 30;
-      if (sx < 0 || sy < top - 20 || sx > r.width || sy > r.height) {
-        const mx = r.width / 2, my = r.height / 2, dx = sx - mx, dy = sy - my, k = Math.min((mx - inset) / Math.abs(dx || 1e-6), (dy < 0 ? my - top : my - bottom) / Math.abs(dy || 1e-6)), x = mx + dx * k, y = my + dy * k, a = Math.atan2(dy, dx), c = boss ? C.danger : C.gold, b = Math.sin(t * 5) * 1.5;
-        for (let i = 0; i < 5; i++) r.rect(r.camX + x + Math.cos(a) * (b - i * 2 + 4), r.camY + y + Math.sin(a) * (b - i * 2 + 4), 2, 2 + i * 2.4, c, 1, a);
-        if (!boss) r.text(`${Math.round(Math.hypot(goal.x - h.x, goal.y - h.y) / 16)}m`, r.camX + clamp(x - Math.cos(a) * 24, 14, r.width - 14), r.camY + y - Math.sin(a) * 26 - 8, { color: C.gold });
-      } else if (!boss) r.text('!', goal.x + 8, goal.y - 58 + Math.sin(t * 5) * 2, { color: C.gold, scale: 1 });
+    if (this.intro) return;
+    const boss = w.boss, guest = boss ? null : w.guest;
+    if (guest) this.pointer(guest.x, guest.y, CALLS[guest.kind], `${Math.ceil(guest.left)}s`, t);
+    if (guest?.kind === 'mondkreis' && guest.n > 0) r.text(`${Math.ceil(11 - guest.n)}`, guest.x, guest.y - 66, { color: CALLS.mondkreis, scale: 2 });
+    const goal = boss ?? w.lanterns.filter((l) => !l.lit).sort((p, q) => Math.hypot(p.x - h.x, p.y - h.y) - Math.hypot(q.x - h.x, q.y - h.y))[0];
+    if (boss) this.pointer(boss.x, boss.y - 20, C.danger, null, t);
+    else if (goal && !(guest && Math.hypot(guest.x - h.x, guest.y - h.y) < 60)) {
+      const c = GLOW[(goal as World['lanterns'][number]).light];
+      if (!this.pointer(goal.x, goal.y - 26, c, `${Math.round(Math.hypot(goal.x - h.x, goal.y - h.y) / 16)}m`, t)) r.text('!', goal.x + 8, goal.y - 58 + Math.sin(t * 5) * 2, { color: c });
     }
     const b = stick?.base;
     if (b) { const x = r.camX + b.x, y = r.camY + b.y, k = r.camX + b.kx, l = r.camY + b.ky; r.disc(x, y, 26, 26, C.cream, 0.08); r.ring(x, y, 26, 26, C.cream, 0.4, 1); r.disc(k, l, 11, 11, C.cream, 0.5); r.ring(k, l, 11, 11, C.white, 0.8, 1); }
   }
 }
-
-export const bossSheet = (s: StageId): FoeId => STAGES[s].boss;

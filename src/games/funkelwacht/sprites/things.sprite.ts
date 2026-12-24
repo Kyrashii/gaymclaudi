@@ -1,10 +1,10 @@
 import { S, THREE, seeded, sheet, star, type Kit, type Mat, type Rig } from '@sprites';
 import { ICONS } from '../ui/icons';
 
-const { sin, cos, PI } = Math;
-const still = (name: string, build: (k: Kit) => THREE.Object3D, o: { scale?: number; canvas?: number | [number, number]; centerY?: number; dirs?: number[] } = {}) =>
+const { sin, cos, abs, PI } = Math;
+export const still = (name: string, build: (k: Kit) => THREE.Object3D, o: { scale?: number; canvas?: number | [number, number]; centerY?: number; dirs?: number[] } = {}) =>
   sheet({ name, scale: o.scale ?? 16, canvas: o.canvas ?? 80, pitch: 34, centerY: o.centerY ?? 1, dirs: o.dirs, build: (k) => ({ root: build(k) }) });
-const moving = (name: string, frames: number, fps: number, build: (k: Kit) => Rig, o: { scale?: number; canvas?: number; centerY?: number; dirs?: number[]; pitch?: number } = {}) =>
+export const moving = (name: string, frames: number, fps: number, build: (k: Kit) => Rig, o: { scale?: number; canvas?: number; centerY?: number; dirs?: number[]; pitch?: number } = {}) =>
   sheet({ name, scale: o.scale ?? 14, canvas: o.canvas ?? 48, pitch: o.pitch ?? 34, centerY: o.centerY ?? 0, dirs: o.dirs, clips: { idle: { frames, fps } }, build });
 const AROUND = Array.from({ length: 16 }, (_, i) => i * 22.5);
 
@@ -37,7 +37,7 @@ const tree = (name: string, seed: number, leaf: string, light: string, bark: str
   const crown = leafBall(k, 9, seed, l, h, [0.75 * size, 0.6 * size, 0.7 * size], [0.38, 0.55]); crown.position.y = 1.85 * size;
   return k.group([0, 0, 0], k.sdf(S.melt(0.15, S.limb([0, 0, 0], [0.05, 1.5 * size, 0], 0.26, 0.16), S.limb([0, 0.05, 0], [0.36, -0.02, 0.2], 0.14, 0.07), S.limb([0, 0.05, 0], [-0.38, -0.02, 0.1], 0.14, 0.07)), b, [[-0.7, -0.2, -0.5], [0.7, 1.8, 0.5]], 0.06), crown);
 }, { canvas: 110, centerY: 1.5 });
-const pine = (name: string, leaf: string, snow: string | null, h = 1) => still(name, (k) => {
+export const pine = (name: string, leaf: string, snow: string | null, h = 1) => still(name, (k) => {
   const l = k.mat(leaf), s = snow ? k.mat(snow) : l, g = k.group([0, 0, 0], k.tube(0.17, 0.14, 0.6, k.mat('#6b4b52'), [0, 0, 0], 10));
   for (let i = 0; i < 4; i++) {
     const r = (0.92 - i * 0.2) * h, y = (0.42 + i * 0.52) * h;
@@ -45,16 +45,16 @@ const pine = (name: string, leaf: string, snow: string | null, h = 1) => still(n
   }
   return g;
 }, { canvas: 110, centerY: 1.4 });
-const bush = (name: string, leaf: string, light: string, berry?: string) => still(name, (k) => {
+export const bush = (name: string, leaf: string, light: string, berry?: string) => still(name, (k) => {
   const l = k.mat(leaf), h = k.mat(light), g = leafBall(k, 7, 5, l, h, [0.5, 0.28, 0.36], [0.2, 0.3]); g.position.y = 0.36;
   if (berry) { const b = k.mat(berry, { weight: 2 }); for (const [x, y, z] of [[0.34, 0.36, 0.2], [-0.12, 0.46, 0.22], [-0.44, 0.26, 0.18], [0.1, 0.18, 0.55]]) g.add(k.ball(0.075, b, [x, y, z])); }
   return g;
 }, { canvas: 48, centerY: 0.3 });
-const rock = (name: string, color: string, top: string) => still(name, (k) => {
+export const rock = (name: string, color: string, top: string) => still(name, (k) => {
   const c = k.mat(color), t = k.mat(top);
   return k.sdf(S.melt(0.08, S.box(0, 0.2, 0, 0.42, 0.3, 0.32, 0.16), S.box(0.36, 0.1, 0.12, 0.22, 0.18, 0.2, 0.1), S.box(-0.3, 0.12, 0.18, 0.2, 0.15, 0.16, 0.08)), (_x, y) => (y > 0.42 ? t : c), [[-0.8, -0.2, -0.6], [0.8, 0.75, 0.6]]);
 }, { canvas: 48, centerY: 0.3 });
-const tuft = (name: string, color: string, tip: string, bloom?: string) => still(name, (k) => {
+export const tuft = (name: string, color: string, tip: string, bloom?: string) => still(name, (k) => {
   const c = k.mat(color), t = k.mat(tip), g = k.group();
   for (const [x, z, h, r] of [[-0.16, 0, 0.34, 0.4], [0, 0.05, 0.5, 0], [0.16, 0, 0.36, -0.4], [0.07, -0.1, 0.42, -0.15]]) { const b = k.tube(0.07, 0.01, h, (_x, y) => (y > h * 0.6 ? t : c), [x, 0, z], 9); b.rotation.z = r; g.add(b); }
   if (bloom) { const p = k.mat(bloom, { weight: 2 }), y = k.mat('#ffe08a', { weight: 3 }), f = k.group([0.02, 0.55, 0.08]); for (let i = 0; i < 5; i++) f.add(k.ball(0.09, p, [cos(i * 1.257) * 0.12, sin(i * 1.257) * 0.12, 0])); f.add(k.ball(0.07, y, [0, 0, 0.06])); g.add(f); }
@@ -132,6 +132,8 @@ const shots = [
     const c = k.mat('#dfe6ff', { glow: 0.35 }), e = k.mat('#2b1d33', { flat: true, weight: 5 }), g = k.group([0, 0, 0], k.sdf(S.melt(0.12, S.ball(0, 0, 0, 0.36), S.ball(0.4, -0.08, 0, 0.26), S.ball(-0.4, -0.08, 0, 0.27), S.ball(0.15, 0.2, -0.05, 0.27)), c, [[-0.8, -0.5, -0.5], [0.8, 0.6, 0.5]]), k.ball(0.055, e, [0.13, 0, 0.36]), k.ball(0.055, e, [-0.13, 0, 0.36]));
     return { root: g, pose: ({ a }) => { g.scale.set(1 + sin(a) * 0.05, 1 - sin(a) * 0.05, 1); } };
   }, { canvas: 40, pitch: 15 }),
+  moving('wolle', 6, 14, (k) => { const m = k.mat('#ff8fa8', { glow: 0.25 }), l = k.mat('#ffd0da', { glow: 0.35 }), b = k.ball(1, (x, y, z) => ((((x * 0.6 + y + Math.sin(z * 2) * 0.4) * 3) % 1 + 1) % 1 < 0.38 ? l : m)), g = k.group([0, 0, 0], b); b.scale.setScalar(0.42); return { root: g, pose: ({ a }) => { b.rotation.set(a, a * 0.3, 0); } }; }, { canvas: 28, pitch: 10 }),
+  moving('flieger', 1, 1, (k) => { const m = k.mat('#ffffff', { glow: 0.45 }), d = k.mat('#a9c4f2', { glow: 0.35 }), g = k.group(); for (const s of [-1, 1]) { const w = k.cookie([[0, 0.5], [0.42, -0.36], [0.04, -0.26]], 0.03, s > 0 ? m : d, [0, 0, 0], 0.01); w.rotation.set(PI / 2, 0, 0); w.scale.x = s; const p = k.group([0, 0, 0], w); p.rotation.z = s * 0.35; g.add(p); } g.scale.setScalar(1.05); return { root: k.group([0, 0, 0], g) }; }, { canvas: 32, dirs: AROUND, pitch: 55 }),
   moving('feindkugel', 4, 12, (k) => { const m = k.mat(['#a82f7a', '#d9478f', '#ff7eb0', '#ffc3dc', '#ffffff'], { glow: 1 }), g = k.ball(0.24, m); return { root: k.group([0, 0, 0], g), pose: ({ a }) => { g.scale.setScalar(0.24 + sin(a) * 0.03); } }; }, { canvas: 20 }),
 ];
 
@@ -162,6 +164,14 @@ const icons: Record<string, (k: Kit) => THREE.Object3D> = {
   truhe: (k) => { const g = chest(false).build(k).root; g.position.y = -0.45; g.scale.setScalar(1.25); return g; },
   schloss: (k) => { const m = k.mat('#b9b7d6'), s = k.geo(new THREE.TorusGeometry(0.32, 0.1, 10, 20, PI), m, [0, 0.18, 0]); return k.group([0, 0, 0], s, k.sdf(S.box(0, -0.25, 0, 0.55, 0.42, 0.25, 0.12), k.mat('#8a86b4'), [[-0.8, -0.9, -0.5], [0.8, 0.4, 0.5]]), k.ball(0.11, k.mat('#2b1d33', { flat: true, weight: 2 }), [0, -0.22, 0.26])); },
   wuerfel: (k) => { const g = k.group([0, 0, 0], k.sdf(S.box(0, 0, 0, 0.55, 0.55, 0.55, 0.14), k.mat('#f7f3ff'), [[-0.8, -0.8, -0.8], [0.8, 0.8, 0.8]])), d = k.mat('#e0556d', { flat: true, weight: 1.5 }); for (const [x, y] of [[-0.25, 0.25], [0, 0], [0.25, -0.25]]) g.add(k.ball(0.11, d, [x, y, 0.53], [1, 1, 0.3])); g.add(k.ball(0.13, d, [0, 0.55, 0], [1, 0.3, 1]), k.ball(0.11, d, [0.55, 0.2, 0.2], [0.3, 1, 1]), k.ball(0.11, d, [0.55, -0.2, -0.2], [0.3, 1, 1])); g.rotation.set(0.45, -0.55, 0); return g; },
+  wolle: (k) => { const m = k.mat('#ff8fa8'), l = k.mat('#ffd0da'), b = k.ball(0.62, (x, y, z) => ((((x * 0.6 + y + Math.sin(z * 2) * 0.4) * 2.6) % 1 + 1) % 1 < 0.36 ? l : m), [0, 0.1, 0]); return k.group([0, 0, 0], b, k.sdf(S.melt(0.05, S.limb([0.3, -0.4, 0.2], [0.75, -0.62, 0.1], 0.07), S.limb([0.75, -0.62, 0.1], [0.9, -0.35, 0], 0.07, 0.05)), m, [[0, -0.9, -0.2], [1.1, 0, 0.5]], 0.04)); },
+  melodie: (k) => { const box = k.mat('#7f6fd0'), gold = k.mat('#ffd05a'), n = k.mat('#ff9bdc'), g = k.group([0, -0.1, 0], k.sdf(S.box(-0.08, -0.35, 0, 0.6, 0.36, 0.42, 0.08), (_x, y) => (y > -0.12 ? gold : box), [[-0.9, -0.9, -0.6], [0.7, 0.2, 0.6]]), k.tube(0.05, 0.05, 0.35, gold, [0.5, -0.38, 0.1], 8), k.ball(0.11, gold, [0.86, -0.36, 0.1])); const h = k.tube(0.06, 0.06, 0.4, gold, [0.5, -0.36, 0.1], 8); h.rotation.z = -PI / 2; g.add(h, k.ball(0.17, n, [-0.2, 0.28, 0.2], [1.2, 0.9, 0.6]), k.ball(0.17, n, [0.3, 0.38, 0.2], [1.2, 0.9, 0.6]), k.box(0.07, 0.6, 0.08, n, [-0.04, 0.56, 0.2]), k.box(0.07, 0.6, 0.08, n, [0.46, 0.66, 0.2])); const bar = k.box(0.56, 0.14, 0.08, n, [0.21, 0.9, 0.2]); bar.rotation.z = 0.2; g.add(bar); return g; },
+  flieger: (k) => { const m = k.mat('#ffffff'), d = k.mat('#8fb2ee'), g = k.group([0, 0, 0], k.cookie([[-0.85, 0.05], [0.9, 0.62], [0.1, -0.12]], 0.06, m, [0, 0, 0.1], 0.02), k.cookie([[0.9, 0.62], [0.1, -0.12], [0.3, -0.72]], 0.06, d, [0, 0, 0.05], 0.02), k.cookie([[0.1, -0.12], [-0.12, -0.6], [0.24, -0.4]], 0.06, k.mat('#5f86cc'), [0, 0, 0], 0.02)); return g; },
+  keks: (k) => { const c = k.mat('#d99a55'), d = k.mat('#5d3636', { weight: 1.8 }), g = k.group([0, 0, 0], k.sdf(S.cut(S.egg(0, 0, 0, 0.72, 0.72, 0.22), S.ball(0.66, 0.56, 0, 0.32), 0.03), c, [[-0.85, -0.85, -0.35], [0.85, 0.85, 0.35]])); for (const [x, y] of [[-0.3, 0.3], [0.12, 0.12], [-0.35, -0.2], [0.3, -0.3], [-0.02, -0.48], [0.05, 0.5]]) g.add(k.ball(0.11, d, [x, y, 0.19], [1, 1, 0.5])); return g; },
+  glocke: (k) => { const b = k.mat('#ffc83d'), r = k.mat('#e0556d', { weight: 1.3 }), g = k.group([0, -0.45, 0], k.lathe([[0.01, 0], [0.62, 0], [0.62, 0.1], [0.46, 0.3], [0.4, 0.7], [0.2, 0.92], [0.01, 0.95]], b), k.ball(0.17, k.mat('#a8713a'), [0, -0.06, 0.1])); for (const s of [-1, 1]) g.add(k.ball(0.24, r, [0.24 * s, 1.02, 0], [1.1, 0.7, 0.5])); g.add(k.ball(0.11, r, [0, 1.02, 0.1])); g.rotation.z = 0.2; return g; },
+  feder: (k) => { const f = k.mat('#8fd6e8'), l = k.mat('#e8fbff'), q = k.mat('#fff0d0'), g = k.group([0, 0, 0], k.sdf(S.egg(0, 0.18, 0, 0.32, 0.68, 0.1), (x, y) => (abs(x) < 0.06 ? q : ((y * 5 + abs(x) * 4) % 1 + 1) % 1 < 0.35 ? l : f), [[-0.5, -0.7, -0.25], [0.5, 1, 0.25]]), k.tube(0.05, 0.05, 0.7, q, [0, -0.95, 0], 8)); g.rotation.z = -0.55; return g; },
+  mond: (k) => k.group([0, 0, 0], k.sdf(S.cut(S.egg(0, 0, 0, 0.78, 0.78, 0.3), S.egg(0.4, 0.2, 0, 0.62, 0.62, 2), 0.04), k.mat('#ffe08a'), [[-0.85, -0.85, -0.85], [0.85, 0.85, 0.85]]), k.cookie(star(5, 0.22, 0.1), 0.1, k.mat('#ffffff'), [0.45, 0.35, 0.3])),
+  buch: (k) => { const c = k.mat('#d8627c'), p = k.mat('#fff3dc'), g = k.group([0, 0, 0], k.sdf(S.box(0, 0, 0, 0.56, 0.7, 0.2, 0.06), (x, _y, z) => (abs(z) > 0.13 || x < -0.46 ? c : p), [[-0.7, -0.85, -0.35], [0.7, 0.85, 0.35]], 0.045), k.cookie(star(5, 0.3, 0.14), 0.06, k.mat('#ffd76e', { weight: 1.3 }), [0.04, 0.05, 0.24])); g.rotation.set(0.12, 0.5, -0.12); return g; },
 };
 if (Object.keys(icons).join() !== ICONS.join()) throw new Error('ui/icons.ts lists the icons in another order');
 const iconSheet = sheet({
