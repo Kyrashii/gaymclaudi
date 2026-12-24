@@ -30,6 +30,13 @@ export default async ({ page, check, drag }) => {
   const gifts = await world('w.weapons.length + w.passives.length + w.weapons[0].level');
   check(gifts >= 3, 'the chosen card did nothing');
 
+  await world('w.dreamsDue = 1');
+  await page.waitForSelector('.fw-card.dream');
+  await page.waitForTimeout(500);
+  await page.locator('.fw-card').first().tap();
+  await page.waitForFunction(() => __game.debug.mode === 'night');
+  check((await world('w.dreams.length')) === 1, 'the chosen dream did nothing');
+
   await page.evaluate(async () => {
     const e = document.querySelector('canvas').getContext('webgl2').getExtension('WEBGL_lose_context');
     e.loseContext(); await new Promise((r) => setTimeout(r, 200)); e.restoreContext(); await new Promise((r) => setTimeout(r, 500));
@@ -43,4 +50,5 @@ export default async ({ page, check, drag }) => {
   await page.waitForTimeout(200);
   check(Math.abs((await world('w.time')) - before) < 2, 'the night does not resume where it stopped');
   check((await world('w.weapons.length + w.passives.length + w.weapons[0].level')) === gifts, 'the build is lost after a reload');
+  check((await world('w.dreams.length')) === 1, 'the dream is lost after a reload');
 };

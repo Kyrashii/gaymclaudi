@@ -6,6 +6,7 @@ const PALETTE: Record<StageId, { base: string[]; fleck: string[] }> = {
   garten: { base: ['#2c5a5e', '#33695f', '#3f7a63', '#4f8c68'], fleck: ['#6aa674', '#2a5058'] },
   moor: { base: ['#39474f', '#475750', '#586a52', '#6b7a56'], fleck: ['#8a935f', '#313d49'] },
   gipfel: { base: ['#7385b8', '#879cc9', '#9bb0d8', '#aec2e2'], fleck: ['#d3e2f5', '#6a7bae'] },
+  wolken: { base: ['#9a96cf', '#aeaade', '#c3bfea', '#d8d3f3'], fleck: ['#f3efff', '#8a86c4'] },
   strand: { base: ['#a08a96', '#b59d9e', '#c8b0a6', '#d6c0ae'], fleck: ['#ecd9c0', '#8d788c'] },
 };
 const hex = (h: string) => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
@@ -29,7 +30,7 @@ export function makeGround(stage: StageId): ImageData {
   }
   for (let i = 0; i < 2600; i++) {
     const x = Math.floor(hash2(i, 1, 9) * SIZE), y = Math.floor(hash2(i, 2, 9) * SIZE), c = fleck[hash2(i, 3, 9) > 0.45 ? 0 : 1], kind = hash2(i, 4, 9);
-    if (stage === 'gipfel' || stage === 'strand') { set(x, y, c); if (kind > 0.7) { set(x + 1, y, c); set(x + 2, y, c); } }
+    if (stage === 'gipfel' || stage === 'strand' || stage === 'wolken') { set(x, y, c); if (kind > 0.7) { set(x + 1, y, c); set(x + 2, y, c); } }
     else { set(x, y, c); set(x, y - 1, c); if (kind > 0.4) set(x + 2, y, c); if (kind > 0.7) { set(x + 1, y + 1, c); set(x + 2, y - 1, c); } }
   }
   return img;
