@@ -19,7 +19,7 @@ const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
 const N = 256;
 let cloud: Float32Array | null = null;
 /** Seamless soft noise, made once and read everywhere. */
-function clouds() {
+export function clouds() {
   if (cloud) return cloud;
   const out = new Float32Array(N * N);
   for (const [cells, amp, seed] of [[4, 0.5, 1], [10, 0.3, 2], [32, 0.2, 3]]) for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {

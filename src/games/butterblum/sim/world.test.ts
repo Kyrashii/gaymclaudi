@@ -3,7 +3,7 @@ import { describe, expect, test } from 'vitest';
 import { Rng } from '@kit/math';
 import { BUILDS, CROPS, CROP_IDS, ITEMS, MEALS, SEASONS, WILD, WISHES, WISH_IDS, build, crop, meal, wish, type BuildId, type Season, type WishId } from './data';
 import { Catch } from './fishing';
-import { FIELDS, SEA_BRIDGE, SITES, SPOTS, W, at, fieldAt, nodes, wildSpots } from './map';
+import { FIELDS, SEA_BRIDGE, SITES, SPOTS, START, W, at, fieldAt, nodes, wildSpots } from './map';
 import { route } from './path';
 import { PEOPLE, PERSON_IDS, person } from './people';
 import { World, type Target } from './world';
@@ -184,3 +184,64 @@ test('a decent player gets through a year: growing, never broke, always somethin
   expect(w.goal(), 'the goals should outlast the first year').not.toBeNull();
 }, 120000);
 void PEOPLE; void SEASONS; void WILD; void WISHES; export type _ = Season | WishId;
+
+describe('the mine', () => {
+  const hit = (w: World, t: number) => { w.jobs = [tileJob(w, t)!]; w.way = []; return work(w, 25); };
+  test('every floor can be finished, and a day of food lasts for a handful of them', () => {
+    const w = new World(null, 11); let day = 0;
+    for (let floor = 1; floor <= 31; floor++) {
+      w.descend(floor); const c = w.cave!;
+      // Somebody without a nose: knocks on the nearest rock until the ladder shows up.
+      for (let i = 0; i < 200 && !c.ladder.open; i++) {
+        const near = [...c.rocks.keys()].sort((a, b) => Math.hypot(a % W - w.s.x, Math.floor(a / W) - w.s.y) - Math.hypot(b % W - w.s.x, Math.floor(b / W) - w.s.y));
+        const t = near.find((q) => route(w.block, w.s.x, w.s.y, (k) => Math.hypot((k % W) - (q % W), Math.floor(k / W) - Math.floor(q / W)) < 1.3));
+        expect(t, `a rock in reach on floor ${floor}`).toBeDefined(); hit(w, t!);
+        if (w.s.energy < 5) { w.s.energy = w.maxEnergy; day++; } w.s.minute = 600;
+      }
+      expect(c.ladder.open, `ladder on floor ${floor}`).toBe(true);
+      expect(route(w.block, w.s.x, w.s.y, (k) => k === c.ladder.tile), `way to the ladder on floor ${floor}`).not.toBeNull();
+      if (c.chest && !c.chest.open && c.camp) { hit(w, c.chest.tile); expect(c.chest.open).toBe(true); }
+      w.events = [];
+    }
+    expect(day).toBeGreaterThan(2); expect(day).toBeLessThan(12);
+    expect(w.s.deep).toBe(31); expect(w.lifts()).toHaveLength(6); expect(w.has('bergherz')).toBe(1);
+    w.s.daily = {}; w.descend(30); expect(w.cave!.chest!.heart).toBeUndefined();
+  });
+  test('the cat leads to the ladder', () => {
+    const w = new World({ ...new World(null, 5).snapshot(), day: 4, cat: { love: 0, met: 1 } });
+    for (let seed = 0; seed < 12; seed++) {
+      w.descend(3 + (seed % 2)); const [x, y] = [w.s.x, w.s.y];
+      w.cave!.critters.length = 0;
+      for (let i = 0; i < 60 * 24; i++) w.step(DT, 0, 0);
+      expect(w.cat!.mood).toBe('buddelt'); const t = w.cave!.ladder.tile;
+      expect(Math.hypot(w.cat!.x - (t % W) - 0.5, w.cat!.y - Math.floor(t / W) - 0.5)).toBeLessThan(1.6);
+      expect([w.s.x, w.s.y]).toEqual([x, y]);
+    }
+  });
+  test('one tap on something behind rocks digs a way to it', () => {
+    const w = new World(null, 21);
+    for (let i = 0; i < 20; i++) {
+      w.s.energy = w.maxEnergy; w.s.minute = 600; w.descend(7); const c = w.cave!, goal = [...c.shrooms.keys()][0]; c.critters.length = 0;
+      w.tap((goal % W) + 0.5, Math.floor(goal / W) + 0.5); work(w, 40);
+      expect(c.shrooms.has(goal), `mushroom of try ${i}`).toBe(false);
+    }
+  });
+  test('whoever saves down there wakes up at the entrance with everything in the bag', () => {
+    const w = new World(null, 3); w.descend(7); w.gain('rubin', 2);
+    const b = new World(structuredClone(w.snapshot()));
+    expect(b.cave).toBeNull(); expect(b.block[at(b.s.x, b.s.y)]).toBe(0); expect(b.has('rubin')).toBe(2); expect(b.s.deep).toBe(7);
+    const [x, y] = [b.s.x, b.s.y]; w.surface(); expect([w.s.x, w.s.y]).toEqual([x, y]);
+    expect(route(b.block, x, y, (t) => t === at(...START))).not.toBeNull();
+  });
+  test('a rolling louse costs breath, tickling her ends it', () => {
+    const w = new World(null, 8); w.descend(4); const c = w.cave!;
+    for (const t of c.rocks.keys()) c.block[t] = 0; c.rocks.clear(); c.critters.length = 0;
+    const k = { kind: 'assel' as const, x: w.s.x, y: w.s.y + 4, face: 0, t: 0, wait: 0, mood: 'geht' as const, dx: 0, dy: 0, aim: [], moving: false }; c.critters.push(k);
+    const e = w.s.energy; for (let i = 0; i < 240 && w.s.energy === e; i++) w.step(DT, 0, 0);
+    expect(w.s.energy).toBe(e - 7);
+    for (let i = 0; i < 600 && (k.mood as string) !== 'froh'; i++) { const t = w.look(); if (t?.kind === 'tier' && !w.act) w.press(); w.step(DT, 0, 0); if (!w.look() && !w.jobs.length) w.jobs = [{ kind: 'tier', who: k, x: k.x, y: k.y }]; }
+    expect(k.mood).toBe('froh');
+    for (let i = 0; i < 600; i++) w.step(DT, 0, 0);
+    expect(w.s.energy).toBeGreaterThanOrEqual(e - 14);
+  });
+});

@@ -89,6 +89,39 @@ export const WILD = {
 } as const satisfies Record<string, { name: string; sell: number; seasons: Season[]; where: 'wald' | 'strand'; rare?: number }>;
 export type WildId = keyof typeof WILD;
 
+/* ------------------------------------------------ below the hill */
+/** Ores and gems. `from` is the first floor where they turn up. */
+export const ORES = {
+  kupfererz: { name: 'Kupfererz', sell: 16, from: 1, often: 10 }, amethyst: { name: 'Amethyst', sell: 45, from: 4, often: 4 }, silbererz: { name: 'Silbererz', sell: 34, from: 8, often: 8 },
+  rubin: { name: 'Rubin', sell: 90, from: 14, often: 3 }, sonnengold: { name: 'Sonnengold', sell: 70, from: 18, often: 6 }, mondstein: { name: 'Mondstein', sell: 150, from: 23, often: 1.6 },
+} as const satisfies Record<string, { name: string; sell: number; from: number; often: number }>;
+export type OreId = keyof typeof ORES;
+export const ORE_IDS = Object.keys(ORES) as OreId[];
+/** Old things in old chests, four for each of the three layers. */
+export const TREASURES = {
+  schneckenstein: { name: 'Schneckenstein', sell: 110, layer: 0, text: 'Vor sehr langer Zeit war hier Meer.' }, wichtelmuenze: { name: 'Wichtelmünze', sell: 130, layer: 0, text: 'Auf der einen Seite lacht jemand, auf der anderen auch.' },
+  goldknopf: { name: 'Goldener Knopf', sell: 150, layer: 0, text: 'Irgendwo rutscht seit hundert Jahren eine Hose.' }, blattstein: { name: 'Blatt im Stein', sell: 120, layer: 0, text: 'Der älteste Herbst des Tals.' },
+  milchzahn: { name: 'Drachenmilchzahn', sell: 210, layer: 1, text: 'Er wackelt noch ein bisschen.' }, spieluhr: { name: 'Spieluhr', sell: 250, layer: 1, text: 'Sie kennt nur ein Lied. Es ist deins.' },
+  maeusekrone: { name: 'Mäusekrone', sell: 320, layer: 1, text: 'Sie passt. Das ist jetzt etwas unheimlich.' }, eisfeder: { name: 'Eisfeder', sell: 230, layer: 1, text: 'Schmilzt nicht, auch nicht in der warmen Pfote.' },
+  steinei: { name: 'Steinernes Ei', sell: 380, layer: 2, text: 'Manchmal klopft es von innen. Bestimmt nur Einbildung.' }, zwergenkanne: { name: 'Zwergenkanne', sell: 340, layer: 2, text: 'Der Tee darin ist noch lauwarm.' },
+  sternsplitter: { name: 'Sternsplitter', sell: 450, layer: 2, text: 'Eulalia wird weinen vor Glück.' }, kerze: { name: 'Ewige Kerze', sell: 360, layer: 2, text: 'Niemand hat sie je ausgepustet bekommen.' },
+} as const satisfies Record<string, { name: string; sell: number; layer: number; text: string }>;
+export type TreasureId = keyof typeof TREASURES;
+export const TREASURE_IDS = Object.keys(TREASURES) as TreasureId[];
+export const LAYERS = ['Wurzelgang', 'Kristallhallen', 'Glutgrund'];
+/** Every so many floors there is a camp with a lift. */
+export const CAMP = 5, HEART_FLOOR = 30;
+/** Things Grabo makes once and Pip wears for good. */
+export interface Gear { name: string; text: string; cost: number; needs: Record<string, number> }
+export const GEAR = {
+  lampe: { name: 'Grubenlampe', text: 'Macht den Stollen doppelt so hell.', cost: 200, needs: { kupfererz: 6 } },
+  schal: { name: 'Kuschelschal', text: '30 Puste mehr, jeden Tag.', cost: 800, needs: { amethyst: 3, kupfererz: 10 } },
+  stiefel: { name: 'Federstiefel', text: 'Du läufst überall ein Fünftel schneller.', cost: 1400, needs: { silbererz: 10 } },
+  amulett: { name: 'Glücksamulett', text: 'Viel öfter doppelte Funde, im Wald und im Berg.', cost: 2200, needs: { rubin: 3, silbererz: 5 } },
+  glocke: { name: 'Hirtenglocke', text: 'Einmal läuten, und alle Tiere sind gestreichelt und besucht. Sie hängt dann am Stall.', cost: 3200, needs: { sonnengold: 8, mondstein: 1 } },
+} as const satisfies Record<string, Gear>;
+export type GearId = keyof typeof GEAR;
+
 /* ------------------------------------------------ animals */
 export interface AnimalKind { name: string; cost: number; home: 'huehnerstall' | 'stall'; gives: string; every: number; names: string[]; text: string }
 export const ANIMALS = {
@@ -126,6 +159,7 @@ export const MEALS = {
   rotebetesalat: { name: 'Rote-Bete-Salat', needs: { rotebete: 1, apfel: 1 }, energy: 55, sell: 165, idea: 'rotebete' },
   apfelstrudel: { name: 'Apfelstrudel', needs: { apfel: 3, mehl: 1, zucker: 1 }, energy: 75, sell: 215, idea: 'apfel' },
   lauchkuchen: { name: 'Lauchkuchen', needs: { lauch: 2, mehl: 1, ei: 1 }, energy: 80, sell: 290, idea: 'lauch' },
+  funkelsuppe: { name: 'Funkelsuppe', needs: { leuchtpilz: 3, milch: 1 }, energy: 110, sell: 230, idea: 'leuchtpilz' },
 } as const satisfies Record<string, Meal>;
 export type MealId = keyof typeof MEALS;
 export const meal = (id: MealId): Meal => MEALS[id];
@@ -145,6 +179,7 @@ export const DECOR = {
   sonnensegel: { name: 'Sonnenschirm', solid: true, text: 'Preis vom Seefest.' },
   vogelscheuche: { name: 'Vogelscheuche', solid: true, text: 'Preis vom Erntefest. Hat noch nie jemanden erschreckt.' },
   schneemann: { name: 'Schneemann', solid: true, text: 'Preis vom Lichterfest. Schmilzt nie.' },
+  bergherz: { name: 'Herz des Berges', solid: true, text: 'Es schlägt ganz langsam und leuchtet dabei.' },
   kirschbaum: { name: 'Kirschbaum', cost: FRUITS.kirsche.cost, solid: true, fruit: 'kirsche', text: 'Nach acht Nächten groß. Trägt dann jeden Frühling Kirschen.' },
   pfirsichbaum: { name: 'Pfirsichbaum', cost: FRUITS.pfirsich.cost, solid: true, fruit: 'pfirsich', text: 'Nach acht Nächten groß. Trägt dann jeden Sommer Pfirsiche.' },
   apfelbaum: { name: 'Apfelbaum', cost: FRUITS.apfel.cost, solid: true, fruit: 'apfel', text: 'Nach acht Nächten groß. Trägt dann jeden Herbst Äpfel.' },
@@ -154,13 +189,16 @@ export type DecorId = keyof typeof DECOR;
 export const decor = (id: DecorId): Decor => DECOR[id];
 
 /* ------------------------------------------------ all goods */
-export type Kind = 'ernte' | 'obst' | 'saat' | 'fisch' | 'wild' | 'hof' | 'glas' | 'gericht' | 'stoff' | 'deko';
+export type Kind = 'ernte' | 'obst' | 'saat' | 'fisch' | 'wild' | 'hof' | 'glas' | 'gericht' | 'stoff' | 'deko' | 'berg' | 'schatz';
 export interface Item { name: string; kind: Kind; sell: number; energy?: number; /** Second icon drawn small on top. */ of?: string; icon: string; text?: string }
 const items: Record<string, Item> = {};
 for (const [id, c] of Object.entries(CROPS) as [CropId, Crop][]) items[id] = { name: c.name, kind: 'ernte', sell: c.sell, energy: BLOSSOMS.includes(id) ? undefined : Math.round(6 + c.sell / 12), icon: id };
-for (const [id, c] of Object.entries(CROPS) as [CropId, Crop][]) items[`saat-${id}`] = { name: `${c.name}samen`, kind: 'saat', sell: Math.floor(c.seed / 3), icon: 'tuete', of: id };
+for (const [id, c] of Object.entries(CROPS) as [CropId, Crop][]) items[`saat-${id}`] = { name: id === 'rotebete' ? 'Rote-Bete-Samen' : `${c.name}${c.name.endsWith('e') ? 'n' : ''}samen`, kind: 'saat', sell: Math.floor(c.seed / 3), icon: 'tuete', of: id };
 for (const [id, f] of Object.entries(FRUITS) as [FruitId, Fruit][]) { items[id] = { name: f.name, kind: 'obst', sell: f.sell, energy: 12, icon: id }; items[`glas-${id}`] = { name: f.jam, kind: 'glas', sell: Math.round(f.sell * 1.9 + 45), energy: 25, icon: 'glas', of: id }; }
 for (const [id, f] of Object.entries(FISH)) items[id] = { name: f.name, kind: 'fisch', sell: f.sell, icon: id };
+for (const [id, o] of Object.entries(ORES)) items[id] = { name: o.name, kind: 'berg', sell: o.sell, icon: id };
+items.leuchtpilz = { name: 'Leuchtpilz', kind: 'berg', sell: 22, energy: 14, icon: 'leuchtpilz' };
+for (const [id, t] of Object.entries(TREASURES)) items[id] = { name: t.name, kind: 'schatz', sell: t.sell, icon: id, text: t.text };
 for (const [id, w] of Object.entries(WILD)) items[id] = { name: w.name, kind: 'wild', sell: w.sell, energy: ['himbeere', 'haselnuss', 'baerlauch'].includes(id) ? 10 : undefined, icon: id };
 Object.assign(items, {
   ei: { name: 'Ei', kind: 'hof', sell: 42, icon: 'ei' }, entenei: { name: 'Entenei', kind: 'hof', sell: 64, icon: 'entenei' }, wolle: { name: 'Wolle', kind: 'hof', sell: 150, icon: 'wolle' },
@@ -174,9 +212,9 @@ for (const [id, m] of Object.entries(MEALS) as [MealId, Meal][]) items[id] = { n
 for (const [id, c] of Object.entries(CROPS) as [CropId, Crop][]) if (c.jam) items[`glas-${id}`] = { name: c.jam, kind: 'glas', sell: Math.round(c.sell * 1.9 + 45), energy: 25, icon: 'glas', of: id };
 for (const [id, d] of Object.entries(DECOR) as [DecorId, Decor][]) items[id] = { name: d.name, kind: 'deko', sell: Math.floor((d.cost ?? 0) / 3), icon: id, text: d.text };
 export const ITEMS: Readonly<Record<string, Item>> = items;
-export const KIND_NAME: Record<Kind, string> = { ernte: 'Ernte', obst: 'Obst', saat: 'Saatgut', fisch: 'Fische', wild: 'Gesammeltes', hof: 'Vom Hof', glas: 'Eingemachtes', gericht: 'Gerichte', stoff: 'Material', deko: 'Deko' };
+export const KIND_NAME: Record<Kind, string> = { ernte: 'Ernte', obst: 'Obst', saat: 'Saatgut', fisch: 'Fische', wild: 'Gesammeltes', hof: 'Vom Hof', glas: 'Eingemachtes', gericht: 'Gerichte', stoff: 'Material', deko: 'Deko', berg: 'Aus dem Berg', schatz: 'Schätze' };
 /** Goods that count for the album. */
-export const ALBUM: Kind[] = ['ernte', 'obst', 'fisch', 'wild', 'hof', 'glas', 'gericht'];
+export const ALBUM: Kind[] = ['ernte', 'obst', 'fisch', 'wild', 'hof', 'glas', 'gericht', 'berg', 'schatz'];
 
 /* ------------------------------------------------ what Balduin builds */
 export interface Build { name: string; text: string; cost: number; needs: Record<string, number>; after?: string }

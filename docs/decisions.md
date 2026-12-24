@@ -58,6 +58,9 @@
 - Pfiffikus paints its terrain at runtime from text maps, so a level costs a few lines and no art.
 - A solver plays the real movement rules to prove that every light, spoon and exit in Pfiffikus can be reached. It ignores foes; the ways it finds are stored in wege.json so the test takes a second.
 - An open Pfiffikus boss does not hurt on touch, and stays harmless for a moment after it closes.
+- Butterblum's mine lives in a corner of the valley's own tile grid, so walking and path finding stay one piece of code. A floor is never saved; whoever saves down there comes back at the entrance with a full bag.
+- Nobody in the mine is an enemy. Bumping costs breath, tickling ends it, and losing all breath only brings Pip back up.
+- The cat finds the ladder after a few seconds, so no floor depends on luck. One tap on something behind rocks digs the way to it.
 - Kullerputt: a seventh world comes last and needs 84 stars, so hole keys and thresholds of saved games stay as they are.
 - Kullerputt: challenges are stored by their place in `TRICKS`; append new ones, never reorder. Each has a stored solution that a test replays.
 - Kullerputt: the party mode passes one phone round, everyone finishes a hole before handing over. No network play.

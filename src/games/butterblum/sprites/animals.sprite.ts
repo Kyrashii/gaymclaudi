@@ -4,7 +4,7 @@ const { sin, cos, PI, max, abs } = Math;
 type V = [number, number, number];
 interface Beast { name: string; scale: number; small?: number; build(k: Kit, baby: boolean): { root: THREE.Group; pose(p: Pose): void } }
 
-const eyes = (k: Kit, x: number, y: number, z: number, r = 0.08) => { const e = k.mat('#2b1d33', { flat: true, weight: 4, soft: true }), b = k.mat('#f59aa4', { weight: 1.5, soft: true }), g = k.group(); for (const s of [-1, 1]) g.add(k.ball(r, e, [x * s, y, z], [0.8, 1.25, 0.6]), k.ball(r * 0.9, b, [x * 1.25 * s, y - r * 1.7, z - r * 0.4], [0.7, 0.6, 0.7])); return g; };
+export const eyes = (k: Kit, x: number, y: number, z: number, r = 0.08) => { const e = k.mat('#2b1d33', { flat: true, weight: 4, soft: true }), b = k.mat('#f59aa4', { weight: 1.5, soft: true }), g = k.group(); for (const s of [-1, 1]) g.add(k.ball(r, e, [x * s, y, z], [0.8, 1.25, 0.6]), k.ball(r * 0.9, b, [x * 1.25 * s, y - r * 1.7, z - r * 0.4], [0.7, 0.6, 0.7])); return g; };
 
 /** Round bird on two feet. */
 const bird = (o: { body: string; wing: string; beak: string; comb?: string; duck?: boolean; baby: string }) => (k: Kit, baby: boolean) => {
