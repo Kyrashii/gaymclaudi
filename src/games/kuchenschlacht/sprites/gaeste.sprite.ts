@@ -16,9 +16,9 @@ const bib = (k: Kit, color: string, r: number, at: V) => {
 /** Two feet that step in turn. */
 const walker = (feet: THREE.Object3D[], a: number, stride: number, lift: number, y: number, z = 0) => feet.forEach((f, i) => { const q = a + i * PI; f.position.z = z + sin(q) * stride; f.position.y = y + max(0, cos(q)) * lift; });
 
-interface Fur { fur: string; belly: string; paws?: string; bib?: string; r?: number; ears(k: Kit, m: { fur: Mat; belly: Mat; dark: Mat }, head: THREE.Group): void; mask?(x: number, y: number, z: number, m: { fur: Mat; belly: Mat; dark: Mat }): Mat; tail?(k: Kit, m: { fur: Mat; belly: Mat; dark: Mat }): THREE.Object3D; snout?: number; nose?: string; extra?(k: Kit, parts: { head: THREE.Group; body: THREE.Group; arms: THREE.Group[] }): ((p: Pose) => void) | void; eyes?: { x: number; y: number; r: number; color?: string }; fat?: number }
+export interface Fur { fur: string; belly: string; paws?: string; bib?: string; r?: number; ears(k: Kit, m: { fur: Mat; belly: Mat; dark: Mat }, head: THREE.Group): void; mask?(x: number, y: number, z: number, m: { fur: Mat; belly: Mat; dark: Mat }): Mat; tail?(k: Kit, m: { fur: Mat; belly: Mat; dark: Mat }): THREE.Object3D; snout?: number; nose?: string; extra?(k: Kit, parts: { head: THREE.Group; body: THREE.Group; arms: THREE.Group[] }): ((p: Pose) => void) | void; eyes?: { x: number; y: number; r: number; color?: string }; fat?: number }
 /** Round little animals on two legs. */
-const animal = (o: Fur): Make => (k) => {
+export const animal = (o: Fur): Make => (k) => {
   const m = { fur: k.mat(o.fur), belly: k.mat(o.belly), dark: k.mat(o.paws ?? '#5b3a48') }, f = o.fat ?? 1;
   const body = k.group([0, 0.42, 0], k.sdf(S.egg(0, 0, 0, 0.42 * f, 0.4, 0.38 * f), (_x, y, z) => (z > 0.18 && y < 0.24 ? m.belly : m.fur), cube(0.6 * f)));
   const head = k.group([0, 0.98, 0.06], k.sdf(S.melt(0.14, S.egg(0, 0, 0, 0.54, 0.46, 0.48), S.egg(0, -0.12, 0.34, 0.22, 0.15, (o.snout ?? 0.2) + 0.02)), (x, y, z) => o.mask?.(x, y, z, m) ?? (y < -0.06 && z > 0.18 ? m.belly : m.fur), cube(0.8)));
@@ -38,7 +38,7 @@ const animal = (o: Fur): Make => (k) => {
     if (tail) tail.rotation.y = s * 0.35; more?.(p);
   } };
 };
-const ears = (r: number, x: number, y: number, inner = true, squash: V = [1, 1, 0.5]) => (k: Kit, m: { fur: Mat; belly: Mat }, head: THREE.Group) => { const pink = k.mat('#ffb3bd'); for (const s of [-1, 1]) { head.add(k.ball(r, m.fur, [x * s, y, -0.02], squash)); if (inner) head.add(k.ball(r * 0.62, pink, [x * s, y, r * 0.32], [1, 1, 0.5])); } };
+export const ears = (r: number, x: number, y: number, inner = true, squash: V = [1, 1, 0.5]) => (k: Kit, m: { fur: Mat; belly: Mat }, head: THREE.Group) => { const pink = k.mat('#ffb3bd'); for (const s of [-1, 1]) { head.add(k.ball(r, m.fur, [x * s, y, -0.02], squash)); if (inner) head.add(k.ball(r * 0.62, pink, [x * s, y, r * 0.32], [1, 1, 0.5])); } };
 const bugLegs = (k: Kit, m: Mat, zs: number[], x: number) => zs.flatMap((z, i) => [-1, 1].map((s) => { const l = k.group([x * s, 0.2, z], limb(k, [0, 0, 0], [0.16 * s, -0.17, 0], 0.045, 0.05, m)); l.userData = { q: i * 2.1 + (s > 0 ? PI : 0), z }; return l; }));
 const bugWalk = (legs: THREE.Object3D[], a: number) => legs.forEach((l) => { l.position.z = l.userData.z + sin(a + l.userData.q) * 0.09; l.position.y = 0.2 + max(0, cos(a + l.userData.q)) * 0.07; });
 

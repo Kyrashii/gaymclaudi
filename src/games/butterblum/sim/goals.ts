@@ -1,4 +1,5 @@
 import { TREASURE_IDS } from './data';
+import { COZY } from './home';
 import type { World } from './world';
 
 /** A thread through the first year. The first one that is not done shows up on screen. */
@@ -9,10 +10,11 @@ export const GOALS: Goal[] = [
   { id: 'hacken', text: 'Lockere 5 Beete', how: 'Tipp aufs Feld vor dem Haus. Halten und wischen erledigt mehrere auf einmal.', n: 5, read: (w) => w.s.stats.hoed ?? 0, gift: { 'saat-kartoffel': 3 } },
   { id: 'saeen', text: 'Säe 5 Samen', how: 'Tipp auf lockere Erde. Die Samentüte unten rechts wechselt die Sorte.', n: 5, read: (w) => w.s.stats.sown ?? 0, gift: { kompost: 3 } },
   { id: 'giessen', text: 'Gieße 5 Beete', how: 'Trockene Pflanzen haben helle Erde. Nur gegossene wachsen über Nacht.', n: 5, read: (w) => w.s.stats.watered ?? 0, gift: { radieschenbrot: 1 } },
-  { id: 'schlafen', text: 'Geh schlafen', how: 'Tipp auf dein Haus. Über Nacht wächst alles ein Stück.', n: 1, read: (w) => w.s.day, gift: { 'saat-tulpe': 3 } },
+  { id: 'schlafen', text: 'Geh schlafen', how: 'Geh in dein Haus und tipp aufs Bett. Über Nacht wächst alles ein Stück.', n: 1, read: (w) => w.s.day, gift: { 'saat-tulpe': 3 } },
   { id: 'reden', text: 'Begrüße alle 7 Nachbarn', how: 'Der Weg nach Osten führt über die Brücke ins Dorf.', n: 7, read: (w) => Object.values(w.s.people).filter((p) => p.met).length, gift: { 'saat-erdbeere': 3 } },
   { id: 'ernten', text: 'Ernte 5 Pflanzen', how: 'Reifes Gemüse wippt. Einfach antippen.', n: 5, read: (w) => w.s.stats.harvested ?? 0, gift: { mehl: 2 } },
   { id: 'verkaufen', text: 'Verkauf etwas', how: 'Leg etwas in die Kiste neben dem Haus. Abgeholt wird nachts.', n: 1, read: (w) => w.s.stats.sold ?? 0, gift: { 'saat-radieschen': 6 } },
+  { id: 'wohnen', text: 'Mach dein Haus gemütlich', how: 'Geh hinein und stell auf, was Tante Butterblum dagelassen hat. Mehr Möbel baut Balduin.', n: COZY[0], read: (w) => w.cozy, gift: { 'm-kranz': 1 }, money: 60 },
   { id: 'holz', text: 'Sammle 15 Holz', how: 'Im Wald im Norden stehen Bäume, die nachwachsen.', n: 15, read: (w) => w.s.stats.wood ?? 0, gift: { stein: 5 } },
   { id: 'baum', text: 'Erfülle dem Baum einen Wunsch', how: 'Der große Baum steht mitten im Dorf.', n: 1, read: (w) => w.wishes(), gift: { kristall: 1 } },
   { id: 'fisch', text: 'Fang 3 Fische', how: 'Stell dich ans Wasser und tipp hinein.', n: 3, read: (w) => w.s.stats.fished ?? 0, gift: { kompost: 5 } },
@@ -36,6 +38,8 @@ export const GOALS: Goal[] = [
   { id: 'schaetze', text: 'Finde 6 alte Schätze', how: 'Sie liegen in den Truhen im Stollen. Je tiefer, desto kostbarer.', n: 6, read: (w) => TREASURE_IDS.filter((i) => w.s.album[i]).length, gift: { kristall: 3 }, money: 400 },
   { id: 'gear', text: 'Lass dir 3 Dinge von Grabo machen', how: 'Lampe, Schal, Stiefel und mehr. Er braucht dafür Erz aus dem Stollen.', n: 3, read: (w) => Object.keys(w.s.gear).length, gift: { rubin: 2 } },
   { id: 'herz', text: 'Finde das Herz des Berges', how: 'Etwas schlägt ganz tief unten, auf Etage 30.', n: 1, read: (w) => w.s.stats.herz ?? 0, gift: { mondstein: 3 }, money: 500 },
+  { id: 'gast', text: 'Hab 5-mal Besuch', how: 'In ein behagliches Haus kommen die Nachbarn nachmittags gern. Jeder hat ein Lieblingsmöbel.', n: 5, read: (w) => w.s.stats.guests ?? 0, gift: { 'm-wimpel': 1, honig: 3 } },
+  { id: 'kuschelig', text: 'Das schönste Zuhause im Tal', how: 'Jedes neue Möbelstück macht das Haus gemütlicher. Tapete und Boden zählen auch.', n: COZY[4], read: (w) => w.cozy, gift: { mondstein: 2, kristall: 3 }, money: 1000 },
   { id: 'dorf', text: 'Beste Freunde mit allen', how: 'Fünf Herzen bei jedem Nachbarn.', n: 7, read: (w) => hearts(w).filter((h) => h >= 5).length, gift: { kristall: 7 }, money: 2000 },
   { id: 'reich', text: 'Verdiene 50.000 Taler', how: 'Käse, Stoff und Eingemachtes bringen am meisten.', n: 50000, read: (w) => w.s.stats.earned ?? 0, gift: { regner: 6 } },
 ];

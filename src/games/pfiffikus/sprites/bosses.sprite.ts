@@ -88,4 +88,24 @@ export const espresso = boss('espresso', { idle: { frames: 6, fps: 8 }, cast: { 
   } };
 }, { canvas: 120, centerY: 1.5 });
 
-export default [toaster, summsel, ...gustl, espresso];
+/** Baronin Baiser, a meringue with a cherry hat and a very small fan. */
+export const baiser = boss('baiser', { move: { frames: 6, fps: 7 }, cast: { frames: 4, fps: 12 }, fall: { frames: 2, fps: 14 }, stuck: { frames: 6, fps: 9 } }, (k) => {
+  const m = inks(k), white = k.mat('#fff6f2'), rose = k.mat('#ffc4d6'), deep = k.mat('#f08fb2'), gold = k.mat('#ffcf5c', { weight: 1.3 }), cherry = k.mat('#e23b57', { weight: 1.3 }), lid = k.mat('#c58ae0', { weight: 1.3 }), lips = k.mat('#d8344f', { weight: 1.8 }), blush = k.mat('#ff94ad', { weight: 1.5 }), fanA = k.mat('#8fd3e8'), fanB = k.mat('#fff1dc'), leaf = k.mat('#6fb35c');
+  const swirl = (r: number, h: number, y: number) => k.lathe([[r * 0.55, 0], [r * 0.95, h * 0.12], [r, h * 0.42], [r * 0.82, h * 0.8], [r * 0.6, h]], (x, yy, z) => { const q = sin(Math.atan2(z, x) * 9 + (yy / h) * 1.8 + y * 3); return q > 0.72 ? deep : q > 0.2 ? rose : white; }, [0, y, 0], 60);
+  const body = k.group([0, 0.12, 0]), skirt = k.group([0, 0, 0], swirl(1.0, 0.62, 0), swirl(0.8, 0.5, 0.5)); body.add(skirt);
+  const pearls = k.group([0, 0.98, 0]); for (let i = 0; i < 14; i++) { const a = (i / 14) * PI * 2; pearls.add(k.ball(0.075, gold, [cos(a) * 0.52, 0, sin(a) * 0.52])); } body.add(pearls);
+  const head = k.group([0, 1.4, 0], k.sdf(S.egg(0, 0, 0, 0.55, 0.47, 0.5), white, [[-0.7, -0.6, -0.6], [0.7, 0.6, 0.6]], 0.05)), face = eyes(k, m, 0.21, 0.02, 0.45, 0.12, lid, 0.12);
+  head.add(face, k.ball(0.09, blush, [-0.38, -0.14, 0.34]), k.ball(0.09, blush, [0.38, -0.14, 0.34]), k.ball(0.055, lips, [0, -0.19, 0.48], [1.5, 0.9, 0.6]));
+  const spiral = k.group(); for (const s of [-1, 1]) spiral.add(k.torus(0.1, 0.035, m.eye, [0.21 * s, 0.03, 0.49])); head.add(spiral);
+  const hair = k.group([0, 0.3, -0.05], swirl(0.5, 0.4, 0), swirl(0.36, 0.36, 0.32), swirl(0.2, 0.32, 0.6)); hair.rotation.z = -0.12; const c = k.group([0.0, 1.0, 0], k.ball(0.19, cherry), k.ball(0.09, leaf, [0.17, 0.15, 0], [1.6, 0.5, 0.8])); hair.add(c); head.add(hair); body.add(head);
+  const arm = (s: number) => { const g = k.group([0.62 * s, 0.82, 0.15], k.sdf(S.limb([0, 0, 0], [0.34 * s, -0.08, 0.2], 0.1, 0.08), white, [[-0.6, -0.3, -0.2], [0.6, 0.3, 0.5]], 0.04)); body.add(g); return g; };
+  const left = arm(-1), right = arm(1), fan = k.group([0.38, -0.04, 0.24]); for (let i = -3; i <= 3; i++) { const p = k.box(0.1, 0.5, 0.03, i % 2 ? fanA : fanB, [0, 0.27, 0]), q = k.group([0, 0, i * 0.004], p); q.rotation.z = -i * 0.24; fan.add(q); } fan.add(k.ball(0.06, gold)); right.add(fan);
+  return { root: k.group([0, 0, 0], body), pose: ({ clip, a, frame }) => {
+    const st = clip === 'stuck', c2 = clip === 'cast', fl = clip === 'fall';
+    body.position.y = st ? 0.02 : 0.2 + sin(a) * 0.04; body.rotation.z = st ? sin(a) * 0.13 : fl ? (frame ? 0.25 : -0.25) : sin(a) * 0.04; skirt.rotation.y = c2 ? a : a / 9;
+    skirt.scale.y = st ? 0.72 : 1; head.position.y = st ? 1.14 : 1.4; pearls.position.y = st ? 0.74 : 0.98; hair.rotation.z = st ? 0.3 + sin(a) * 0.1 : -0.12 + sin(a) * 0.04;
+    face.visible = !st; spiral.visible = st; left.rotation.z = st ? 0.3 : c2 ? -1 : fl ? -1.4 : sin(a) * 0.12; right.rotation.z = st ? -0.3 : c2 ? 0.7 + (frame % 2) * 0.5 : fl ? 1.4 : 0.15 + sin(a) * 0.2; left.position.y = right.position.y = st ? 0.6 : 0.82;
+  } };
+}, { canvas: 120, centerY: 1.4 });
+
+export default [toaster, summsel, ...gustl, espresso, baiser];

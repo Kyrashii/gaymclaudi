@@ -1,6 +1,6 @@
 import { Cell, T, type Level } from './level';
 
-export const BEAT = 1.5, CRUMBLE = 0.5, REGROW = 2.6, JET = 3, JET_ON = 1.1, JET_WARN = 0.6;
+export const BEAT = 1.5, CRUMBLE = 0.5, REGROW = 2.6, JET = 3, JET_ON = 1.1, JET_WARN = 0.6, SWING = 2.6;
 export interface Mover { x: number; y: number; dx: number; dy: number; w: number }
 
 /** The parts of a level that change: broken biscuits, crumbling wafers, platforms, bubbles, locks. */
@@ -58,7 +58,7 @@ export class Terrain {
 
   solid(tx: number, ty: number) {
     const c = this.at(tx, ty);
-    return c !== Cell.Air && c !== Cell.Plank && c !== Cell.Spike && c !== Cell.Liquid && c !== Cell.Fake && c !== Cell.Crumble;
+    return c !== Cell.Air && c !== Cell.Plank && c !== Cell.Spike && c !== Cell.Liquid && c !== Cell.Fake && c !== Cell.Crumble && c !== Cell.WindRight && c !== Cell.WindLeft;
   }
   hits(x0: number, y0: number, x1: number, y1: number) {
     for (let ty = Math.floor(y0 / T); ty <= Math.floor((y1 - 0.001) / T); ty++) for (let tx = Math.floor(x0 / T); tx <= Math.floor((x1 - 0.001) / T); tx++) if (this.solid(tx, ty)) return true;
@@ -79,6 +79,8 @@ export class Terrain {
     return out;
   }
 
+  /** Where a piping bag points right now, in radians, up is negative. */
+  aim(g: { angle: number | null }) { return g.angle === null ? -Math.PI / 2 + Math.sin((this.time * Math.PI * 2) / SWING) * 1.2 : (-g.angle * Math.PI) / 180; }
   /** 0 = off, 0..1 = about to blow, 1 = blowing. */
   jet(f: { hot: boolean; phase: number }) {
     if (!f.hot) return 1;

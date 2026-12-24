@@ -18,7 +18,7 @@ const calm = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
 const { sin, cos, abs, floor, round, max, min, hypot } = Math;
 const mod = (v: number, n: number) => ((v % n) + n) % n;
 
-export interface Frame { hud: boolean; controls: Controls | null; skin: SkinId; alpha: number; /** Extra text over the picture. */ hint?: string; /** Game pixels at the bottom that a menu covers. */ panel?: number; /** Map screens: what every tea light stands for. */ nodes?: MapNode[]; steam?: SteamId; /** An earlier visit that runs along. */ shade?: Shade | null; /** Steam tower: height now, and the best climb. */ tower?: { metres: number; best: number; base: number } | null }
+export interface Frame { hud: boolean; controls: Controls | null; skin: SkinId; alpha: number; /** Extra text over the picture. */ hint?: string; /** Takes the place of the sugar count. */ note?: string | null; /** Game pixels at the bottom that a menu covers. */ panel?: number; /** Map screens: what every tea light stands for. */ nodes?: MapNode[]; steam?: SteamId; /** An earlier visit that runs along. */ shade?: Shade | null; /** Steam tower: height now, and the best climb. */ tower?: { metres: number; best: number; base: number } | null }
 export interface MapNode { state: 'zu' | 'offen' | 'fertig'; here: boolean }
 
 /** Draws a World and turns its events into sparkle. The rules never look in here. */
@@ -35,6 +35,7 @@ export class View {
   private skyFor = '';
   private anim = 'idle'; private animT = 0; private squash = 1; private squashV = 0;
   private fakeAlpha = 1; private lampPop = 0; private springs = new Map<number, number>(); private bubbles = new Map<number, number>();
+  private gunPop = new Map<number, number>();
   private bossShown = 0; private boundary = 0; private sugarPop = 0; private spoonPop = [0, 0, 0]; private heartPop = 0; private flame = 0;
   private hx = 0; private hy = 0; private px = 0; private py = 0;
   private cloth = '';
@@ -68,6 +69,7 @@ export class View {
     const busy = new Set<string>(), mark = (x: number, y: number, r = 0) => { for (let i = -r; i <= r; i++) busy.add(`${floor(x / T) + i},${floor((y - 1) / T)}`); };
     for (const s of [l.start, ...l.lamps, ...l.springs, ...l.signs, ...l.fans]) mark(s.x, s.y, 1);
     if (l.exit) mark(l.exit.x, l.exit.y, 2);
+    for (const g of l.guns) for (let i = 0; i < 4; i++) mark(g.x, g.y + i * T, 1);
     for (const s of [...l.sugar, ...l.spoons, ...l.keys]) { mark(s.x, s.y); mark(s.x, s.y + T); mark(s.x, s.y + 2 * T); }
     const rock = (x: number, y: number) => { const c = l.at(x, y); return c === Cell.Solid || c === Cell.Ice || c === Cell.Honey; }, clear = (x: number, y: number) => l.at(x, y) === Cell.Air;
     let gap = 0;
@@ -100,6 +102,8 @@ export class View {
       case 'dash': this.puff(h.x - h.face * 8, h.y - 8, 9, -h.face * 130, 0, 6); this.rumble(1.5); this.freeze = 0.03; break;
       case 'updash': this.puff(h.x, h.y - 2, 10, 0, 130, 6); this.rumble(1.5); this.freeze = 0.03; this.kick(6); break;
       case 'pound': this.puff(h.x, h.y - 16, 4, 0, -40, 4); break;
+      case 'load': this.gunPop.set(w.level.guns.findIndex((g) => g.x === e.x && g.y === e.y), this.time); this.puff(e.x, e.y, 4, 0, 0, 3, 40); break;
+      case 'cannon': { this.rumble(3); this.freeze = 0.03; const dx = h.vx / 335, dy = h.vy / 335; this.puff(e.x + dx * 14, e.y + dy * 14, 12, dx * 90, dy * 90, 6, 60); this.burst(e.x + dx * 14, e.y + dy * 14, 12, C.pink, 120, { kind: 'star', life: 0.6 }); this.rings.push({ x: e.x, y: e.y, r: 28, age: 0, life: 0.3, color: C.cream }); break; }
       case 'spring': { const i = w.level.springs.findIndex((s) => s.x === e.x && s.y === e.y); this.springs.set(i, this.time); this.kick(9); this.burst(e.x, e.y - 10, 8, C.pink, 80); break; }
       case 'bubble': this.burst(e.x, e.y - 8, 12, C.white, 80, { kind: 'puff', size: 4, life: 0.4 }); this.rings.push({ x: e.x, y: e.y - 8, r: 20, age: 0, life: 0.3, color: C.white }); this.freeze = 0.03; break;
       case 'crumble': if (e.tiles?.length) { this.rumble(3); this.freeze = 0.045; for (const i of e.tiles) this.burst((i % w.level.w) * T + 8, floor(i / w.level.w) * T + 8, 8, i % 2 ? crumbs : C.brown, 95, { g: 320, life: 0.7, drag: 1.2 }); } else this.burst(e.x, e.y, 3, crumbs, 30, { g: 200 }); break;
@@ -110,7 +114,7 @@ export class View {
       case 'lamp': this.lampPop = 1; this.heartPop = 1; this.burst(e.x, e.y - 12, 20, C.ember, 80, { g: -60, life: 0.9 }); this.rings.push({ x: e.x, y: e.y - 8, r: 40, age: 0, life: 0.5, color: C.gold }); break;
       case 'pop': this.rumble(3); this.freeze = 0.055; this.burst(e.x, e.y, 14, crumbs, 120, { g: 260, life: 0.6 }); this.puff(e.x, e.y, 6, 0, 0, 6, 70); this.rings.push({ x: e.x, y: e.y, r: 22, age: 0, life: 0.22, color: C.white }); break;
       case 'squish': this.kick(9); this.burst(e.x, e.y, 6, C.pink, 70); break;
-      case 'splat': { const c = { schnee: C.white, honig: rgb('#ffb52e'), toast: crumbs, tasse: C.cream, bohne: C.brown, zapfen: C.blue, wiese: rgb('#e0466a'), eis: C.blue, kakao: rgb('#ee7a34'), stachel: C.violet, pfeffer: C.brown }[e.kind ?? ''] ?? C.white; this.burst(e.x, e.y, e.kind === 'pfeffer' ? 4 : 8, c, 75, { g: 220, life: 0.45 }); break; }
+      case 'splat': { const c = { schnee: C.white, honig: rgb('#ffb52e'), toast: crumbs, tasse: C.cream, bohne: C.brown, zapfen: C.blue, wiese: rgb('#e0466a'), eis: C.blue, kakao: rgb('#ee7a34'), stachel: C.violet, pfeffer: C.brown, sahne: C.pink, makro: C.violet, kirsche: C.red, blitz: C.gold }[e.kind ?? ''] ?? C.white; this.burst(e.x, e.y, e.kind === 'pfeffer' ? 4 : 8, c, 75, { g: 220, life: 0.45 }); break; }
       case 'clank': this.burst(e.x, e.y, 6, C.white, 90, { life: 0.25 }); this.rumble(1.5); break;
       case 'ouch': this.rumble(6); this.flash = 0.25; this.freeze = 0.09; this.heartPop = 1; this.burst(e.x, e.y - 8, 12, C.red, 110); break;
       case 'poof': this.rumble(5); this.freeze = 0.05; this.heartPop = 1; if (e.kind === 'liquid') this.burst(h.x, h.y - 4, 22, rgb(this.look.liquid[1]), 130, { g: 380, vy: -90, life: 0.7 }); this.puff(h.x, h.y - 8, 12, 0, -30, 7, 80); break;
@@ -145,7 +149,7 @@ export class View {
     const { r } = this, h = w.hero, t = (this.time += dt), at = r.atlas, lk = this.look, l = w.level;
     // The renderer takes its size over in end(), so ask the canvas.
     const VW = r.gl.canvas.width, VH = r.gl.canvas.height;
-    this.viewH = VH - (f.controls?.panel ?? f.panel ?? 0);
+    this.viewH = max(90, VH - (f.controls?.panel ?? f.panel ?? 0));
     const a = f.alpha; this.hx = this.px + (h.x - this.px) * a; this.hy = this.py + (h.y - this.py) * a; if (hypot(h.x - this.px, h.y - this.py) > 24) { this.hx = h.x; this.hy = h.y; }
     this.aim(w, dt); this.steamId = f.steam ?? 'weiss';
     this.shake = max(0, this.shake - dt * 18); this.flash = max(0, this.flash - dt); this.iris = min(1, this.iris + dt * 2.2);
@@ -172,6 +176,7 @@ export class View {
     this.tiles(w, t, x0, x1, y0, y1);
     w.terrain.movers.forEach((m, i) => { if (m.x < cx - 40 || m.x > cx + VW + 40) return; const d = l.movers[i]; for (let q = 0; q <= 1; q += 1 / max(1, floor(hypot(d.bx - d.ax, d.by - d.ay) / 10))) r.rect(d.ax + (d.bx - d.ax) * q, d.ay + (d.by - d.ay) * q + 5, 2, 2, C.white, 0.35); r.sprite(at.look('keksflug', 'idle', 0).frame, m.x, m.y, {}); });
 
+    this.guns(w, t, cx, VW); this.wind(w, t, x0, x1, y0, y1);
     /* things */
     l.lamps.forEach((s, i) => { const node = f.nodes?.[i], on = node ? node.state === 'fertig' : i <= w.lamp, pop = i === w.lamp ? this.lampPop : 0; r.sprite(at.look(on ? 'stoevchen-an' : 'stoevchen-aus', 'idle', t + i).frame, s.x, s.y, { sy: 1 + sin(pop * 9) * pop * 0.25, sx: 1 - sin(pop * 9) * pop * 0.2 }); if (on) { r.light(s.x, s.y - 9, 62 + sin(t * 8 + i) * 2, C.ember, 0.85, 0.5); if (Math.random() < dt * 2) this.add({ x: s.x, y: s.y - 14, vy: -18, color: C.gold, size: 1, life: 0.9, drag: 0 }); } if (node && !node.here) { if (node.state === 'zu') r.onTop(() => r.sprite(at.look('schloss', 'idle', 0).frame, s.x, s.y - 24, { sx: 0.75, sy: 0.75 })); else if (node.state === 'offen') this.arrow(s.x, s.y - 26 + sin(t * 4) * 3, C.gold); } });
     if (l.exit) { r.sprite(at.look('tasse-ziel', 'idle', t).frame, l.exit.x, l.exit.y); r.light(l.exit.x, l.exit.y - 14, 56, C.gold, 0.6, 0.6); if (Math.random() < dt * 7) this.add({ x: l.exit.x + (Math.random() - 0.5) * 18, y: l.exit.y - 20, vy: -22, vx: sin(t * 3) * 6, size: 4, life: 0.9, kind: 'puff', color: C.cream, drag: 0.6 }); if (w.phase !== 'won') this.arrow(l.exit.x, l.exit.y - 40 + sin(t * 4) * 3, C.gold); }
@@ -223,7 +228,7 @@ export class View {
     if (w.def.world === 'eis' || w.def.world === 'kakao') for (let i = 0; i < 40; i++) { const x = mod(hash2(i, 1, 5) * 700 - cx * 0.02, VW + 10), y = hash2(i, 2, 5) * H * 0.5; r.rectAt(round(x), round(y), 1, 1, C.white, 0.35 + 0.5 * abs(sin(t * 1.3 + i))); }
     if (w.def.world === 'wiese') { const x = VW * 0.24, y = H * 0.2; r.disc(cx + x, cy + y, 26, 26, C.cream, 0.4); r.disc(cx + x, cy + y, 19, 19, rgb('#fff6c8'), 1); }
     if (w.def.world === 'eis') for (let q = 0; q < 3; q++) for (let x = 0; x < VW; x += 4) { const y = H * (0.16 + q * 0.07) + sin(x * 0.02 + t * 0.4 + q * 2 + cx * 0.001) * 14, k = 0.1 + 0.08 * sin(x * 0.05 + t + q); r.rectAt(x, round(y), 4, 26 + q * 6, [C.mint, C.blue, C.violet][q], max(0, k)); }
-    const bright = w.def.world === 'wiese' ? 0.95 : 0.35;
+    const bright = w.def.world === 'wiese' || w.def.world === 'sahne' ? 0.95 : 0.35;
     if (w.def.world !== 'honig') for (let i = 0; i < 5; i++) { const gap = 150, sp = 0.05 + (i % 2) * 0.03, x = mod(i * gap + hash2(i, 3, 1) * 60 - cx * sp + t * (2 + i % 3), gap * 5) - 90, y = H * (0.1 + hash2(i, 4, 1) * 0.3); r.spriteAt(at.look(`wolke-${1 + (i % 2)}`, 'idle', 0).frame, round(x), round(y), { alpha: bright, sx: i % 3 ? 1 : -1 }); }
     // Rows of hills. The horizon follows the camera only a little.
     const base = H * 0.7, off = (w.level.h * T + 26 - H - cy);
@@ -233,7 +238,10 @@ export class View {
       r.rectAt(0, y, VW, H - y, rgb(f.ground), 1);
       const g = rgb(f.ground), shade = (k: number) => [g[0] * k, g[1] * k, g[2] * k] as unknown as Rgb;
       for (let i = 0; i < 70; i++) { const px = mod(hash2(i, n, 41) * (VW + 40) - cx * f.speed, VW + 40) - 20, py = y + 5 + hash2(i, n, 42) ** 1.6 * 110, k = hash2(i, n, 43); r.rectAt(round(px), round(py), 3 + floor(k * 7), 1 + (k > 0.7 ? 1 : 0), shade(k > 0.45 ? 0.93 : 1.05), 0.9); }
-      r.rectAt(0, y, VW, 1, shade(1.08));
+      if (!f.puffy) { r.rectAt(0, y, VW, 1, shade(1.08)); return; }
+      // The edge of a cloud bank: round heads of two sizes.
+      const from = floor((cx * f.speed) / 2) * 2, head = (X: number, wide: number) => { const q = (mod(X, wide) / wide) * 2 - 1; return Math.sqrt(1 - q * q) * wide * 0.3 * (0.55 + 0.45 * hash2(floor(X / wide), n, 51)); };
+      for (let X = from; X < from + VW + 4; X += 2) { const top = round(max(head(X, 46), head(X + 17, 27), 2)), px = round(X - cx * f.speed); r.rectAt(px, y - top, 2, top + 1, g); r.rectAt(px, y - top, 2, 2, shade(1.07)); if (top > 6) r.rectAt(px, y - top + 6, 2, 1, shade(0.96)); }
     });
   }
 
@@ -266,6 +274,32 @@ export class View {
         case Cell.Right: case Cell.Left: spr('band', x, y, { flip: c === Cell.Left }, t); break;
       }
     }
+  }
+
+  /** Piping bags, with a dotted line that shows where the flight goes. */
+  private guns(w: World, t: number, cx: number, VW: number) {
+    const { r } = this;
+    w.level.guns.forEach((g, i) => {
+      if (g.x < cx - 160 || g.x > cx + VW + 160) return;
+      const a = w.terrain.aim(g), full = w.hero.gun === i, pop = clamp(1 - (t - (this.gunPop.get(i) ?? -9)) * 4), shake = full && g.angle !== null ? sin(t * 70) * min(1.6, w.hero.loaded * 3) : 0;
+      for (let q = 1; q < 8; q++) { const d = 14 + ((q + mod(t * 1.6, 1)) * 17), k = clamp(1.15 - d / 150); r.rect(g.x + cos(a) * d, g.y + sin(a) * d, 2, 2, full ? C.gold : C.white, k * (full ? 0.95 : 0.55)); }
+      r.light(g.x, g.y, 34, C.pink, full ? 0.7 : 0.3);
+      r.sprite(r.atlas.look('spritztuete', full ? 'voll' : 'idle', t).frame, g.x + shake, g.y, { rot: a + Math.PI / 2, sx: 1 + pop * 0.25, sy: 1 - pop * 0.15 });
+    });
+  }
+  /** Streaks and sprinkles that fly with the wind. */
+  private wind(w: World, t: number, x0: number, x1: number, y0: number, y1: number) {
+    const { r } = this, l = w.level;
+    if (!w.gust && !l.cells.includes(Cell.WindRight) && !l.cells.includes(Cell.WindLeft)) return;
+    for (let y = max(0, y0); y <= min(l.h - 1, y1); y++) for (let x = max(0, x0); x <= min(l.w - 1, x1); x++) {
+      const c = l.cells[y * l.w + x], d = c === Cell.WindRight ? 1 : c === Cell.WindLeft ? -1 : 0;
+      if (!d) continue;
+      const px = x * T + 8, py = y * T + 8; r.rect(px, py, T, T, C.white, 0.07);
+      const u = mod(t * 1.5 + hash2(x >> 1, y, 7), 1), len = 9 + hash2(x, y, 8) * 9;
+      if (hash2(x, y, 9) < 0.34) { const X = px + d * (u * 44 - 22), Y = py + (hash2(x, y, 10) - 0.5) * 12 + sin(u * 6) * 1.5; r.rect(X, Y, len, 1, C.white, 0.75 * sin(u * Math.PI)); r.rect(X + (d * len) / 2, Y - 1, 2, 1, C.white, 0.75 * sin(u * Math.PI)); }
+      if (hash2(x, y, 12) < 0.07) { const X = px + d * (mod(t * 1.1 + hash2(x, y, 13), 1) * 60 - 30), k = mod(t * 1.1 + hash2(x, y, 13), 1); r.rect(X, py + sin(k * 9) * 4, 3, 1, [C.pink, C.gold, C.blue, C.mint][floor(hash2(x, y, 14) * 4)], sin(k * Math.PI)); }
+    }
+    if (w.gust && w.boss) { const d = Math.sign(w.gust), A = w.boss.arena; for (let i = 0; i < 26; i++) { const u = mod(t * (1 + (i % 4) * 0.2) + i * 0.17, 1), X = d > 0 ? A.x0 + u * (A.x1 - A.x0) : A.x1 - u * (A.x1 - A.x0); r.rect(X, A.floor - 8 - hash2(i, 2, 3) * 150 + sin(u * 8 + i) * 4, 14, 1, C.white, 0.7 * sin(u * Math.PI)); } }
   }
 
   private fan(q: World['level']['fans'][number], w: World, t: number) {
@@ -306,6 +340,7 @@ export class View {
     if (w.phase === 'won') return 'cheer';
     if (w.safe > 1.1 && w.hits && h.lock > 0) return 'ouch';
     if (h.pound) return 'pound';
+    if (h.fly > 0) return h.vy < -120 ? 'updash' : 'dash';
     if (h.dash > 0) return h.dashKind ? 'updash' : 'dash';
     if (!h.ground) return h.slide ? 'slide' : h.vy < 20 ? 'jump' : 'fall';
     return abs(h.vx) > 14 ? 'run' : 'idle';
@@ -315,11 +350,12 @@ export class View {
     if (p !== this.anim) { this.anim = p; this.animT = 0; }
     this.animT += dt * (p === 'run' ? 0.5 + abs(h.vx) / 190 : 1);
     this.squashV += (1 - this.squash) * 420 * dt - this.squashV * 16 * dt; this.squash = clamp(this.squash + this.squashV * dt, 0.6, 1.45);
-    if (w.phase === 'dead' || w.phase === 'poof') return;
+    if (w.phase === 'dead' || w.phase === 'poof' || h.gun >= 0) return;
     let x = this.hx, y = this.hy, s = 1, rot = 0;
+    if (h.fly > 0) { this.puff(x, y - 7, 1, -h.vx * 0.2, -h.vy * 0.2, 4, 14); if (Math.random() < 0.5) this.add({ x, y: y - 7, vx: -h.vx * 0.15, vy: -h.vy * 0.15, size: 3, life: 0.5, kind: 'star', color: Math.random() < 0.5 ? C.pink : C.gold, drag: 2 }); }
     if (w.phase === 'won' && w.level.exit) { const k = clamp(w.since / 0.6), e = w.level.exit; x += (e.x - x) * k; y = e.y - 14 - sin(k * Math.PI) * 26 + (w.since > 0.6 ? sin(w.since * 6) * 1 : 0); s = 1; }
     const f = at.look(`held-${skin}`, p, this.animT).frame, blink = w.safe > 0 && w.phase === 'play' && sin(t * 40) > 0.1 && w.since > 0.05 && !(w.boss && w.boss.dying > 0);
-    if (h.dash > 0 && Math.random() < 0.9) this.ghosts.push({ x, y, frame: f, flip: h.face < 0, age: 0 });
+    if ((h.dash > 0 || h.fly > 0) && Math.random() < 0.9) this.ghosts.push({ x, y, frame: f, flip: h.face < 0, age: 0 });
     const steam = rgb(this.look.steam);
     for (const g of this.ghosts) { g.age += dt; r.sprite(g.frame, g.x, g.y, { flip: g.flip, tint: steam, flash: 0.85, alpha: 0.5 * (1 - g.age / 0.22) }); }
     this.ghosts = this.ghosts.filter((g) => g.age < 0.22);
@@ -339,6 +375,8 @@ export class View {
     switch (e.kind) {
       case 'toast': clip = e.mode ? 'air' : 'move'; if (e.squash > 0) o = { sx: 1.2, sy: 0.8 }; break;
       case 'pfeffer': clip = e.mode ? 'cast' : 'move'; break;
+      case 'makrone': clip = e.mode ? 'auf' : 'move'; if (e.mode && e.t < 0.3) this.bang(x, y - 28); break;
+      case 'wolke': clip = e.mode ? 'cast' : 'move'; if (e.mode) r.light(x, y, 30, C.gold, 0.7); break;
       case 'zitrone': clip = ['move', 'cast', 'roll', 'dizzy'][e.mode]; if (e.mode === 1) this.bang(x, y - 26); break;
       case 'mello': if (e.squash > 0) { clip = 'flat'; time = 0.35 - e.squash; } break;
       case 'geist': clip = e.mode ? 'shy' : 'move'; o.alpha = 0.88; r.light(x, y - 9, 40, C.mint, 0.55); break;
@@ -360,7 +398,7 @@ export class View {
     if (s.kind === 'zapfen') { r.sprite(at.look('tropfen-eis', 'idle', 0).frame, s.x, s.y + 6); return; }
     if (s.g && w.boss && s.vy > 0) r.disc(s.x, w.boss.arena.floor, 6, 2, C.ink, 0.25);
     r.sprite(at.look(`s-${s.kind}`, 'idle', s.age).frame, s.x, s.y, { flip: s.vx < 0, rot: s.kind === 'stachel' ? Math.atan2(s.vy, s.vx) + Math.PI / 2 : 0 });
-    if (s.kind === 'pfeffer') r.light(s.x, s.y, 18, C.violet, 0.5);
+    if (s.kind === 'pfeffer') r.light(s.x, s.y, 18, C.violet, 0.5); if (s.kind === 'blitz') r.light(s.x, s.y, 26, C.gold, 0.9);
   }
   private jet(j: World['jets'][number], w: World, t: number) {
     const { r } = this, y = w.boss?.arena.floor ?? 0;
@@ -378,6 +416,7 @@ export class View {
     if (b.kind === 'summsel') { clip = { zielen: 'aim', halt: 'aim', sturz: 'dive', fest: 'stuck' }[b.mode] ?? 'move'; }
     if (b.kind === 'gustl') { name = `gustl-${(b as unknown as { scoops: number }).scoops}`; clip = { werfen: 'cast', sprung: 'cast', luft: 'cast', rollen: 'cast', kugel: 'roll', duselig: 'dizzy' }[b.mode] ?? 'idle'; }
     if (b.kind === 'espresso') clip = b.open ? 'offen' : { dampf: 'cast', flut: 'cast' }[b.mode] ?? 'idle';
+    if (b.kind === 'baiser') { clip = { makro: 'cast', wirbel: 'cast', sturm: 'cast', faellt: 'fall', fest: 'stuck' }[b.mode] ?? 'move'; if (b.awake && b.mode === 'lockt') { const a = t * 2; for (let i = 0; i < 6; i++) this.star(b.x + cos(a + i) * 34, b.y - 22 + sin(a + i) * 30, 1, C.pink, 0.8); } }
     if (!b.awake) { r.sprite(at.look(name, b.kind === 'summsel' ? 'stuck' : 'idle', 0).frame, b.x, y, { flip: true }); const k = mod(t * 0.6, 1); r.onTop(() => r.text('z', b.x + 16 + sin(k * 6) * 3, b.y - b.tall - 12 - k * 16, { color: C.blue, alpha: 1 - k })); return; }
     if (b.dying > 0) { if (Math.random() < dt * 22) { const x = b.x + (Math.random() - 0.5) * 40, yy = b.y - Math.random() * b.tall; this.burst(x, yy, 9, C.gold, 110, { kind: 'star', life: 0.8 }); this.puff(x, yy, 4, 0, -20, 7, 60); this.rumble(4); } y += sin(b.dying * 50) * 1; }
     const fade = b.dying > 0 ? clamp(1 - (b.dying - 1.4) / 0.6) : 1, turn = b.mode === 'kugel' ? b.vx < 0 : b.face < 0, hot = b.kind === 'toaster' && (b.mode === 'glut' || b.mode === 'werfen');
@@ -408,10 +447,11 @@ export class View {
   }
 
   private weather(t: number, VW: number) {
-    const { r } = this, W = VW + 30, H = this.viewH + 30, k = this.look.weather, n = k === 'schnee' ? 44 : k === 'glut' ? 22 : 14;
+    const { r } = this, W = VW + 30, H = this.viewH + 30, k = this.look.weather, n = k === 'schnee' ? 44 : k === 'streusel' ? 26 : k === 'glut' ? 22 : 14;
     r.onTop(() => { for (let i = 0; i < n; i++) {
       const z = 0.7 + (i % 4) * 0.2; let x = i * 71.3, y = i * 113.7, c: Rgb = C.white, s = 1, a = 0.7;
       if (k === 'schnee') { x += sin(t * 0.8 + i) * 12 - t * 14; y += t * (20 + (i % 4) * 10); s = i % 5 === 4 ? 2 : 1; a = 0.5 + (i % 3) * 0.2; }
+      else if (k === 'streusel') { x += sin(t * 0.7 + i) * 16 + t * 5; y += t * (9 + (i % 4) * 5); c = [C.pink, C.gold, C.blue, C.mint, C.white][i % 5]; a = 0.8; r.rectAt(round(mod(x - r.camX * z, W) - 15), round(mod(y - r.camY * z, H) - 15), sin(t * 3 + i) > 0 ? 3 : 1, sin(t * 3 + i) > 0 ? 1 : 3, c, a); continue; }
       else if (k === 'glut') { x += sin(t + i) * 14; y -= t * (12 + (i % 4) * 8); c = i % 2 ? C.ember : C.gold; a = 0.4 + 0.5 * abs(sin(t * 3 + i)); }
       else if (k === 'pollen') { x += sin(t * 0.5 + i) * 26 + t * 6; y += cos(t * 0.4 + i * 2) * 20; c = i % 3 ? C.cream : C.pink; s = i % 3 ? 1 : 2; a = 0.75; }
       else { x += sin(t * 0.6 + i) * 36; y += cos(t * 0.5 + i * 2) * 28; c = C.gold; a = max(0, sin(t * 1.7 + i * 1.7)); s = 2; }
@@ -429,7 +469,8 @@ export class View {
     const { r } = this, at = r.atlas, v = f.controls, top = (v ? this.safeTop : 0) + 13, spr = (s: string, x: number, y: number, k = 1) => r.spriteAt(at.look(s, 'idle', 0).frame, x, y, { sx: k, sy: k });
     for (let i = 0; i < w.maxHp; i++) { const full = i < w.hp, pop = this.heartPop * (i === w.hp || (full && this.lampPop > 0) ? 1 : 0); spr(full ? 'h-herz' : 'h-herz-leer', this.safeLeft + 14 + i * 15, top + (w.hp === 1 && full ? sin(t * 8) * 1.2 : 0), 1 + pop * 0.5); }
     const y = top + 19;
-    r.spriteAt(at.look('zucker', 'idle', 0).frame, this.safeLeft + 14, y + 6, { sx: 1 + this.sugarPop * 0.35, sy: 1 + this.sugarPop * 0.35 }); r.text(String(w.gotSugar.size), this.safeLeft + 24, y + 1, { align: 0, screen: true });
+    if (f.note) r.text(f.note, this.safeLeft + 8, y + 1, { align: 0, screen: true });
+    else { r.spriteAt(at.look('zucker', 'idle', 0).frame, this.safeLeft + 14, y + 6, { sx: 1 + this.sugarPop * 0.35, sy: 1 + this.sugarPop * 0.35 }); r.text(String(w.gotSugar.size), this.safeLeft + 24, y + 1, { align: 0, screen: true }); }
     if (w.shield > 0) for (let i = 0; i < w.shield; i++) spr('h-lappen', this.safeLeft + 14 + (w.maxHp + i) * 15, top);
     if (f.tower) this.towerHud(w, t, VW, f.tower, top);
     const n = w.level.spoons.length; for (let i = 0; i < n; i++) spr(w.gotSpoons.has(i) ? 'h-loeffel' : 'h-loeffel-leer', this.safeLeft + 56 + i * 15, y, 1 + sin(this.spoonPop[i] * 6) * this.spoonPop[i] * 0.8);
@@ -467,7 +508,7 @@ export class View {
     const { r } = this, over = !c.panel, dim = over ? 0.55 : 1, ink = rgb('#3a2546'), face = (s: { x: number; y: number; r: number }, col: Rgb, edge: Rgb, down: boolean) => { const X = s.x + r.camX, Y = s.y + r.camY, q = down ? 3 : 0; r.disc(X, Y + 5, s.r + 2, s.r + 2, ink, over ? 0.35 : 0.5); r.disc(X, Y + 4, s.r, s.r, edge, dim); r.disc(X, Y + q, s.r, s.r, col, dim); r.disc(X - s.r * 0.3, Y + q - s.r * 0.45, s.r * 0.35, s.r * 0.2, C.white, 0.35 * dim); return Y + q; };
     if (c.panel) {
       const key = `${w.def.world}${c.panel}`, y = VH - c.panel;
-      if (this.cloth !== key) { this.cloth = key; const [p, q] = { wiese: ['#fff1e0', '#f0a3a8'], honig: ['#fff0c4', '#f2b552'], eis: ['#f4f8ff', '#a9bdf0'], kakao: ['#f3d9c0', '#b06a58'] }[w.def.world]; r.setImage('cloth', paintCloth(p, q, c.panel)); }
+      if (this.cloth !== key) { this.cloth = key; const [p, q] = { wiese: ['#fff1e0', '#f0a3a8'], honig: ['#fff0c4', '#f2b552'], eis: ['#f4f8ff', '#a9bdf0'], kakao: ['#f3d9c0', '#b06a58'], sahne: ['#fff4fa', '#c9a6e8'] }[w.def.world]; r.setImage('cloth', paintCloth(p, q, c.panel)); }
       for (let x = 0; x < VW; x += 64) r.imageAt('cloth', 0, 0, 64, c.panel, x, y);
       r.rectAt(0, y - 3, VW, 3, ink); r.rectAt(0, y, VW, 1, C.white, 0.7);
     } else if (!c.touched) return;

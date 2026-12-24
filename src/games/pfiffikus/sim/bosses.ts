@@ -2,11 +2,11 @@ import type { BossKind } from './level';
 import type { World } from './world';
 
 export interface Arena { x0: number; x1: number; floor: number }
-export const BOSS_NAMES: Record<BossKind, string> = { toaster: 'Röstbert', summsel: 'Königin Summsel', gustl: 'Gletscher-Gustl', espresso: 'Graf Espresso' };
+export const BOSS_NAMES: Record<BossKind, string> = { toaster: 'Röstbert', summsel: 'Königin Summsel', gustl: 'Gletscher-Gustl', espresso: 'Graf Espresso', baiser: 'Baronin Baiser' };
 
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 
-/** Shared by all four: hearts, rage in three steps, and the moment in which they can be hit. */
+/** Shared by all of them: hearts, rage in three steps, and the moment in which they can be hit. */
 export abstract class Boss {
   vx = 0; vy = 0; face: 1 | -1 = -1;
   mode = 'schlaf'; t = 0; n = 0; age = 0;
@@ -33,7 +33,7 @@ export abstract class Boss {
     if (this.hurt <= 0 && w.strike(this, this.open, this.mild <= 0)) {
       this.hp--; this.hurt = 0.7; this.open = false;
       w.tell('bosshit', this.x, this.y - this.tall / 2, this.hp);
-      if (this.hp <= 0) { this.dying = 0.001; w.shots = []; w.jets = []; w.puddles = []; w.terrain.flood = Infinity; w.safe = 9; w.tell('bossdown', this.x, this.y - this.tall / 2); return; }
+      if (this.hp <= 0) { this.dying = 0.001; w.shots = []; w.jets = []; w.puddles = []; w.terrain.flood = Infinity; w.gust = 0; w.safe = 9; w.tell('bossdown', this.x, this.y - this.tall / 2); return; }
       this.struck(w);
     }
   }
@@ -160,11 +160,52 @@ class Espresso extends Boss {
   protected struck(w: World) { if (this.hp % 3) { this.go('auf-klappe'); this.open = true; this.t = 1.3; } else { this.goal = this.x > (this.arena.x0 + this.arena.x1) / 2 ? this.arena.x0 + 40 : this.arena.x1 - 40; this.turn = 0; this.next(w); } }
 }
 
+/** A meringue lady who never comes down. Only a kettle shot out of a piping bag brings her to the ground. */
+class Baiser extends Boss {
+  w = 18; tall = 38; private turn = 0; private side: 1 | -1 = 1;
+  get high() { return this.arena.floor - 92; }
+  protected rise(dt: number) { this.y += (this.high - this.y) * Math.min(1, 3 * dt); }
+  protected next(w: World) {
+    this.n = 0; w.gust = 0;
+    const plan = [['makro', 'lockt'], ['wirbel', 'lockt', 'sturm', 'lockt'], ['sturm', 'lockt', 'wirbel', 'makro', 'lockt']][this.rage];
+    this.go(plan[this.turn++ % plan.length]);
+    if (this.mode !== 'lockt') w.tell('bosscast', this.x, this.y);
+  }
+  private float(w: World, dt: number, wide: number) {
+    const { x0, x1 } = this.arena, goal = (x0 + x1) / 2 + Math.sin(this.age * 0.9) * wide;
+    this.x += clamp((goal - this.x) * 3, -110, 110) * dt; this.y += (this.high + Math.sin(this.age * 2.4) * 4 - this.y) * Math.min(1, 3 * dt); this.look(w);
+  }
+  protected act(w: World, dt: number) {
+    const r = this.rage, { x0, x1, floor } = this.arena, wide = x1 - x0;
+    // Any time she is up there, a flying kettle hits.
+    if (!this.open && this.mode !== 'faellt' && w.hero.fly > 0 && Math.abs(w.hero.x - this.x) < this.w + 9 && w.hero.y > this.y - this.tall - 8 && w.hero.y - 14 < this.y + 8) {
+      w.shots = []; w.gust = 0; w.hero.fly = 0; w.hero.vx *= -0.3; w.hero.vy = -120; w.safe = Math.max(w.safe, 0.9); this.vy = -60; this.go('faellt'); w.tell('clank', this.x, this.y - 20); w.tell('jet', this.x, this.y); return;
+    }
+    switch (this.mode) {
+      case 'makro': this.float(w, dt, wide / 2 - 50); if (this.t > 0.6 + this.n * (0.6 - r * 0.06) && this.n < 3 + r) { this.n++; w.shoot('makro', this.x, this.y - 20, clamp((w.hero.x + w.hero.vx * 0.3 - this.x) / 0.9, -150, 150), -90, { g: 400, r: 7 }); w.tell('shoot', this.x, this.y, 0, 'makro'); } if (this.t > 1.2 + (3 + r) * 0.6) this.next(w); break;
+      case 'wirbel': this.float(w, dt, 24); if (this.t > 0.8 + this.n * 1.7 && this.n < 1 + r) { this.n++; this.side = this.side > 0 ? -1 : 1; w.shoot('wirbel', this.side > 0 ? x0 + 6 : x1 - 6, floor, this.side * (98 + r * 8), 0, { r: 8, life: wide / (98 + r * 8) - 0.05, wait: 0 }); w.tell('jet', this.x, this.y); } if (this.t > 1.4 + (1 + r) * 1.7) this.next(w); break;
+      case 'sturm': {
+        this.float(w, dt, 24);
+        if (this.t > 0.7) w.gust = this.side * 44 * Math.min(1, this.t - 0.7);
+        if (this.t > 0.7 + this.n * 0.42 && this.n < 6 + r * 2) { const lane = this.n % 3 === 1 ? clamp(w.hero.x + this.side * 20, x0 + 10, x1 - 10) : w.rng.range(x0 + 10, x1 - 10); w.shoot('kirsche', lane, floor - 200, 0, 30, { g: 220, r: 6, wait: 0.75 }); this.n++; }
+        if (this.t > 1.9 + (6 + r * 2) * 0.42) { this.side = this.side > 0 ? -1 : 1; this.next(w); } break;
+      }
+      // Laughs in the middle, right where the bags point. A single macaron now and then keeps things moving.
+      case 'lockt': this.float(w, dt, 8); if (this.t > 2.6 + this.n * 2.2) { this.n++; w.shoot('makro', this.x, this.y - 20, clamp((w.hero.x - this.x) / 0.9, -150, 150), -90, { g: 400, r: 7 }); w.tell('shoot', this.x, this.y, 0, 'makro'); } if (this.t > 9) this.next(w); break;
+      case 'faellt': if (this.drop(dt, 620)) { w.tell('bossland', this.x, this.y); this.go('fest'); this.open = true; } break;
+      case 'fest': if (this.t > 3.1 - r * 0.25) this.go('hoch'); break;
+      case 'hoch': this.y -= 130 * dt; if (this.y < this.high) this.next(w); break;
+    }
+  }
+  protected struck() { if (this.hp % 3) { this.go('fest'); this.open = true; this.t = 1.3; } else this.go('hoch'); }
+}
+
 export function makeBoss(kind: BossKind, x: number, y: number, a: Arena): Boss {
   switch (kind) {
     case 'toaster': return new Toaster(kind, x, y, a, 6);
     case 'summsel': return new Summsel(kind, x, y, a, 6);
     case 'gustl': return new Gustl(kind, x, y, a, 9);
     case 'espresso': return new Espresso(kind, x, y, a, 9);
+    case 'baiser': return new Baiser(kind, x, y, a, 9);
   }
 }

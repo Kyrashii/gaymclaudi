@@ -1,14 +1,16 @@
 /** Turns the text maps in levels/ into tiles and things. */
 export const T = 16;
 
-export enum Cell { Air, Solid, Ice, Honey, Plank, Biscuit, Crumble, Spike, Liquid, Fake, Beat1, Beat2, Right, Left, Lock }
-const CELLS: Record<string, Cell> = { '#': Cell.Solid, I: Cell.Ice, H: Cell.Honey, '=': Cell.Plank, B: Cell.Biscuit, c: Cell.Crumble, '^': Cell.Spike, '~': Cell.Liquid, '%': Cell.Fake, '1': Cell.Beat1, '2': Cell.Beat2, '>': Cell.Right, '<': Cell.Left, X: Cell.Lock };
+export enum Cell { Air, Solid, Ice, Honey, Plank, Biscuit, Crumble, Spike, Liquid, Fake, Beat1, Beat2, Right, Left, Lock, WindRight, WindLeft }
+const CELLS: Record<string, Cell> = { '#': Cell.Solid, I: Cell.Ice, H: Cell.Honey, '=': Cell.Plank, B: Cell.Biscuit, c: Cell.Crumble, '^': Cell.Spike, '~': Cell.Liquid, '%': Cell.Fake, '1': Cell.Beat1, '2': Cell.Beat2, '>': Cell.Right, '<': Cell.Left, X: Cell.Lock, '}': Cell.WindRight, '{': Cell.WindLeft };
 
-export type FoeKind = 'kruemel' | 'wespe' | 'toast' | 'pfeffer' | 'olive' | 'zitrone' | 'tropfen' | 'mello' | 'geist';
-const FOES: Record<string, FoeKind> = { a: 'kruemel', w: 'wespe', W: 'wespe', t: 'toast', p: 'pfeffer', s: 'olive', z: 'zitrone', d: 'tropfen', r: 'mello', g: 'geist' };
+export type FoeKind = 'kruemel' | 'wespe' | 'toast' | 'pfeffer' | 'olive' | 'zitrone' | 'tropfen' | 'mello' | 'geist' | 'makrone' | 'wolke';
+const FOES: Record<string, FoeKind> = { a: 'kruemel', w: 'wespe', W: 'wespe', t: 'toast', p: 'pfeffer', s: 'olive', z: 'zitrone', d: 'tropfen', r: 'mello', g: 'geist', M: 'makrone', N: 'wolke' };
+/** Piping bags that shoot the kettle: angle in degrees, 0 = right, 90 = up. `R` swings from side to side. */
+const GUNS: Record<string, number | null> = { u: 90, n: 45, y: 135, e: 0, q: 180, R: null };
 
-export type WorldId = 'wiese' | 'honig' | 'eis' | 'kakao';
-export type BossKind = 'toaster' | 'summsel' | 'gustl' | 'espresso';
+export type WorldId = 'wiese' | 'honig' | 'eis' | 'kakao' | 'sahne';
+export type BossKind = 'toaster' | 'summsel' | 'gustl' | 'espresso' | 'baiser';
 
 export interface LevelDef {
   id: string;
@@ -31,6 +33,8 @@ export interface LevelDef {
 
 export interface Spot { x: number; y: number }
 export interface MoverDef { ax: number; ay: number; bx: number; by: number; w: number; period: number }
+/** `angle` null: swings. */
+export interface GunDef extends Spot { angle: number | null }
 export interface FoeDef extends Spot { kind: FoeKind; up: boolean }
 export interface FanDef { x: number; y: number; top: number; hot: boolean; phase: number }
 
@@ -44,7 +48,7 @@ export class Level {
   exit: Spot | null = null;
   boss: Spot | null = null;
   lamps: Spot[] = []; sugar: Spot[] = []; spoons: Spot[] = []; bubbles: Spot[] = []; springs: Spot[] = []; keys: Spot[] = []; signs: (Spot & { text: string })[] = [];
-  movers: MoverDef[] = []; foes: FoeDef[] = []; fans: FanDef[] = [];
+  movers: MoverDef[] = []; foes: FoeDef[] = []; fans: FanDef[] = []; guns: GunDef[] = [];
 
   constructor(readonly def: LevelDef) {
     const parts = def.maps.map((m) => { const { lift, map } = typeof m === 'string' ? { lift: 0, map: m } : m; const rows = map.replace(/^\n/, '').replace(/\n\s*$/, '').split('\n'); return { lift, rows, w: Math.max(...rows.map((r) => r.length)) }; });
@@ -73,6 +77,9 @@ export class Level {
       if (c === ' ' || c === '.' || c === ':') continue;
       if (c in CELLS) { this.cells[i] = CELLS[c]; continue; }
       if (grid[y][x - 1] === '%' || grid[y][x + 1] === '%') this.cells[i] = Cell.Fake;
+      // Things that hang in the wind do not stop it.
+      for (const q of [grid[y][x - 1], grid[y][x + 1]]) if (q === '{' || q === '}') this.cells[i] = CELLS[q];
+      if (c in GUNS) { this.guns.push({ x: spot.x, y: spot.y - 8, angle: GUNS[c] }); continue; }
       if (c in FOES) { this.foes.push({ ...spot, kind: FOES[c], up: c === 'W' }); continue; }
       switch (c) {
         case 'S': this.start = spot; break;

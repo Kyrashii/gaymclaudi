@@ -23,6 +23,6 @@ export function steer(w: World): { x: number; y: number } {
 }
 
 export function pick(w: World, offers: Offer[]): Offer {
-  const worth = (o: Offer) => (o.kind === 'evo' ? 100 : o.kind === 'weapon' ? (o.level > 1 ? 12 + o.level : 14 - w.weapons.length * 2) : o.kind === 'passive' ? 9 : 1);
+  const worth = (o: Offer) => (o.kind === 'evo' ? 100 : o.kind === 'dream' ? 50 : o.kind === 'weapon' ? (o.level > 1 ? 12 + o.level : 14 - w.weapons.length * 2) : o.kind === 'passive' ? 9 : 1);
   return [...offers].sort((a, b) => worth(b) - worth(a))[0];
 }

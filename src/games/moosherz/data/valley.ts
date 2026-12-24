@@ -101,8 +101,8 @@ export function valley(): Area {
   for (let y = 42; y <= 52; y++) for (let x = 45; x <= 59; x++) { const r = Math.hypot((x - 52) / 1.25, y - 47); if (r > 4.0 && r < 5.2) d.put(x, y, { k: 'thorn' }); }
   d.keep(47, 43, 57, 51);
   d.put(56, 55, sign('Hier steht die Alte Linde. Seit ihr Herz fort ist, lässt sie niemanden mehr durch.'));
-  d.put(47, 59, { k: 'npc', who: 'dornkind' }); d.keep(45, 57, 49, 61);
-  d.blob('~', 61, 41, 4.4, 3); d.blob('w', 41, 61, 3.2, 2);
+  d.put(47, 59, { k: 'npc', who: 'dornkind' }); d.keep(42, 55, 49, 61); d.put(44, 57, { k: 'portal', link: 'd5', look: 'ranke' });
+  d.blob('~', 61, 41, 4.4, 3); d.rect('.', 60, 41, 62, 41); d.put(61, 41, { k: 'chest', gives: 'pin:donner' }); d.blob('w', 41, 61, 3.2, 2);
   d.put(60, 61, { k: 'hole', name: 'Lindenwiese' });
 
   /* ---------------- woods */
@@ -130,7 +130,7 @@ export function valley(): Area {
   d.put(52, 84, { k: 'deco', look: 'brunnen', solid: true }); d.put(48, 90, { k: 'hole', name: 'Haselgrund' });
   d.put(55, 80, sign('Haselgrund. Norden: Alte Linde. Westen: Fluss. Osten: Felsen, Felsen, Felsen.'));
   d.put(48, 85, { k: 'npc', who: 'stups' }); d.put(57, 87, { k: 'npc', who: 'biene' });
-  d.blob('~', 63, 98, 4, 2.6); d.blob('w', 60, 97, 2, 1.4, 0.2, '.');
+  d.blob('~', 63, 98, 4, 2.6); d.rect('.', 63, 98, 65, 98); d.put(64, 98, { k: 'chest', gives: 'taler:50' }); d.put(53, 88, { k: 'npc', who: 'gossel' }); d.blob('w', 60, 97, 2, 1.4, 0.2, '.');
   d.each({ k: 'deco', look: 'zaun', solid: true }, [38, 81], [39, 81], [45, 81], [46, 81], [58, 81], [59, 81], [65, 81], [66, 81], [46, 94], [47, 94], [57, 93], [58, 93]);
   d.each({ k: 'deco', look: 'laterne', solid: true }, [49, 81], [55, 86], [46, 87]);
   // Vegetable patch behind the pond.
