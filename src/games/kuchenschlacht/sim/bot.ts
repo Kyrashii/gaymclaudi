@@ -1,7 +1,9 @@
-import { hash2 } from '@kit/math';
+import { Rng, hash2 } from '@kit/math';
+import { ENCOUNTERS, ENCOUNTER_IDS } from './begegnungen';
 import { mid } from './board';
 import { COLS, ROWS, type TowerId } from './data';
 import { COOKS } from './koch';
+import { buy, drive, feastOf, feasted, heal, leave, pick, practise, restHeal, ways, type Run } from './tour';
 import { World, type Tower } from './world';
 
 export interface Taste { /** How much it likes each thing, 0 leaves it out. */ mix: Partial<Record<TowerId, number>>; /** Towers it wants before it starts upgrading, plus this many per wave. */ first: number; more: number; path: number; seed: number }
@@ -83,4 +85,19 @@ export function play(w: World, taste: Taste = SENSIBLE, most = 1500, dt = 1 / 30
     w.step(dt); w.events.length = 0;
   }
   return w;
+}
+
+/** Plays a whole cake tour: feasts whenever it can, a rest when the cake is small, otherwise whatever comes. */
+export function playTour(r: Run, seed: number, most = 700) {
+  const rng = new Rng(seed);
+  for (let i = 0; i < 200 && r.phase.t !== 'ende'; i++) {
+    const p = r.phase;
+    if (p.t === 'weg') { const like = (l: number) => { const k = r.legs[r.leg].rows[r.row + 1][l]!.kind; return (k === 'fein' ? (r.slices > r.size * 0.6 ? 3 : 0) : k === 'rast' ? 2 : k === 'fest' ? 2 : 1) + rng.next(); }, to = ways(r); drive(r, to.reduce((a, b) => (like(b) > like(a) ? b : a)), ENCOUNTER_IDS); }
+    else if (p.t === 'kampf') feasted(r, play(new World(feastOf(r)), { mix: Object.fromEntries(r.kitchen.map((k) => [k, k === 'dose' ? 0.3 : k === 'pudding' ? 0.5 : 1])), first: 3, more: 0.9, path: rng.next(), seed: rng.int(1, 1e6) }, most));
+    else if (p.t === 'beute' || p.t === 'funde') pick(r, rng.int(0, p.cards.length - 1));
+    else if (p.t === 'markt') { p.wares.forEach((w, n) => { if (w.card.t !== 'torte' || r.slices < r.size - 2) buy(r, n); }); leave(r); }
+    else if (p.t === 'rast') { if (p.cards) pick(r, 0); else if (r.slices < r.size * 0.75) { heal(r, restHeal(r)); leave(r); } else { practise(r); if (!p.cards!.length) leave(r); } }
+    else if (p.t === 'frage') { const can = ENCOUNTERS[p.id].choices.filter((c) => !c.can || c.can(r)); rng.pick(can).go(r, rng); leave(r); }
+  }
+  return r;
 }
