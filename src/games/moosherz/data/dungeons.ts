@@ -1,4 +1,4 @@
-import type { AreaDef, RoomDef } from '../sim/area';
+import type { AreaDef, RoomDef, Spec } from '../sim/area';
 
 /**
  * Letters: # wall, . floor, O pit, ~ water, e ice, <>^v belts, = planks, + bridge once the room is solved.
@@ -6,6 +6,7 @@ import type { AreaDef, RoomDef } from '../sim/area';
  * t/T torch dark/lit, h hook post, * thorns, i ice, k cracked rock, $ chest, % chest once solved, H heart leaf, @ boss, E exit.
  * Doors sit in the rim: L small key, B heart key, S shut until solved, C cracked wall.
  * Digits are foes: 1 dew, 2 thistle, 3 beetle, 4 spitter, 5 bat, 6 crab, 7 roller, 8 flake, 9 thorn imp. - and | are rolling logs.
+ * { } A V are winds over the open sky, q is a crumbling cloud.
  */
 const room = (map: string, o: Omit<RoomDef, 'map'> = {}): RoomDef => ({ map: map.trim().split('\n').map((l) => l.trim()), ...o });
 
@@ -745,4 +746,157 @@ const d4: AreaDef = {
   },
 };
 
-export const DUNGEONS = { d1, d2, d3, d4 };
+/* ------------------------------------------------ 5. Wolkennest: the dandelion */
+const SKY: Record<string, Spec> = { q: { k: 'puff' }, Y: { k: 'foe', foe: 'schaf' }, D: { k: 'foe', foe: 'donner' }, N: { k: 'foe', foe: 'nebel' } };
+const d5: AreaDef = {
+  id: 'd5', name: 'Das Wolkennest', theme: 'wolke',
+  layout: ['.Z.', 'FGH', 'EDC', '.AB'],
+  rooms: {
+    A: room(`
+      ######.######
+      #T.........T#
+      #...........#
+      #..x.....x..#
+      #....OOO....#
+      #....OOO....#
+      #....OOO....#
+      #............
+      #...........#
+      #....Y......#
+      #..x.....x..#
+      #...........#
+      #.....?.....#
+      #T.........T#
+      ######E######`, { more: { ...SKY, '?': { k: 'grass' } } }),
+    B: room(`
+      ######.######
+      #T.........T#
+      #OOOqOOOqOOO#
+      #OOOqOOOqOOO#
+      #OOOqqqqqOOO#
+      #OOOOOqOOOOO#
+      #...OOqOOOOO#
+      ....OOqOOO..#
+      #...qqqqqq.$#
+      #...OOOOOO..#
+      #...OOOOOO..#
+      #....Y......#
+      #........p..#
+      #T.........T#
+      #############`, { chests: ['map'], more: SKY }),
+    C: room(`
+      #############
+      #T.........T#
+      #...........#
+      #..OO...OO..#
+      #..OO.%.OO..#
+      #...........#
+      #....Y......#
+      .......D....#
+      #...........#
+      #......Y....#
+      #..OO...OO..#
+      #..OO...OO..#
+      #...........#
+      #T.........T#
+      ######.######`, { solve: 'clear', chests: ['key'], more: SKY }),
+    D: room(`
+      ######.######
+      #T.........T#
+      #...........#
+      #.>>>>>>>v..#
+      #.^OOOOOOv..#
+      #.^OOOOOOv..#
+      #.^OO...Ov..#
+      L.^OO.$.Ov...
+      #.^OO...Ov..#
+      #.^OOOOOOv..#
+      #.^OOOOOOv..#
+      #.^<<<<<<<..#
+      #.....D.....#
+      #T.........T#
+      ######.######`, { chests: ['pin:watte'], more: SKY }),
+    E: room(`
+      ######.######
+      #T.........T#
+      #...........#
+      #OOOOOOOOOOO#
+      #OOOOOOOOOOO#
+      #OOOOOOOOOOO#
+      #..x..%..x..#
+      #............
+      #...........#
+      #...Q...Y...#
+      #...........#
+      #..x.....x..#
+      #...........#
+      #T.........T#
+      #############`, { solve: 'clear', chests: ['schirm'], more: { ...SKY, Q: { k: 'foe', foe: 'nebel', big: true } } }),
+    F: room(`
+      #############
+      #T.........T#
+      #....$......#
+      #....,....D.#
+      #OOAOOOOOVOO#
+      #OOAOOOOOVOO#
+      #OOAOOOOOVOO#
+      #OOAOOOOO}}..
+      #OOAOOOOOOO.#
+      #OOAOOOOOOO.#
+      #OOAOOOOOOOO#
+      #OOAOOOOOOOO#
+      #...........#
+      #T.........T#
+      ######.######`, { chests: ['taler:50'], more: SKY }),
+    G: room(`
+      ######B######
+      #T.........T#
+      #...........#
+      #OOOOOOOOOOO#
+      #OOOOOOOOOOO#
+      #OOOOOOOOOOO#
+      #...........#
+      .............
+      #V...N.N...A#
+      #VOOOOOOOOOA#
+      #VO#######OA#
+      #VOO.....OOA#
+      #VO!.....!OA#
+      #}}.......OA#
+      ######S######`, { solve: 'targets', more: SKY }),
+    H: room(`
+      #############
+      #T....$....T#
+      #...........#
+      #OOOOOOOOOOO#
+      #O}}}}}}}}VO#
+      #OAOOOOOOOVO#
+      #.AOOOOOOOVO#
+      ..AOO.$.OOVO#
+      #.AOOOOOOOVO#
+      #OAOOOOOOOVO#
+      #OA{{{{{{{{O#
+      #OOOOOOOOOOO#
+      #...D...D...#
+      #T...$.....T#
+      #############`, { chests: ['big', 'honig', 'taler:50'], more: SKY }),
+    Z: room(`
+      #############
+      #...........#
+      #...........#
+      #..OOOOOOO..#
+      #..OOOOOOO..#
+      #..OO...OO..#
+      #..OO.@.OO..#
+      #..OO.n.OO..#
+      #..OO...OO..#
+      #..OOOOOOO..#
+      #..OOOOOOO..#
+      #...........#
+      #...........#
+      #T.........T#
+      ######.######`, { more: { n: { k: 'deco', look: 'nest' } } }),
+  },
+};
+
+export const DUNGEONS = { d1, d2, d3, d4, d5 };

@@ -1,7 +1,7 @@
 import type { State } from './state';
 
 /** Badges on Mirle's cape. Each one changes how she plays; only a few fit at once. */
-export const PINS = ['klee', 'zucker', 'tatze', 'beere', 'stachel', 'muschel', 'zwilling', 'glocke', 'wabe', 'funke', 'krone', 'feder'] as const;
+export const PINS = ['klee', 'zucker', 'tatze', 'beere', 'stachel', 'muschel', 'zwilling', 'glocke', 'wabe', 'funke', 'krone', 'feder', 'watte', 'donner'] as const;
 export type PinId = (typeof PINS)[number];
 
 export const PIN_TEXT: Record<PinId, { name: string; text: string; hint: string }> = {
@@ -17,6 +17,8 @@ export const PIN_TEXT: Record<PinId, { name: string; text: string; hint: string 
   funke: { name: 'Sternfunke', text: 'Mit vollen Herzen wirft jeder Hieb einen Funken.', hint: 'Nur wer tief schläft, findet ihn.' },
   krone: { name: 'Traumkrone', text: 'Der Wirbel lädt doppelt so schnell und reicht weiter.', hint: 'Vier Schläfer träumen davon.' },
   feder: { name: 'Daunenfeder', text: 'Du rollst weiter und kannst sofort noch mal.', hint: 'Lohn für flinke Postmäuse.' },
+  watte: { name: 'Wattebausch', text: 'Du gleitest länger, und ein Sturz in die Tiefe tut nicht mehr weh.', hint: 'Schwebt mitten im Wolkennest.' },
+  donner: { name: 'Donnerknopf', text: 'Der dritte Hieb wirft Blitze auf alle, die in der Nähe stehen.', hint: 'Liegt auf der Insel im Teich auf der Lindenwiese.' },
 };
 
 export const ownsPin = (s: State, p: PinId) => (s.flags[`pin:${p}`] ?? 0) > 0;

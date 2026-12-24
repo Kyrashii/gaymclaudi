@@ -15,12 +15,13 @@ export const DREAMS: Record<DreamId, DreamDef> = {
 };
 
 const CROWD: [FoeId, cost: number][] = [['tropf', 2], ['fledder', 2], ['distel', 3], ['flocke', 4], ['blume', 4], ['krabbe', 5], ['kaefer', 5], ['assel', 6], ['wicht', 7]];
+const SKY: typeof CROWD = [['donner', 6], ['nebel', 6], ['schaf', 4]];
 /** Wave `n` (from 1) of the endless dream: every one costs a little more, every seventh is a boss. */
-export function endless(n: number, rng: Rng): Wave {
+export function endless(n: number, rng: Rng, sky = false): Wave {
   if (n % 7 === 0) return (['knurz', 'klapp', 'widder', 'dornling'] as const)[(n / 7 - 1) % 4];
   const out: [FoeId | `${FoeId}B`, number][] = []; let left = 6 + n * 2.4, room = 7;
   if (n % 5 === 0) { out.push([`${rng.pick(['distel', 'kaefer', 'krabbe', 'wicht'] as FoeId[])}B`, 1]); left -= 10; room--; }
-  while (left >= 2 && room > 0) { const all = CROWD.filter(([, c], i) => c <= left && i < 3 + n), [k] = rng.pick(all.slice(-5)); left -= CROWD.find(([q]) => q === k)![1]; room--; const o = out.find(([q]) => q === k); if (o) o[1]++; else out.push([k, 1]); }
+  while (left >= 2 && room > 0) { const all = [...CROWD, ...(sky ? SKY : [])].filter(([, c], i) => c <= left && i < 3 + n), [k] = rng.pick(all.slice(-5)); left -= all.find(([q]) => q === k)![1]; room--; const o = out.find(([q]) => q === k); if (o) o[1]++; else out.push([k, 1]); }
   return out;
 }
 export interface Dream { id: DreamId; /** Current wave, from 1. */ n: number; /** Seconds until the next one. */ wait: number; done: boolean }

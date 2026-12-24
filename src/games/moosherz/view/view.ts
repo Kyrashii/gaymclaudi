@@ -1,8 +1,8 @@
 import { TAU, clamp, ease, hash2, lerp } from '@kit/math';
 import { rgb, type FloatingStick, type Renderer, type Rgb } from '@kit';
 import { regionAt } from '../data/valley';
-import { T, type Theme, type Thing } from '../sim/area';
-import { DORNLING, KLAPP, KNURZ, WIDDER } from '../sim/bosses';
+import { STREAM, T, type Theme, type Thing } from '../sim/area';
+import { DORNLING, GANS, KLAPP, KNURZ, WIDDER } from '../sim/bosses';
 import type { Foe } from '../sim/foes';
 import { flag, type State } from '../sim/state';
 import type { SimEvent, World } from '../sim/world';
@@ -17,9 +17,9 @@ interface Ghost { x: number; y: number; sheet: string; heading: number; age: num
 const C = {
   gold: rgb('#ffd76e'), cream: rgb('#fff3d6'), white: rgb('#ffffff'), red: rgb('#ff6b81'), pink: rgb('#ffb1d4'), blue: rgb('#8fd8ff'), ice: rgb('#d5effa'), green: rgb('#8fdc6a'), leaf: rgb('#5aa04b'), mint: rgb('#a9f5dd'), violet: rgb('#c58cf0'), ink: rgb('#1a1230'), earth: rgb('#8a6654'), dust: rgb('#e6cfae'), stone: rgb('#a89cac'), fire: rgb('#ffa03c'), wood: rgb('#b17f4f'), danger: rgb('#ff5a7a'), thorn: rgb('#8a4560'),
 };
-const VOID: Record<Theme, Rgb> = { welt: rgb('#1c2a30'), wurzel: rgb('#1c141f'), muehle: rgb('#14202e'), frost: rgb('#171d3c'), dorn: rgb('#160e24'), haus: rgb('#241a2c'), hoehle: rgb('#17131f'), traum: rgb('#1b1842') };
+const VOID: Record<Theme, Rgb> = { welt: rgb('#1c2a30'), wurzel: rgb('#1c141f'), muehle: rgb('#14202e'), frost: rgb('#171d3c'), dorn: rgb('#160e24'), haus: rgb('#241a2c'), hoehle: rgb('#17131f'), traum: rgb('#1b1842'), wolke: rgb('#7fc4ee') };
 const LIGHT: Record<Exclude<Theme, 'welt'>, { ambient: Rgb; lamp: Rgb }> = {
-  wurzel: { ambient: [0.66, 0.62, 0.72], lamp: rgb('#ffcf8a') }, muehle: { ambient: [0.62, 0.72, 0.8], lamp: rgb('#ffdc9a') }, frost: { ambient: [0.66, 0.7, 0.86], lamp: rgb('#ffd6a0') }, dorn: { ambient: [0.62, 0.54, 0.76], lamp: rgb('#ffb48a') }, haus: { ambient: [0.92, 0.86, 0.82], lamp: rgb('#ffd59a') }, hoehle: { ambient: [0.56, 0.55, 0.72], lamp: rgb('#ffcf8a') }, traum: { ambient: [0.84, 0.8, 0.98], lamp: rgb('#ffd6f0') },
+  wurzel: { ambient: [0.66, 0.62, 0.72], lamp: rgb('#ffcf8a') }, muehle: { ambient: [0.62, 0.72, 0.8], lamp: rgb('#ffdc9a') }, frost: { ambient: [0.66, 0.7, 0.86], lamp: rgb('#ffd6a0') }, dorn: { ambient: [0.62, 0.54, 0.76], lamp: rgb('#ffb48a') }, haus: { ambient: [0.92, 0.86, 0.82], lamp: rgb('#ffd59a') }, hoehle: { ambient: [0.56, 0.55, 0.72], lamp: rgb('#ffcf8a') }, traum: { ambient: [0.84, 0.8, 0.98], lamp: rgb('#ffd6f0') }, wolke: { ambient: [0.9, 0.89, 0.97], lamp: rgb('#ffe6b0') },
 };
 /** The boss whose fall gives a region its colour back. */
 export const HEALS: Record<string, string | null> = { Flüsterwald: 'd1', Buddelhügel: 'd1', Spiegelsee: 'd2', 'Dünen': 'd2', Schneegipfel: 'd3', Lindenwiese: 'd4', Haselgrund: null };
@@ -46,6 +46,9 @@ export class View {
   /** Actors of a scene that the rules know nothing about. */
   guests: { sheet: string; clip: string; x: number; y: number }[] = [];
   private white = 0;
+  private bolts: { x: number; y0: number; y1: number; age: number }[] = [];
+  private rain = 0;
+  private chick = { x: 0, y: 0, a: 1.6, rest: 0, trail: [] as { x: number; y: number }[] };
   private bits: Bit[] = []; private waves: Wave[] = []; private labels: Label[] = []; private ghosts: Ghost[] = [];
   private ground: Ground | null = null;
   private dim = new Map<number, number>();
@@ -60,7 +63,7 @@ export class View {
   enter(w: World) {
     this.ground?.destroy();
     this.ground = new Ground(this.r, w.area, (region) => (alive(w.state, region) ? 1 : 0));
-    this.bits = []; this.waves = []; this.labels = []; this.ghosts = []; this.moos = []; this.dim.clear(); this.shake = this.flash = 0;
+    this.bits = []; this.waves = []; this.labels = []; this.ghosts = []; this.moos = []; this.bolts = []; this.dim.clear(); this.shake = this.flash = 0;
     const c = this.camera(w, w.hero.x, w.hero.y); this.camX = c.x; this.camY = c.y;
     if (w.outdoors) this.tone = [...this.mood(w)];
   }
@@ -88,7 +91,7 @@ export class View {
       case 'hit': this.freeze = 0.035; this.wave(e.x, e.y, 14, C.cream, 0.16); this.burst(e.x, e.y, 6, C.cream, { v: 95, life: 0.25, add: true }); break;
       case 'clink': this.burst(e.x, e.y, 5, C.blue, { v: 80, life: 0.22, size: 1, add: true }); this.wave(e.x, e.y, 8, C.white, 0.14); break;
       case 'stun': this.burst(e.x, e.y, 6, C.gold, { v: 50, life: 0.4, add: true }); break;
-      case 'sleep': this.ghosts.push({ x: e.x, y: e.y, sheet: e.foe.kind, heading: e.foe.heading, age: 0, big: e.foe.big ? 1.5 : 1 }); this.burst(e.x, e.y - 6, e.foe.big ? 26 : 9, C.cream, { v: 70, life: 0.4 }); break;
+      case 'sleep': this.ghosts.push({ x: e.x, y: e.y, sheet: e.foe.kind === 'nebelkind' ? 'nebel' : e.foe.kind, heading: e.foe.heading, age: 0, big: e.foe.big ? 1.5 : 1 }); this.burst(e.x, e.y - 6, e.foe.big ? 26 : 9, C.cream, { v: 70, life: 0.4 }); break;
       case 'cut': this.burst(e.x, e.y - 4, e.look === 'grass' ? 7 : 12, C.green, { v: 55, up: 90, life: 0.6 }); this.burst(e.x, e.y - 4, 4, C.leaf, { v: 45, up: 110, life: 0.7, size: 3 }); break;
       case 'smash': { const c = e.look === 'pot' ? C.wood : C.stone; this.burst(e.x, e.y - 4, 12, c, { v: 70, up: 100, life: 0.6, size: 2 }); if (e.look === 'boulder') { this.burst(e.x, e.y, 8, C.dust, { v: 40, life: 0.7, size: 4 }); this.jolt(2.5); } break; }
       case 'burn': this.burst(e.x, e.y - 6, 8, C.fire, { v: 30, up: 60, life: 0.7, add: true }); break;
@@ -99,13 +102,20 @@ export class View {
       case 'target': case 'switch': this.wave(e.x, e.y - 8, 26, C.gold, 0.35); this.burst(e.x, e.y - 10, 12, C.gold, { v: 70, life: 0.4, add: true }); break;
       case 'plate': this.wave(e.x, e.y, 16, C.green, 0.3); break;
       case 'hooked': this.burst(e.x, e.y - 8, 8, C.green, { v: 50, life: 0.3 }); break;
-      case 'thud': this.jolt(1.6); this.burst(e.x, e.y, 9, w.area.theme === 'frost' ? C.ice : C.thorn, { v: 60, up: 70, life: 0.4, size: 3 }); break;
+      case 'thud': if (w.area.theme === 'wolke') { this.jolt(2.5); this.bolts.push({ x: e.x, y0: e.y - 90, y1: e.y, age: 0 }); this.wave(e.x, e.y, 22, C.gold, 0.3); this.burst(e.x, e.y, 12, C.gold, { v: 80, life: 0.35, add: true }); break; } this.jolt(1.6); this.burst(e.x, e.y, 9, w.area.theme === 'frost' ? C.ice : C.thorn, { v: 60, up: 70, life: 0.4, size: 3 }); break;
       case 'rumble': this.jolt(1.5); this.burst(e.x, e.y, 10, C.earth, { v: 40, up: 70, life: 0.5 }); break;
-      case 'land': this.jolt(6); this.wave(e.x, e.y, 42, C.dust, 0.35); this.burst(e.x, e.y, 20, w.area.theme === 'frost' ? C.ice : C.earth, { v: 100, up: 90, life: 0.6, size: 3 }); break;
+      case 'land': this.jolt(6); this.wave(e.x, e.y, 42, C.dust, 0.35); this.burst(e.x, e.y, 20, w.area.theme === 'frost' ? C.ice : w.area.theme === 'wolke' ? C.white : C.earth, { v: 100, up: 90, life: 0.6, size: 3 }); break;
       case 'dash': this.burst(e.x, e.y, 6, C.dust, { v: 30, life: 0.5, size: 3 }); break;
       case 'blub': this.burst(e.x, e.y + 4, 5, C.blue, { v: 40, life: 0.4 }); break;
       case 'lid': this.jolt(4); this.freeze = 0.08; this.burst(e.x, e.y - 6, 18, C.wood, { v: 110, up: 110, life: 0.8, size: 3 }); this.wave(e.x, e.y, 34, C.cream, 0.3); break;
       case 'smite': this.jolt(1.2); break;
+      case 'glide': this.wave(h.x, h.y - 14, 16, C.white, 0.3); this.burst(h.x, h.y - 18, 5, C.white, { v: 30, life: 0.7 }); break;
+      case 'gust': this.wave(e.x, e.y - 8, 24, C.white, 0.3); break;
+      case 'flap': this.burst(e.x, e.y - 34, 7, C.white, { v: 70, life: 0.8, size: 3 }); break;
+      case 'zap': this.bolts.push({ x: e.x, y0: e.y - 90, y1: e.y - 4, age: 0 }); this.burst(e.x, e.y - 4, 9, C.gold, { v: 90, life: 0.3, add: true }); break;
+      case 'crumble': this.burst(e.x, e.y + 4, 5, C.white, { v: 26, life: 0.6, size: 3 }); break;
+      case 'splash': this.burst(e.x, e.y, 14, C.ice, { v: 60, up: 110, life: 0.6 }); this.wave(e.x, e.y, 18, C.white, 0.4); break;
+      case 'sprout': this.jolt(5); this.wave(e.x, e.y, 60, C.green, 0.7); this.burst(e.x, e.y - 30, 50, C.green, { v: 90, up: 140, life: 1.2, size: 3 }); this.burst(e.x, e.y, 20, C.earth, { v: 70, up: 90, life: 0.8, size: 3 }); break;
       case 'roll': this.burst(h.x, h.y + 3, 7, C.dust, { v: 32, life: 0.4, size: 3 }); break;
       case 'shield': this.wave(e.x, e.y - 8, 26, C.blue, 0.4); this.burst(e.x, e.y - 8, 16, C.ice, { v: 90, up: 40, life: 0.6 }); break;
       case 'comb': this.burst(h.x, h.y - 16, 12, C.gold, { v: 45, life: 0.6, add: true }); this.labels.push({ x: h.x, y: h.y - 26, text: '+½', age: 0, life: 0.9, color: C.gold }); break;
@@ -170,6 +180,7 @@ export class View {
     this.moos = this.moos.filter((m) => m.age < 2);
 
     for (const g of this.guests) { shadow(g.x, g.y, 12); list.push({ y: g.y, d: () => r.sprite(look.look(g.sheet, g.clip, t).frame, g.x, g.y) }); }
+    if (!o.at && w.area.id === 'welt' && flag(w.state, 'gossel')) this.gosling(w, hx, hy, dt, list, shadow);
     if (!o.at) this.hero(w, hx, hy, t, dt, list, shadow);
     this.tools(w, X, Y, hx, hy, t, dt, list, shadow);
     list.sort((p, q) => p.y - q.y);
@@ -199,10 +210,10 @@ export class View {
     /* light */
     if (out) {
       const m = this.mood(w), k = Math.min(1, dt * 1.4); for (let i = 0; i < 3; i++) this.tone[i] += (m[i] - this.tone[i]) * k;
-      r.end({ ambient: this.tone, haze: [0.03, 0.025, 0.01], vignette: 0.16 });
+      r.end({ ambient: [this.tone[0] * (1 - this.rain * 0.16), this.tone[1] * (1 - this.rain * 0.1), this.tone[2] * (1 - this.rain * 0.02)], haze: [0.03, 0.025, 0.01], vignette: 0.16 });
     } else {
       const l = LIGHT[theme === 'welt' ? 'haus' : theme], dark = !!w.roomDef?.dark, k = dark ? 0.24 : 1;
-      if (!o.at) r.light(hx, hy - 8, dark ? (w.state.items.glut ? 92 : 58) : 74, lamp, dark ? 0.8 : 0.32, 0.6);
+      if (!o.at) r.light(hx, hy - 8, dark ? (w.state.items.glut ? 92 : 58) : 74, lamp, dark ? 0.8 : w.area.theme === 'wolke' ? 0.12 : 0.32, 0.6);
       r.end({ ambient: [l.ambient[0] * k, l.ambient[1] * k, l.ambient[2] * k], haze: [0.05, 0.035, 0.02], vignette: 0.28, clear: VOID[w.area.theme] });
     }
   }
@@ -226,6 +237,7 @@ export class View {
         if (v.look === 'laterne') { r.light(x, foot - 20, 56, C.gold, 0.35, 0.6); shadow(x, foot, 5); }
         else if (v.look === 'ofen') r.light(x, foot, 60 + Math.sin(t * 9) * 3, C.fire, 0.7, 0.5);
         else if (v.look === 'brunnen') shadow(x, foot, 15);
+        else if (v.look === 'nest') { r.sprite(at.look('nest', 'idle', 0).frame, x, foot + 2); if (!flag(w.state, 'boss:d5')) r.sprite(at.look('ei', 'idle', 0).frame, x + 1, foot - 1, { rot: Math.sin(t * 2) * 0.06 + 0.001 }); break; }
         const low = ['blume-rot', 'blume-blau', 'blume-gelb', 'klee', 'pilz', 'farn', 'schneegras', 'seerose', 'muschel', 'schneehaufen'].includes(v.look), away = low ? seed * 5 - 2.5 : 0, touch = low && Math.abs(x - hx) < 9 && Math.abs(y - hy) < 8;
         spr(v.look, { x: x + away, y: foot - (low ? seed * 5 : 0), flip: v.look !== 'zaun' && seed > 0.5, sort: low ? foot - 8 : foot, rot: touch ? Math.sin(t * 14) * 0.12 : 0 });
         if (v.look === 'seerose' && w.outdoors) break;
@@ -246,7 +258,7 @@ export class View {
       case 'thorn': spr('thorn', { flip: seed > 0.5, sy: s.on ? 1 - clamp(s.t / 0.7) * 0.7 : 1 }); if (s.on) { r.light(x, y, 44, C.fire, 1, 0.5); if (Math.random() < 0.4) this.burst(x + (Math.random() - 0.5) * 12, y, 1, C.fire, { v: 10, up: 60, life: 0.5, add: true }); } break;
       case 'ice': spr('ice', { alpha: 0.94 }); break;
       case 'post': shadow(x, foot, 6); spr('post'); break;
-      case 'torch': shadow(x, foot, 6); spr(s.on ? 'torch-an' : 'torch-aus', { time: t + seed }); if (s.on) r.light(x, foot - 14, (w.roomDef?.dark ? 78 : 66) + Math.sin(t * 9 + seed * 9) * 2, lamp, 0.85, 0.5); break;
+      case 'torch': shadow(x, foot, 6); spr(s.on ? 'torch-an' : 'torch-aus', { time: t + seed }); if (s.on) r.light(x, foot - 14, (w.roomDef?.dark ? 78 : 66) + Math.sin(t * 9 + seed * 9) * 2, lamp, w.area.theme === 'wolke' ? 0.28 : 0.85, 0.5); break;
       case 'block': shadow(x, y + 7, 9); spr('block', { y: y + 7 }); break;
       case 'pillar': { const th = w.area.theme === 'haus' ? 'hoehle' : w.area.theme; shadow(x, foot, 9); spr(`pillar-${th === 'welt' ? 'hoehle' : th}`, { y: s.ty * T + 12 }); break; }
       case 'plate': r.sprite(at.look(s.on ? 'plate-an' : 'plate-aus', 'idle', 0).frame, x, y); if (s.on) r.light(x, y, 24, C.green, 0.4); break;
@@ -257,10 +269,12 @@ export class View {
       case 'door': spr(`door-${v.lock}`, { heading: v.side ? 0 : DOWN, y: s.ty * T + 15, sort: s.ty * T + 14 }); break;
       case 'portal':
         if (!v.look) { r.disc(x, y, 9, 5, C.cream, 0.4 + Math.sin(t * 3) * 0.1); r.light(x, y + 4, 44, C.cream, 0.7); }
+        else if (v.look === 'ranke') { const up = s.t < 1.2 ? ease.back(clamp(s.t / 1.2)) : 1; shadow(x, foot, 12); spr('p-ranke', { y: foot + 1, sy: up, sx: 0.6 + up * 0.4, alpha: !o.at && Math.abs(x - hx) < 20 && hy < foot - 6 && foot - hy < 80 ? 0.5 : 1 }); r.light(x, foot - 70, 60, C.cream, 0.4); }
         else if (v.look !== 'tuer') { const f = v.look === 'wurzeltor'; spr(`p-${v.look}`, { y: s.ty * T + 15, sort: s.ty * T + (f ? 16 : 2) }); if (v.look === 'eistor') r.light(x, y, 40, C.blue, 0.3); }
         break;
       case 'sign': shadow(x, foot, 6); spr('sign'); break;
       case 'npc': { const face = hx < x - 3; shadow(x, foot, 8); spr(v.who, { flip: face, time: t + seed * 2 }); if (o.news(v.who)) r.onTop(() => { r.disc(x, foot - 31 + Math.sin(t * 5) * 1.5, 6, 6, C.gold, 1); r.text('!', x + 1, foot - 31 + Math.sin(t * 5) * 1.5, { color: C.ink, shadow: null }); }); break; }
+      case 'puff': { const k = s.on === 2 ? 0 : s.on === 1 ? 1 - clamp((s.t - 0.35) / 0.35) * 0.35 : clamp(s.t / 0.3), q = s.on === 1 ? Math.sin(t * 50) * 1.2 : Math.sin(t * 1.6 + seed * 9) * 1.2; if (k > 0) list.push({ y: s.ty * T - 20, d: () => r.sprite(at.look(s.on ? 'puff-alt' : 'puff', 'idle', 0).frame, x + (s.on === 1 ? q : 0), y + 1 + (s.on === 1 ? 0 : q), { sx: k * 1.12, sy: k * 1.12, flip: seed > 0.5 }) }); else r.disc(x, y, 6, 3, C.white, 0.18 + 0.4 * clamp((s.t - 1.4) / 0.8)); break; }
       case 'leaf': { const z = 4 + Math.sin(t * 2.6) * 2; shadow(x, foot, 6); spr('leaf', { y: foot - z }); r.light(x, foot - 8, 40, C.green, 0.5); if (Math.random() < 0.05) this.burst(x, foot - 8, 1, C.green, { v: 20, life: 0.6, add: true }); break; }
       case 'moos': { const near = Math.hypot(hx - x, hy - y) < 60; shadow(x, foot, 5); spr('moos', { time: t * (near ? 2 : 1), y: foot - (near ? Math.abs(Math.sin(t * 9)) * 5 : 0) }); break; }
       case 'hole': spr(s.on ? 'hole-an' : 'hole-aus', { sort: s.ty * T - 4, y: y }); break;
@@ -268,15 +282,31 @@ export class View {
     }
   }
 
+  /** Flaum walks in Mirle's footsteps, so it never needs to find a way of its own. */
+  private gosling(w: World, hx: number, hy: number, dt: number, list: { y: number; d: () => void }[], shadow: (x: number, y: number, s: number, k?: number) => void) {
+    const c = this.chick, { trail } = c, r = this.r, last = trail[trail.length - 1];
+    if (!last || Math.hypot(last.x - hx, last.y - hy) > 60 || Math.hypot(c.x - hx, c.y - hy) > 170) { trail.length = 0; trail.push({ x: hx, y: hy }); c.x = hx; c.y = hy; }
+    else if (Math.hypot(last.x - hx, last.y - hy) > 3) trail.push({ x: hx, y: hy });
+    let far = 0; for (let i = 1; i < trail.length; i++) far += Math.hypot(trail[i].x - trail[i - 1].x, trail[i].y - trail[i - 1].y);
+    let go = far > 22 ? Math.min(far - 22, (60 + far * 1.6) * dt) : 0; const runs = go > 0.05;
+    while (go > 0 && trail.length > 1) { const p = trail[0], d = Math.hypot(p.x - c.x, p.y - c.y); if (d <= go) { go -= d; c.x = p.x; c.y = p.y; trail.shift(); continue; } c.a = Math.atan2(p.y - c.y, p.x - c.x); c.x += (p.x - c.x) / d * go; c.y += (p.y - c.y) / d * go; go = 0; }
+    c.rest = runs ? 0 : c.rest + dt; if (!runs && c.rest > 0.4) c.a = Math.atan2(hy - c.y, hx - c.x);
+    // Left waiting, it hops on the spot and peeps.
+    const hop = c.rest > 2 && c.rest % 3 < 0.7 ? Math.abs(Math.sin((c.rest % 3) / 0.35 * Math.PI)) * 6 : 0, l = r.atlas.look('flaum', 'idle', runs ? this.time : c.rest % 3 < 0.7 && c.rest > 2 ? this.time : 0, c.a), { x, y } = c, wet = w.area.g(Math.floor(x / T), Math.floor(y / T)) === 'w';
+    if (wet) { if (runs && Math.random() < 0.2) this.burst(x, y, 1, C.ice, { v: 24, up: 40, life: 0.4 }); } else shadow(x, y + 2, 5, 0.28);
+    list.push({ y: y + 2, d: () => r.sprite(l.frame, x, y + 3 - hop, { flip: l.flip }) });
+  }
+
   private hero(w: World, x: number, y: number, t: number, dt: number, list: { y: number; d: () => void }[], shadow: (x: number, y: number, s: number, k?: number) => void) {
     const { r } = this, h = w.hero, at = r.atlas;
     this.clock = h.moving ? this.clock + dt : t;
     if (h.act === 'fall') { const k = clamp(h.t / 0.55), l = at.look('mirle', 'idle', 0, h.aim); list.push({ y: y - 6, d: () => r.sprite(l.frame, x, y + 4 + k * 5, { sx: 1 - k, sy: 1 - k, rot: k * 5, alpha: 1 - k * k }) }); return; }
     const spin = h.act === 'spin', aim = spin ? h.aim + h.t * 18 : h.aim;
-    const clip = h.act === 'roll' ? 'rolle' : spin || h.act === 'slash' ? 'slash' : h.act === 'use' || h.act === 'hook' || h.act === 'fly' ? 'use' : h.act === 'hold' ? 'hold' : h.act === 'dead' && h.t > 0.5 ? 'sleep' : h.pushing > 0.08 ? 'push' : h.moving ? 'run' : 'idle';
-    const time = h.act === 'roll' ? h.t : h.act === 'slash' ? h.t : spin ? 0.12 : clip === 'use' || clip === 'hold' ? h.t : clip === 'sleep' ? t : this.clock, l = at.look('mirle', clip, time, clip === 'hold' ? DOWN : aim);
-    const blink = h.safe > 0 && h.hurt <= 0 && h.act !== 'hold' && h.act !== 'dead' && h.act !== 'roll' && !w.slide && h.safe < 1.2 && Math.sin(t * 38) > 0.2, up = h.act === 'fly' ? 5 : 0;
-    shadow(x, y + 3, 7, 0.32);
+    const glide = h.act === 'glide', clip = glide ? 'hold' : h.act === 'roll' ? 'rolle' : spin || h.act === 'slash' ? 'slash' : h.act === 'use' || h.act === 'hook' || h.act === 'fly' ? 'use' : h.act === 'hold' ? 'hold' : h.act === 'dead' && h.t > 0.5 ? 'sleep' : h.pushing > 0.08 ? 'push' : h.moving ? 'run' : 'idle';
+    const time = h.act === 'roll' ? h.t : h.act === 'slash' ? h.t : spin ? 0.12 : glide ? 1 : clip === 'use' || clip === 'hold' ? h.t : clip === 'sleep' ? t : this.clock, l = at.look('mirle', clip, time, clip === 'hold' && !glide ? DOWN : aim);
+    const blink = h.safe > 0 && h.hurt <= 0 && h.act !== 'hold' && h.act !== 'dead' && h.act !== 'roll' && !w.slide && h.safe < 1.2 && Math.sin(t * 38) > 0.2, up = h.act === 'fly' ? 5 : glide ? 9 + Math.sin(t * 4) * 1.5 : 0;
+    shadow(x, y + (glide ? 7 : 3), glide ? 5 : 7, glide ? 0.16 : 0.32);
+    if (glide) { list.push({ y: y + 5, d: () => r.sprite(at.look('schirm', 'idle', t).frame, x, y - 25 - up, { rot: Math.cos(h.aim) * 0.16 + 0.001 }) }); if (Math.random() < 0.25) this.burst(x, y - 30, 1, C.white, { v: 14, life: 0.8 }); }
     const ready = h.charge > w.full && w.state.spin, bob = h.act === 'roll' ? Math.sin((h.t / 0.3) * Math.PI) * 4 : 0;
     if (h.act === 'roll' && Math.random() < 0.6) this.burst(x, y + 4, 1, w.wears('stachel') ? C.violet : C.dust, { v: 14, life: 0.35, size: 3 });
     if (w.shell) list.push({ y: y + 5, d: () => { const k = 0.4 + Math.sin(t * 3) * 0.12; r.ring(x, y - 6, 14, 14, C.blue, k, 1); r.disc(x, y - 6, 14, 14, C.blue, 0.1); r.rect(x - 7, y - 14, 2, 3, C.white, k + 0.2); } });
@@ -306,7 +336,7 @@ export class View {
     for (const b of w.bombs) { const x = X(b), y = Y(b), f = at.look('nuss', 'idle', t).frame, hot = b.age > 0.6 && Math.sin(b.age * 40) > 0, g = 1 + Math.max(0, b.age - 0.9) * 0.7; shadow(x, y + 2, 6); list.push({ y: y + 2, d: () => r.sprite(f, x, y + 4 - b.z, { sx: g, sy: g, tint: hot ? C.fire : C.white, flash: hot ? 0.6 : 0 }) }); r.light(x, y - 10 - b.z, 26, C.fire, 0.6); }
     for (const s of w.shots) {
       if (s.kind === 'funke') { const x = X(s), y = Y(s); list.push({ y: y + 6, d: () => r.sprite(at.look('ding', 'idle', ICONS.indexOf('pin:funke')).frame, x, y, { rot: s.age * 14 + 0.001, sx: 0.55, sy: 0.55, glow: 1 }) }); r.light(x, y, 34, C.gold, 0.8, 0.5); this.burst(x, y, 1, C.gold, { v: 12, life: 0.3, size: 1, add: true }); continue; }
-      const x = X(s), y = Y(s), kind = s.kind === 'spiegel' ? 'samen' : s.kind, l = at.look(kind, 'idle', s.age + x * 0.01, kind === 'eis' ? Math.atan2(s.vy, s.vx) : undefined);
+      const x = X(s), y = Y(s), kind = s.kind === 'spiegel' ? 'samen' : s.kind, l = at.look(kind, 'idle', s.age + x * 0.01, kind === 'eis' || kind === 'feder' ? Math.atan2(s.vy, s.vx) : undefined);
       if (kind !== 'glut') shadow(x, y + 6, 4, 0.2);
       list.push({ y: y + 6, d: () => { if (s.foe) r.disc(x, y, 7, 7, C.danger, 0.22); r.sprite(l.frame, x, y, { flip: l.flip, glow: 0.6, sx: kind === 'glut' ? 1.2 : 1, sy: kind === 'glut' ? 1.2 : 1, tint: s.kind === 'spiegel' ? C.gold : C.white }); } });
       if (kind === 'glut') { r.light(x, y, 60, C.fire, 1, 0.5); this.burst(x, y, 1, C.fire, { v: 15, life: 0.3, add: true }); } else r.light(x, y, 20, kind === 'eis' ? C.blue : C.danger, 0.4);
@@ -314,11 +344,12 @@ export class View {
   }
 
   private foe(f: Foe, x: number, y: number, t: number, list: { y: number; d: () => void }[], shadow: (x: number, y: number, s: number, k?: number) => void) {
-    const { r } = this, s = f.big ? 1.5 : 1;
+    const { r } = this, s = f.big ? 1.5 : f.kind === 'nebelkind' ? 0.68 : 1;
+    if (f.kind === 'schaf' && f.mode === 2) for (let i = 0; i < 2; i++) { const a = f.heading + (Math.random() - 0.5) * 0.8, v = 150 + Math.random() * 60; this.bits.push({ x: x + Math.cos(a) * 12, y: y - 7 + Math.sin(a) * 9, z: 0, vx: Math.cos(a) * v * 1.6, vy: Math.sin(a) * v * 1.6, vz: 0, age: 0, life: 0.6, size: 2 + Math.random() * 2, color: C.white, add: false, floor: false }); }
     if (x < r.camX - 30 || y < r.camY - 30 || x > r.camX + r.width + 30 || y > r.camY + r.height + 40) return;
-    const clip = f.kind === 'tropf' ? (f.mode ? 'hop' : 'move') : f.kind === 'distel' ? (f.mode ? 'puff' : 'move') : f.kind === 'blume' ? (f.mode ? 'spit' : 'move') : f.kind === 'assel' ? (f.mode ? 'roll' : 'move') : f.kind === 'flocke' ? (f.mode ? 'cast' : 'move') : f.kind === 'wicht' ? (f.mode === 2 ? 'leap' : 'move') : 'move';
-    const once = ['hop', 'spit'].includes(clip), time = f.stun > 0 ? 0 : clip === 'puff' ? (f.mode === 1 ? f.t * 0.6 : 0.2) : once ? Math.min(f.t, 0.38) : f.kind === 'krabbe' && !f.mode ? f.age * 0.3 : clip === 'roll' && f.mode === 1 ? 0 : f.age;
-    const l = r.atlas.look(f.kind, clip, time, f.heading), warn = (f.kind === 'assel' || f.kind === 'kaefer' || f.kind === 'wicht') && f.mode === 1, wob = warn ? Math.sin(t * 60) * 1.3 : 0;
+    const clip = f.kind === 'tropf' ? (f.mode ? 'hop' : 'move') : f.kind === 'distel' ? (f.mode ? 'puff' : 'move') : f.kind === 'blume' ? (f.mode ? 'spit' : 'move') : f.kind === 'assel' ? (f.mode ? 'roll' : 'move') : f.kind === 'flocke' ? (f.mode ? 'cast' : 'move') : f.kind === 'wicht' ? (f.mode === 2 ? 'leap' : 'move') : f.kind === 'schaf' ? (['move', 'luft', 'pusten'][f.mode]) : f.kind === 'donner' ? (f.mode ? 'laden' : 'move') : 'move', sheet = f.kind === 'nebelkind' ? 'nebel' : f.kind;
+    const once = ['hop', 'spit'].includes(clip), time = f.stun > 0 ? 0 : clip === 'puff' ? (f.mode === 1 ? f.t * 0.6 : 0.2) : once ? Math.min(f.t, 0.38) : f.kind === 'krabbe' && !f.mode ? f.age * 0.3 : clip === 'roll' && f.mode === 1 ? 0 : clip === 'luft' ? f.t : f.age;
+    const l = r.atlas.look(sheet, clip, time, f.heading), warn = (f.kind === 'assel' || f.kind === 'kaefer' || f.kind === 'wicht') && f.mode === 1, wob = warn ? Math.sin(t * 60) * 1.3 : 0;
     shadow(x, y + 3, f.def.r * s * (1 - f.z / 60), 0.28);
     list.push({ y: y + 4, d: () => {
       r.sprite(l.frame, x + wob, y + 4 - f.z, { flip: l.flip, sx: s, sy: s, tint: f.hurt > 0 ? C.white : f.stun > 0 ? C.blue : C.white, flash: f.hurt > 0 ? 0.8 : f.stun > 0 ? 0.2 : 0 });
@@ -346,14 +377,17 @@ export class View {
       } else { clip = f.mode === KNURZ.dizzy ? 'dizzy' : f.mode === KNURZ.up ? 'pop' : 'spin'; if (clip === 'pop') time = f.t; open = clip === 'dizzy'; }
     } else if (f.kind === 'klapp') { open = f.mode === KLAPP.open; clip = open ? 'bare' : f.mode === KLAPP.blow || f.mode === KLAPP.aim ? 'blow' : 'move'; if (f.mode === KLAPP.aim) wob = Math.sin(t * 60) * 2; }
     else if (f.kind === 'widder') { open = f.guard <= 0; sheet = open ? 'widder-nackt' : 'widder'; clip = f.mode === WIDDER.charge ? 'run' : f.mode === WIDDER.dazed || f.mode === WIDDER.bare ? 'dazed' : 'aim'; if (f.mode === WIDDER.aim && f.t >= 0) wob = Math.sin(t * 60) * 1.4; if (f.mode === WIDDER.charge && Math.random() < 0.5) this.burst(x, y, 1, C.ice, { v: 30, life: 0.5, size: 3 }); }
-    else { open = f.mode === DORNLING.bare || f.mode === DORNLING.fallen || f.mode === DORNLING.cracked || f.mode === DORNLING.talk; clip = f.mode === DORNLING.armour ? 'dorn' : f.mode === DORNLING.fly ? 'flug' : f.mode === DORNLING.shell ? 'nuss' : 'offen'; }
+    else if (f.kind === 'gans') {
+      open = f.mode === GANS.sit && f.n === 1; clip = open ? 'sitz' : f.mode === GANS.gust ? 'sturm' : f.mode === GANS.dive ? 'fall' : 'flug';
+      if (f.mode === GANS.aim || f.mode === GANS.dive) { r.disc(x, y, 28, 22, C.danger, 0.16); r.ring(x, y, 28, 22, C.danger, 0.9, 1); }
+    } else { open = f.mode === DORNLING.bare || f.mode === DORNLING.fallen || f.mode === DORNLING.cracked || f.mode === DORNLING.talk; clip = f.mode === DORNLING.armour ? 'dorn' : f.mode === DORNLING.fly ? 'flug' : f.mode === DORNLING.shell ? 'nuss' : 'offen'; }
     const l = at.look(sheet, clip, time, f.heading);
     shadow(x, y + 5, f.def.r * (1.1 - f.z / 90), 0.32);
     list.push({ y: y + 8, d: () => {
       r.sprite(l.frame, x + wob, y + 8 - f.z, { flip: l.flip, tint: C.white, flash: f.hurt > 0.1 ? 0.55 : 0 });
       if (open) for (let i = 0; i < 4; i++) { const a = t * 4 + (i * TAU) / 4; r.rect(x + Math.cos(a) * 15, y - 32 - f.z + Math.sin(a) * 4, 3, 3, C.gold, 1); }
     } });
-    r.light(x, y - 16, 80, f.kind === 'klapp' ? C.blue : f.kind === 'widder' ? C.ice : f.kind === 'dornling' ? C.pink : C.gold, 0.45, 0.6);
+    r.light(x, y - 16, 80, f.kind === 'klapp' ? C.blue : f.kind === 'widder' ? C.ice : f.kind === 'dornling' ? C.pink : f.kind === 'gans' ? C.white : C.gold, 0.45, 0.6);
   }
 
   private zone(z: World['zones'][number], t: number, list: { y: number; d: () => void }[]) {
@@ -361,6 +395,7 @@ export class View {
     r.disc(z.x, z.y, z.r, z.r * 0.8, C.danger, 0.16); r.disc(z.x, z.y, z.r * k, z.r * 0.8 * k, C.danger, 0.25); r.ring(z.x, z.y, z.r, z.r * 0.8, C.danger, 0.85, 1);
     const near = clamp((z.age - z.life + 0.22) / 0.22);
     if (near > 0 && z.kind === 'zapfen') { const f = r.atlas.look('eis', 'idle', 0, DOWN).frame; r.onTop(() => r.sprite(f, z.x, z.y - (1 - near) * 90, { sx: 2.4, sy: 2.6 })); }
+    if (z.kind === 'blitz' && Math.sin(t * 40) > 0.3) r.disc(z.x, z.y, 3, 2, C.gold, 0.9);
     if (near > 0 && z.kind === 'wurzel') { const f = r.atlas.look('thorn', 'idle', t).frame; list.push({ y: z.y + 4, d: () => r.sprite(f, z.x, z.y + 6, { sy: near, sx: 0.8 + near * 0.2 }) }); }
   }
 
@@ -372,6 +407,11 @@ export class View {
       if (g === '~' || g === 'w') {
         const h = hash2(x, y, 8), k = Math.sin(t * (0.9 + h * 0.8) + h * 40);
         if (k > 0.1 && a.g(x, y - 1) !== '.') { const W = Math.round(3 + k * 5); r.rect(x * T + 8 + Math.sin(t * 0.5 + h * 9) * 4, y * T + 3 + Math.floor(h * 10), W, 1, C.white, 0.38 * k); if (h > 0.6) r.rect(x * T + 5 + Math.sin(t * 0.5 + h * 9) * 4, y * T + 6 + Math.floor(h * 8), W * 0.6, 1, C.white, 0.25 * k); }
+      } else if (g in STREAM) {
+        // Long white strokes run with the wind.
+        const [dx, dy] = STREAM[g];
+        for (let i = 0; i < 4; i++) { const h = hash2(x * (dy ? 1 : 0) + i, y * (dx ? 1 : 0), 12), q = wrap(t * (70 + h * 40) + h * 48 - (dx * x + dy * y) * T, 48), off = -6 + i * 4 + h * 2, len = 9; if (q > T + len) continue; const a = Math.max(0, q - len), b = Math.min(T, q); if (b <= a) continue; const mid = (a + b) / 2, px = dx ? (dx > 0 ? x * T + mid : (x + 1) * T - mid) : x * T + 8 + off, py = dy ? (dy > 0 ? y * T + mid : (y + 1) * T - mid) : y * T + 8 + off; r.rect(px, py, dx ? b - a : 1 + (i % 2), dy ? b - a : 1 + (i % 2), C.white, 0.75); }
+        r.rect(x * T + 8, y * T + 8, dx ? T : 13, dy ? T : 13, C.white, 0.16);
       } else if ('^v<>'.includes(g) && g !== ' ') {
         const dx = g === '>' ? 1 : g === '<' ? -1 : 0, dy = g === 'v' ? 1 : g === '^' ? -1 : 0, q = (t * 46) % 8;
         for (let i = -1; i < 1; i++) { const u = q + i * 8 + 4; for (let s = -3; s <= 3; s++) { const back = u - Math.abs(s); if (Math.abs(back) < 8) r.rect(x * T + 8 + dx * back + dy * s, y * T + 8 + dy * back + dx * s, 1, 1, C.gold, 0.55); } }
@@ -390,17 +430,27 @@ export class View {
     this.bits = this.bits.filter((b) => b.age < b.life);
     for (const w of this.waves) { w.age += dt; const k = clamp(w.age / w.life), R = w.r * ease.out(k); r.onTop(() => r.ring(w.x, w.y, R, R * 0.8, w.color, 1 - k, 3 * (1 - k) + 1)); r.light(w.x, w.y, R * 1.3, w.color, 0.6 * (1 - k), 0.7); }
     this.waves = this.waves.filter((w) => w.age < w.life);
+    for (const b of this.bolts) { b.age += dt; const k = 1 - b.age / 0.28; if (k <= 0) continue; r.onTop(() => { let x = b.x; const n = 7, h = (b.y1 - b.y0) / n; for (let i = n - 1; i >= 0; i--) { const nx = b.x + (hash2(i, Math.floor(b.x + b.age * 25), 4) - 0.5) * 16 * (i ? 1 : 0.4), y = b.y0 + (i + 0.5) * h, a = Math.atan2(h, x - nx); r.rect((x + nx) / 2, y, Math.hypot(h, x - nx) + 1, 4 * k, C.gold, 0.8, a); r.rect((x + nx) / 2, y, Math.hypot(h, x - nx) + 1, 2 * k, C.white, 1, a); x = nx; } }, true); r.light(b.x, b.y1, 90, C.gold, k, 0.6); }
+    this.bolts = this.bolts.filter((b) => b.age < 0.28);
   }
 
   private weather(w: World, t: number, out: boolean) {
     const { r } = this, W = r.width + 40, H = r.height + 40;
     if (!out) {
-      if (w.area.theme !== 'haus') r.onTop(() => { for (let i = 0; i < 10; i++) { const x = wrap(i * 97 + Math.sin(t * 0.3 + i) * 30 - r.camX, W) - 20, y = wrap(i * 151 - t * (4 + (i % 3) * 3) - r.camY, H) - 20; r.rectAt(Math.round(x), Math.round(y), w.dream ? 2 : 1, w.dream ? 2 : 1, w.dream ? (i % 2 ? C.pink : C.cream) : w.area.theme === 'frost' ? C.white : C.gold, 0.25 + 0.2 * Math.sin(t * 1.5 + i)); } });
+      if (w.wind) { const { x: wx, y: wy } = w.wind; r.onTop(() => { for (let i = 0; i < 26; i++) { const v = 230 + (i % 5) * 50, x = wrap(i * 67 + wx * t * v - r.camX, W) - 20, y = wrap(i * 103 + wy * t * v - r.camY, H) - 20, l = 14 + (i % 4) * 7; r.rectAt(Math.round(x), Math.round(y), wx ? l : 1, wy ? l : 1, C.white, 0.7); } }); }
+      if (w.area.theme !== 'haus') r.onTop(() => { for (let i = 0; i < 10; i++) { const x = wrap(i * 97 + Math.sin(t * 0.3 + i) * 30 - r.camX, W) - 20, y = wrap(i * 151 - t * (4 + (i % 3) * 3) - r.camY, H) - 20; r.rectAt(Math.round(x), Math.round(y), w.dream ? 2 : 1, w.dream ? 2 : 1, w.dream ? (i % 2 ? C.pink : C.cream) : w.area.theme === 'frost' || w.area.theme === 'wolke' ? C.white : C.gold, 0.25 + 0.2 * Math.sin(t * 1.5 + i)); } });
       return;
     }
     // Clouds drag their shade over the land.
     for (let i = 0; i < 4; i++) { const x = wrap(i * 260 + t * 9 - r.camX, W + 260) - 130, y = wrap(i * 190 + t * 3 - r.camY, H + 200) - 100; for (const [dx, dy, s] of [[0, 0, 46], [34, 6, 34], [-32, 8, 30]]) r.disc(r.camX + x + dx, r.camY + y + dy, s * 1.3, s * 0.7, C.ink, 0.07); }
     const region = regionAt(Math.floor((r.camX + r.width / 2) / T), Math.floor((r.camY + r.height / 2) / T)), live = alive(w.state, region);
+    // The clouds are back: a warm shower every now and then, with rings where the drops land.
+    const wet = flag(w.state, 'boss:d5') && region !== 'Schneegipfel' && region !== 'Dünen' ? clamp(Math.sin(t * 0.075) * 4 - 1.6) : 0; this.rain += (wet - this.rain) * 0.02;
+    if (this.rain > 0.02) {
+      const k = this.rain;
+      for (let i = 0; i < 26; i++) { const u = (t * 1.7 + i * 0.37) % 1, n = Math.floor(t * 1.7 + i * 0.37), x = r.camX + hash2(i, n, 21) * r.width, y = r.camY + hash2(i, n, 22) * r.height; r.ring(x, y, 1 + u * 4, 0.6 + u * 2, C.white, (1 - u) * 0.6 * k, 1); }
+      r.onTop(() => { for (let i = 0; i < 84; i++) { const v = 260 + (i % 4) * 40; r.rectAt(Math.round(wrap(i * 47 - t * 40 - r.camX, W) - 20), Math.round(wrap(i * 83 + t * v - r.camY, H) - 20), 1, 7 + (i % 3) * 3, i % 3 ? C.ice : C.white, (0.55 + (i % 3) * 0.12) * k); } });
+    }
     r.onTop(() => {
       if (region === 'Schneegipfel') for (let i = 0; i < 44; i++) { const z = 0.6 + (i % 5) * 0.16, s = i % 5 === 4 ? 2 : 1; r.rectAt(Math.round(wrap(i * 53 + Math.sin(t * 0.8 + i) * 14 + t * 9 - r.camX * z, W) - 20), Math.round(wrap(i * 89 + t * (18 + (i % 4) * 9) - r.camY * z, H) - 20), s, s, C.white, 0.5 + (i % 5) * 0.12); }
       else if (region === 'Dünen') for (let i = 0; i < 12; i++) r.rectAt(Math.round(wrap(i * 71 + t * (40 + (i % 4) * 12) - r.camX, W) - 20), Math.round(wrap(i * 113 + Math.sin(t + i) * 8 - r.camY, H) - 20), 6 + (i % 3) * 4, 1, C.cream, 0.35);
