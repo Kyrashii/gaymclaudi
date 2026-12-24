@@ -1,8 +1,11 @@
 import { S, THREE, seeded, sheet, star, type Kit, type Mat } from '@sprites';
 import { ICONS } from '../ui/icons';
 import { HATS } from '../hats';
-import { calf, cat, moonShape } from './calf';
+import { CALF_CLIPS, calf, cat, moonShape } from './calf';
+import { ITEMS } from '../garden';
+import { BRICKS } from '../ui/bricks';
 import { WEAR } from './hats';
+import { FURNITURE, mama } from './moebel';
 import figures from './figures.sprite';
 import things from './things.sprite';
 
@@ -25,6 +28,10 @@ const icons: Record<(typeof ICONS)[number], (k: Kit) => THREE.Object3D> = {
   mond: (k) => { const g = k.group([0.12, 0, 0], k.cookie(moonShape(0.8), 0.22, k.mat(['#d98a2b', '#f3b23f', '#ffd566', '#ffeaa0', '#ffffff']))); g.rotation.z = 0.35; return g; },
   hut: (k) => { const m = k.mat('#ffe09a'), r = k.mat('#ff7f9c'), g = k.group([0, -0.35, 0], k.lathe([[0.01, 0.95], [0.38, 0.92], [0.42, 0.5], [0.44, 0.4], [0.45, 0.3], [0.46, 0.2], [0.9, 0.1], [0.9, 0], [0.01, 0]], (_x, y) => (y > 0.18 && y < 0.48 ? r : m), [0, 0, 0], 28)); g.rotation.x = 0.3; return g; },
   tag: (k) => { const w = k.mat('#fff3df'), r = k.mat('#ff7f7a'), d = k.mat('#5b4a72', { flat: true, weight: 2 }), g = k.group([0, 0, 0], k.sdf(S.box(0, 0, 0, 0.72, 0.7, 0.16, 0.12), (_x, y) => (y > 0.3 ? r : w), [[-0.95, -0.95, -0.4], [0.95, 0.95, 0.4]])); for (const x of [-0.36, 0.36]) g.add(k.box(0.13, 0.32, 0.2, d, [x, 0.72, 0.05])); g.add(k.cookie(star(5, 0.34, 0.16), 0.12, k.mat('#ffc83d'), [0, -0.2, 0.2])); return g; },
+  garten: (k) => { const m = k.mat(['#c98f4a', '#eabf62', '#ffe395', '#fff2c4', '#ffffff']), h = k.mat('#ff9dbd'), w = k.mat('#fff3df'), d = k.mat('#5b4a72', { flat: true, weight: 2 }); return k.group([0, 0, 0], k.ball(0.85, m, [0, -0.72, -0.1], [1.05, 0.7, 0.5]), k.box(0.8, 0.62, 0.3, w, [0, 0.05, 0.1]), k.cookie([[-0.62, 0], [0.62, 0], [0, 0.55]], 0.4, h, [0, 0.36, 0.1], 0.04), k.box(0.22, 0.36, 0.1, d, [0, -0.08, 0.28])); },
+  bauen: (k) => { const s = k.mat('#b9c3e8'), h = k.mat('#c98b52'), g = k.group([0, 0, 0], k.box(0.2, 1.35, 0.2, h, [0, -0.2, 0]), k.sdf(S.box(0, 0.55, 0, 0.52, 0.24, 0.2, 0.06), s, [[-0.7, 0.2, -0.35], [0.7, 0.9, 0.35]])); g.rotation.z = -0.6; return g; },
+  brief: (k) => { const p = k.mat('#fff3df'), l = k.mat('#c9a98a', { flat: true, weight: 1.6 }), g = k.group([0, 0, 0], k.sdf(S.box(0, 0, 0, 0.82, 0.56, 0.12, 0.08), p, [[-1, -0.8, -0.3], [1, 0.8, 0.3]])); for (const q of [-1, 1]) { const b = k.box(0.95, 0.1, 0.06, l, [0.38 * q, 0.2, 0.15]); b.rotation.z = 0.6 * q; g.add(b); } g.add(k.ball(0.19, k.mat('#ff7f9c', { weight: 1.5 }), [0, -0.1, 0.16], [1, 1, 0.4])); return g; },
+  teilen: (k) => { const m = k.mat('#3a2546'), g = k.group([0, 0, 0], k.box(0.24, 0.85, 0.2, m, [0, 0.1, 0]), k.cookie([[-0.42, 0], [0.42, 0], [0, 0.48]], 0.2, m, [0, 0.38, 0], 0.03)); g.add(k.box(1.3, 0.2, 0.2, m, [0, -0.72, 0]), k.box(0.2, 0.6, 0.2, m, [-0.55, -0.5, 0]), k.box(0.2, 0.6, 0.2, m, [0.55, -0.5, 0])); return g; },
   vor: (k) => arrow(k, k.mat('#3a2546'), -PI / 2),
 };
 const iconSheet = sheet({ name: 'icons', standalone: true, scale: 12.6, canvas: 24, pitch: 0, centerY: 0, clips: { idle: { frames: ICONS.length, fps: 1 } }, build(k) { const all = ICONS.map((n) => icons[n](k)); return { root: k.group([0, 0, 0], ...all), pose: ({ frame }) => all.forEach((o, i) => (o.visible = i === frame)) }; } });
@@ -68,9 +75,9 @@ const cover = sheet({ name: 'cover', standalone: true, scale: 31, canvas: 128, p
 const home = sheet({ name: 'zuhause', standalone: true, scale: 24, canvas: 112, pitch: 16, centerY: 1.1, clips: { idle: { frames: 6, fps: 4 } }, outline: 'none', light: [-0.4, 0.75, 0.55], build(k) {
   const root = k.group(), m = k.mat(['#c98f4a', '#eabf62', '#ffe395', '#fff2c4', '#ffffff']), cr = k.mat('#e9bd68'), st = k.mat('#fff0b0', { flat: true, glow: 1, soft: true }), rnd = seeded(12);
   root.add(k.sdf(S.cut(S.cut(S.ball(0, -2.6, 0, 2.62), S.ball(-1.15, -0.25, 1.1, 0.42), 0.08), S.ball(1.3, -0.45, 1.0, 0.33), 0.08), (x, y, z) => (Math.hypot(x + 1.15, y + 0.25, z - 1.1) < 0.47 || Math.hypot(x - 1.3, y + 0.45, z - 1) < 0.38 ? cr : m), [[-2.75, -5.3, -2.75], [2.75, 0.15, 2.75]], 0.09));
-  const c = calf(k), b = k.group([0, 0.12, 0.3], c.root); b.scale.setScalar(1.6); root.add(b);
+  const c = calf(k), b = k.group([0, 0.12, 0.3], c.root); b.scale.setScalar(1.35); b.position.x = 0.62; root.add(b); const mm = mama(k), mb = k.group([-0.62, 0.1, -0.15], mm.root); mb.scale.setScalar(1.3); mb.rotation.y = 0.25; root.add(mb);
   const stars = Array.from({ length: 14 }, (_, i) => { const s = k.cookie(star(4, 0.13, 0.045), 0.04, st, [rnd() * 4.4 - 2.2, 0.7 + rnd() * 2.3, -3]); if (Math.hypot(s.position.x, s.position.y - 1) < 0.95) s.position.x += s.position.x > 0 ? 1 : -1; root.add(s); return { s, i }; });
-  return { root, pose(p) { c.pose?.({ ...p, clip: 'sleep' }); stars.forEach(({ s, i }) => s.scale.setScalar(0.65 + 0.45 * sin(p.a + i * 1.7))); } };
+  return { root, pose(p) { c.pose?.({ ...p, clip: 'sleep' }); mm.pose?.({ ...p, clip: 'sleep' }); stars.forEach(({ s, i }) => s.scale.setScalar(0.65 + 0.45 * sin(p.a + i * 1.7))); } };
 } });
 
 /** The calf in the wardrobe, bare first, then with every hat. */
@@ -79,4 +86,23 @@ const wardrobe = sheet({ name: 'garderobe', standalone: true, scale: 33, canvas:
   return { root: c.root, pose({ frame }) { c.pose?.({ clip: 'idle', a: 0, t: 0, frame: 0 } as Parameters<NonNullable<typeof c.pose>>[0]); all.forEach((o, i) => (o.visible = i === frame - 1)); } };
 } });
 
-export default [wardrobe, iconSheet, phases, sun, cover, home];
+/** Pictures for the shelf of the moon garden. */
+const shelf = sheet({ name: 'moebel', standalone: true, scale: 30, canvas: 60, pitch: 32, centerY: 0.85, clips: { idle: { frames: ITEMS.length, fps: 1 } }, build(k) {
+  const all = ITEMS.map((i) => { const r = FURNITURE[i.id](k); r.pose?.({ clip: 'idle', a: 0.6, t: 0.1, frame: 0, yaw: 0 }); return k.group([0, 0, 0], r.root); }); all[ITEMS.findIndex((i) => i.id === 'ballon')].scale.setScalar(0.9);
+  return { root: k.group([0, 0, 0], ...all), pose: ({ frame }) => all.forEach((o, i) => (o.visible = i === frame)) };
+} });
+/** Mama's portrait on her letters. */
+const portrait = sheet({ name: 'mama-bild', standalone: true, scale: 40, canvas: 80, pitch: 14, centerY: 0.92, clips: { idle: CALF_CLIPS.idle }, build: mama });
+
+/** Pictures for the workshop, one for each brick. */
+const bricks = sheet({ name: 'bausteine', standalone: true, scale: 22, canvas: 40, pitch: 45, centerY: 0.55, clips: { idle: { frames: BRICKS.length, fps: 1 } }, build(k) {
+  const tile = (c: string, d: string) => k.sdf(S.box(0, 0.4, 0, 0.62, 0.1, 0.62, 0.06), (_x, y) => (y > 0.46 ? k.mat(c) : k.mat(d)), [[-0.8, 0.2, -0.8], [0.8, 0.7, 0.8]]);
+  const all = BRICKS.map((b) => {
+    if (b.ch === '.') return tile('#8fd06a', '#9c6650'); if (b.ch === '~') return tile('#62bfe6', '#3f86b8');
+    if (b.ch === ' ') { const m = k.mat('#ff8f8f', { flat: true }), g = k.group([0, 0.55, 0], k.box(1.1, 0.2, 0.2, m), k.box(0.2, 0.2, 1.1, m)); g.rotation.y = PI / 4; return g; }
+    const [name, clip] = b.look, r = by(name).build(k); r.pose?.({ clip, a: 0, t: 0, frame: 0, yaw: 0 }); const g = k.group([0, 0, 0], r.root); if (b.big) g.scale.setScalar(b.big); return g;
+  });
+  return { root: k.group([0, 0, 0], ...all), pose: ({ frame }) => all.forEach((o, i) => (o.visible = i === frame)) };
+} });
+
+export default [shelf, portrait, bricks, wardrobe, iconSheet, phases, sun, cover, home];

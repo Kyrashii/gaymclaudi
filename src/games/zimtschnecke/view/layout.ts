@@ -15,9 +15,13 @@ export interface Layout {
 export const inside = (b: Box, x: number, y: number, pad = 0) => x >= b.x - pad && y >= b.y - pad && x < b.x + b.w + pad && y < b.y + b.h + pad;
 export const mid = (b: Box) => ({ x: b.x + b.w / 2, y: b.y + b.h / 2 });
 
-export function layout(v: Pick<Viewport, 'width' | 'height' | 'safe'>, menu: DishId[], tops: ToppingId[], plates: number): Layout {
+/** Pixels for a room of this depth with its roof and Zimta's head above it. */
+export const roomNeeds = (depth: number) => depth * TILE_H + WALL_H + ROOF_H + 47;
+export const KITCHEN_MIN = 188;
+
+export function layout(v: Pick<Viewport, 'width' | 'height' | 'safe'>, menu: DishId[], tops: ToppingId[], plates: number, depth = 4): Layout {
   const W = v.width, H = v.height, bottom = H - Math.max(v.safe.bottom * 0.7, 2), portrait = H >= W * 1.05;
-  const kw = Math.min(portrait ? W : Math.max(208, W * 0.47), 256), kh = portrait ? Math.max(188, Math.min(246, bottom - v.safe.top - 186)) : Math.min(250, bottom - v.safe.top - 34);
+  const kw = Math.min(portrait ? W : Math.max(208, W * 0.47), 256), kh = portrait ? Math.max(KITCHEN_MIN, Math.min(246, bottom - v.safe.top - roomNeeds(depth))) : Math.min(250, bottom - v.safe.top - 34);
   const kx = Math.round(portrait ? (W - kw) / 2 : W - kw - v.safe.right), ky = Math.round(bottom - kh);
   const kitchen = { x: kx, y: ky, w: kw, h: kh }, slipH = Math.round(Math.min(46, Math.max(40, kh * 0.2))), trayH = kh > 210 ? 36 : 31, jarH = tops.length ? (kh > 210 ? 30 : 26) : 0;
   const tickets = { x: kx, y: ky, w: kw, h: slipH }, chefW = 40, tray = { x: kx + chefW, y: ky + slipH + 2, w: kw - chefW - 3, h: trayH }, pw = tray.w / plates;

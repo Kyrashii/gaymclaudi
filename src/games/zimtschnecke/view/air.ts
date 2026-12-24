@@ -8,7 +8,7 @@ const c = (hex: string) => rgb(hex);
 const LEAF = ['#8fcf6a', '#f0b04a', '#d97a45'].map(c), PETAL = ['#ffb3cb', '#ffd3e0', '#ff9dbd'].map(c), BULB = ['#ffb45a', '#ff8f6b', '#ffd35e'].map(c), WHITE = c('#ffffff'), BUG = c('#f4ffa0'), RAIN = c('#cfe6ff'), STAR = c('#fff6c8');
 
 /** Behind the café. */
-export function air(a: Air, place: PlaceId, event: EventId) {
+export function air(a: Air, place: PlaceId, event: EventId, feast = false) {
   const { r, W, H, time: t, dusk } = a;
   const flakes = (n: number, colors: Rgb[], speed: number, sway: number, w: number, h: number) => { for (let i = 0; i < n; i++) { const y = wrap(hash2(i, 1) * H + t * speed * (0.7 + hash2(i, 4) * 0.6), H), x = wrap(hash2(i, 2) * W + sin(t * 1.3 + i * 2) * sway + t * speed * 0.4, W), turn = sin(t * 3 + i) > 0; r.rectAt(floor(x), floor(y), turn ? w : h, turn ? h : w, colors[i % colors.length], 0.95); } };
   if (event === 'regen') return;
@@ -16,7 +16,7 @@ export function air(a: Air, place: PlaceId, event: EventId) {
   if (place === 'bucht') for (let i = 0; i < 3; i++) { const x = wrap(hash2(i, 3) * W + t * (9 + i * 3), W + 60) - 30; a.put('moewe', x, 58 + i * 21 + sin(t * 0.8 + i * 2) * 7, { sx: 1 - i * 0.15, sy: 1 - i * 0.15, alpha: 1 - dusk * 0.3 }); }
   if (place === 'stadt') for (let i = 0; i < 9; i++) { const y = H - wrap(hash2(i, 1) * H + t * (4 + hash2(i, 6) * 4), H + 20), x = wrap(hash2(i, 2) * W + sin(t * 0.5 + i) * 8, W), q = 0.75 + sin(t * 4 + i) * 0.12, col = BULB[i % 3]; r.disc(x, y, 7, 8, col, 0.16 * q); r.rectAt(floor(x) - 2, floor(y) - 3, 4, 5, col, q); r.rectAt(floor(x) - 1, floor(y) + 2, 2, 1, STAR, q); }
   if (place === 'berg') flakes(34, [WHITE], 15, 9, 2, 2);
-  if (place === 'sterne') { const k = wrap(t, 4.2) / 0.7, n = floor(t / 4.2), x0 = W * (0.2 + hash2(n, 1) * 0.7), y0 = 20 + hash2(n, 2) * H * 0.3; if (k < 1) for (let i = 0; i < 14; i++) r.rectAt(floor(x0 - k * 90 + i * 3), floor(y0 + k * 42 - i * 1.4), 2, 1, STAR, (1 - i / 14) * (1 - k)); for (let i = 0; i < 8; i++) { const q = abs(sin(t * 1.4 + i * 1.3)); a.put('funkel', hash2(i, 5) * W, 30 + hash2(i, 6) * H * 0.6, { sx: 0.25 + q * 0.3, sy: 0.25 + q * 0.3, alpha: q }); } }
+  if (place === 'sterne') { for (let m = 0; m < (feast ? 6 : 1); m++) { const u = t + m * 0.71, k = wrap(u, 4.2) / 0.7, n = floor(u / 4.2) + m * 17, x0 = W * (0.2 + hash2(n, 1) * 0.7), y0 = 20 + hash2(n, 2) * H * 0.3; if (k < 1) for (let i = 0; i < 14; i++) r.rectAt(floor(x0 - k * 90 + i * 3), floor(y0 + k * 42 - i * 1.4), 2, 1, STAR, (1 - i / 14) * (1 - k)); } for (let i = 0; i < 8; i++) { const q = abs(sin(t * 1.4 + i * 1.3)); a.put('funkel', hash2(i, 5) * W, 30 + hash2(i, 6) * H * 0.6, { sx: 0.25 + q * 0.3, sy: 0.25 + q * 0.3, alpha: q }); } }
   if (place === 'blueten') { flakes(18, PETAL, 13, 14, 3, 2); for (let i = 0; i < 3; i++) { const x = wrap(hash2(i, 3) * W + t * 7 + sin(t * 1.1 + i * 2) * 22, W + 30) - 15; a.put(`falter-${i}`, x, H * (0.4 + i * 0.16) + sin(t * 1.9 + i * 3) * 12, { alpha: 1 - dusk * 0.6 }); } }
 }
 /** Rain falls in front of the shell and splashes on the roof. */

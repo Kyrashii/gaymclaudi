@@ -4,7 +4,9 @@ import { Color, DoubleSide, FrontSide, ShaderMaterial, Vector3, type IUniform } 
 export const world: Record<string, IUniform> = {
   uTime: { value: 0 }, uBend: { value: 0.00075 }, uSun: { value: new Vector3(0.45, 0.8, 0.35).normalize() },
   uLight: { value: new Color('#fff6e4') }, uShade: { value: new Color('#a8a2d4') }, uBounce: { value: new Color('#34302c') }, uRim: { value: new Color('#ffffff') },
-  uFog: { value: new Color('#cdeaf2') }, uFogFar: { value: 260 }, uFogNear: { value: 60 }, uGain: { value: 1 }, uWet: { value: 0 },
+  uFog: { value: new Color('#cdeaf2') }, uFogFar: { value: 260 }, uFogNear: { value: 60 }, uGain: { value: 1 }, uWet: { value: 0 }, uRain: { value: 0 },
+  /** Headlights of the player: place, way they point, brightness. */
+  uLamp: { value: new Vector3() }, uLampDir: { value: new Vector3(0, 0, 1) }, uLampOn: { value: 0 },
 };
 export const setColor = (u: IUniform, hex: string) => (u.value as Color).setStyle(hex, '');
 
@@ -15,7 +17,13 @@ export const FOG = /* glsl */ `
 uniform vec3 uFog; uniform float uFogFar, uFogNear;
 vec3 fog(vec3 c, float d) { float f = clamp((d - uFogNear) / (uFogFar - uFogNear), 0.0, 1.0); return mix(c, uFog, f * f * (3.0 - 2.0 * f)); }`;
 const LIGHT = /* glsl */ `
-uniform vec3 uSun, uLight, uShade, uBounce, uRim;
+uniform vec3 uSun, uLight, uShade, uBounce, uRim, uLamp, uLampDir; uniform float uLampOn;
+/** Warm light in front of the kart at night. */
+vec3 lamp(vec3 base, vec3 p) {
+  if (uLampOn < 0.01) return vec3(0.0);
+  vec3 d = p - uLamp; float f = dot(d.xz, uLampDir.xz), s = abs(d.x * uLampDir.z - d.z * uLampDir.x) / (f + 3.0);
+  return base * vec3(1.0, 0.86, 0.56) * (smoothstep(0.5, 5.0, f) * (1.0 - smoothstep(14.0, 42.0, f)) * (1.0 - smoothstep(0.22, 0.62, s)) * (1.0 - smoothstep(3.0, 9.0, abs(d.y))) * 0.4 * uLampOn);
+}
 vec3 light(vec3 base, vec3 n, vec3 v, float glow, float gloss) {
   float l = smoothstep(-0.25, 0.85, dot(n, uSun)), up = n.y * 0.5 + 0.5;
   vec3 c = base * (mix(uShade, uLight, l) + uBounce * (1.0 - up));
@@ -67,7 +75,7 @@ void main() {
   vec3 n = normalize(vN), v = normalize(cameraPosition - vW), base = vC;
   if (uStar > 0.0) base = mix(base, 0.62 + 0.38 * cos(6.283 * (vec3(0.0, 0.33, 0.67) + uTime * 1.4 + vW.y * 0.35 + vW.x * 0.12)), uStar * 0.62);
   vec3 c = light(base, n, v, max(vGlow, uStar * 0.35), uGloss);
-  c = mix(c, vec3(1.0), uFlash);
+  c += lamp(base, vW) * (1.0 - vGlow); c = mix(c, vec3(1.0), uFlash);
   gl_FragColor = vec4(fog(c, vD), uAlpha);
 }`,
   });
