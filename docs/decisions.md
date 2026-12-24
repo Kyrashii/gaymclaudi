@@ -171,3 +171,8 @@
 - Purzelwerk: puzzles are found backwards by tools/build.mjs from tools/recipes.json: let Purzel run, hang a piece in his way, repeat. Each keeps its known way, the tests replay it and the hint shows it.
 - Purzelwerk: berries add up over several runs, so nobody has to catch all three at once.
 - Purzelwerk: KINDS, the letters in sim/share.ts and days.json only grow at the end. Shared links and the calendar depend on their order.
+- Silbenfischchen: a word is a thing with a picture. 320 things are drawn, and 433 more words float as clouds so that ways between pictures exist. Any other word is refused, because it could not stand on the page.
+- Silbenfischchen: pages are only data (seiten/seiten.ts). The par is the shortest way, and a test solves every page and its secret word. The same solver gives the hints, so a hint works from any state.
+- Silbenfischchen: the word ladder accepts 33,908 words of three to six letters from the CC0 list enz/german-wordlist, without insults. The list is loaded only when a page or ladder opens.
+- Silbenfischchen: hints are free to use but cost the third star. There are no timers and no lost pages.
+- Silbenfischchen: the daily page is rolled from the date, day 0 is 2026-12-24. Changing the word lists or the dice changes every later day.
