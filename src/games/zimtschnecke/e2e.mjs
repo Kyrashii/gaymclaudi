@@ -47,6 +47,16 @@ export default async ({ page, check, drag }) => {
   if (await cafe('!!s.bowl && s.bowl.turns >= s.bowl.need')) await tap('l.stations.schuessel.machine');
   check(await cafe("s.tray.some((p) => p?.dish === 'pudding')"), 'stirring in circles does not finish the pudding');
 
+  // A finger that lands while the last one is still being cleared away must keep its grip.
+  const [mx, my] = await at(chip('kaffee'));
+  const kept = await page.evaluate(async ([x, y]) => {
+    const canvas = document.querySelector('canvas'), r = canvas.getBoundingClientRect(), fire = (type) => canvas.dispatchEvent(new PointerEvent(type, { pointerId: 77, pointerType: 'touch', bubbles: true, clientX: r.left + x * r.width, clientY: r.top + y * r.height }));
+    window.dispatchEvent(new TouchEvent('touchend', { touches: [] })); fire('pointerdown');
+    await new Promise((done) => setTimeout(done, 60));
+    const held = __game.debug.day.s.cup?.held; fire('pointerup'); __game.debug.day.s.cup = null; return held;
+  }, [mx, my]);
+  check(kept, 'a late touchend lets go of the next finger');
+
   // The post: a finger on the box packs a plain plate.
   await cafe("(s.tray.fill(null), s.tray[0] = { id: 900, dish: 'kaffee', tops: [], q: 3 }, s.guests = [], s.plan = [], s.parcel = { items: [{ dish: 'kaffee', q: 0 }], left: 40, max: 40 }, 0)");
   await tap('g.view.parcelBox()');
