@@ -7,6 +7,7 @@ import { Brush, mix, type V3 } from './brush';
 import { K, rgb3, type Stage } from './gl';
 import { CROWD, PROPS } from './props';
 import { THEMES } from './theme';
+import { Life } from './life';
 import { thing, type Model } from './things';
 
 const { hypot, min, max, sin, cos, PI, abs } = Math;
@@ -22,7 +23,7 @@ export class HoleView {
   private decks: { group: THREE.Group; deck: Deck; mat?: THREE.ShaderMaterial }[] = [];
   private coins: THREE.Mesh[] = [];
   private flag = new THREE.Group(); private cloth!: THREE.Mesh; private crowd: { m: THREE.Mesh; y: number; k: number }[] = [];
-  private near = 0; private party = 0; private lamps: V3[] = [];
+  private life: Life; private near = 0; private party = 0; private lamps: V3[] = [];
   private land!: Shape; private keys: { patch: Patch; keys: { m: THREE.Mesh; h: number }[] }[] = [];
 
   constructor(private stage: Stage, readonly course: Course, readonly world: WorldId, seed = 1) {
@@ -34,6 +35,8 @@ export class HoleView {
     const kit = { stage, course, world, theme: T };
     (course.def.things ?? []).forEach((t, i) => { const m = thing(t, i, kit); this.models.push(m); if (m) this.root.add(m.root); });
     this.buildCup(); this.buildTee();
+    const month = new Date().getMonth() * 100 + new Date().getDate();
+    this.life = new Life(stage, world, this.bounds, world === 'wiese' && (month >= 1100 || month <= 6)); this.root.add(this.life.root);
     course.coins.forEach(([x, y, h]) => {
       const b = new Brush(); b.tube(0.17, 0.17, 0.07, '#ffcf4a', { at: [0, 0, -0.035], turn: [PI / 2, 0, 0], kind: K.shiny, glow: 0.25 }, 18); b.torus(0.16, 0.035, '#ffe58a', { glow: 0.3 }, 18);
       for (const [a, c] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) b.ball(0.026, '#a8643f', { at: [a * 0.05, c * 0.05, 0.035], size: [1, 1, 0.6], glow: 0.5 }, 6);
@@ -250,6 +253,7 @@ export class HoleView {
 
   update(w: World, dt: number, alpha: number) {
     const t = (w.s.tick + alpha) / 60;
+    this.life.update(dt);
     for (const m of this.models) m?.update?.(t, dt, w.s.flags ?? 0);
     for (const { group, deck, mat } of this.decks) {
       const [px, py] = deck.def.pivot ?? [0, 0], m = deck.def.move?.(t);
@@ -266,5 +270,5 @@ export class HoleView {
     for (const c of this.crowd) { const j = this.party > 0 ? abs(sin(t * 7 + c.k * 6)) * 0.45 * min(1, this.party) : this.near * abs(sin(t * 4 + c.k * 6)) * 0.07; c.m.position.y = c.y + j; const q = this.party > 0 ? 0.12 * sin(t * 14 + c.k * 6) : 0.02 * sin(t * 2 + c.k * 9); c.m.scale.set(1 - q * 0.6, 1 + q, 1 - q * 0.6); }
   }
 
-  dispose() { this.root.removeFromParent(); this.root.traverse((o) => { const m = o as THREE.Mesh; m.geometry?.dispose(); if (m.material && m.material !== this.stage.toy) (m.material as THREE.Material).dispose(); if (o instanceof THREE.InstancedMesh) o.dispose(); }); }
+  dispose() { this.life.dispose(); this.root.removeFromParent(); this.root.traverse((o) => { const m = o as THREE.Mesh; m.geometry?.dispose(); if (m.material && m.material !== this.stage.toy) (m.material as THREE.Material).dispose(); if (o instanceof THREE.InstancedMesh) o.dispose(); }); }
 }

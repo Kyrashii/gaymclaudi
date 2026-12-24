@@ -3,7 +3,7 @@ import type { P3 } from '../sim/course';
 import { Brush, mix } from './brush';
 import type { Stage } from './gl';
 
-const MOST = 46;
+const MOST = 80;
 export const powerColor = (p: number) => (p < 0.5 ? mix('#ffffff', '#ffd84a', p * 2) : mix('#ffd84a', '#ff5a5f', (p - 0.5) * 2));
 
 /** The dotted path ahead of the ball, and the rubber band behind it. */
@@ -17,9 +17,11 @@ export class Aim {
     const r = new Brush(); r.torus(0.36, 0.03, '#ffffff', { turn: [Math.PI / 2, 0, 0], glow: 1, size: [1, 1, 0.4] }, 28); this.ring = new THREE.Mesh(r.geometry(), stage.toy); this.ring.userData.noShadow = true;
     this.root.add(this.dots, this.ring);
   }
-  update(dt: number, ball: P3, o: { ready: boolean; path: P3[]; power: number; angle: number; tip: boolean } ) {
+  update(dt: number, ball: P3, o: { ready: boolean; path: P3[]; power: number; angle: number; tip: boolean; last?: P3[] } ) {
     this.clock += dt; let n = 0;
     const put = (x: number, y: number, h: number, r: number, c: THREE.Color) => { if (n >= MOST) return; this.o.position.set(x, h, -y); this.o.scale.setScalar(r); this.o.updateMatrix(); this.dots.setMatrixAt(n, this.o.matrix); this.dots.setColorAt(n++, c); };
+    // Where the last putt from here went, as a yardstick.
+    if (o.last?.length && o.path.length && !o.tip) { const c = new THREE.Color('#cfd8f0'); let gone = 0, next = 0.5, [lx, ly] = ball; for (const [x, y, h] of o.last) { gone += Math.hypot(x - lx, y - ly); lx = x; ly = y; if (gone >= next && n < 26) { next += 0.36; put(x, y, h - 0.15, 0.042, c); } } }
     if (o.path.length) {
       const c = new THREE.Color(o.tip ? '#8ff0d0' : powerColor(o.power)); let gone = 0, next = 0.34 + ((this.clock * 0.9) % 0.3), [lx, ly] = ball, total = 0;
       for (const [x, y] of o.path) { total += Math.hypot(x - lx, y - ly); lx = x; ly = y; }

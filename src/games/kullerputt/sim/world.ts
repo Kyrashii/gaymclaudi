@@ -20,6 +20,8 @@ export interface State {
   still: number; moving: number; safe: P3; coins: number; lipped: boolean; busy: number; lost: boolean;
   /** Switches that are down, and what the ball has touched on this hole. Older saved rounds lack these. */
   flags?: number; walls?: number; bumps?: number; key?: number;
+  /** Curbs touched by the current putt, and the tick of the first putt. */
+  banks?: number; since?: number;
 }
 
 export const powerToSpeed = (p: number) => 0.55 + (TOP_SPEED - 0.55) * p ** 1.35;
@@ -45,7 +47,7 @@ export class World {
     if (!this.ready) return false;
     const { s } = this, b = s.ball, v = powerToSpeed(min(1, max(0, power)));
     b.vx += cos(angle) * v; b.vy += sin(angle) * v;
-    s.strokes++; s.still = 0; s.moving = 0; s.lipped = false; s.lost = false;
+    s.strokes++; s.still = 0; s.moving = 0; s.lipped = false; s.lost = false; s.banks = 0; s.since ??= s.tick;
     const d = this.deckAt(b.x, b.y, b.h, this.time);
     if (d && !d.def.move && !d.def.on) s.safe = [b.x, b.y, b.h];
     this.emit({ t: 'putt', power });
@@ -221,7 +223,7 @@ export class World {
     if (turn) { const c = cos(turn), n = sin(turn), a = nx; nx = a * c - ny * n; ny = a * n + ny * c; }
     b.x += nx * (BALL - best); b.y += ny * (BALL - best);
     const [wx, wy] = this.drift(d, b.x, b.y, t), hit = this.bounce(nx, ny, wx, wy, this.c.def.bounce ?? 0.74, 0);
-    if (hit > 0.5) this.s.walls = (this.s.walls ?? 0) + 1;
+    if (hit > 0.5) { this.s.walls = (this.s.walls ?? 0) + 1; this.s.banks = (this.s.banks ?? 0) + 1; }
     if (hit > 0.5) this.emit({ t: 'wall', speed: hit, x: b.x - nx * BALL, y: b.y - ny * BALL, h: b.h });
   }
 
