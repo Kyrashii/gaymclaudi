@@ -80,3 +80,7 @@
 - Every feast in Butterblum has its own 45-second game. All four share one engine and one rule (walk into it), so there is nothing to learn. The clock of the day stands still meanwhile.
 - Feasts come every twelve days, too rare for something this playful, so a feast game Pip knows can be replayed for fun at the notice board on any day. Money is paid only on the feast itself.
 - Bots with different patience set the medal goals in Butterblum: an idle one gets nothing, a slow one a medal, a keen one gold.
+- Plüschmut: the rules finish every action at once and report events; the screen plays them back. Saves therefore never catch a half-shown fight.
+- Plüschmut: a small card shows only its key number, the full text stands in a strip above the hand. Full card text is unreadable at 84 px.
+- Plüschmut: aimed cards can be dragged onto a foe or tapped and then the foe tapped; both ways do the same on every phone.
+- Plüschmut: balance is held by a bot that looks one card ahead; it should win some runs, but less than half.
