@@ -61,7 +61,7 @@ export default async ({ page, check, drag }) => {
   await page.waitForSelector('.pf-brew .pf-row');
   await page.reload();
   await page.waitForSelector('[data-ready]');
-  await page.getByText('Zur Karte').tap();
+  await page.locator('.pf-start .key', { hasText: 'Zur Karte' }).tap();
   await tower('Weiter bei');
   await page.waitForTimeout(450);
   await page.locator('.pf-brew .pf-row').first().tap();
