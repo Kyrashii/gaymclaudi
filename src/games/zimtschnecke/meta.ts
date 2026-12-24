@@ -3,7 +3,7 @@ import type { GameMeta } from '@kit/game';
 export default {
   title: 'Café Zimtschnecke',
   tagline: 'Ein Café auf dem Rücken einer Riesenschnecke',
-  about: 'Nelke backt, Zimta kriecht, und überall warten hungrige Gäste. Gieß Kaffee bis zum Strich, wende Waffeln, rühr Pudding und richte dein Café so ein, wie es dir gefällt. Pack Pakete für die Posttaube, erfüll Tageswünsche und fülle dein Stickeralbum. Sechs Orte, 29 Rezepte und 13 Stammgäste mit eigenen Geschichten.',
+  about: 'Nelke backt, Zimta kriecht, und überall warten hungrige Gäste. Gieß Kaffee bis zum Strich, wende Waffeln, rühr Pudding und richte dein Café so ein, wie es dir gefällt. Pack Pakete für die Posttaube, erfüll Tageswünsche und fülle dein Stickeralbum. Erfinde deine eigene Haustorte und feiere an jedem Ort ein Fest. Sechs Orte, 30 Rezepte und 13 Stammgäste mit eigenen Geschichten.',
   added: '2026-12-23',
   colors: { night: '#4a2f3f', glow: '#ff9f7a' },
   facts: ['Alles mit dem Daumen', '2 bis 3 Minuten pro Tag', 'Merkt sich jeden Teller'],

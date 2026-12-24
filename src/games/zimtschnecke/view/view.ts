@@ -2,6 +2,7 @@ import { TAU, clamp, damp, ease, hash2, lerp, rgb, type Renderer, type Rgb } fro
 import { PLACE_ORDER, SPECIES, dish, furniture, type DishId, type PlaceId, type ToppingId } from '../sim/data';
 import { CUP_LINE, STATION_ORDER, stationOpen, type Day, type DayEvent, type DaySetup, type Guest, type Quality } from '../sim/day';
 import { doorX, type Placed, type Room } from '../sim/room';
+import { FORMS, look } from '../sim/haus';
 import { ROOF_H, TILE_H, TILE_W, WALL_H, layout, mid, slotX, type Box, type Layout } from './layout';
 import { air, bunting, heat, notes, rain, type Air } from './air';
 import { TOP } from './tops';
@@ -55,7 +56,10 @@ export class View {
 
   /* ------------------------------------------------ helpers */
   private f(name: string, clip = 'idle', t = this.time, heading?: number) { return this.r.atlas.look(name, clip, t, heading); }
-  private put(name: string, x: number, y: number, o: Parameters<Renderer['sprite']>[3] = {}, clip = 'idle', t = this.time) { this.r.spriteAt(this.f(name, clip, t).frame, Math.round(x), Math.round(y), o); }
+  private put(name: string, x: number, y: number, o: Parameters<Renderer['sprite']>[3] = {}, clip = 'idle', t = this.time) {
+    // The house cake is two pictures: the glazed body and the crown on top.
+    if (name === 'd-haus' || name === 'm-haus') { const z = name[0]; this.put(`${z}h-${look.form}-${look.glaze}`, x, y, o); this.put(`${z}k-${look.deco}`, x, y - FORMS[look.form].top * 0.83 * (z === 'd' ? 19 : 11) * (o?.sy ?? 1), o); return; }
+    this.r.spriteAt(this.f(name, clip, t).frame, Math.round(x), Math.round(y), o); }
   private box(b: Box, c: Rgb, a = 1) { this.r.rectAt(Math.round(b.x), Math.round(b.y), Math.round(b.w), Math.round(b.h), c, a); }
   /** Rounded by leaving out the corners, with a darker lower lip. */
   private pad(x: number, y: number, w: number, h: number, c: Rgb, lip: Rgb | null = null, line: Rgb | null = C.line, a = 1) {
@@ -146,6 +150,8 @@ export class View {
       }
       case 'parcelLost': { const from = mid(this.parcelBox()); this.flights.push({ x0: from.x, y0: from.y - 20, x1: l.W + 40, y1: Math.max(20, from.y - 150), lift: -20, t: 0, dur: 1.4, wait: 0, draw: (x, y) => this.put('taube', x, y) }); break; }
       case 'streak': this.pop('streak'); if (play) { const p = mid(l.chef); this.spark(p.x, p.y, 14, 'stern', 70); this.say(`${e.n} in Folge!`, p.x + 26, p.y - 16, C.gold); } break;
+      case 'combo': { const p = this.guestAt(e.guest, day); this.say(e.n > 2 ? `Schwung ×${e.n}!` : 'Schwung!', p.x, p.y - 48, e.n > 3 ? C.gold : C.pink); this.spark(p.x, p.y - 20, Math.min(12, 3 + e.n * 2), 'funkel', 46); break; }
+      case 'lit': { const p = this.guestAt(e.guest, day); this.spark(p.x, p.y - 34, 4, 'funkel', 24); break; }
       case 'greet': { const p = this.guestAt(e.guest, day); this.hop.set(e.guest, 1); this.bits.push({ kind: 'sprite', sprite: 'herz', x: p.x + 9, y: p.y - 26, vx: 5, vy: -24, g: 10, t: 0, life: 0.9, size: 0.7 }); break; }
       case 'nope': if (e.tray !== undefined) this.pop(`no-${e.tray}`); if (e.st) this.pop(`no-${e.st}`); break;
       case 'toss': if (e.tray >= 0 && play) { const p = mid(l.plates[e.tray]); for (let i = 0; i < 5; i++) this.puff(p.x, p.y); } break;
@@ -172,7 +178,7 @@ export class View {
     // Morning is bright, the lamps take over in the evening.
     const p = mode === 'play' ? clamp(day.s.time / day.s.length) : 0.42, dusk = ease.inOut(clamp((p - 0.6) / 0.4)), mood = MOOD[scene.place];
     r.begin(0, 0);
-    this.sky(scene.place, dusk, p, mode === 'world' ? l.H - covered : this.oy - 14, mode === 'world', mode === 'play' ? day.setup.event : 'normal');
+    this.sky(scene.place, dusk, p, mode === 'world' ? l.H - covered : this.oy - 14, mode === 'world', mode === 'play' ? day.setup.event : 'normal', mode === 'play' && !!day.setup.feast);
     if (mode !== 'world') { this.building(room, scene.place, day, mode === 'play'); this.inside(scene); }
     const lamp = 0.25 + dusk * 0.75;
     if (mode !== 'world') {
@@ -183,11 +189,11 @@ export class View {
     r.onTop(() => { if (mode !== 'world') this.bubbles(scene); this.flying(dt); this.particles(dt); if (scene.hint) this.hand(scene.hint); });
     if (day.s.magic > 0 && mode === 'play') r.onTop(() => { const a = 0.05 + Math.sin(this.time * 6) * 0.02; r.rectAt(0, 0, l.W, l.H, C.gold, a); if (Math.random() < 0.4) this.bits.push({ kind: 'sprite', sprite: 'funkel', x: Math.random() * l.W, y: Math.random() * l.kitchen.y, vx: 0, vy: 14, g: 0, t: 0, life: 0.8, size: 0.9 }); }, true);
     if (this.flashMagic > 0) r.onTop(() => r.rectAt(0, 0, l.W, l.H, C.gold, this.flashMagic * 0.6), true);
-    const ambient = mix(mood.day, mood.night, dusk);
+    const ambient = mix(mood.day, mood.night, mode === 'play' && day.feast?.dark ? 1 : dusk);
     r.end({ ambient, vignette: 0.1 + dusk * 0.14, haze: [0.02, 0.015, 0.01] });
   }
 
-  private sky(place: PlaceId, dusk: number, p: number, horizon: number, world: boolean, event: DaySetup['event']) {
+  private sky(place: PlaceId, dusk: number, p: number, horizon: number, world: boolean, event: DaySetup['event'], feast: boolean) {
     const { r, l } = this, m = MOOD[place], at = (i: number) => mix(rgb(m.sky[i]), rgb(m.dusk[i]), dusk), base = world ? horizon : horizon - 2, bands = 14;
     for (let i = 0; i < bands; i++) { const t = i / (bands - 1), c = t < 0.5 ? mix(at(0), at(1), t * 2) : mix(at(1), at(2), t * 2 - 1); r.rectAt(0, Math.floor((base * i) / bands), l.W, Math.ceil(base / bands) + 1, c); }
     if (place !== 'sterne') { const sx = lerp(l.W * 0.12, l.W * 0.9, p), sy = base - 60 - Math.sin(p * Math.PI) * 50; r.disc(sx, sy, 15, 15, mix(rgb('#fff3c4'), rgb('#ffb98a'), dusk)); r.disc(sx, sy, 20, 20, rgb('#fff3c4'), 0.18); if (event === 'hitze') heat(this.air(dusk), sx, sy); }
@@ -197,7 +203,7 @@ export class View {
     r.rectAt(0, Math.floor(base) - 1, l.W, l.H - base + 2, rgb(m.ground));
     const name = `sz-${place}`, n = Math.ceil(l.W / 270 / 2) * 2 + 1;
     for (let i = 0; i < n; i++) this.put(name, l.W / 2 + (i - (n - 1) / 2) * 270, base + 2, { flip: Math.abs(i - (n - 1) / 2) % 2 === 1 });
-    air({ ...this.air(dusk), H: base }, place, event);
+    air({ ...this.air(dusk), H: base }, place, event, feast);
   }
   private air(dusk: number): Air { return { r: this.r, W: this.l.W, H: this.showKitchen && this.l.portrait ? this.l.kitchen.y : this.l.H, time: this.time, dusk, put: (n, x, y, o) => this.put(n, x, y, o) }; }
 
@@ -208,7 +214,7 @@ export class View {
     const nod = Math.sin(this.time * 1.4) * 1.5;
     this.zimta = { x: ox + w - 24, y: roof - 34 };
     this.put(`z-${room.hat ?? place}`, ox + w - 24 + Math.sin(this.nuzzle * 18) * this.nuzzle * 3, roof - 34 + nod + (day.s.magic > 0 ? Math.sin(this.time * 12) * 3 : 0), {});
-    const { event, team } = day.setup, sky = this.air(0);
+    const { event, team, feast } = day.setup, sky = this.air(0);
     if (team.some(([t]) => t === 'musik')) { this.put('musik', ox + 26, roof + 3, {}, 'work'); notes(sky, ox + 26, roof - 22); }
     r.rectAt(ox - 5, roof, w + 10, h + WALL_H + 4, rgb('#7a4a38')); r.rectAt(ox - 4, roof, 2, h + WALL_H + 3, rgb('#cf9563'));
     r.rectAt(ox + w + 2, roof, 2, h + WALL_H + 3, rgb('#a86a46'));
@@ -223,8 +229,8 @@ export class View {
     const dx = doorX(room), open = day.s.guests.some((g) => g.y < 0.35 && Math.abs(g.x - dx) < 0.6);
     this.put(open ? 'door-open' : 'door', ox + (dx + 0.5) * TILE_W, oy + 1);
     if (open_ && event === 'regen') rain(sky, { x: ox - 6, y: roof, w: w + 12 });
-    if (open_ && (event === 'markt' || event === 'geburtstag' || event === 'gruppe')) bunting(sky, ox - 4, roof + 13, w + 8);
-    if (open_ && event === 'geburtstag') for (let i = 0; i < 6; i++) this.put(`ballon-${i % 3}`, (i < 3 ? ox - 2 : ox + w - 10) + (i % 3) * 6, roof + 12 - (i % 3 === 1 ? 7 : 0) + Math.sin(this.time * 1.7 + i) * 2);
+    if (open_ && (event === 'markt' || event === 'geburtstag' || event === 'gruppe' || feast)) bunting(sky, ox - 4, roof + 13, w + 8);
+    if (open_ && (event === 'geburtstag' || feast)) for (let i = 0; i < 6; i++) this.put(`ballon-${i % 3}`, (i < 3 ? ox - 2 : ox + w - 10) + (i % 3) * 6, roof + 12 - (i % 3 === 1 ? 7 : 0) + Math.sin(this.time * 1.7 + i) * 2);
   }
 
   item(p: Placed, o: { tint?: Rgb; alpha?: number; flash?: number; sx?: number; sy?: number } = {}) {
@@ -267,14 +273,14 @@ export class View {
 
   private bubbles({ day, mode }: Scene) {
     const { r } = this, ready = new Set<number>();
-    if (mode === 'play') for (const [i, g] of day.assignment()) if (same(day.s.tray[i]!.tops, g.tops)) ready.add(g.id);
+    if (mode === 'play') for (const [i, g] of day.assignment()) if (same(day.s.tray[i]!.tops, g.tops) && day.readable(g)) ready.add(g.id);
     for (const g of day.s.guests) {
       const q = this.tile(g.x, g.y);
       if (g.phase === 'think') { const n = 1 + (Math.floor(this.time * 5) % 3); this.pad(q.x - 8, q.y - 40, 16, 9, C.paper); for (let i = 0; i < n; i++) r.rectAt(Math.round(q.x) - 5 + i * 4, Math.round(q.y) - 36, 2, 2, C.line); continue; }
       if (g.phase !== 'wait') { if (g.friend && g.phase === 'in') this.put('herz', q.x, q.y - 34, { sx: 0.7, sy: 0.7 }); continue; }
       const on = ready.has(g.id), y = q.y - 45 - (on ? Math.abs(Math.sin(this.time * 6)) * 3 : 0), share = g.left / g.max;
       r.rectAt(Math.round(q.x) - 1, Math.round(y) + 19, 3, 3, C.line); this.pad(q.x - 10, y, 20, 19, on ? rgb('#ffe9a0') : C.paper); r.rectAt(Math.round(q.x) - 1, Math.round(y) + 18, 3, 2, on ? rgb('#ffe9a0') : C.paper);
-      this.put(`m-${g.dish}`, q.x, y + 13);
+      const clear = day.readable(g); if (clear) this.put(`m-${g.dish}`, q.x, y + 13); else r.text('?', q.x + 0.5, y + 8, { color: C.plum, shadow: null });
       r.rectAt(Math.round(q.x) - 8, Math.round(y) + 15, 16, 2, C.tileLine); r.rectAt(Math.round(q.x) - 8, Math.round(y) + 15, Math.round(16 * share), 2, share > 0.5 ? C.green : share > 0.25 ? C.orange : C.red);
       if (g.friend) this.put('herz', q.x + 10, y + 1, { sx: 0.6, sy: 0.6 }); if (g.critic) this.put('stern', q.x + 10, y + 1, { sx: 0.7, sy: 0.7 });
     }
@@ -294,7 +300,7 @@ export class View {
     for (let y = cy + 12; y < l.H; y += 13) this.box({ x: full.x, y, w: full.w, h: 1 }, C.wood, 0.5);
     this.slips(scene); this.parcel(scene); this.chef(scene);
     this.trayRow(scene);
-    const wanted = new Set<ToppingId>(); for (const [i, g] of day.assignment()) for (const t of g.tops) if (!s.tray[i]!.tops.includes(t)) wanted.add(t);
+    const wanted = new Set<ToppingId>(); for (const [i, g] of day.assignment()) if (day.readable(g)) for (const t of g.tops) if (!s.tray[i]!.tops.includes(t)) wanted.add(t);
     for (const { id, box } of l.jars) {
       const want = wanted.has(id), b = this.bounce(`jar-${id}`), m = mid(box), down = scene.pressed === `jar-${id}`;
       this.pad(box.x + 1, box.y + 1 + (down ? 1 : 0), box.w - 2, box.h - 3, want ? rgb('#ffe9a0') : C.chip, want ? C.gold : C.chipLo);
@@ -304,13 +310,13 @@ export class View {
   }
 
   private slips({ day }: Scene) {
-    const { l, r } = this, list = day.s.guests.filter((g) => g.phase === 'wait').sort((a, b) => a.id - b.id), x0 = l.tickets.x + 3, wide = l.tickets.w - 6 - (day.s.parcel ? 48 : 0), w = 35, most = Math.floor(wide / w), shown = list.slice(0, most), ready = new Map([...day.assignment()].map(([i, g]) => [g.id, same(day.s.tray[i]!.tops, g.tops)]));
+    const { l, r } = this, list = day.s.guests.filter((g) => g.phase === 'wait').sort((a, b) => a.id - b.id), x0 = l.tickets.x + 3, wide = l.tickets.w - 6 - (day.s.parcel ? 48 : 0), w = 35, most = Math.floor(wide / w), shown = list.slice(0, most), ready = new Map([...day.assignment()].map(([i, g]) => [g.id, day.readable(g) && same(day.s.tray[i]!.tops, g.tops)]));
     this.slips_ = shown.map((g, i) => {
       const goal = x0 + i * w, from = this.slipX.get(g.id) ?? x0 + wide, x = damp(from, goal, 14, 1 / 60); this.slipX.set(g.id, x);
       const share = g.left / g.max, hot = share < 0.25, on = ready.get(g.id), y = l.tickets.y + 2 + (hot ? Math.round(Math.sin(this.time * 24)) : 0), h = l.tickets.h - 5;
       this.pad(x + 1, y, w - 4, h, on ? rgb('#ffe9a0') : g.critic ? rgb('#e8dcff') : g.friend ? rgb('#ffe3ea') : C.paper, null); r.rectAt(Math.round(x) + 13, y - 2, 6, 4, C.red);
-      const cx = x + w / 2 - 1; this.food(g.dish, [], cx, y + 20 + (h > 38 ? 1 : 0));
-      g.tops.forEach((t, n) => this.put(`c-${t}`, cx + (g.tops.length > 1 ? (n ? 7 : -7) : 0), y + h - 10));
+      const cx = x + w / 2 - 1, clear = day.readable(g); if (clear) this.food(g.dish, [], cx, y + 20 + (h > 38 ? 1 : 0)); else { r.disc(cx, y + 15, 9, 9, rgb('#ffe0a0'), 0.7); r.text('?', cx + 0.5, y + 15, { color: C.plum, shadow: null }); }
+      if (clear) g.tops.forEach((t, n) => this.put(`c-${t}`, cx + (g.tops.length > 1 ? (n ? 7 : -7) : 0), y + h - 10));
       if (!g.tops.length) r.rectAt(Math.round(cx) - 4, y + h - 10, 8, 1, C.tileLine);
       this.bar(x + 3, y + h - 4, w - 8, share, share > 0.5 ? C.green : share > 0.25 ? C.orange : C.red);
       return { id: g.id, box: { x, y: l.tickets.y, w, h: l.tickets.h } };
@@ -351,7 +357,7 @@ export class View {
       const b = l.plates[i], m = mid(b), y = b.y + b.h - 7;
       if (!p) { r.disc(m.x, y - 1, 10, 3, rgb('#94a2ba'), 0.8); return; }
       if (this.hidden.has(p.id)) return;
-      const g = plan.get(i), box = !g && day.packs(i) >= 0, on = box || (g && same(p.tops, g.tops)), z = this.bounce(`plate-${i}`), no = this.pops.get(`no-${i}`) ?? 0, hold = scene.hold?.plate === i ? clamp(scene.hold.t / 0.55) : 0;
+      const g = [plan.get(i)].find((q) => q && day.readable(q)), box = !g && day.packs(i) >= 0, on = box || (g && same(p.tops, g.tops)), z = this.bounce(`plate-${i}`), no = this.pops.get(`no-${i}`) ?? 0, hold = scene.hold?.plate === i ? clamp(scene.hold.t / 0.55) : 0;
       if (on) { const q = Math.sin(this.time * 6); r.disc(m.x, y - 5, 16 + q, 11 + q, C.gold, 0.55); r.disc(m.x, y - 5, 13 + q, 8 + q, rgb('#fff6cf'), 0.8); }
       this.food(p.dish, p.tops, m.x + Math.sin(no * 30) * 2, y, { s: z * (1 - hold * 0.5), alpha: g || box || s.guests.every((q) => q.phase !== 'wait') ? 1 : 0.8 });
       if (p.q < 3) r.rectAt(Math.round(m.x) + 9, y - 2, 3, 3, p.q === 2 ? rgb('#cfd6e6') : rgb('#b98a68'));
@@ -410,7 +416,7 @@ export class View {
       }
     }
     for (const { id, box } of a.chips) {
-      const need = day.missing(id), down = scene.pressed === `chip-${id}`, busy = st === 'tasse' ? !!s.cup && s.cup.dish !== id : st === 'schuessel' ? !!s.bowl : !(st === 'ofen' ? s.oven : s.iron).includes(null), z2 = this.bounce(`chip-${id}`), dy = down ? 1 : 0;
+      const need = day.feast?.dark ? 0 : day.missing(id), down = scene.pressed === `chip-${id}`, busy = st === 'tasse' ? !!s.cup && s.cup.dish !== id : st === 'schuessel' ? !!s.bowl : !(st === 'ofen' ? s.oven : s.iron).includes(null), z2 = this.bounce(`chip-${id}`), dy = down ? 1 : 0;
       this.pad(box.x, box.y + dy, box.w, box.h - 2, busy ? rgb('#e3cdb6') : need ? rgb('#fff0b8') : C.chip, busy ? rgb('#c9a98c') : need ? C.gold : C.chipLo);
       this.food(id, [], box.x + box.w / 2 - 1, box.y + dy + Math.min(box.h - 5, box.h / 2 + 9), { s: Math.min(1, z2), alpha: busy ? 0.6 : 1 });
       if (need) { this.pad(box.x + box.w - 9, box.y - 1 + dy, 10, 10, C.red, null, C.line); r.text(String(need), box.x + box.w - 3.5, box.y + 4 + dy, { shadow: null }); }
@@ -467,5 +473,5 @@ export class View {
     day.seats.forEach((s, i) => { if (!ok(i)) return; for (const [px, py] of [[s.x, s.y], [s.px, s.py]]) { const q = this.tile(px, py), n = Math.hypot(q.x - x, q.y - 12 - y); if (n < d) { d = n; best = i; } } });
     return best;
   }
-  resize(v: Parameters<typeof layout>[0], day: Day) { this.l = layout(v, day.setup.menu, day.setup.toppings, day.k.tray); }
+  resize(v: Parameters<typeof layout>[0], day: Day) { this.l = layout(v, day.setup.menu, day.setup.toppings, day.k.tray, day.setup.room.d); }
 }
