@@ -1,9 +1,9 @@
 /** Everything that can be cooked, bought, hired or visited. Rules live in day.ts and progress.ts. */
 
 export type StationId = 'tasse' | 'ofen' | 'eisen' | 'schuessel';
-export type ToppingId = 'zimt' | 'sahne' | 'beeren' | 'honig' | 'schoko' | 'sterne';
+export type ToppingId = 'zimt' | 'sahne' | 'beeren' | 'honig' | 'schoko' | 'sterne' | 'blueten';
 export type Tag = 'warm' | 'kalt' | 'frucht' | 'knusper' | 'creme' | 'zauber';
-export type PlaceId = 'wald' | 'bucht' | 'stadt' | 'berg' | 'sterne';
+export type PlaceId = 'wald' | 'bucht' | 'stadt' | 'berg' | 'sterne' | 'blueten';
 
 export const TAGS: Record<Tag, string> = { warm: 'Warmes', kalt: 'Kaltes', frucht: 'Fruchtiges', knusper: 'Knuspriges', creme: 'Cremiges', zauber: 'Zauberhaftes' };
 
@@ -32,6 +32,7 @@ export const DISHES = {
   lampion: { name: 'Lampionlatte', station: 'tasse', price: 17, time: 1.25, tags: ['warm', 'creme'], tops: ['zimt', 'honig', 'sahne'], level: 11, place: 'stadt', cost: 520, text: 'Leuchtet orange, wenn es dämmert.' },
   punsch: { name: 'Winterpunsch', station: 'tasse', price: 21, time: 1.3, tags: ['warm', 'frucht'], tops: ['zimt', 'honig', 'beeren'], level: 15, place: 'berg', cost: 820, text: 'Taut sogar Eiszapfenbärte auf.' },
   mondmilch: { name: 'Mondmilch', station: 'tasse', price: 27, time: 1.2, tags: ['zauber', 'creme'], tops: ['sterne', 'honig', 'sahne'], level: 19, place: 'sterne', cost: 1300, text: 'Nur bei Vollmond gemolken.' },
+  nektar: { name: 'Blütennektar', station: 'tasse', price: 35, time: 1.1, tags: ['frucht', 'kalt'], tops: ['blueten', 'honig', 'beeren'], level: 24, place: 'blueten', cost: 5200, text: 'Die Hummeln teilen. Ein bisschen.' },
 
   schnecke: { name: 'Zimtschnecke', station: 'ofen', price: 10, time: 5.5, tags: ['warm', 'knusper'], tops: ['zimt', 'sahne', 'honig'], level: 1, place: 'wald', cost: 0, text: 'Das Hausrezept. Zimta ist sehr stolz.' },
   keks: { name: 'Riesenkeks', station: 'ofen', price: 9, time: 4, tags: ['knusper'], tops: ['schoko', 'sahne'], level: 2, place: 'wald', cost: 80, text: 'So groß wie ein Mäusehut.' },
@@ -39,6 +40,7 @@ export const DISHES = {
   muschel: { name: 'Muschelgebäck', station: 'ofen', price: 16, time: 5, tags: ['knusper'], tops: ['honig', 'beeren', 'schoko'], level: 8, place: 'bucht', cost: 340, text: 'Man hört darin das Butterrauschen.' },
   lebkuchen: { name: 'Lebkuchenhaus', station: 'ofen', price: 24, time: 8, tags: ['knusper', 'warm'], tops: ['sahne', 'schoko', 'beeren'], level: 16, place: 'berg', cost: 900, text: 'Bezugsfertig nach acht Sekunden.' },
   schnuppe: { name: 'Schnuppentorte', station: 'ofen', price: 31, time: 7.5, tags: ['zauber', 'creme'], tops: ['sterne', 'beeren', 'sahne'], level: 20, place: 'sterne', cost: 1500, text: 'Wünsch dir was, bevor du hineinbeißt.' },
+  kirsch: { name: 'Kirschblütenrolle', station: 'ofen', price: 40, time: 6.5, tags: ['frucht', 'creme'], tops: ['blueten', 'sahne', 'beeren'], level: 25, place: 'blueten', cost: 6400, text: 'Eingerollt wie ein schlafendes Schneckenkind.' },
 
   waffel: { name: 'Herzwaffel', station: 'eisen', price: 13, time: 3, tags: ['warm', 'knusper'], tops: ['sahne', 'beeren', 'schoko', 'zimt'], level: 3, place: 'wald', cost: 0, text: 'Kommt mit dem Eisen zusammen.' },
   pfann: { name: 'Pfannkuchenturm', station: 'eisen', price: 14, time: 3.4, tags: ['warm', 'creme'], tops: ['honig', 'beeren', 'schoko'], level: 5, place: 'wald', cost: 210, text: 'Drei Stockwerke, Honig läuft bis unten.' },
@@ -46,6 +48,7 @@ export const DISHES = {
   crepe: { name: 'Beerencrêpe', station: 'eisen', price: 17, time: 2.5, tags: ['frucht', 'creme'], tops: ['beeren', 'sahne', 'schoko'], level: 9, place: 'bucht', cost: 400, text: 'Hauchdünn und schnell weg.' },
   schmarrn: { name: 'Hüttenschmarrn', station: 'eisen', price: 23, time: 3.8, tags: ['warm', 'frucht'], tops: ['zimt', 'beeren', 'sahne'], level: 14, place: 'berg', cost: 760, text: 'Absichtlich zerrupft.' },
   mondkuchen: { name: 'Mondpfannkuchen', station: 'eisen', price: 30, time: 3.2, tags: ['zauber', 'warm'], tops: ['sterne', 'honig', 'schoko'], level: 21, place: 'sterne', cost: 1600, text: 'Mit echten Kratern.' },
+  blumenwaffel: { name: 'Blumenwaffel', station: 'eisen', price: 39, time: 3, tags: ['frucht', 'knusper'], tops: ['blueten', 'honig', 'sahne'], level: 26, place: 'blueten', cost: 7600, text: 'Er liebt mich, er liebt mich nicht, er isst sie.' },
 
   pudding: { name: 'Wackelpudding', station: 'schuessel', price: 14, time: 3, tags: ['kalt', 'creme'], tops: ['sahne', 'schoko', 'beeren'], level: 6, place: 'wald', cost: 0, text: 'Kommt mit der Schüssel zusammen.' },
   shake: { name: 'Beerenshake', station: 'schuessel', price: 16, time: 3, tags: ['kalt', 'frucht'], tops: ['beeren', 'sahne', 'honig'], level: 7, place: 'bucht', cost: 300, text: 'Macht rosa Schnurrhaare.' },
@@ -53,6 +56,7 @@ export const DISHES = {
   mochi: { name: 'Mochi', station: 'schuessel', price: 20, time: 3.5, tags: ['creme', 'frucht'], tops: ['schoko', 'zimt', 'beeren'], level: 12, place: 'stadt', cost: 600, text: 'Weich wie ein Katzenbauch.' },
   schneeeis: { name: 'Schneeberg', station: 'schuessel', price: 25, time: 3.5, tags: ['kalt', 'frucht'], tops: ['beeren', 'honig', 'schoko'], level: 17, place: 'berg', cost: 980, text: 'Frisch von ganz oben.' },
   galaxie: { name: 'Galaxiegelee', station: 'schuessel', price: 33, time: 4, tags: ['zauber', 'kalt'], tops: ['sterne', 'sahne', 'beeren'], level: 22, place: 'sterne', cost: 1800, text: 'Dreht sich noch, wenn es serviert wird.' },
+  regenbogen: { name: 'Regenbogenbecher', station: 'schuessel', price: 43, time: 4, tags: ['kalt', 'frucht'], tops: ['blueten', 'sterne', 'sahne'], level: 28, place: 'blueten', cost: 9000, text: 'Am Ende liegt kein Gold, sondern noch ein Löffel.' },
 } satisfies Record<string, Dish>;
 export type DishId = keyof typeof DISHES;
 export const dish = (id: DishId): Dish => DISHES[id];
@@ -70,12 +74,13 @@ export const TOPPINGS: Record<ToppingId, { name: string; price: number; level: n
   honig: { name: 'Honig', price: 4, level: 6, cost: 240 },
   schoko: { name: 'Schokosoße', price: 5, level: 9, cost: 420 },
   sterne: { name: 'Sternenstaub', price: 8, level: 18, cost: 1100 },
+  blueten: { name: 'Zuckerblüten', price: 11, level: 25, cost: 4800 },
 };
 export const TOPPING_IDS = Object.keys(TOPPINGS) as ToppingId[];
 
 /* ------------------------------------------------ guests */
 
-export type Kind = 'maus' | 'hase' | 'baer' | 'igel' | 'frosch' | 'katze' | 'eule' | 'waschbaer' | 'otter' | 'pinguin' | 'schaf' | 'dachs';
+export type Kind = 'maus' | 'hase' | 'baer' | 'igel' | 'frosch' | 'katze' | 'eule' | 'waschbaer' | 'otter' | 'pinguin' | 'schaf' | 'dachs' | 'schnecki';
 export interface Species {
   name: string; likes: Tag;
   /** Multipliers. */
@@ -90,18 +95,19 @@ export interface Species {
   trait: string;
 }
 export const SPECIES: Record<Kind, Species> = {
-  maus: { name: 'Maus', likes: 'knusper', patience: 1.1, tip: 1, eat: 1, places: ['wald', 'bucht', 'stadt', 'berg', 'sterne'], trait: 'Freut sich über alles' },
-  hase: { name: 'Hase', likes: 'frucht', patience: 0.72, tip: 1.7, eat: 0.7, places: ['wald', 'bucht', 'stadt', 'berg', 'sterne'], trait: 'Hat es eilig, zahlt gern dafür' },
-  igel: { name: 'Igel', likes: 'frucht', patience: 1.35, tip: 0.9, eat: 1.2, places: ['wald', 'berg'], trait: 'Wartet geduldig' },
+  maus: { name: 'Maus', likes: 'knusper', patience: 1.1, tip: 1, eat: 1, places: ['wald', 'bucht', 'stadt', 'berg', 'sterne', 'blueten'], trait: 'Freut sich über alles' },
+  hase: { name: 'Hase', likes: 'frucht', patience: 0.72, tip: 1.7, eat: 0.7, places: ['wald', 'bucht', 'stadt', 'berg', 'sterne', 'blueten'], trait: 'Hat es eilig, zahlt gern dafür' },
+  igel: { name: 'Igel', likes: 'frucht', patience: 1.35, tip: 0.9, eat: 1.2, places: ['wald', 'berg', 'blueten'], trait: 'Wartet geduldig' },
   baer: { name: 'Bär', likes: 'warm', patience: 1, tip: 1, eat: 0.8, rounds: 2, places: ['wald', 'berg'], trait: 'Bestellt immer zweimal' },
-  frosch: { name: 'Frosch', likes: 'kalt', patience: 1, tip: 1.1, eat: 0.9, places: ['wald', 'bucht', 'sterne'], trait: 'Mag es kühl' },
+  frosch: { name: 'Frosch', likes: 'kalt', patience: 1, tip: 1.1, eat: 0.9, places: ['wald', 'bucht', 'sterne', 'blueten'], trait: 'Mag es kühl' },
   katze: { name: 'Katze', likes: 'creme', patience: 0.9, tip: 1.3, eat: 1.4, places: ['stadt', 'bucht', 'sterne'], trait: 'Bleibt gern etwas länger' },
   otter: { name: 'Otter', likes: 'kalt', patience: 1.05, tip: 1.2, eat: 0.8, rounds: 2, places: ['bucht'], trait: 'Teilt heimlich und bestellt nach' },
-  waschbaer: { name: 'Waschbär', likes: 'creme', patience: 1, tip: 1.2, eat: 0.9, sweet: true, places: ['stadt', 'wald', 'bucht'], trait: 'Alles obendrauf, bitte' },
+  waschbaer: { name: 'Waschbär', likes: 'creme', patience: 1, tip: 1.2, eat: 0.9, sweet: true, places: ['stadt', 'wald', 'bucht', 'blueten'], trait: 'Alles obendrauf, bitte' },
   eule: { name: 'Eule', likes: 'zauber', patience: 1.1, tip: 1.6, eat: 1, picky: true, places: ['stadt', 'sterne', 'wald'], trait: 'Gibt nur für Perfektes Trinkgeld' },
   pinguin: { name: 'Pinguin', likes: 'kalt', patience: 0.85, tip: 1.3, eat: 0.7, places: ['berg', 'sterne'], trait: 'Watschelt schnell, isst schnell' },
   schaf: { name: 'Schaf', likes: 'warm', patience: 1.5, tip: 0.9, eat: 1.6, places: ['berg', 'sterne'], trait: 'Träumt beim Warten' },
   dachs: { name: 'Dachs', likes: 'knusper', patience: 0.95, tip: 1.8, eat: 1, picky: true, places: ['stadt', 'berg'], trait: 'Schaut sehr genau hin' },
+  schnecki: { name: 'Schneckenkind', likes: 'frucht', patience: 1.6, tip: 1.2, eat: 1.3, rounds: 2, places: ['blueten'], trait: 'Kriecht langsam, isst doppelt' },
 };
 export const KINDS = Object.keys(SPECIES) as Kind[];
 
@@ -121,12 +127,13 @@ export const FRIENDS: Record<Kind, Friend> = {
   pinguin: { name: 'Frau Frost', loves: 'schneeeis', about: 'Leitet die Bergpost auf dem Bauch', lines: ['Bitte ohne Pusten. Ich mag es kalt.', 'Im Tal war es neulich plus drei Grad. Schrecklich.', 'Ich schwitze nur, wenn ich gerührt bin. Es ist warm hier.', 'Er schmilzt nicht. Er ist nämlich gern bei euch.'], gift: 'schneemann' },
   schaf: { name: 'Wölkchen', loves: 'punsch', about: 'Schläft beim Zählen selbst ein', lines: ['Eins, zwei, … guten Morgen. Wo war ich?', 'Ich habe von einer Schnecke geträumt, die fliegen kann.', 'Im Traum hatte sie ein Café auf dem Rücken. Lustig, oder?', 'Mein bestes Kissen. Da liegt meistens schon jemand drauf.'], gift: 'kruemelkissen' },
   dachs: { name: 'Herr Grimbart', loves: 'lebkuchen', about: 'Kritiker beim Dachsblatt', lines: ['Hm.', 'Hm. Interessant.', 'Schreiben Sie das nicht auf. Aber: köstlich.', 'Fünf Sterne. Hängen Sie es ruhig auf. Bitte nicht schief.'], gift: 'urkunde' },
+  schnecki: { name: 'Rosina', loves: 'kirsch', about: 'Zimtas kleinste Nichte', lines: ['Tante Zimta hat ein HAUS auf dem HAUS!', 'Ich bin schon ganz weit gekrochen. Bis zu diesem Stuhl.', 'Wenn ich groß bin, trage ich eine Eisdiele. Oder zwei.', 'Das ist mein altes Bett. Ich passe nicht mehr rein. Ihr auch nicht.'], gift: 'rosinenbett' },
 };
 
 /* ------------------------------------------------ furniture */
 
-export type Style = 'wald' | 'bucht' | 'stadt' | 'berg' | 'sterne';
-export const STYLES: Record<Style, string> = { wald: 'Waldhütte', bucht: 'Meeresbrise', stadt: 'Laternenfest', berg: 'Winterstube', sterne: 'Sternwarte' };
+export type Style = 'wald' | 'bucht' | 'stadt' | 'berg' | 'sterne' | 'blueten';
+export const STYLES: Record<Style, string> = { wald: 'Waldhütte', bucht: 'Meeresbrise', stadt: 'Laternenfest', berg: 'Winterstube', sterne: 'Sternwarte', blueten: 'Frühlingsgarten' };
 export interface Seat { x: number; y: number; /** Where the guest looks: 1 right, -1 left, 0 to the viewer. */ face: 1 | -1 | 0; /** Where the plate goes. */ px: number; py: number }
 export interface Furniture {
   name: string; at: 'floor' | 'rug' | 'wall'; w: number; d: number; cosy: number; style?: Style; cost: number; level: number; place?: PlaceId;
@@ -145,6 +152,7 @@ export const FURNITURE = {
   tisch_stadt: table('Lacktisch', 'stadt', 4, 280, 10, 'stadt'),
   tisch_berg: table('Hüttentisch', 'berg', 5, 420, 14, 'berg'),
   tisch_sterne: table('Wolkentisch', 'sterne', 7, 700, 18, 'sterne'),
+  tisch_blueten: table('Gartentisch', 'blueten', 9, 2600, 24, 'blueten'),
   sofa: { name: 'Plauschsofa', at: 'floor', w: 2, d: 2, cosy: 5, cost: 260, level: 8, seats: [{ x: 0, y: 0, face: 0, px: 0.75, py: 1 }, { x: 1, y: 0, face: 0, px: 1.25, py: 1 }] },
 
   farn: { name: 'Farn', at: 'floor', w: 1, d: 1, cosy: 2, style: 'wald', cost: 25, level: 1 },
@@ -172,6 +180,15 @@ export const FURNITURE = {
   planeten: { name: 'Planetenspiel', at: 'floor', w: 2, d: 1, cosy: 12, style: 'sterne', cost: 900, level: 20, place: 'sterne', light: ['#b79bff', 70, 18] },
   kristall: { name: 'Traumkristall', at: 'floor', w: 1, d: 1, cosy: 9, style: 'sterne', cost: 720, level: 19, place: 'sterne', light: ['#ff9fe0', 80, 12] },
 
+  kirschbaum: { name: 'Kirschbäumchen', at: 'floor', w: 1, d: 1, cosy: 13, style: 'blueten', cost: 3200, level: 24, place: 'blueten' },
+  blumenwagen: { name: 'Blumenwagen', at: 'floor', w: 2, d: 1, cosy: 16, style: 'blueten', cost: 4200, level: 25, place: 'blueten' },
+  schaukel: { name: 'Gartenschaukel', at: 'floor', w: 2, d: 2, cosy: 18, style: 'blueten', cost: 6800, level: 27, place: 'blueten', seats: [{ x: 0, y: 0, face: 0, px: 0.75, py: 1 }, { x: 1, y: 0, face: 0, px: 1.25, py: 1 }] },
+  gluehglas: { name: 'Glühwürmchenglas', at: 'floor', w: 1, d: 1, cosy: 14, style: 'blueten', cost: 3800, level: 26, place: 'blueten', light: ['#d8ff8a', 100, 12] },
+  rosinenbett: { name: 'Rosinas Bett', at: 'floor', w: 1, d: 1, cosy: 15, style: 'blueten', cost: 0, level: 1, gift: true },
+  globus: { name: 'Reiseglobus', at: 'floor', w: 1, d: 1, cosy: 8, cost: 0, level: 1, gift: true },
+  karussell: { name: 'Spieluhrkarussell', at: 'floor', w: 1, d: 1, cosy: 16, cost: 0, level: 1, gift: true, light: ['#ffd98a', 70, 18] },
+  zuckerturm: { name: 'Hochzeitstorte', at: 'floor', w: 1, d: 1, cosy: 26, cost: 0, level: 1, gift: true, light: ['#ffd0e0', 80, 22] },
+
   goldzimta: { name: 'Goldene Zimta', at: 'floor', w: 1, d: 1, cosy: 30, cost: 15000, level: 24, place: 'sterne', light: ['#ffd76e', 80, 14] },
   brunnen: { name: 'Kakaobrunnen', at: 'floor', w: 2, d: 2, cosy: 45, cost: 40000, level: 25, place: 'sterne' },
 
@@ -181,6 +198,7 @@ export const FURNITURE = {
   teppich_fest: { name: 'Festteppich', at: 'rug', w: 3, d: 2, cosy: 6, style: 'stadt', cost: 300, level: 11, place: 'stadt' },
   teppich_flocke: { name: 'Flockenteppich', at: 'rug', w: 3, d: 2, cosy: 7, style: 'berg', cost: 420, level: 14, place: 'berg' },
   teppich_stern: { name: 'Sternenteppich', at: 'rug', w: 3, d: 2, cosy: 10, style: 'sterne', cost: 760, level: 18, place: 'sterne' },
+  teppich_blueten: { name: 'Blütenteppich', at: 'rug', w: 3, d: 2, cosy: 14, style: 'blueten', cost: 3400, level: 25, place: 'blueten' },
 
   fenster: { name: 'Fenster', at: 'wall', w: 1, d: 0, cosy: 2, cost: 40, level: 1, light: ['#fff2cf', 60, 0] },
   bild: { name: 'Waldbild', at: 'wall', w: 1, d: 0, cosy: 2, style: 'wald', cost: 35, level: 2 },
@@ -193,6 +211,8 @@ export const FURNITURE = {
   faecher: { name: 'Fächer', at: 'wall', w: 1, d: 0, cosy: 5, style: 'stadt', cost: 230, level: 12, place: 'stadt' },
   lichterkette: { name: 'Lichterkette', at: 'wall', w: 2, d: 0, cosy: 8, style: 'berg', cost: 400, level: 14, place: 'berg', light: ['#ffd27a', 80, 0] },
   sternkarte: { name: 'Sternkarte', at: 'wall', w: 2, d: 0, cosy: 11, style: 'sterne', cost: 680, level: 18, place: 'sterne', light: ['#9fb0ff', 60, 0] },
+  blumenampel: { name: 'Blumenampel', at: 'wall', w: 1, d: 0, cosy: 11, style: 'blueten', cost: 2400, level: 24, place: 'blueten' },
+  schmetterlinge: { name: 'Schmetterlinge', at: 'wall', w: 2, d: 0, cosy: 15, style: 'blueten', cost: 3600, level: 26, place: 'blueten' },
 } satisfies Record<string, Furniture>;
 export type FurnitureId = keyof typeof FURNITURE;
 export const furniture = (id: FurnitureId): Furniture => FURNITURE[id];
@@ -202,10 +222,12 @@ export interface Surface { name: string; cost: number; level: number; cosy: numb
 export const WALLS = {
   creme: { name: 'Vanille', cost: 0, level: 1, cosy: 0 }, blumen: { name: 'Blümchen', cost: 90, level: 3, cosy: 3 }, welle: { name: 'Welle', cost: 240, level: 7, cosy: 5, place: 'bucht' },
   lack: { name: 'Abendrot', cost: 380, level: 10, cosy: 7, place: 'stadt' }, holz: { name: 'Blockhaus', cost: 560, level: 14, cosy: 9, place: 'berg' }, nacht: { name: 'Nachthimmel', cost: 900, level: 18, cosy: 12, place: 'sterne' },
+  ranken: { name: 'Rosenranken', cost: 4600, level: 25, cosy: 18, place: 'blueten' },
 } satisfies Record<string, Surface>;
 export const FLOORS = {
   dielen: { name: 'Dielen', cost: 0, level: 1, cosy: 0 }, kachel: { name: 'Kacheln', cost: 80, level: 3, cosy: 3 }, sand: { name: 'Treibholz', cost: 220, level: 7, cosy: 5, place: 'bucht' },
   matte: { name: 'Strohmatten', cost: 360, level: 11, cosy: 7, place: 'stadt' }, stein: { name: 'Bergstein', cost: 540, level: 15, cosy: 9, place: 'berg' }, mond: { name: 'Mondstaub', cost: 860, level: 19, cosy: 12, place: 'sterne' },
+  wiese: { name: 'Blumenwiese', cost: 4400, level: 26, cosy: 18, place: 'blueten' },
 } satisfies Record<string, Surface>;
 export type WallId = keyof typeof WALLS;
 export type FloorId = keyof typeof FLOORS;
@@ -248,7 +270,7 @@ export const ROOM_SIZES: [w: number, d: number][] = [[6, 4], [7, 4], [7, 5], [8,
 
 /* ------------------------------------------------ places */
 
-export type GoalKey = 'served' | 'perfect' | 'cosy' | 'dayCoins' | 'kalt' | 'warm' | 'zauber' | 'hearts' | 'level' | 'magic' | 'flawless' | 'tops' | 'style';
+export type GoalKey = 'served' | 'perfect' | 'cosy' | 'dayCoins' | 'kalt' | 'warm' | 'zauber' | 'frucht' | 'parcels' | 'hearts' | 'level' | 'magic' | 'flawless' | 'tops' | 'style';
 export interface Goal { key: GoalKey; n: number; text: string }
 export interface Place { name: string; line: string; arrival: string; demand: Tag; goals: [Goal, Goal, Goal] }
 export const PLACES: Record<PlaceId, Place> = {
@@ -262,8 +284,10 @@ export const PLACES: Record<PlaceId, Place> = {
     goals: [{ key: 'warm', n: 200, text: 'Serviere 200-mal Warmes' }, { key: 'dayCoins', n: 2000, text: 'Verdiene 2000 Taler an einem Tag' }, { key: 'hearts', n: 22, text: 'Sammle 22 Freundschaftsherzen' }] },
   sterne: { name: 'Sterneninsel', line: 'Weiter hinauf geht es nicht', arrival: 'Ganz oben, wo die Wolken Pause machen. Zimta summt. Hier wollte sie immer hin.', demand: 'zauber',
     goals: [{ key: 'zauber', n: 300, text: 'Serviere 300-mal Zauberhaftes' }, { key: 'cosy', n: 200, text: 'Erreiche 200 Gemütlichkeit' }, { key: 'hearts', n: 36, text: 'Sammle 36 Freundschaftsherzen' }] },
+  blueten: { name: 'Blütental', line: 'Hier ist Zimta geschlüpft', arrival: 'Überall Blüten, und zwischen den Halmen ganz viele kleine Schneckenhäuser. Zimta, sind das alles deine Verwandten?', demand: 'frucht',
+    goals: [{ key: 'frucht', n: 350, text: 'Serviere 350-mal Fruchtiges' }, { key: 'parcels', n: 10, text: 'Packe 10 Postpakete' }, { key: 'cosy', n: 240, text: 'Erreiche 240 Gemütlichkeit' }] },
 };
-export const PLACE_ORDER: PlaceId[] = ['wald', 'bucht', 'stadt', 'berg', 'sterne'];
+export const PLACE_ORDER: PlaceId[] = ['wald', 'bucht', 'stadt', 'berg', 'sterne', 'blueten'];
 
 export type EventId = 'normal' | 'regen' | 'hitze' | 'markt' | 'gruppe' | 'kritik' | 'geburtstag' | 'heimlich';
 export const EVENTS: Record<EventId, { name: string; text: string; level: number; weight: number }> = {
@@ -278,6 +302,6 @@ export const EVENTS: Record<EventId, { name: string; text: string; level: number
 };
 
 /** Total reputation needed for each café level. */
-export const MAX_LEVEL = 25;
+export const MAX_LEVEL = 30;
 export const repFor = (level: number) => Math.round(26 * (level - 1) ** 1.62);
 export const levelOf = (rep: number) => { let l = 1; while (l < MAX_LEVEL && rep >= repFor(l + 1)) l++; return l; };

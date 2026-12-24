@@ -5,6 +5,7 @@ import {
   dish, furniture, priceOf, rankOf, repFor, type DishId, type FurnitureId, type Kind, type PlaceId, type UpgradeId,
 } from '../sim/data';
 import { stationOpen, type DaySetup, type DayStats } from '../sim/day';
+import { STICKERS, TROPHIES, wishHave, wishIcon, wishText, type Wish } from '../sim/album';
 import { cosiness } from '../sim/room';
 import type { DayResult, Lock, Progress } from '../progress';
 import type { Sound } from '../sound';
@@ -14,6 +15,7 @@ export type Page = 'karte' | 'einrichten' | 'werkstatt' | 'team' | 'reise' | 'ga
 export interface Actions {
   sound(s: Sound): void; tick(): void;
   enter(): void; open(): void; page(p: Page | null): void; travel(p: PlaceId): void; changed(): void; reset(): void;
+  glue(id: string): { pay: number; gift: FurnitureId | null } | null;
   edit: { pick(id: FurnitureId): void; drop(): boolean; store(): void; turn(): void; cancel(): void };
 }
 type Line = { who: 'nelke' | 'zimta' | Kind; text: string };
@@ -22,12 +24,12 @@ const num = (n: number) => n.toLocaleString('de-DE');
 export class Ui {
   private screen: HTMLElement | null = null; private hudEl: HTMLElement; private toastEl = el('p', 'cz-toast'); private tipEl = el('p', 'cz-tip'); private toastTimer = 0; private bits: Record<string, HTMLElement> = {}; private shown: Record<string, string> = {};
   onBack: (() => void) | null = null;
-  private tab: 'floor' | 'rug' | 'wall' | 'surface' = 'floor'; private kitchenTab: 'ofen' | 'tasse' | 'eisen' | 'schuessel' | 'top' = 'tasse';
+  private tab: 'floor' | 'rug' | 'wall' | 'surface' = 'floor'; private bookTab: 'gaeste' | 'album' = 'gaeste'; private kitchenTab: 'ofen' | 'tasse' | 'eisen' | 'schuessel' | 'top' = 'tasse';
 
   constructor(private root: HTMLElement, private act: Actions, private p: Pictures) {
     const coins = el('b', '', '0'), sun = el('i', 'cz-sun'), track = el('div', 'cz-track', sun), day = el('span', 'cz-daynum');
-    this.bits = { coins, sun, track, day };
-    this.hudEl = el('div', 'cz-hud', el('div', 'cz-purse', p.pic('taler', 1.5), coins), track, day);
+    const wish = el('div', 'cz-hudwish'); this.bits = { coins, sun, track, day, wish };
+    this.hudEl = el('div', 'cz-hud', wish, el('div', 'cz-purse', p.pic('taler', 1.5), coins), track, day);
     this.toastEl.setAttribute('role', 'status'); this.hudEl.hidden = true; this.tipEl.hidden = true;
     root.append(this.hudEl, this.toastEl, this.tipEl);
   }
@@ -49,6 +51,11 @@ export class Ui {
     if (this.set('coins', String(coins))) this.bits.coins.textContent = num(coins);
     const s = (Math.min(1, share) * 100).toFixed(1); if (this.set('sun', s)) { this.bits.track.style.setProperty('--t', `${s}%`); this.bits.track.classList.toggle('late', share > 0.75); }
     if (this.set('day', String(day))) this.bits.day.textContent = `Tag ${day}`;
+  }
+  /** Small counters under the clock. */
+  wishes(list: Wish[], s: DayStats) {
+    const have = list.map((w) => wishHave(w, s)), key = have.join() + list.map(wishText).join();
+    if (this.set('wish', key)) this.bits.wish.replaceChildren(...list.map((w, i) => el('span', have[i] >= w.n ? 'done' : '', this.p.pic(wishIcon(w), 1, { box: 20 }), have[i] >= w.n && w.key !== 'calm' ? this.icon('haken', 1) : `${have[i]}/${w.n}`)));
   }
   bump() { const b = this.bits.coins.parentElement!; b.classList.remove('bump'); void b.offsetWidth; b.classList.add('bump'); }
 
@@ -80,7 +87,7 @@ export class Ui {
       karte: DISH_IDS.some((d) => !data.recipes.includes(d) && !pr.recipeLock(d) && data.coins >= dish(d).cost) || TOPPING_IDS.some((t) => !data.toppings.includes(t) && !pr.lock(TOPPINGS[t]) && data.coins >= TOPPINGS[t].cost) || menu.length < Math.min(pr.k.menu, data.recipes.length) && data.recipes.some((d) => !menu.includes(d) && pr.menuRoom(d) === 'ok'),
       einrichten: Object.values(data.store).some((n) => n! > 0),
       werkstatt: UPGRADE_IDS.some((u) => this.canUpgrade(pr, u)), team: HELPER_IDS.some((h) => { const c = pr.helperCost(h); return c !== null && !data.helpers[h] && !pr.lock(HELPERS[h]) && data.coins >= c; }),
-      reise: !!pr.next, gaeste: KINDS.some((k) => pr.hearts(k) > 0 && !data.seen.includes(`herz:${k}:${pr.hearts(k)}`)),
+      reise: !!pr.next, gaeste: pr.readyStickers > 0 || KINDS.some((k) => pr.hearts(k) > 0 && !data.seen.includes(`herz:${k}:${pr.hearts(k)}`)),
     };
     const nav = (id: Page, label: string, icon: string) => this.button([this.icon(icon, id === 'team' ? 1 : 2), el('span', '', label), canBuy[id] ? el('b', 'cz-dot') : null], 'cz-nav', () => this.act.page(id));
     const level = el('div', 'cz-level', el('b', '', this.icon('stern', 1.5), `Stufe ${lvl}`), el('div', 'cz-meter', (() => { const i = el('i'); i.style.width = `${lvl >= MAX_LEVEL ? 100 : ((data.rep - from) / (to - from)) * 100}%`; return i; })()));
@@ -88,6 +95,7 @@ export class Ui {
     this.show(el('section', 'cz-hub', el('header', 'cz-top', home, level, this.money(data.coins, 'big')),
       el('div', 'cz-board',
         el('div', 'cz-today', el('div', '', el('strong', '', `Tag ${data.day}: ${ev.name}`), el('small', '', data.tomorrow.craving ? `Alle wollen ${DISHES[data.tomorrow.craving].name}!${menu.includes(data.tomorrow.craving) ? '' : ' Steht noch nicht auf der Karte.'}` : data.tomorrow.event === 'normal' ? `${place.name}: Hier mag man ${TAGS[place.demand]}.` : ev.text)), el('div', 'cz-menu', ...menu.map((d) => this.p.pic(`d-${d}`, 1.5, { box: 36 })))),
+        data.wishes.length ? el('div', 'cz-wishes', ...data.wishes.map((w) => el('div', '', this.p.pic(wishIcon(w), 1.5, { box: 24 }), el('span', '', wishText(w)), el('b', '', `+${num(w.pay)}`)))) : null,
         el('nav', 'cz-navs', nav('karte', 'Karte', 'ic-karte'), nav('einrichten', 'Einrichten', 'ic-sessel'), nav('werkstatt', 'Werkstatt', 'ic-werk'), nav('team', 'Team', 'kellner'), nav('reise', 'Reise', 'ic-koffer'), nav('gaeste', 'Gäste', 'ic-freunde')),
         this.button('Café öffnen', 'key cz-main', () => this.act.open()))));
   }
@@ -149,16 +157,30 @@ export class Ui {
       const P = PLACES[id], here = data.place === id, open = i <= far, next = pr.next === id, pic = el('div', `cz-view v-${id}`, this.p.pic(`sz-${id}`, 1.5)); if (!open && !next) pic.classList.add('dark');
       const go = here ? el('em', 'yes', 'Hier seid ihr') : open || next ? this.button(next ? 'Weiterziehen' : 'Zurückkriechen', `cz-small${next ? ' can' : ''}`, () => this.act.travel(id), null) : el('em', '', this.icon('schloss', 1), i === far + 1 ? 'Erst die Ziele' : 'Noch weit');
       return el('div', `cz-place${here ? ' here' : ''}`, pic, el('div', 'cz-place-text', el('strong', '', open || next ? P.name : '???'), el('small', '', open || next ? `${P.line}. Gefragt: ${TAGS[P.demand]}` : 'Zimta summt nur geheimnisvoll'), here && i === far ? el('ul', 'cz-goals', ...goals.map((g) => el('li', g.done ? 'done' : '', this.p.pic(g.done ? 'haken' : 'sternleer', 1), el('span', '', g.goal.text), el('b', '', `${num(g.have)}/${num(g.goal.n)}`)))) : null, go));
-    }), { note: data.far === 'sterne' && goals.every((g) => g.done) ? 'Alle Ziele erreicht. Zimta ist sehr stolz auf dich.' : 'Sind alle Ziele geschafft, zieht Zimta weiter' });
+    }), { note: data.far === 'blueten' && goals.every((g) => g.done) ? 'Alle Ziele erreicht. Zimta ist sehr stolz auf dich.' : 'Sind alle Ziele geschafft, zieht Zimta weiter' });
     const here = list.querySelector<HTMLElement>('.here'); if (here) list.scrollTop = here.offsetTop - list.offsetTop;
     return list;
   }
 
+  private bookTabs(pr: Progress) { return this.tabs([['gaeste', 'Stammgäste', null], ['album', pr.readyStickers ? `Album (${pr.readyStickers})` : 'Album', null]], this.bookTab, (id) => { this.bookTab = id as 'gaeste'; this.gaeste(pr); }); }
+  /** Sticker book. Finished ones wait to be glued in by hand, that is the fun of it. */
+  private album(pr: Progress, last = ''): HTMLElement {
+    const n = pr.data.stickers.length, next = TROPHIES.find(([k]) => n < k), order = { ready: 0, open: 1, glued: 1 };
+    const list = this.page('Gästebuch', pr, STICKERS.map((s, i) => ({ s, i, state: pr.sticker(s.id) })).sort((a, b) => order[a.state] - order[b.state] || a.i - b.i).map(({ s, state }) => {
+      const have = Math.min(s.n, s.have(pr)), b = this.button([this.p.pic(s.pic, 2, { box: 54, cls: state === 'open' ? 'dark' : '' }), el('strong', '', s.name), state === 'open' ? el('small', '', s.text) : null, state === 'glued' ? null : state === 'ready' ? el('em', '', 'Einkleben') : s.n > 1 ? el('div', 'cz-meter', (() => { const q = el('i'); q.style.width = `${(have / s.n) * 100}%`; return q; })()) : null], `cz-sticker ${state}${last === s.id ? ' fresh' : ''}`, () => {
+        const r = this.act.glue(s.id);
+        if (!r) return this.toast(state === 'glued' ? s.text : `${s.text} (${num(have)} von ${num(s.n)})`);
+        this.toast(`${s.name}: +${num(r.pay)} Taler`); if (r.gift) { this.act.sound('won'); this.gift(r.gift, 'Das Stickeralbum', () => this.album(pr)); } else this.again(this.album, pr, s.id);
+      }, state === 'ready' ? null : 'tap'); return b;
+    }), { tabs: this.bookTabs(pr), note: next ? `${n} von ${STICKERS.length} Stickern. Bei ${next[0]} gibt es ein Geschenk.` : 'Alle Sticker eingeklebt. Was für ein Album!' });
+    list.classList.add('cz-stickers'); return list;
+  }
   gaeste(pr: Progress): HTMLElement {
-    const list = this.page('Stammgäste', pr, KINDS.map((k) => {
+    if (this.bookTab === 'album') return this.album(pr);
+    const list = this.page('Gästebuch', pr, KINDS.map((k) => {
       const F = FRIENDS[k], n = pr.data.friends[k] ?? 0, h = pr.hearts(k), met = n > 0;
       return el('div', `cz-row tall friend${met ? '' : ' shut'}`, this.p.pic(`${k}-f-s`, 2.5, { box: 78, cls: met ? '' : 'dark' }), el('span', 'cz-text', el('strong', '', met ? F.name : '???'), el('span', 'cz-stars', ...[0, 1, 2, 3].map((i) => this.p.pic(i < h ? 'herz' : 'herzleer', 1.5))), el('small', '', met ? `${F.about}. Liebt ${h ? DISHES[F.loves].name : 'noch ein Geheimnis'}.` : `Eine ${SPECIES[k].name}-Bekanntschaft. ${SPECIES[k].places.map((p) => (PLACE_ORDER.indexOf(p) <= PLACE_ORDER.indexOf(pr.data.far) ? PLACES[p].name : '???')).slice(0, 2).join(', ')}`.replace('Eine ', 'Noch nicht getroffen: ').replace('-Bekanntschaft', '')), ...F.lines.slice(0, h).map((l) => el('q', '', l))));
-    }), { note: `${pr.allHearts} von ${KINDS.length * 4} Herzen` });
+    }), { tabs: this.bookTabs(pr), note: `${pr.allHearts} von ${KINDS.length * 4} Herzen` });
     for (const k of KINDS) if (pr.hearts(k)) pr.data.seen.push(`herz:${k}:${pr.hearts(k)}`); pr.data.seen = [...new Set(pr.data.seen)]; pr.write();
     return list;
   }
@@ -171,6 +193,10 @@ export class Ui {
       const S = S0 as { name: string; cost: number; level: number; cosy: number; place?: PlaceId }, own = ((kind === 'wall' ? data.walls : data.floors) as string[]).includes(id), on = (kind === 'wall' ? data.room.wall : data.room.floor) === id, lock = own ? null : pr.lock(S);
       const b = el('button', `cz-item${on ? ' on' : lock ? ' shut' : ''}`, this.p.pic(`${kind === 'wall' ? 'w' : 'b'}-${id}-0`, 1.5, { box: 62 }), el('strong', '', S.name), own ? el('em', '', on ? 'Aktiv' : 'Nehmen') : lock ? el('em', '', this.lockText(lock)) : this.money(S.cost)); b.type = 'button';
       b.onclick = () => this.pay(b, on || pr.surface(kind, id), redraw); return b;
+    })), ...(['hat', 'awning'] as const).flatMap((kind) => [null, ...PLACE_ORDER.slice(0, PLACE_ORDER.indexOf(data.far) + 1)].map((id) => {
+      const on = (data.room[kind] ?? null) === id, look = id ?? data.place, n = PLACE_ORDER.indexOf(look);
+      const pic = kind === 'hat' ? this.p.pic(`z-${look}`, 1, { box: 62 }) : el('span', 'cz-box cz-stripes', ...[0, 1, 0, 1].map((i) => this.p.pic(`awn-${n}-${i}`, 1.5))), b = el('button', `cz-item${on ? ' on' : ''}`, pic, el('strong', '', id ? `${kind === 'hat' ? 'Hut' : 'Markise'} ${PLACES[id].name}` : kind === 'hat' ? 'Hut passend zum Ort' : 'Markise passend zum Ort'), el('em', '', on ? 'Aktiv' : 'Nehmen')); b.type = 'button';
+      b.onclick = () => { pr.dress(kind, id); this.act.sound('place'); this.act.changed(); redraw(); }; return b;
     })));
     else {
       const items = FURNITURE_IDS.filter((id) => furniture(id).at === tab && (!furniture(id).gift || (data.store[id] ?? 0) > 0)), rank = (id: FurnitureId) => ((data.store[id] ?? 0) ? 0 : pr.lock(furniture(id)) ? 2e6 + furniture(id).level * 1e4 : 1e6) + furniture(id).cost;
@@ -181,7 +207,7 @@ export class Ui {
       }));
     }
     const bar = editing ? el('div', 'cz-editbar', el('strong', '', furniture(editing).name), el('div', '', furniture(editing).w > 1 || furniture(editing).at === 'floor' ? this.button('Drehen', 'cz-small', () => this.act.edit.turn()) : null, this.button('Ins Lager', 'cz-small', () => this.act.edit.store(), 'back'), this.button('Hinstellen', 'key', () => { if (!this.act.edit.drop()) { this.act.sound('nope'); this.toast('Hier passt es nicht'); } }, null)), el('small', '', 'Zum Verschieben im Raum ziehen'))
-      : el('div', '', this.tabs([['floor', 'Möbel', null], ['rug', 'Teppiche', null], ['wall', 'Wand', null], ['surface', 'Tapete & Boden', null]], tab, (id) => { this.tab = id as typeof tab; this.shop(pr, null); }), strip);
+      : el('div', '', this.tabs([['floor', 'Möbel', null], ['rug', 'Teppiche', null], ['wall', 'Wand', null], ['surface', 'Aussehen', null]], tab, (id) => { this.tab = id as typeof tab; this.shop(pr, null); }), strip);
     const done = () => (editing ? this.act.edit.store() : this.act.page(null));
     this.show(el('section', 'cz-edit', el('header', 'cz-top', this.button('‹', 'cz-out', done, 'back'), el('div', 'cz-cosy', el('i', 'cz-heart'), el('b', '', `${cosy.total} Gemütlichkeit`), el('small', '', cosy.style ? `${STYLES[cosy.style]} +${cosy.bonus}` : 'Mehr Trinkgeld und Geduld')), this.money(data.coins, 'big')),
       el('div', `cz-shop${editing ? ' editing' : ''}`, bar, editing ? null : this.button('Fertig', 'key quiet', done, 'back'))));
@@ -200,8 +226,21 @@ export class Ui {
     const lv = r.level > r.levelBefore ? el('div', 'cz-up', el('strong', '', `Stufe ${r.level}!`), el('small', '', Array.from({ length: r.level - r.levelBefore }, (_, i) => pr.unlocks(r.levelBefore + 1 + i)).flat().slice(0, 6).join(' · ') || 'Das Café spricht sich herum')) : null;
     this.show(el('section', 'cz-veil', el('div', 'cz-card cz-bill', el('div', 'cz-awning'), el('h2', '', `Tag ${setup.day}`), el('div', 'cz-rating', ...[0, 1, 2].map((i) => { const s = this.p.pic(i < stars ? 'stern' : 'sternleer', 3); s.style.setProperty('--d', String(i)); return s; })),
       el('p', '', `${st.served} Teller, davon ${st.perfect} perfekt${st.angry ? `. ${st.angry} ${st.angry > 1 ? 'Gäste gingen' : 'Gast ging'} hungrig` : ''}${fav ? `. Renner: ${DISHES[fav[0]].name}` : ''}`),
-      el('div', 'cz-sums', line('Verkauft', r.sales), line('Trinkgeld', r.tips), line('Zutaten', -r.goods), r.wages ? line('Löhne', -r.wages) : null, line('Gewinn', r.net, 'sum'), line('Ansehen', r.rep, 'rep')), lv, ...news, this.button('Feierabend', 'key cz-main', done))));
-    this.onBack = done;
+      el('div', 'cz-sums', line('Verkauft', r.sales), line('Trinkgeld', r.tips), line('Zutaten', -r.goods), r.wages ? line('Löhne', -r.wages) : null, line('Gewinn', r.net, 'sum'), line('Ansehen', r.rep, 'rep')), r.wishes.length ? el('div', 'cz-wishes', ...r.wishes.map(({ wish: w, done: ok }) => el('div', ok ? 'done' : 'missed', this.p.pic(wishIcon(w), 1.5, { box: 26 }), el('span', '', wishText(w)), el('b', '', ok ? `+${num(w.pay)}` : '')))) : null, lv, ...news, this.button('Feierabend', 'key cz-main', done))));
+    this.count(); this.onBack = done;
+  }
+  /** The sums roll up one after the other. */
+  private count() {
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const card = this.screen, rows = [...card!.querySelectorAll<HTMLElement>('.cz-sums b')].map((b) => ({ b, to: Number(b.textContent!.replace(/\./g, '').replace('−', '-')) })), t0 = performance.now(); let heard = -1;
+    const step = () => {
+      if (this.screen !== card) return;
+      const t = (performance.now() - t0) / 1000 - 0.3, at = Math.floor(t / 0.22);
+      rows.forEach(({ b, to }, i) => { const n = Math.round(to * Math.min(1, Math.max(0, (t - i * 0.22) / 0.4))); b.textContent = `${n < 0 ? '−' : ''}${num(Math.abs(n))}`; });
+      if (at > heard && at < rows.length) { heard = at; this.act.sound('coin'); }
+      if (t < rows.length * 0.22 + 0.4) requestAnimationFrame(step);
+    };
+    step();
   }
   gift(id: FurnitureId, from: string, done: () => void) { this.show(el('section', 'cz-veil', el('div', 'cz-card cz-gift', el('h2', '', 'Ein Geschenk!'), el('div', 'cz-present', this.p.pic(`i-${id}`, 3)), el('p', '', `${from} schenkt dir: ${furniture(id).name}. Es steht im Lager unter Einrichten.`), this.button('Danke!', 'key cz-main', done)))); }
   /** Zimta crawls through the picture while the place changes. */

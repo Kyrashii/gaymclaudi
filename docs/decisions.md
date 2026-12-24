@@ -31,8 +31,18 @@
 - Café Zimtschnecke saves the whole day as plain data every few seconds, so a killed tab resumes mid-order.
 - Café Zimtschnecke allows two dishes per station, so every dish button stays big enough for a thumb.
 - Café Zimtschnecke is balanced by a bot that plays 75 days; its casual run decides goals and prices.
+- Café Zimtschnecke: parcels take plain dishes only, so they fill quiet moments without new buttons.
+- Café Zimtschnecke: stickers are counted automatically but glued in by hand; saves from before the album keep what they had already earned.
+- Moosherz writes its rooms as text maps in `data/`. Rules run without a screen, so a bot walks the whole adventure in the tests and proves that nothing locks you out.
+- Moosherz scrolls outside and shows one room at a time inside, because dungeon rooms fit a phone held upright exactly.
+- Moosherz aims by itself: items turn to the nearest thing they can affect, so one thumb walks and one thumb presses.
+- Falling over in Moosherz is a nap: Mirle wakes at the entrance and keeps everything she found.
 - Pfotenflitzer is live 3D with three.js. Every model is built in code from painted clay shapes, so there are no model files to load.
 - Pfotenflitzer accelerates by itself. One thumb steers, pulls far out to drift and taps for items; buttons for a second thumb are optional.
 - Pfotenflitzer lowers its resolution by itself when frames get slow, before anything stutters.
 - Pfotenflitzer's rivals wait a little when far ahead and hurry a little when far behind, so there is always somebody to race.
 - Pfotenflitzer saves a running race every few seconds. Time trials start over instead, because their ghost would have a gap.
+- Pfiffikus is played with two thumbs. A platformer needs running and jumping at once; in portrait the controls get their own panel below the picture.
+- Pfiffikus paints its terrain at runtime from text maps, so a level costs a few lines and no art.
+- A solver plays the real movement rules to prove that every light, spoon and exit in Pfiffikus can be reached. It ignores foes; the ways it finds are stored in wege.json so the test takes a second.
+- An open Pfiffikus boss does not hurt on touch, and stays harmless for a moment after it closes.
