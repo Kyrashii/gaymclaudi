@@ -26,22 +26,23 @@ export class HoleView {
   private life: Life; private near = 0; private party = 0; private lamps: V3[] = [];
   private land!: Shape; private keys: { patch: Patch; keys: { m: THREE.Mesh; h: number }[] }[] = [];
 
-  constructor(private stage: Stage, readonly course: Course, readonly world: WorldId, seed = 1) {
+  constructor(private stage: Stage, readonly course: Course, readonly world: WorldId, seed = 1, /** Only lanes and machines, for pictures. */ plain = false) {
     const { box } = course;
     this.bounds = { x0: box[0], x1: box[2], y0: box[1], y1: box[3] };
     const T = THEMES[world];
-    stage.mood(T.mood);
-    this.buildDecks(); this.buildPatches(); this.buildLand(new Rng(seed));
+    if (!plain) stage.mood(T.mood);
+    this.buildDecks(); this.buildPatches(); if (!plain) this.buildLand(new Rng(seed));
     const kit = { stage, course, world, theme: T };
     (course.def.things ?? []).forEach((t, i) => { const m = thing(t, i, kit); this.models.push(m); if (m) this.root.add(m.root); });
-    this.buildCup(); this.buildTee();
+    this.buildCup(!plain); this.buildTee();
     const month = new Date().getMonth() * 100 + new Date().getDate();
-    this.life = new Life(stage, world, this.bounds, world === 'wiese' && (month >= 1100 || month <= 6)); this.root.add(this.life.root);
+    this.life = new Life(stage, world, this.bounds, world === 'wiese' && (month >= 1100 || month <= 6)); if (!plain) this.root.add(this.life.root);
     course.coins.forEach(([x, y, h]) => {
       const b = new Brush(); b.tube(0.17, 0.17, 0.07, '#ffcf4a', { at: [0, 0, -0.035], turn: [PI / 2, 0, 0], kind: K.shiny, glow: 0.25 }, 18); b.torus(0.16, 0.035, '#ffe58a', { glow: 0.3 }, 18);
       for (const [a, c] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) b.ball(0.026, '#a8643f', { at: [a * 0.05, c * 0.05, 0.035], size: [1, 1, 0.6], glow: 0.5 }, 6);
       const m = new THREE.Mesh(b.geometry(), stage.toy); m.position.set(x, h + 0.06, -y); this.coins.push(m); this.root.add(m);
     });
+    if (plain) return;
     const glow = T.lamp ? rgb3(T.lamp).multiplyScalar(world === 'spuk' ? 0.62 : 0.4) : new THREE.Vector3();
     for (let i = 0; i < 6; i++) { const p = this.lamps[i]; if (p && T.lamp) stage.lamp(i, p[0], p[1], p[2], 2.7, glow); else stage.lamp(i, 0, -99, 0, 1); }
   }
@@ -176,7 +177,7 @@ export class HoleView {
     this.add(b);
   }
 
-  private buildCup() {
+  private buildCup(crowd: boolean) {
     const { course: c } = this, T = THEMES[this.world], [x, y] = c.def.cup, h = c.floorAt(x, y), b = new Brush();
     b.lathe([[CUP * 0.97, 0.01], [CUP * 0.94, -0.36], [0.001, -0.37]].reverse() as [number, number][], '#5a4468', { at: [0, 0, 0] }, 24);
     b.torus(CUP + 0.015, 0.035, '#ffffff', { at: [0, 0.012, 0], turn: [PI / 2, 0, 0], size: [1, 1, 0.5], glow: 0.35 }, 28);
@@ -184,6 +185,7 @@ export class HoleView {
     const pole = new Brush(); pole.tube(0.026, 0.024, 1.75, '#ffffff', {}, 8); pole.ball(0.06, '#ffcf4a', { at: [0, 1.78, 0], kind: K.shiny }, 9); this.add(pole, this.flag);
     const f = new Brush(), n = 7; for (let i = 0; i < n; i++) { const x0 = i / n, x1 = (i + 1) / n, w = 0.72, z = (u: number) => 0.06 * sin(u * 5), k = (u: number) => 0.22 * (1 - u * 0.86), q = (u: number, s: number): V3 => [0.02 + u * w, 1.5 + s * k(u), z(u)]; const col = i % 2 ? T.flag : mix(T.flag, '#ffffff', 0.16); f.quad(q(x0, -1), q(x1, -1), q(x1, 1), q(x0, 1), col, [0, 0.35, 0.94]); f.quad(q(x0, 1), q(x1, 1), q(x1, -1), q(x0, -1), col, [0, 0.35, 0.94]); }
     this.cloth = this.add(f, this.flag)!; this.flag.position.set(x, h, -y); this.root.add(this.flag);
+    if (!crowd) return;
     // The crowd stands where there is room near the cup.
     const near: { x: number; y: number; d: number }[] = [];
     for (let i = 0; i < 90; i++) { const a = i * 2.399, r = 1.2 + i * 0.045, px = x + cos(a) * r, py = y + sin(a) * r; if (this.lane(px, py) > 0.5 && this.land.d(px, py) < -0.3 && !this.blocked(px, py, 0.35) && near.every((q) => hypot(q.x - px, q.y - py) > 0.62)) near.push({ x: px, y: py, d: r }); }

@@ -8,17 +8,19 @@ import type { SkinId } from './view/balls';
 /** A hole, or its mirror image. */
 export type Key = HoleId | `m:${HoleId}`;
 export type TrailId = 'keine' | 'blueten' | 'blasen' | 'regenbogen' | 'sternenstaub' | 'glut' | 'schnee' | 'konfetti';
-export interface Totals { strokes: number; aces: number; holes: number; lost: number; bumps: number; daily: number; parties: number }
+export interface Totals { strokes: number; aces: number; holes: number; lost: number; bumps: number; daily: number; parties: number; /** Own holes that their builder has got round. */ built: number }
 export interface Data {
   best: Partial<Record<Key, number>>; coins: Partial<Record<Key, number>>;
   buttons: number; skins: SkinId[]; skin: SkinId; trails: TrailId[]; trail: TrailId;
   totals: Totals; run: number; daily: { day: string; strokes: number; paid: boolean }; seen: boolean; last: Key;
   /** Medals as places in TRICKS, the year of the last winter present, and whether the ball was ever hurried along. */
   tricks: number[]; present: number; hurried: boolean;
+  /** Best cup won per world (1 silver, 2 gold), and the match that comes next there. */
+  cups: Partial<Record<WorldId, 1 | 2>>; stages: Partial<Record<WorldId, number>>;
 }
 export const FRESH: Data = {
   best: {}, coins: {}, buttons: 0, skins: ['kuller'], skin: 'kuller', trails: ['keine'], trail: 'keine',
-  totals: { strokes: 0, aces: 0, holes: 0, lost: 0, bumps: 0, daily: 0, parties: 0 }, run: 0, daily: { day: '', strokes: 0, paid: false }, seen: false, last: 'wiese/0', tricks: [], present: 0, hurried: false,
+  totals: { strokes: 0, aces: 0, holes: 0, lost: 0, bumps: 0, daily: 0, parties: 0, built: 0 }, run: 0, daily: { day: '', strokes: 0, paid: false }, seen: false, last: 'wiese/0', tricks: [], present: 0, hurried: false, cups: {}, stages: {},
 };
 
 export const WORLD_NAMES: Record<WorldId, string> = { wiese: 'Kleewiese', zucker: 'Zuckerstadt', lagune: 'Kokosbucht', spuk: 'Spukwinkel', frost: 'Frostgipfel', sterne: 'Sternenhafen', spiel: 'Spielzimmer', schloss: 'Wolkenschloss' };
@@ -50,6 +52,9 @@ export const GOALS: Goal[] = [
   { skin: 'drache', text: '12 Bahnen im Dauerlauf', goal: 12, read: (p) => p.data.run },
   { skin: 'marie', ...tricks(5) }, { skin: 'zauberer', ...tricks(14) }, { skin: 'disco', ...tricks(24) },
   { skin: 'ritter', text: 'Eine Partie zu mehrt spielen', goal: 1, read: (p) => p.data.totals.parties },
+  { skin: 'helm', text: 'Eine eigene Bahn bauen und einlochen', goal: 1, read: (p) => p.data.totals.built },
+  { skin: 'wolke', text: 'Einen Pokal gewinnen', goal: 1, read: (p) => Object.keys(p.data.cups).length },
+  { skin: 'pokal', text: 'In jeder Welt einen Pokal gewinnen', goal: WORLDS.length, read: (p) => Object.keys(p.data.cups).length },
   { skin: 'gold', text: '150 Sterne sammeln', goal: 150, read: (p) => p.stars() },
 ];
 /** Free around Christmas, otherwise from the machine like the rest. */
@@ -106,6 +111,14 @@ export class Progress {
     const d = this.data, first = !d.tricks.includes(i); if (first) { d.tricks.push(i); d.buttons += 2; }
     const skins = this.goals(); this.write();
     return { buttons: first ? 2 : 0, skins };
+  }
+  /** Cups open once the whole world is known. */
+  cupOpen(w: WorldId) { return this.finished(w, false) === HOLES[w].length; }
+  /** Books a won cup; each metal pays once. */
+  wonCup(w: WorldId, tier: 1 | 2, prize: number): { buttons: number; skins: SkinId[] } {
+    const d = this.data, buttons = (d.cups[w] ?? 0) < tier ? prize : 0; d.cups[w] = Math.max(tier, d.cups[w] ?? 0) as 1 | 2; delete d.stages[w]; d.buttons += buttons;
+    const skins = this.goals(); this.write();
+    return { buttons, skins };
   }
   /** The present between Christmas Eve and Epiphany, once per winter. Returns what was in it. */
   unwrap(now = new Date()): { skin: SkinId | null; buttons: number } | null {

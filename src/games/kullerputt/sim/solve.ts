@@ -31,7 +31,8 @@ export function distances(c: Course, cell = 0.25) {
   const start = top(...c.def.cup), heap: [number, number][] = [[0, start]];
   dist[start] = 0;
   const pop = () => { const r = heap[0], l = heap.pop()!; if (heap.length) { let i = 0; heap[0] = l; for (;;) { const a = 2 * i + 1; if (a >= heap.length) break; const b = a + 1 < heap.length && heap[a + 1][0] < heap[a][0] ? a + 1 : a; if (heap[b][0] >= heap[i][0]) break; [heap[i], heap[b]] = [heap[b], heap[i]]; i = b; } } return r; };
-  const put = (d: number, q: number) => { if (d >= dist[q]) return; dist[q] = d; heap.push([d, q]); let i = heap.length - 1; while (i) { const p = (i - 1) >> 1; if (heap[p][0] <= heap[i][0]) break; [heap[i], heap[p]] = [heap[p], heap[i]]; i = p; } };
+  const put = (exact: number, q: number) => { const d = Math.fround(exact); if (d >= dist[q]) return; // Same precision as the table, otherwise places count as outdated and get lost.
+     dist[q] = d; heap.push([d, q]); let i = heap.length - 1; while (i) { const p = (i - 1) >> 1; if (heap[p][0] <= heap[i][0]) break; [heap[i], heap[p]] = [heap[p], heap[i]]; i = p; } };
   while (heap.length) {
     const [d, q] = pop();
     if (d > dist[q]) continue;
