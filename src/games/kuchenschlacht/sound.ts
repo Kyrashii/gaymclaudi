@@ -24,7 +24,7 @@ function song(bpm: number, chords: string, tune: string, o: Score): Song {
 }
 const POLKA: Score = { bass: '1...5...1...5...', pluck: '..1...1...1...1.', drums: ['x.......x.......', '....x.......x...', '..x...x...x...x.'], hot: '3.2.1.2.3.2.1.2.' };
 
-export const SONGS: Record<WorldId | 'menu' | 'boss', Song> = {
+export const SONGS: Record<WorldId | 'menu' | 'boss' | 'reise', Song> = {
   // A slow waltz: twelve sixteenths to the bar.
   menu: song(104, 'C Am F G C Em Dm G7 F G Em Am Dm G7 C C',
     'E5 - G5 - E5 - | C5 - E5 - A4 - | A4 - C5 - F5 - | D5 - - - B4 - | E5 - G5 - C6 - | B5 - G5 - E5 - | F5 - E5 - D5 - | G5 - - - . . | A5 - F5 - C5 - | B5 - G5 - D5 - | G5 - E5 - B4 - | C5 - - - E5 - | F5 - D5 - A4 - | B4 - D5 - F5 - | E5 - - - C5 - | C5 - - - . .',
@@ -45,6 +45,10 @@ export const SONGS: Record<WorldId | 'menu' | 'boss', Song> = {
   stube: song(108, 'F Dm Gm C F Dm Bb C Am D Gm C F A7 Dm C',
     'A4 - C5 - F5 - E5 C5 | D5 - - F5 A4 - - . | Bb4 - D5 - G5 - F5 D5 | E5 - - C5 G4 - . . | A4 - C5 - F5 - A5 G5 | F5 - D5 - A4 - D5 - | D5 F5 Bb5 - A5 - F5 - | G5 - E5 - C5 - . . | C6 - A5 - E5 - A5 - | F#5 - A5 - D5 - . . | Bb5 - G5 - D5 - G5 - | E5 G5 C6 - Bb5 - G5 - | A5 - F5 - C5 - F5 - | E5 - C#5 - A4 - E5 - | F5 - A5 - D5 - F5 - | E5 - D5 - C5 - . .',
     { bass: '1..15..11..15...', pluck: '....1..1....1.1.', drums: ['x.....x.x.......', '....x.......x..x', 'x.xxx.xxx.xxx.xx'], hot: '1.2.3.2.1.3.2.3.', swing: 0.24 }),
+  // Open road, windows down.
+  reise: song(126, 'G D Em C G D C D C G Am Em C D G D',
+    'G4 B4 D5 - B4 D5 G5 - | F#5 - D5 - A4 - - . | G4 B4 E5 - B4 E5 G5 - | E5 D5 C5 - G4 - . . | B4 D5 G5 - A5 G5 D5 - | F#5 E5 D5 - A5 - - . | G5 - E5 - C5 E5 G5 - | F#5 - A5 - D5 - . . | E5 G5 C6 - B5 A5 G5 - | D5 G5 B5 - A5 G5 D5 - | C5 E5 A5 - G5 E5 C5 - | B4 E5 G5 - E5 - - . | C5 E5 G5 E5 C6 - G5 - | A5 F#5 D5 F#5 A5 - C6 - | B5 - G5 - D5 - B4 - | A4 - D5 - F#5 - . .',
+    { bass: '1..15...1..15.1.', pluck: '..1...1...1...1.', drums: ['x..x....x..x....', '....x.......x...', 'x.x.x.x.x.x.x.x.'], hot: '1.2.3.2.1.2.3.2.', swing: 0.16 }),
   boss: song(148, 'Cm Cm Bb G Cm Eb Gm G',
     'C5 C5 Eb5 C5 G5 - F5 Eb5 | D5 Eb5 D5 C5 G4 - - - | D5 D5 F5 D5 Bb5 - G5 F5 | D5 - B4 - G4 - B4 - | C5 Eb5 G5 - C6 - Bb5 G5 | G5 - Eb5 - Bb4 - Eb5 - | D5 G5 Bb5 - A5 G5 F#5 G5 | B5 - G5 - D5 - B4 -',
     { bass: '1.1.5.1.1.1.5.1.', pluck: '..1...1...1...1.', lead: 'triangle', drums: ['x...x...x...x...', '....x.......x..x', 'xxxxxxxxxxxxxxxx'], hot: '3231323132313231' }),
@@ -70,6 +74,7 @@ export const SFX = s({
   lever: { wave: 'square', from: 220, to: 330, time: 0.2, gain: 0.1, soft: 1600, and: { wave: 'noise', from: 500, to: 1400, time: 0.3, gain: 0.2 } }, rally: { wave: 'sawtooth', from: 392, time: 0.36, gain: 0.08, arp: [0, 5, 0, 7], soft: 2400, gap: 0.5 }, fade: { wave: 'sine', from: 900, to: 500, time: 0.3, gain: 0.06, vibrato: 0.2, gap: 0.3 },
   go: { wave: 'triangle', from: 523, time: 0.14, gain: 0.18, arp: [0, 7] }, pan: { wave: 'square', from: 420, to: 260, time: 0.07, gain: 0.06, soft: 2600, vary: 2, gap: 0.12 }, spoon: { wave: 'sine', from: 210, to: 120, time: 0.1, gain: 0.16, vary: 2, gap: 0.12 }, radish: { wave: 'triangle', from: 700, to: 1100, time: 0.06, gain: 0.06, vary: 3, gap: 0.1 },
   whirl: { wave: 'noise', from: 700, to: 3000, time: 0.36, gain: 0.22, and: { wave: 'square', from: 520, to: 260, time: 0.12, gain: 0.1, soft: 2600 } }, woof: { wave: 'sawtooth', from: 330, to: 150, time: 0.2, gain: 0.26, soft: 1100, and: { wave: 'noise', from: 900, to: 400, time: 0.14, gain: 0.14 } }, express: { wave: 'triangle', from: 659, time: 0.4, gain: 0.2, arp: [0, 5, 9, 12, 17], echo: 0.3 },
+  honk: { wave: 'square', from: 392, time: 0.26, gain: 0.08, arp: [0, 5, 0], soft: 1800, echo: 0.2 }, motor: { wave: 'sawtooth', from: 74, to: 118, time: 1.3, gain: 0.12, soft: 420, vibrato: 0.2, attack: 0.1 },
   nap: { wave: 'sine', from: 392, time: 0.6, gain: 0.16, arp: [0, -3, -7], echo: 0.4 }, level: { wave: 'triangle', from: 587, time: 0.5, gain: 0.22, arp: [0, 4, 7, 12], echo: 0.5 }, cards: { wave: 'triangle', from: 440, time: 0.5, gain: 0.2, arp: [0, 5, 7, 12], echo: 0.5 }, bang: { wave: 'noise', from: 2200, to: 600, time: 0.1, gain: 0.1, gap: 0.08, vary: 3 }, caught: { wave: 'square', from: 300, time: 0.26, gain: 0.1, arp: [0, 6], soft: 1800 },
   star: { wave: 'triangle', from: 784, time: 0.3, gain: 0.24, arp: [0, 4, 12], echo: 0.5 }, won: { wave: 'triangle', from: 523, time: 1.3, gain: 0.28, arp: [0, 4, 7, 12, 7, 12, 16, 24], echo: 0.6 }, over: { wave: 'triangle', from: 440, time: 1.1, gain: 0.24, arp: [0, -2, -4, -7, -12], echo: 0.5 },
 });

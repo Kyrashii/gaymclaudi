@@ -12,27 +12,27 @@ interface Label { x: number; y: number; z: number; text: string; age: number; co
 interface Wave { x: number; y: number; r: number; age: number; life: number; color: Rgb; fill: number }
 interface Leaving { x: number; y: number; z: number; kind: GuestId; heading: number; age: number; coins: number; boss: boolean }
 
-const MOOD: Record<WorldId, { ambient: Rgb; haze: Rgb; vignette: number; night: boolean }> = {
+export const MOOD: Record<WorldId, { ambient: Rgb; haze: Rgb; vignette: number; night: boolean }> = {
   wiese: { ambient: [1, 1, 0.97], haze: [0.02, 0.015, 0], vignette: 0.1, night: false },
   strand: { ambient: [1.02, 1, 0.95], haze: [0.02, 0.015, 0], vignette: 0.1, night: false },
   fest: { ambient: [0.66, 0.62, 0.92], haze: [0.06, 0.035, 0.01], vignette: 0.3, night: true },
   stube: { ambient: [0.9, 0.8, 0.86], haze: [0.05, 0.025, 0.01], vignette: 0.24, night: true },
   winter: { ambient: [0.92, 0.94, 1.02], haze: [0.02, 0.015, 0.01], vignette: 0.14, night: false },
 };
-const C = {
+export const C = {
   white: rgb('#ffffff'), cream: rgb('#fff6e4'), gold: rgb('#ffd05a'), ink: rgb('#4a2138'), red: rgb('#ef4f6a'), pink: rgb('#ff9fc0'), sky: rgb('#aee4ff'), leaf: rgb('#8fd873'), honey: rgb('#ffbe35'), honey2: rgb('#ffe28a'), caramel: rgb('#e07a2a'), caramel2: rgb('#ffb45a'), floss: rgb('#ffb3dc'), floss2: rgb('#ffe0f2'),
   tea: rgb('#e8a24a'), tea2: rgb('#ffe2a8'), cocoa: rgb('#8a5038'), cocoa2: rgb('#d9a578'), pepper: rgb('#6b4a44'), chili: rgb('#ff6a3a'), lilac: rgb('#c9b0f5'), dirt: rgb('#a5714c'), smoke: rgb('#6a5f86'), glass: rgb('#c8f0ff'), coffee: rgb('#b9764a'), cherry: rgb('#e23a52'), crumb: rgb('#e8b56a'), shade: rgb('#2f1f3a'),
 };
-const PROPS: Record<WorldId, { tall: string[]; low: string[]; rock: string; edge: string[] }> = {
+export const PROPS: Record<WorldId, { tall: string[]; low: string[]; rock: string; edge: string[] }> = {
   wiese: { tall: ['apfelbaum', 'birke', 'fliederbaum'], low: ['picknickkorb'], rock: 'maulwurfshuegel', edge: ['apfelbaum', 'birke'] },
   strand: { tall: ['palme', 'palme', 'sonnenschirm'], low: ['sandburg'], rock: 'strandeimer', edge: ['palme', 'sonnenschirm'] },
   fest: { tall: ['laternenbaum', 'lampion', 'laternenbaum'], low: ['kuerbis'], rock: 'maulwurfshuegel', edge: ['laternenbaum', 'lampion'] },
   winter: { tall: ['zuckertanne', 'lolli-a', 'lolli-b'], low: ['lebkuchenhaus'], rock: 'schneehaufen', edge: ['zuckertanne', 'zuckertanne', 'lolli-a'] },
   stube: { tall: ['ofen', 'milchflasche', 'keksstapel'], low: ['mehlsack', 'teigschuessel'], rock: 'mehlhaufen', edge: ['ofen', 'mehlsack', 'milchflasche', 'teigschuessel', 'keksstapel'] },
 };
-const TALL = new Set(['apfelbaum', 'birke', 'fliederbaum', 'palme', 'sonnenschirm', 'laternenbaum', 'lampion', 'zuckertanne', 'lolli-a', 'lolli-b']);
+export const TALL = new Set(['apfelbaum', 'birke', 'fliederbaum', 'palme', 'sonnenschirm', 'laternenbaum', 'lampion', 'zuckertanne', 'lolli-a', 'lolli-b']);
 const ELITE = { eilig: C.sky, panzer: C.lilac, zaeh: C.leaf, gierig: C.red };
-const calm = matchMedia('(prefers-reduced-motion: reduce)');
+export const calm = matchMedia('(prefers-reduced-motion: reduce)');
 
 export interface Look {
   /** Tile that is looked at. */
@@ -70,6 +70,8 @@ export class View {
 
   constructor(readonly r: Renderer) {}
 
+  /** Somebody else painted the ground. */
+  forget() { this.map = ''; this.bits = []; this.labels = []; this.waves = []; }
   reset(w: World) {
     this.bits = []; this.labels = []; this.waves = []; this.leaving = []; this.shake = this.freeze = 0; this.pan = { x: 0, y: 0 }; this.snap = true; this.born.clear(); this.puddles.clear(); this.ahead.wave = -1; this.rolled = w.time; this.beat = 0;
     this.paint(w, true);
@@ -108,8 +110,8 @@ export class View {
   burst(x: number, y: number, z: number, n: number, color: Rgb, speed = 40, size = 2, life = 0.5, g = 90, heart = false) {
     for (let i = 0; i < n && this.bits.length < 420; i++) { const a = Math.random() * TAU, v = speed * (0.35 + Math.random() * 0.8); this.bits.push({ x, y, z, vx: Math.cos(a) * v, vy: Math.sin(a) * v * 0.7, vz: v * (0.4 + Math.random() * 0.8), g, age: 0, life: life * (0.6 + Math.random() * 0.6), size: Math.random() < 0.35 ? size + 1 : size, color, heart }); }
   }
-  private ring(x: number, y: number, r: number, color: Rgb, life = 0.35, fill = 0) { this.waves.push({ x, y, r, age: 0, life, color, fill }); }
-  private say(x: number, y: number, z: number, text: string, color: Rgb, life = 0.8) { if (this.labels.length < 26) this.labels.push({ x, y, z, text, age: 0, color, life }); }
+  ring(x: number, y: number, r: number, color: Rgb, life = 0.35, fill = 0) { this.waves.push({ x, y, r, age: 0, life, color, fill }); }
+  say(x: number, y: number, z: number, text: string, color: Rgb, life = 0.8) { if (this.labels.length < 26) this.labels.push({ x, y, z, text, age: 0, color, life }); }
 
   on(e: SimEvent, w: World) {
     const p = 'x' in e ? this.at(e.x, e.y) : { x: 0, y: 0 }, of = (t: Tower) => this.at(t.x, t.y);
@@ -450,7 +452,7 @@ export class View {
     }
   }
 
-  private effects(dt: number) {
+  effects(dt: number) {
     const { r } = this;
     for (const b of this.bits) {
       b.age += dt; const d = Math.exp(-2.6 * dt); b.vx *= d; b.vy *= d; b.vz = b.vz - b.g * dt; b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt; if (b.z < 0 && b.g > 0) { b.z = 0; b.vz *= -0.4; }
@@ -464,7 +466,7 @@ export class View {
     this.labels = this.labels.filter((l) => l.age < l.life);
   }
 
-  private weather(kind: WorldId, t: number, still: boolean) {
+  weather(kind: WorldId, t: number, still: boolean) {
     const { r } = this, W = r.width + 40, H = r.height + 40, wrap = (v: number, m: number) => ((v % m) + m) % m;
     if (still) return;
     if (kind === 'winter') r.onTop(() => { for (let i = 0; i < 38; i++) { const z = 0.7 + (i % 5) * 0.12; r.rectAt(Math.round(wrap(i * 53 + Math.sin(t * 0.8 + i) * 12 + t * 6 - r.camX * z, W) - 20), Math.round(wrap(i * 89 + t * (14 + (i % 4) * 7) - r.camY * z, H) - 20), i % 4 === 3 ? 2 : 1, i % 4 === 3 ? 2 : 1, C.white, 0.9); } });

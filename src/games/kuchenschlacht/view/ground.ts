@@ -27,7 +27,7 @@ function noise(x: number, y: number, seed: number) {
 }
 
 /** `flip` swaps the axes, so a tall map lies down on wide screens. */
-export function makeGround(board: Board, flip: boolean): ImageData {
+export function makeGround(board: Pick<Board, 'map' | 'cake' | 'at'>, flip: boolean, slim = 1): ImageData {
   const { map } = board, look = LOOK[map.world], img = new ImageData(SIZE, SIZE), d = img.data, seed = map.id.charCodeAt(1) + map.world.length * 10;
   const w0 = flip ? HIGH : WIDE, h0 = flip ? WIDE : HIGH, x0 = Math.floor((w0 - SIZE) / 2), y0 = Math.floor((h0 - SIZE) / 2);
   // Roads as line pieces; the first one reaches far outside the picture.
@@ -47,13 +47,13 @@ export function makeGround(board: Board, flip: boolean): ImageData {
     const col = Math.floor(x / TILE), row = Math.floor(y / TILE), spot = board.at(col, row), n = noise(sx / 17, sy / 17, seed) * 0.6 + noise(sx / 6, sy / 6, seed + 3) * 0.4;
     let near = 99, ice = false, belt = false, along = 0, side = 0, across = false;
     for (const s of road) {
-      const dx = s.bx - s.ax, dy = s.by - s.ay, l2 = dx * dx + dy * dy, t = Math.max(0, Math.min(1, ((x - s.ax) * dx + (y - s.ay) * dy) / l2)), ex = x - s.ax - dx * t, ey = y - s.ay - dy * t, q = Math.hypot(ex, ey);
+      const dx = s.bx - s.ax, dy = s.by - s.ay, l2 = dx * dx + dy * dy, t = Math.max(0, Math.min(1, ((x - s.ax) * dx + (y - s.ay) * dy) / (l2 || 1))), ex = x - s.ax - dx * t, ey = y - s.ay - dy * t, q = Math.hypot(ex, ey);
       if (q < near) { near = q; ice = s.ice && t > 0.02 && t < 0.99; belt = s.belt && t * Math.sqrt(l2) > 10 && (1 - t) * Math.sqrt(l2) > 3; across = Math.abs(dx) > Math.abs(dy); along = across ? x : y; side = across ? y - s.ay : x - s.ax; }
     }
     let wet = 99;
     for (const [a, b, w, h] of water) { const hx = (w * TILE) / 2, hy = (h * TILE) / 2, qx = Math.abs(x - a * TILE - hx) - hx + 11, qy = Math.abs(y - b * TILE - hy) - hy + 11; wet = Math.min(wet, Math.hypot(Math.max(qx, 0), Math.max(qy, 0)) + Math.min(Math.max(qx, qy), 0) - 10); }
     wet += (n - 0.5) * 3;
-    const edge = near + (n - 0.5) * (map.world === 'strand' ? 0 : 2.6), shade = n + dither * 0.32 > 0.5 ? 0 : 1;
+    const edge = near * slim + (n - 0.5) * (map.world === 'strand' ? 0 : 2.6), shade = n + dither * 0.32 > 0.5 ? 0 : 1;
     let k: C;
     // The cloth under the cake.
     const bx = sx - (flip ? cake.y : cake.x), by = sy - (flip ? cake.x : cake.y), hw = 31, hh = 27;
@@ -82,7 +82,7 @@ export function makeGround(board: Board, flip: boolean): ImageData {
   }
 
   /* small things on the lawn, never on the road */
-  const clear = (sx: number, sy: number) => { const x = flip ? sy : sx, y = flip ? sx : sy; for (const s of road) { const t = Math.max(0, Math.min(1, ((x - s.ax) * (s.bx - s.ax) + (y - s.ay) * (s.by - s.ay)) / ((s.bx - s.ax) ** 2 + (s.by - s.ay) ** 2))); if (Math.hypot(x - s.ax - (s.bx - s.ax) * t, y - s.ay - (s.by - s.ay) * t) < 15) return false; } for (const [a, b, w, h] of water) if (x > a * TILE - 2 && y > b * TILE - 2 && x < (a + w) * TILE + 2 && y < (b + h) * TILE + 2) return false; return Math.abs(sx - (flip ? cake.y : cake.x)) > 35 || Math.abs(sy - (flip ? cake.x : cake.y)) > 27; };
+  const clear = (sx: number, sy: number) => { const x = flip ? sy : sx, y = flip ? sx : sy; for (const s of road) { const t = Math.max(0, Math.min(1, ((x - s.ax) * (s.bx - s.ax) + (y - s.ay) * (s.by - s.ay)) / ((s.bx - s.ax) ** 2 + (s.by - s.ay) ** 2 || 1))); if (Math.hypot(x - s.ax - (s.bx - s.ax) * t, y - s.ay - (s.by - s.ay) * t) < 15) return false; } for (const [a, b, w, h] of water) if (x > a * TILE - 2 && y > b * TILE - 2 && x < (a + w) * TILE + 2 && y < (b + h) * TILE + 2) return false; return Math.abs(sx - (flip ? cake.y : cake.x)) > 35 || Math.abs(sy - (flip ? cake.x : cake.y)) > 27; };
   for (let i = 0; i < 1500; i++) {
     const x = x0 + Math.floor(hash2(i, 1, seed) * SIZE), y = y0 + Math.floor(hash2(i, 2, seed) * SIZE), kind = hash2(i, 3, seed);
     if (!clear(x, y)) continue;

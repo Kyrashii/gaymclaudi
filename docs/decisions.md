@@ -124,3 +124,7 @@
 - Sternputzer: a flight can go on from the last section after the hearts run out, but such a patched flight wins no medal.
 - Sternputzer: medal thresholds come from what a bot scores, and tests hold that every ship can win every stage and every star piece can be won.
 - Sternputzer: the daily flight ignores shelf upgrades, so its scores compare fairly between days.
+- Kuchenschlacht: star recipes stay at home on a cake tour, so every tour starts small and new players are not behind.
+- Kuchenschlacht: each stop of a tour rolls its own dice from the seed, so leaving and coming back never changes what it offers.
+- Kuchenschlacht: a feast on a tour cannot be started over, and its cake is the same one all the way; that is what makes the choice of road matter.
+- Kuchenschlacht: a tour has its own save next to the progress, so saves from before it stay untouched and a normal map can wait in the meantime.
