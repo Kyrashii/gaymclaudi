@@ -1,0 +1,228 @@
+{
+ "wiese-1": {
+  "lamp 1": "0 1f5f!6f6o7f5f!18f6o1f5f!12f6o1f5f!12f6d6o1f5f!19f5f!30f6o1f5f!25f5f!19f5f!19f5f!19f",
+  "lamp 2": "1 1f5f!6f6o1d5m1f5f!19f5f!25f5f!19f5f!19f5f!19f5f!19f5f!19f5f!19f3f!",
+  "exit": "2 1f5f!6f6o7f5f!18f18o1f5f!12f6o13f5f!31f5f!6f6o7f5f!18f6o1f5f!12f12o1h5h!6f6o1f5f!19f5f!28f",
+  "spoon 1": "1 1d5d!6o6m6o6m18d6o1d5d!6f6d6f6m1a5a!6f6d6f1h5h!6d6o7f",
+  "spoon 2": "1 1f5f!6o1d5m12o19f5f!18o13f5f!6f6o12f6o1b5b!31f",
+  "spoon 3": "2 1f5f!24o18f12o1b5b!37f5f!30o24f6o1f5f!19f5f!12o6f6o1b5b!24f12o1f5f!17f"
+ },
+ "wiese-2": {
+  "lamp 1": "0 1f5f!6f6o7f5f!18f6o1f5f!12f6d1f5f!6o1d5m24o6f6m6f6m6o6f6o18f6o7f5f!12f18o6f6o18f6m13f5f!12f6o1f5f!19f5f!19f5f!18f12d3f",
+  "lamp 2": "1 1f5f!6f6o7f5f!18f6o1f5f!18f6o1d5m6o7f5f!31f5f!12f6d1f5f!19f5f!19f5f!19f5f!17f",
+  "exit": "2 1f5f!6f6o7f5f!30f12o1c5c!42f6o30f1c5c!42f12o1f5f!25f5f!19f5f!6f6o6f1b5b!31f5f!19f5f!26f",
+  "spoon 1": "1 1d5d!6o6f12o6f6o1h5h!13d5d!6f13d5d!6f12d18f6d20f",
+  "spoon 2": "1 1f5f!30o19f5f!24o6m6d12o1f5f!24f6o1h5h!12f",
+  "spoon 3": "2 1f5f!30o24f18o1c5c!31f5f!18o43f5f!30o6f6o1f5f!18f6d1f5f!12o6d6m19f5f!19f5f!6f6d2f"
+ },
+ "wiese-3": {
+  "lamp 1": "0 1f5f!6f6o7f5f!18f6o1f5f!19f5f!25f5f!6f6o7f5f!19f5f!25f5f!19f5f!19f5f!19f5f!1f",
+  "lamp 2": "1 1f5f!19f5f!30f6o1f5f!6f6d18f1c5c!31f5f!25f5f!12f6m6o1f5o6m6f12e6m13f5f!19f5f!19f5f!19f4f!",
+  "exit": "2 6o1f5f!6o1f23o18f6o1c5c!36f6o1f5f!18f6o1f5f!6f6o7f5f!19f5f!19f5f!6f6o7f5f!19f5f!19f5f!24f6d6m6f6d6m18o6d12m6d6m6f6o20f",
+  "spoon 1": "0 6o1a5a!18d6m6o2f",
+  "spoon 2": "2 1d5d!6o6m6f7d5d!6f6o7d5d!12f6m1d5d!12f6d6o1d5d!6f6o6f1a5a!31f5f!12f",
+  "spoon 3": "2 1f5f!6o1f5o1f23o18f6o1f5f!12f6o1f5f!24f6o1d5m1f5f!19f5f!12f6d15f"
+ },
+ "wiese-4": {
+  "lamp 1": "0 1f5f!6f6o7f5f!19f5f!6f6o7f5f!6f6d6m19f5f!19f5f!31f5f!19f5f!19f5f!19f5f!19f5f!20f",
+  "lamp 2": "1 1f5f!19f5f!7f5f!18f1c5c!12f6d6m43f5f!37f5f!12f6o1f5f!19f5f!19f5f!19f5f!21f",
+  "exit": "2 1f5f!42f6n12d6m6o12f1c5c!6f6o12f6o6f6d160e6f6o7f5f!42f6o1f5f!12f6d6m13f5f!18f6o1f5f!30f6d6m6o1d5m31f5f!19f5f!19f3f!",
+  "spoon 1": "1 1d5d!6o6m6o25d5d!6f6o7d5d!12f6d6o1d5d!6f6d6f1d5d!6o6m6o12f6o1b5b!6f9d",
+  "spoon 2": "2 1d5d!6o6m6f6o1b5b!6f6d6f12o6f6o6f12d6f3d",
+  "spoon 3": "2 1f5f!18o6d6m6o6f6o13f5f!6o12m6e12d6f30o1c5c!37f5f!30o36f18o1h5h!12f176e11o"
+ },
+ "wiese-5": {
+  "lamp 1": "0 1f5f!6f6o7f5f!19f5f!25f5f!19f5f!4f",
+  "exit": "1 1f5f!22f"
+ },
+ "wiese-6": {
+  "lamp 1": "0 1f5f!18f24e6f6o1f5f!7f5f!42f6o1f5f!18f1c5c!25f5f!30f1c5c!25f5f!6f24e1f5f!18f6o1f5f!24f",
+  "lamp 2": "1 1f5f!18f6o1f5f!12f6m12o1f5f!18f6o1f5f!25f5f!30f1c5c!36f1c5c!18f6d6m6o19f5f!19f5f!19f5f!19f5f!12f",
+  "exit": "2 1f5f!30f6o1f5f!7f5f!12f6d6n7f5f!18f6o18f6d6o1f5f!18f6o18f6d6o18f1c5c!36f1c5c!13f5f!30f6d6m6o19f5f!8f",
+  "spoon 1": "1 1d5d!30o1h5h!6f12o1b5b!6f12d1h5h!6f6m6o",
+  "spoon 2": "2 1d5d!6o6d6f6d6f1d5d!6f48e1f2f!",
+  "spoon 3": "2 1f5f!18o6f6d6f6d6e1f5f!25f5f!6o12m12f1h5h!6e12m1b5b!6f6d6m6o6f1h5h!6f12o1f5f!2f"
+ },
+ "honig-1": {
+  "lamp 1": "0 1f5f!12f6o1f5f!18f6o1f5f!19f5f!6f6d6o1f5f!6e13f5f!19f5f!19f5f!19f5f!19f5f!19f5f!19f5f!2f",
+  "lamp 2": "1 1f5f!19f5f!19f5f!6o6m1d5m19f5f!12f6o1f5f!6f12o1d5m6f12e7f5f!19f5f!19f5f!7f5f!19f5f!19f5f!14f",
+  "exit": "2 1f5f!19f5f!12f6m6o1f5f!36f6o7f5f!12f6d6m6o12f6o19f5f!24f12o6d12m6d12o31f5f!6o13f5f!24f6e6m13f5f!19f5f!2f",
+  "spoon 1": "1 1d5d!6o6m6o6m18d6o1d5d!6f6d6f1d5d!6o6m6o6m18d6o6m1b5b!6f6d6f1h5h!6f6m1b5b!1f",
+  "spoon 2": "1 1f5f!12o6f18o7f5f!37f5f!6f6o7f5f!6f6d6m6o6d6m6o6d6m19f3f!",
+  "spoon 3": "2 1f5f!24o12f1h5h!6f6o6f1b5b!30f30o12f1c5c!30f6m13f5f!18o18f"
+ },
+ "honig-2": {
+  "lamp 1": "0 1f5f!6f6o7f5f!6f18o6f6o6e6f6o1b5b!36f12o1b5b!31f5f!6f6o6f1b5b!12f6d1h5h!6d12o1c5c!36f18o6f6o7f5f!30f12m6o1c5c!24f18o6f6o18f6o1b5b!25f5f!4f",
+  "lamp 2": "1 1f5f!19f5f!55f5f!6f6d6e1h5h!6f12o19f5f!48f6o1c5c!43f5f!6f18o6f1c5c!18f6d6o1f11o13f4f!",
+  "lamp 3": "2 1f5f!56f",
+  "lamp 4": "3 1f5f!6f6o7f5f!25f5f!6f6o6f1b5b!31f5f!6f6o6f1a5a!6f18d30o6f1c5c!37f5f!6f6o6f1b5b!30f18o1f5f!24f",
+  "lamp 5": "4 1f5f!12f18o12f6d12o1f5f!19f5f!30f12d6f6d8f",
+  "exit": "5 1f5f!24f1d5d!6f6m6o6f6o13f5f!18f12o24f1c5c!37f5f!12f6o1f5f!25f5f!19f5f!18f4o",
+  "spoon 1": "0 6o1c5c!18f1h5h!6d6m24o1c5c!18f6d12m6o1b5b!6f6e6f1d5d!12o5d",
+  "spoon 2": "1 1f5f!19f5f!36f24d24f12d6f1d5d!12f6e6d6f9d",
+  "spoon 3": "5 1d5d!6o12m6f12o6f12o6f12o6f6o6m12d6f1d5d!6f18d12f6d6f12d19f"
+ },
+ "honig-3": {
+  "lamp 1": "0 1f5f!6f12o1f5f!18f6o19f5f!30f6o1b5b!24f6d6m6o6f6m6f6m6o6f6o12f6o1f5f!18f6o1f5o1f5f!19f5f!19f5f!48f6o1f5f!6o19f4f!",
+  "lamp 2": "1 1f5f!12f6o1f5f!18f6o1f5f!19f5f!6f6o7f5f!6o1f5o25f5f!19f5f!18f6o1f5f!19f5f!6f6o7f5f!19f5f!",
+  "exit": "2 1f5f!30f12o12f6d1c5c!6f6d12n6o1f5o18f1c5c!19f5f!25f5f!19f5f!31f5f!24f6d6m6o1d5m19f5f!12f6d1h5h!6f6o6m1d5m1f5f!25f5f!6f",
+  "spoon 1": "0 1f5f!19f5f!19f5f!19f5f!34f",
+  "spoon 2": "1 1f5f!19f5f!6f18d19f5f!19f5f!19f5f!2f",
+  "spoon 3": "2 1f5f!30f18o18f1b5b!6f6d6f6n18f1c5c!19f5f!30f1c5c!31f5f!25f5f!6o31f5f!18o13f5f!6o6n6e7f5f!12o6m1h3h!"
+ },
+ "honig-4": {
+  "lamp 1": "0 1f5f!6f6o7f5f!19f5f!19f5f!12f6o1b5b!6f6d7f5f!19f5f!37f5f!19f5f!19f5f!19f5f!19f5f!19f5f!19f5f!1f",
+  "lamp 2": "1 1f5f!12f6o7f5f!18f6o1f5f!19f5f!6f6o7f5f!18f6o1f5f!19f5f!12f6o1f5f!18f6o1f5f!18f6o1f5f!12f",
+  "exit": "2 1f5f!6f12o1f5f!12f6d6m19f5f!19f5f!12f6d6o1f5f!19f5f!12f6d6o1f5f!24f6o1f5f!19f5f!19f5f!6d6e6n6f1h5h!6f6o1f5f!21f",
+  "spoon 1": "0 1f5f!24o19f5f!18o18f6o1b5b!19f5f!6f6d6e7f5f!12o9f",
+  "spoon 2": "2 6m1d5d!13f",
+  "spoon 3": "2 1f5f!6f12o1c5c!37f5f!6o19f5f!24f6o1f5f!24f6o1c5c!37f5f!18f6o1b5b!24f1c5c!31f5f!18f12o1b5b!2f"
+ },
+ "honig-5": {
+  "lamp 1": "0 1f5f!12f6o1f5f!19f5f!19f5f!6f6o7f5f!",
+  "exit": "1 1f5f!14f"
+ },
+ "honig-6": {
+  "lamp 1": "0 1f5f!48f1d5d!6f6m6o6f6o18f6m6o6d6m6o6d6m6o1d5m30f6m6o6d6m6f6d6m6o6d6m6o12f6d1f5f!19f5f!12f6o1f5f!18f6d6m6o12f6d18f6d1f5f!13f5f!25f5f!6o13f5f!1f",
+  "lamp 2": "1 1f5f!42f18o6f1c5c!42f1c5c!25f5f!12f6o1f5f!13f5f!36f6o7f5f!13f5f!13f5f!19f5f!20f",
+  "exit": "2 1f5f!6f6o7f5f!37f5f!48f24o30f1c5c!36f1c5c!30f1c5c!19f5f!18f6d18f1c5c!25f5f!31f5f!16f",
+  "spoon 1": "1 1d5d!6f6m6o6d6m12e1d5d!6m24d1a5a!6f18d12o6d6m6f6e19f5f!6f6o",
+  "spoon 2": "2 1d5d!6o6d6f6d6f1d5d!6m12d6f6d1a5a!6f24d1a5a!6f18d6f1d5d!6f6d9f",
+  "spoon 3": "2 1f5f!24o43f5f!18f6o6f12d30o24f1c5c!24f1c5c!42f1b5b!22f"
+ },
+ "eis-1": {
+  "lamp 1": "0 1f5f!6f6o7f5f!12f6d6o1f5f!19f5f!6f6o6f1b5b!12f6d6m25f5f!25f5f!19f5f!12f6d12o25f5f!12f6o1f5f!18f6o1f5f!4f",
+  "lamp 2": "1 1f5f!12f12d6o13f5f!24f6m13f5f!36f6d6f6o6d1c5c!31f5f!31f5f!19f5f!18f6o1f5f!19f5f!19f",
+  "exit": "2 1f5f!19f5f!36f30o1d5m7f5f!19f5f!19f5f!31f5f!19f5f!6o13f5f!19f5f!13f",
+  "spoon 1": "1 1d5d!6o18m24d6o6d1a5a!6f6d6o1d5d!6f6o6f1c5c!28f",
+  "spoon 2": "1 1f5f!12f12d6f1d5d!3f",
+  "spoon 3": "2 1f5f!18o12f6o1c5c!24f1h5h!12f6o7f5f!12f6o1f5f!25f5f!6o6n12m6e6d6f6o6m1b5b!2f"
+ },
+ "eis-2": {
+  "lamp 1": "0 1f5f!12f6o1f5f!24f244e6f6o18f1c5c!18f6d18f1c5c!6f12d12f82e6f6o7f5f!30f6o7f5f!12f163e1f5f!18f12d3f",
+  "lamp 2": "1 1f5f!18f6o1f5f!6f6d6m19f5f!6f6o7f5f!48f1d5d!6f6m6o6f6o6f6d6m6o54f1c5c!30f6m6o37f5f!24f6d6m6o13f5f!6f48e1f5f!12f3o",
+  "lamp 3": "2 1f5f!30f18o1f5f!12f6m1h5h!6f12o13f5f!30f6m13f5f!30f1c5c!18f6d6m6o19f5f!24f6d6m6o13f5f!19f5f!19f5f!30f6m6o16f",
+  "exit": "3 1f5f!42f12o18f1c5c!31f5f!6f225e12f6o24f1c5c!6f12d6f155e1f5f!55f5f!19f5f!4f",
+  "spoon 1": "2 6m1a5a!6f24d6o1a5a!6f12d6f11d",
+  "spoon 2": "3 1d5d!6o6m6o18m6o1f11o18m6f6m6o1b5b!6f36d6o1b5b!6f12d6o",
+  "spoon 3": "3 1f5f!12o12f12d1f5f!18o13f5f!12f255e1f5f!6o12f24o6m1b5b!6f6e18d1h5h!6d6f119e6o1c5c!1f"
+ },
+ "eis-3": {
+  "lamp 1": "0 1f5f!6f6o7f5f!19f5f!18f6e18o6d6o31f5f!6f6o7f5f!12f6o1f5f!18f6o1f5f!19f5f!6f6o7f5f!18f6o1f5f!6f6d2o",
+  "lamp 2": "1 1f5f!31f5f!6f12o1d5m6o19f5f!19f5f!24f12o1f5f!19f5f!6f6d6o24f1c5c!61f5f!19f2f!",
+  "exit": "2 1f5f!19f5f!19f5f!6o6m1d5m19f5f!31f5f!12f6d6m6f6m25f5f!19f5f!6f6o7f5f!18f6o1f5f!19f5f!6f2o",
+  "spoon 1": "1 1d5d!6f6d6f6m1d5d!12f6d6o1b5b!6f6d12f6o",
+  "spoon 2": "1 1f5f!19f5f!6o25f5f!25f5f!16f",
+  "spoon 3": "2 1f5f!24o18f6o1f5f!19f5f!6f6o6f1b5b!30f12o1c5c!12f"
+ },
+ "eis-4": {
+  "lamp 1": "0 1f5f!6f6o7f5f!18f18o1f5f!19f5f!25f5f!19f5f!19f5f!19f5f!19f5f!19f5f!25f5f!12f",
+  "lamp 2": "1 1f5f!6f6o6f1b5b!31f5f!31f5f!6f6o7f5f!18f6o1f5f!19f5f!6f6o7f5f!12f6o1f5f!18f6o1f5f!18f6o1f5f!8f",
+  "exit": "2 1f5f!19f5f!6o13f5f!6f18o1f5o12d1a5a!6f6e12f12o18f1c5c!37f5f!31f5f!30f6o1f5f!18f6d6m6o25f5f!19f5f!6f",
+  "spoon 1": "1 1d5d!6o6m6o6m6d6f6e12m6o1d5d!24f1b5b!6f12d1c5c!8f",
+  "spoon 2": "1 1f5f!12o6d6m6o6f6o12f18o7f5f!12f6o1f5f!6f6d6e12o13f5f!18f6d6m6o1d5m6f1h5h!4f",
+  "spoon 3": "2 1f5f!24o12f12d1f5f!24o18d12o1b5b!12f6d1h5h!6f18o7f5f!24f6d1b5b!6f6d6f1h5h!"
+ },
+ "eis-5": {
+  "lamp 1": "0 1f5f!6f6o7f5f!18f6o1f5f!18f12o1f5f!19f5f!18f",
+  "exit": "1 1f5f!13f"
+ },
+ "eis-6": {
+  "lamp 1": "0 1f5f!18f24e6f12o13f5f!30f1c5c!25f5f!30f1c5c!19f5f!25f5f!18f6m13f5f!6f24e1f5f!19f3f!",
+  "lamp 2": "1 1f5f!19f5f!6f6o7f5f!18f1c5c!36f1c5c!30f6d6m18f6o13f5f!12f6d6m19f5f!6f24e1f5f!30f30o1c5c!12f6d6m19f5f!29f",
+  "exit": "2 1f5f!42f6o1f5f!18f1c5c!13f5f!7f5f!18f1c5c!49f5f!25f5f!13f5f!19f5f!24f6o1f5f!2f",
+  "spoon 1": "1 1d5d!6o6m6o12m12d6o1b5b!5f",
+  "spoon 2": "2 1d5d!6o18f6d6m25d5d!6f23d",
+  "spoon 3": "2 1f5f!30o18f1c5c!30f1c5c!37f5f!6f1b5b!12f6d1h5h!1f"
+ },
+ "kakao-1": {
+  "lamp 1": "0 1f5f!12f6o1f5f!6f6m6f6o1f5f!19f5f!6f6o6f6d7f5f!12f6o1f5f!19f5f!12f6o1f5f!6f6o6m1f5o1f5f!19f5f!19f5f!19f5f!19f5f!",
+  "lamp 2": "1 1f5f!18f24e6f6o13f5f!48f30o12f1c5c!25f5f!31f5f!12f6d6m13f5f!19f5f!19f5f!4f",
+  "exit": "2 1f5f!12f6o1f5f!18f6o1f5f!19f5f!6f6o24f48e1f5f!12f6m1f5f!6f12d6o1h5h!6m12e1f5f!19f5f!6f6o13f5f!18f6o1f5f!19f5f!21f",
+  "spoon 1": "1 1d5d!6o6m6o25d5d!6f6o6d1b5b!6f18d6f6m1d5d!12f6e1d5d!12o6f12m1d5d!",
+  "spoon 2": "2 1d5d!6o6m6o12m6f1h5h!6f6m6n1b5b!6f6d6m17f",
+  "spoon 3": "2 1f5f!30o19f5f!30o19f5f!6d6m6d1a5a!31f5f!6f18o12d1c5c!61f5f!6f6o6f1b5b!18f6d6e6o6f1b5b!4f"
+ },
+ "kakao-2": {
+  "lamp 1": "0 1f5f!19f5f!19f5f!19f5f!19f5f!19f5f!19f5f!12f6o1f5f!25f5f!19f5f!19f5f!3f",
+  "lamp 2": "1 1f5f!6f6d7f5f!19f5f!19f5f!18f6o1f5f!12f6d6o1f5f!6f6o7f5f!19f5f!12f6o6f1h5h!6o7f5f!19f5f!17f",
+  "exit": "2 1f5f!19f5f!6f6m6d6o24f1c5c!6f12d12o6f6d6m18f6o7f5f!30f6d6m6o19f5f!12f6o1f5f!6f6d6m6o37f5f!37f5f!19f4f!",
+  "spoon 1": "0 1f5f!24o18f6o1f5f!19f5f!6o1d5m12o6f1h5h!6f6o6m1b5b!2f",
+  "spoon 2": "1 1f5f!24o18f6o1f5f!18f6o1c5c!18o24f12o1f5f!2f",
+  "spoon 3": "2 1f5f!30o7f5f!24o12f6o1c5c!42f6o1f5f!31f5f!18o13f5f!12o12m12d6f18o1c5c!44f"
+ },
+ "kakao-3": {
+  "lamp 1": "0 1f5f!6f6o7f5f!18f6o1b5b!25f5f!6f6o7f5f!18f6o6f1b5b!30f12o1f5f!12f6m6o12f6m6o6d6m12f6o1b5b!25f5f!20f",
+  "lamp 2": "1 1f5f!30f6d18f6d31f5f!19f5f!12f6e18f6d6o1f5f!19f5f!6f18o12m7f5f!18f6o6m1h5h!6d12m6o12f1c5c!24f6o1f5f!12f6d6m6o1c5c!25f5f!36f12o1f5f!19f5f!1f",
+  "exit": "2 1f5f!19f5f!6f6d6e6m18f1c5c!12f6d7f5f!36f1c5c!31f5f!42f1c5c!25f5f!37f5f!12f6d6m6o6f6o13f5f!19f5f!15f",
+  "spoon 1": "0 6f1c5c!6f18d6f6o6f6m6o1b5b!6f12d6o6m6d18m1f17o1f17o1f5o1h5h!6m6o1c5c!6f",
+  "spoon 2": "1 1f5f!30f6d18f6d18f6m13f5f!12o12f6d12m6o1b2b!",
+  "spoon 3": "2 1f5f!19f5f!6f6o7f5f!12f6o1f5f!12f6d6o1f5f!19f5f!6o6f18d1f5f!6o24f12o1f5f!24f6o1f5f!19f5f!6o9f"
+ },
+ "kakao-4": {
+  "lamp 1": "0 1f5f!6f6o6f1c5c!30f18o1f5f!31f5f!6f6o6f1c5c!31f5f!25f5f!25f5f!6f6o7f5f!18f6o1f5f!18f6o1f5f!2f",
+  "lamp 2": "1 1f5f!19f5f!19f5f!6o12e7f5f!18f6d6f6m6e6d6m6o18f1c5c!6f12d6e6f12o6m6o1f11o6f6m6o6f6o42f1c5c!31f5f!19f5f!25f5f!15f",
+  "exit": "2 1f5f!19f5f!36f6o18f1c5c!31f5f!6f48e1f5f!6f6d6m19f5f!19f5f!19f5f!36f12o1f5f!12f24e1f5f!19f5f!19f4f!",
+  "spoon 1": "1 1d5d!6o18f18m1b5b!12f",
+  "spoon 2": "2 6m1a5a!6f25d5d!12o18m12d6f1a5a!6f18d6f1a5a!6f12d1h5h!1f",
+  "spoon 3": "2 1f5f!6f12o1c5c!48f6o1b5b!30f6o1f5f!25f5f!12o13f5f!"
+ },
+ "kakao-5": {
+  "lamp 1": "0 1f5f!19f5f!19f5f!19f5f!19f5f!19f3f!",
+  "exit": "1 1f5f!13f"
+ },
+ "kakao-6": {
+  "lamp 1": "0 24f24e6f24o6d1c5c!6d54f1c5c!18f1h5h!48f1d5d!6f6m6o6f6o6f6d6m6o66f1c5c!18f6d6m6o42f12e13f5f!6f6o6m1d5m6o19f5f!",
+  "lamp 2": "1 1f5f!18f24e6f6o1f5f!24f6o1f5f!6f12d6m6o18f6o1f5f!6f12d6o1f5f!18f1c5c!37f5f!6f12o1f5f!6f18d12f6o19f5f!12f6d6m13f5f!4f",
+  "exit": "2 1f5f!18f24e6f6o1f5f!24f6o1f5f!36f6o1f5f!42f6o1f5f!54f6o24f1c5c!25f5f!18f12e1f4f!",
+  "spoon 1": "1 1d5d!30o1h5h!6f12o6m1b5b!6f11d",
+  "spoon 2": "1 1f5f!12o18d6e1f5f!6o13f5f!18f6d1f5f!6f12o6f1b5b!30f12d6o1b5b!42f6o1c5c!12f1b5b!3f",
+  "spoon 3": "2 1f5f!30o6f18o1c5c!18f1h5h!12f6o7f5f!25f5f!31f5f!18o24f6o1b5b!18f1b5b!12f12o6n6e6m1f"
+ },
+ "sahne-1": {
+  "lamp 1": "0 1f5f!6f6o7f5f!6f12d6m1c5c!6f6d6e6d6f1h5h!12o1f29o18f1c5c!36f6d6m6o6d6m6o19f5f!25f5f!6f6o7f5f!18f18o1f5f!19f5f!6f6d2f",
+  "lamp 2": "1 1f5f!24f6o1f5f!36f6o7f5f!25f5f!19f5f!19f5f!13f",
+  "exit": "2 1f5f!19f5f!6o6f12e12o19f5f!12f6d6m19f5f!6o13f5f!24f6o1f5f!25f5f!12f12o1h5h!6d7f5f!19f5f!2f",
+  "spoon 1": "1 1d5d!6o1f11o12m6d6f7d5d!24o6f6d6e6m6o1b5b!6f",
+  "spoon 2": "2 1d5d!6o6m6o6m18d6o1d5d!6f6d6f6m6o18d1b5b!6f6d6m6o12f",
+  "spoon 3": "2 1f5f!30o12f6d18o7f5f!24f6o1f5f!6f6d6e1f5f!18o6e6n43f5f!48f6n15f"
+ },
+ "sahne-2": {
+  "lamp 1": "0 1f5f!19f5f!19f5f!19f5f!36f12d6o18f1c5c!18f6d1f5f!19f5f!25f5f!19f5f!19f5f!1f",
+  "lamp 2": "1 1f5f!6f6d7f5f!30f6o7f5f!31f5f!25f5f!18f6o19f5f!19f5f!19f5f!11f",
+  "exit": "2 1f5f!19f5f!19f5f!30f6o6f6d12f1c5c!37f5f!6o13f5f!6f6n24f",
+  "spoon 1": "1 1d5d!6o6m6o6m18d12o1a5a!6f6d6f1h5h!6d12o1c5c!1f",
+  "spoon 2": "2 1d5d!6o6m6o6m18d6o1d5d!12f6d6m1a5a!18d6f6o1a5a!18d6f6m1b5b!6f12o6d1h5h!6f6o1f5f!19f5f!10f",
+  "spoon 3": "2 1f5f!24o12f6o1c5c!31f5f!6o24f1h5h!6d18o6f6o6f1c5c!42f6m6o6d6m17f"
+ },
+ "sahne-3": {
+  "lamp 1": "0 1f5f!12f6o6f12d6m12o13f5f!12f84e6n7f5f!48f12o1f5f!36f6o1f5f!19f5f!3f",
+  "lamp 2": "1 1f5f!19f3f!",
+  "lamp 3": "2 1f5f!19f5f!18f6o1f5f!18f1h5h!6o7f5f!19f5f!6f6o7f5f!19f5f!19f5f!19f5f!1f",
+  "exit": "3 1f5f!19f5f!6o6f6d6n6o1f5o18f1c5c!30f54e6n7f5f!24f6n48f1b5b!6f36e6n36f1c5c!30f6d6m1h5h!13f5f!8f",
+  "spoon 1": "0 6m1a5a!6f6d6f6d1b5b!15f",
+  "spoon 2": "3 1d5d!6o25d5d!6m6o6m12d1a5a!6d6f6o6f1b5b!19f5f!",
+  "spoon 3": "3 1f5f!24o18f6d1f5f!6o6m12o6n1h5h!6n12f1b4b!"
+ },
+ "sahne-4": {
+  "lamp 1": "0 1f5f!6f6o7f5f!12n24f12n7f5f!31f5f!25f5f!19f5f!19f5f!19f3f!",
+  "lamp 2": "1 1f5f!6o18e6f6o1f5f!12f12d6o1f5f!36f6o7f5f!19f5f!19f5f!19f5f!19f5f!19f5f!10f",
+  "exit": "2 1f5f!12f6o6f6d6e6f6o13f5f!18f6d6m6o19f5f!19f5f!25f5f!6f48e6o18f1c5c!31f5f!19f5f!12f3d",
+  "spoon 1": "1 1d5d!6o6m6f6d1h5h!6f6m6o1a5a!12f6d1h5h!6d12o1b5b!1f",
+  "spoon 2": "2 1d5d!6o6d18f1d5d!6o12f1d5d!6f6o6f1b5b!6f12o1f5f!5f",
+  "spoon 3": "2 1f5f!12o6e6n43f5f!43f5f!12o12d1h5h!6d18o7f5f!12f12m1b5b!6f6d"
+ },
+ "sahne-5": {
+  "lamp 1": "0 1f5f!19f5f!19f5f!12f6n13f5f!12f6d1f",
+  "exit": "1 1f5f!19f5f!18f"
+ },
+ "sahne-6": {
+  "lamp 1": "0 1f5f!30f30o18f1c5c!31f5f!18f6o12f1c5c!6f6n7f5f!31f5f!25f2f!",
+  "lamp 2": "1 1f5f!19f3f!",
+  "lamp 3": "2 25f5f!6f12e6o18f6m6o7f5f!19f5f!18f6o1f5f!7f5f!6f12d6f6o7f5f!19f5f!22f",
+  "exit": "3 1f5f!36f6o1f5f!30f6o1f5f!24f6o24f1c5c!42f1c5c!24f1h5h!6e6f6o13f5f!31f5f!3f",
+  "spoon 1": "1 1d5d!6o6m6f6o6m1b5b!5f",
+  "spoon 2": "3 1d5d!12o6f12e24m6o6d1a5a!6f12d6e6d1f5f!18o6f1h5h!",
+  "spoon 3": "3 1f5f!18o12f6n36f1c5c!55f5f!12f6o6f1c5c!30f6o5f"
+ }
+}

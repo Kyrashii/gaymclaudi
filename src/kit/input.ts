@@ -8,6 +8,8 @@ export interface Touch {
   startX: number; startY: number;
   /** Seconds since the finger went down. */
   age: number;
+  /** When the last event of this finger really happened, on the clock of performance.now(). */
+  time: number;
   /** Set by whoever uses this finger, so others leave it alone. */
   owner?: unknown;
 }
@@ -29,11 +31,13 @@ export class Input {
   constructor(private canvas: HTMLElement, private view: Viewport) {
     const signal = this.stop.signal, on = (t: EventTarget, name: string, f: (e: any) => void) => t.addEventListener(name, f, { signal, passive: false });
     const at = (e: PointerEvent) => { const r = canvas.getBoundingClientRect(); return { x: (e.clientX - r.left) / view.css, y: (e.clientY - r.top) / view.css }; };
+    // Events wait for the main thread; their own stamp is what a rhythm game has to judge.
+    const when = (e: PointerEvent) => { const now = performance.now(); return e.timeStamp > now - 1000 && e.timeStamp <= now ? e.timeStamp : now; };
     on(canvas, 'pointerdown', (e: PointerEvent) => {
       if (e.pointerType === 'mouse' && e.button) return;
       e.preventDefault();
       this.mouse = e.pointerType === 'mouse';
-      const p = at(e), t: Touch = { id: e.pointerId, ...p, startX: p.x, startY: p.y, age: 0 };
+      const p = at(e), t: Touch = { id: e.pointerId, ...p, startX: p.x, startY: p.y, age: 0, time: when(e) };
       this.touches.set(t.id, t);
       try { canvas.setPointerCapture(e.pointerId); } catch { /* synthetic event */ }
       this.emit('down', t);
@@ -41,12 +45,13 @@ export class Input {
     on(canvas, 'pointermove', (e: PointerEvent) => {
       const t = this.touches.get(e.pointerId);
       if (!t) return;
-      Object.assign(t, at(e));
+      Object.assign(t, at(e), { time: when(e) });
       this.emit('move', t);
     });
     const end = (cancelled: boolean) => (e: PointerEvent) => {
       const t = this.touches.get(e.pointerId);
       if (!t) return;
+      t.time = when(e);
       this.touches.delete(t.id);
       this.emit('up', t);
       if (cancelled || t.age > 0.45) return;
@@ -69,7 +74,8 @@ export class Input {
     on(window, 'keyup', (e: KeyboardEvent) => this.keys.delete(e.code));
     on(window, 'blur', () => this.release());
     // Some browsers swallow a pointerup when several fingers are down; no touches left means nobody steers.
-    for (const name of ['touchend', 'touchcancel']) on(window, name, (e: TouchEvent) => { if (!e.touches.length) setTimeout(() => { if (this.touches.size && !this.mouse) this.release(); }); });
+    // The check may run late on a busy phone, so it only lifts fingers from before, never one that landed since.
+    for (const name of ['touchend', 'touchcancel']) on(window, name, (e: TouchEvent) => { if (e.touches.length || this.mouse) return; const old = [...this.touches.values()]; if (old.length) setTimeout(() => old.forEach((t) => this.lift(t))); });
   }
 
   on<K extends keyof Events>(name: K, f: (e: Events[K]) => void) {
@@ -98,9 +104,10 @@ export class Input {
 
   /** Forgets every finger and key, for example when a menu opens. */
   release() {
-    for (const t of [...this.touches.values()]) { this.touches.delete(t.id); this.emit('up', t); }
+    for (const t of [...this.touches.values()]) this.lift(t);
     this.keys.clear();
   }
+  private lift(t: Touch) { if (this.touches.get(t.id) === t) { this.touches.delete(t.id); this.emit('up', t); } }
 
   destroy() { this.stop.abort(); this.touches.clear(); this.handlers = {}; }
 }

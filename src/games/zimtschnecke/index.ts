@@ -1,17 +1,22 @@
 import { Atlas, Renderer, pixelFont, type AtlasJson, type CreateGame, type Game, type Touch } from '@kit';
+import { fitScale } from '@kit/viewport';
 import atlasJson from './art/atlas.json';
 import normalUrl from './art/atlas.n.png?url';
 import colorUrl from './art/atlas.png?url';
 import { FRESH, Progress } from './progress';
 import { Bot, SKILLS } from './sim/bot';
+import { wishHave, wishText } from './sim/album';
 import { EVENTS, FRIENDS, PLACES, dish, furniture, type FurnitureId, type PlaceId } from './sim/data';
 import { CUP_LINE, Day, type DayEvent, type DaySetup, type DayState } from './sim/day';
 import { freeSpot, placeable, type Placed } from './sim/room';
+import { feastShare } from './sim/feste';
 import { SONGS, play, type Sound } from './sound';
 import { Pictures } from './ui/dom';
 import { Ui, type Page } from './ui/ui';
-import { inside, mid, type Box } from './view/layout';
+import { KITCHEN_MIN, inside, mid, roomNeeds, type Box } from './view/layout';
 import { View } from './view/view';
+
+const ZIMTA = ['Mmmh. Weiter links bitte.', 'Das kitzelt an den Fühlern!', 'Schnurren kann ich nicht. Aber innerlich.', 'Heute bin ich vier Zentimeter gekrochen. Rekord!', 'Riecht das nach Zimt, oder bin ich das?', 'Ich trage euch gern. Ihr seid gar nicht schwer.'];
 
 const create: CreateGame = async (ctx) => {
   const { audio, haptic, input } = ctx;
@@ -28,21 +33,43 @@ const create: CreateGame = async (ctx) => {
     sound: (s) => sound(s), tick: () => haptic('tick'),
     enter() { const r = run.data.day; if (r) start(new Day(r.setup, r.state)); else if (!progress.data.seen.includes('intro')) intro(); else hub(); },
     open() { start(new Day(progress.setup())); },
+    feast() { const s = progress.invite(); if (s) start(new Day(s)); },
     page, travel, changed: showRoom,
+    glue(id) { const r = progress.glue(id); if (r) { sound('glue'); haptic('bump'); } return r; },
     reset() { progress.reset(); run.reset(); location.reload(); },
     edit: { pick, drop, store: stash, turn() { if (edit) { edit.item.flip = !edit.item.flip; check(); } }, cancel: stash },
   }, new Pictures(atlasJson as AtlasJson, colorUrl));
 
   /* ------------------------------------------------ rooms and menus */
   /** Outside opening hours a fresh, empty day stands in, so the view always has a room to draw. */
-  function showRoom() { const s = progress.setup(); day = new Day({ ...s, day: 2, team: [] }); day.s.plan = []; place = progress.data.place; view.reset(); view.resize(ctx.view, day); }
+  function showRoom() { const s = progress.setup(); day = new Day({ ...s, day: 2, team: [] }); day.s.plan = []; place = progress.data.place; view.reset(); fit(); view.resize(ctx.view, day); }
   function title() { mode = 'title'; ctx.pausable(false); ui.hud(false); showRoom(); ui.title(progress, !!run.data.day); audio.play(SONGS.abend); }
   function intro() {
     mode = 'talk'; showRoom();
     ui.talk([{ who: 'nelke', text: 'Guten Morgen, Zimta! Hast du gut geschlafen? Die Tische stehen noch gerade.' }, { who: 'zimta', text: 'Mmmh. Ich habe von Zimt geträumt. Wohin kriechen wir heute?' }, { who: 'nelke', text: 'Erst mal nirgendwohin. Heute machen wir auf! Ein Café auf einem Schneckenrücken, das wird man uns nie glauben.' }, { who: 'zimta', text: 'Dann koch du den Kaffee. Ich halte still. Darin bin ich sehr gut.' }],
       () => { progress.data.seen.push('intro'); progress.write(); start(new Day(progress.setup())); });
   }
-  function hub() { mode = 'hub'; edit = null; ctx.pausable(false); ui.hud(false); showRoom(); progress.keepGoals(); ui.hub(progress); audio.layer('voll', 0); audio.play(SONGS.abend); }
+  /** After closing time a few regulars stay for a cup. */
+  function company() {
+    const pool = progress.regulars, seats = day.seats.map((_, i) => i), n = Math.min(3, pool.length, seats.length);
+    for (let i = 0; i < n; i++) { const kind = pool.splice(Math.floor(Math.random() * pool.length), 1)[0], seat = seats.splice(Math.floor(Math.random() * seats.length), 1)[0], { x, y } = day.seats[seat]; day.s.guests.push({ id: 9000 + i, kind, friend: true, critic: false, seat, phase: 'served', t: 0, x, y, step: 0, heading: 0, dish: FRIENDS[kind].loves, tops: [], left: 1, max: 1, rounds: 0, mood: 3, q: 3, pays: 0 }); }
+  }
+  /** A finger on the room when no plate is waiting: Zimta, a guest or a piece of furniture. */
+  function poke(t: Touch): boolean {
+    const z = view.zimta, at = view.toTile(t.x, t.y);
+    if (Math.hypot(t.x - z.x, t.y - z.y + 4) < 24) { view.stroke(); sound('hello', -7); haptic('tick'); if (mode === 'hub') ui.toast(ZIMTA[Math.floor(Math.random() * ZIMTA.length)]); return true; }
+    if (mode !== 'hub') return false;
+    const seat = view.seatNear(t.x, t.y, day, (i) => day.s.guests.some((g) => g.seat === i), 20), g = day.s.guests.find((q) => q.seat === seat);
+    if (seat >= 0 && g) { const F = FRIENDS[g.kind], n = progress.hearts(g.kind); view.on({ t: 'greet', guest: g.id }, day); sound('hello'); haptic('tick'); ui.toast(`${F.name}: ${F.lines[Math.floor(Math.random() * n)]}`, 3.4); return true; }
+    const { items } = progress.data.room, i = items.findIndex((p) => { const f = furniture(p.id); return f.at === 'floor' ? at.x >= p.x && at.x < p.x + f.w && at.y >= p.y - 0.7 && at.y < p.y + f.d : f.at === 'wall' && at.y < 0 && at.y > -2.6 && at.x >= p.x && at.x < p.x + f.w; });
+    if (i < 0) return false;
+    view.poke(i, t); sound('top'); haptic('tick'); return true;
+  }
+  function hub() {
+    // Once the star island is done, the family writes.
+    if (progress.next === 'blueten' && !progress.data.seen.includes('brief')) { progress.data.seen.push('brief'); progress.write(); mode = 'talk'; edit = null; ui.hud(false); ctx.pausable(false); showRoom(); audio.play(SONGS.abend); sound('coo'); return ui.talk([{ who: 'nelke', text: 'Zimta, da ist Post für dich! Der Umschlag klebt ein bisschen.' }, { who: 'zimta', text: 'Das ist aus dem Blütental. Dort bin ich geschlüpft! Meine kleinste Nichte schreibt: „Komm heim, Tante. Bring Kuchen mit.“' }, { who: 'nelke', text: 'Dann packen wir. Kuchen haben wir ja.' }], hub); }
+    if (progress.level >= 5 && !progress.data.seen.includes('feste')) { progress.data.seen.push('feste'); progress.write(); mode = 'talk'; edit = null; ui.hud(false); ctx.pausable(false); showRoom(); audio.play(SONGS.abend); return ui.talk([{ who: 'nelke', text: 'Zimta, ich habe eine Idee! Eine eigene Torte. Unsere Torte. Mit Guss und Krönung und einem richtigen Namen.' }, { who: 'zimta', text: 'Schreib sie auf die Karte, beim Ofen. Und dann feiern wir! An jedem Ort gibt es doch ein Fest. Schau mal bei der Reise nach.' }], hub); }
+    mode = 'hub'; edit = null; ctx.pausable(false); ui.hud(false); showRoom(); company(); progress.keepGoals(); ui.hub(progress); audio.layer('voll', 0); audio.play(SONGS.abend); }
   function page(p: Page | null) {
     if (!p) return hub();
     mode = p === 'einrichten' ? 'edit' : 'page';
@@ -52,7 +79,7 @@ const create: CreateGame = async (ctx) => {
     const fresh = progress.next === to;
     if (!progress.travel(to)) return;
     mode = 'talk'; place = to; sound('crawl');
-    ui.crawl(to, () => { sound('won'); showRoom(); ui.talk(fresh ? [{ who: 'nelke', text: PLACES[to].arrival }, { who: 'zimta', text: to === 'sterne' ? 'Hier wollte ich immer hin. Danke, dass du mitgekommen bist.' : 'Hier riecht es nach neuen Rezepten.' }] : [{ who: 'zimta', text: 'Den Weg kenne ich noch. Da vorn ist meine alte Schleimspur.' }], hub); });
+    ui.crawl(to, () => { sound('won'); showRoom(); ui.talk(fresh ? [{ who: 'nelke', text: PLACES[to].arrival }, { who: 'zimta', text: to === 'sterne' ? 'Hier wollte ich immer hin. Danke, dass du mitgekommen bist.' : to === 'blueten' ? 'Da hinten schläft meine Mama. Sie trägt ein ganzes Dorf, aber kein Café. Ha!' : 'Hier riecht es nach neuen Rezepten.' }] : [{ who: 'zimta', text: 'Den Weg kenne ich noch. Da vorn ist meine alte Schleimspur.' }], hub); });
   }
 
   /* ------------------------------------------------ furnishing */
@@ -72,16 +99,24 @@ const create: CreateGame = async (ctx) => {
   function rescue() { if (!edit) return; const d = progress.data; d.store[edit.item.id] = (d.store[edit.item.id] ?? 0) + 1; progress.write(); d.store[edit.item.id]!--; }
 
   /* ------------------------------------------------ a day */
+  /** What is in the till: everything earned except coins still on tables. */
+  const owed = () => Math.round(day.s.stats.sales + day.s.stats.tips) - day.s.coins.reduce((a, b) => a + b, 0) - day.s.guests.reduce((n, g) => n + g.pays, 0);
   function start(d: Day) {
-    day = d; place = d.setup.place; mode = 'play'; after = null; saveIn = 5; purse = Math.round(d.s.stats.sales + d.s.stats.tips) - d.s.coins.reduce((a, b) => a + b, 0) - d.s.guests.reduce((n, g) => n + g.pays, 0);
+    granted = new Set(progress.data.wishes.map((_, i) => i).filter((i) => reached(i, d)));
+    day = d; place = d.setup.place; mode = 'play'; after = null; saveIn = 5; noShows = 0; purse = owed();
     view.reset(); view.resize(ctx.view, day); ui.close(); ui.hud(true); ctx.pausable(true); input.release();
     audio.layer('voll', 0); audio.play(SONGS[place]);
-    if (d.s.time === 0) { sound('bell'); ui.toast(d.setup.day === 1 ? 'Der allererste Tag!' : EVENTS[d.setup.event].name); }
+    if (d.s.time === 0) { sound('bell'); if (d.feast) ui.toast(`${d.feast.name}: ${d.feast.rule}`, 4.5); else ui.toast(d.setup.day === 1 ? 'Der allererste Tag!' : EVENTS[d.setup.event].name); }
     store();
   }
+  const reached = (i: number, d: Day) => { const w = progress.data.wishes[i]; return wishHave(w, d.s.stats) >= w.n; };
+  let granted = new Set<number>();
+  function wishes() { if (!day.feast) progress.data.wishes.forEach((w, i) => { if (w.key !== 'calm' && !granted.has(i) && reached(i, day)) { granted.add(i); sound('wish'); haptic('cheer'); ui.toast(`Wunsch erfüllt: ${wishText(w)}`); } }); }
   function store() { if (mode === 'play' && !day.s.over) { run.data.day = { setup: day.setup, state: day.snapshot() }; run.write(); } else if (mode === 'edit') rescue(); }
+  /** Guests who never came in because the feast was ended early. */
+  let noShows = 0;
   function evening() {
-    const { setup, s } = day, r = progress.finish(s.stats);
+    const { setup, s } = day, r = progress.finish(s.stats, undefined, setup.feast ? noShows : null);
     run.data.day = null; run.write(); mode = 'talk'; ctx.pausable(false); ui.hud(false); input.release(); audio.layer('voll', 0); audio.play(SONGS.abend); sound(r.level > r.levelBefore ? 'level' : 'won');
     const steps: ((next: () => void) => void)[] = [];
     for (const h of r.hearts) {
@@ -89,10 +124,11 @@ const create: CreateGame = async (ctx) => {
       if (h.gift) { const g = h.gift; steps.push((next) => { sound('won'); ui.gift(g, FRIENDS[h.kind].name, next); }); }
     }
     if (setup.day === 1) steps.push((next) => ui.talk([{ who: 'nelke', text: 'Geschafft! Unsere ersten Gäste sind satt. Von den Talern können wir das Café größer und schöner machen.' }, { who: 'zimta', text: 'Und wenn hier alle glücklich sind, kriechen wir weiter. Ich kenne da einen Strand.' }], next));
-    if (place === 'sterne' && !progress.data.ended && progress.goals().every((g) => g.done)) { progress.data.ended = true; progress.write(); steps.push((next) => ui.talk([{ who: 'zimta', text: 'Weißt du noch, unser erster Kaffee? Er war ein bisschen übergelaufen.' }, { who: 'nelke', text: 'Und jetzt sitzt die halbe Welt bei uns und kleckert auf den Teppich.' }, { who: 'zimta', text: 'Ich glaube, ich bin angekommen. Aber mach ruhig morgen wieder auf. Ich halte still.' }], next)); }
+    if (place === 'sterne' && !progress.data.ended && progress.goals().every((g) => g.done)) { progress.data.ended = true; progress.write(); steps.push((next) => ui.talk([{ who: 'zimta', text: 'Weißt du noch, unser erster Kaffee? Er war ein bisschen übergelaufen.' }, { who: 'nelke', text: 'Und jetzt sitzt die halbe Welt bei uns und kleckert auf den Teppich.' }, { who: 'zimta', text: 'Höher hinauf geht es nicht. Aber weißt du was? Langsam bekomme ich Heimweh.' }], next)); }
+    if (place === 'blueten' && !progress.data.home && progress.goals().every((g) => g.done)) { progress.data.home = true; progress.write(); steps.push((next) => ui.talk([{ who: 'schnecki', text: 'Tante Zimta? Mama sagt, so ein schönes Café hat noch nie eine Schnecke getragen.' }, { who: 'nelke', text: 'Hast du das gehört, Zimta? Sag mal … weinst du?' }, { who: 'zimta', text: 'Das ist nur Schleim. Ich bin angekommen, Nelke. Aber mach ruhig morgen wieder auf. Ich halte still.' }], next)); }
     ui.result(progress, setup, s.stats, r, () => { showRoom(); const go = () => { const f = steps.shift(); if (f) f(go); else hub(); }; go(); });
   }
-  ctx.pauseAction('Tag beenden', () => { if (mode === 'play' && !day.s.over) { day.s.plan = []; day.s.guests = []; day.s.coins.fill(0); day.s.over = true; evening(); } });
+  ctx.pauseAction('Tag beenden', () => { if (mode === 'play' && !day.s.over) { noShows = day.s.plan.length; day.s.plan = []; day.s.guests = []; day.s.coins.fill(0); day.s.over = true; evening(); } });
 
   function hear(e: DayEvent) {
     switch (e.t) {
@@ -109,6 +145,14 @@ const create: CreateGame = async (ctx) => {
       case 'served': sound('yum', e.mood * 2 - 4); break;
       case 'collect': purse += e.coins; sound('coin'); break;
       case 'angry': sound('angry'); haptic('thud'); break;
+      case 'parcel': sound('coo'); if (progress.data.seen.includes('paket')) ui.toast('Die Posttaube wartet auf ein Paket'); break;
+      case 'pack': sound('place'); if (!progress.data.seen.includes('paket')) progress.data.seen.push('paket'); break;
+      case 'packed': purse += e.pay; sound('buy'); sound('coo'); haptic('cheer'); view.onCoin(e.pay); break;
+      case 'parcelLost': purse = Math.max(purse, owed()); sound('coo', -5); ui.toast('Die Taube musste weiterfliegen'); break;
+      case 'streak': sound('ready', 5); haptic('cheer'); break;
+      case 'combo': sound('hello', Math.min(12, e.n * 2)); if (e.n > 2) haptic('bump'); break;
+      case 'lit': sound('top', 7); haptic('tick'); break;
+      case 'greet': sound('hello'); haptic('tick'); break;
       case 'magicReady': sound('ready'); break;
       case 'magic': sound('magic'); haptic('cheer'); break;
       case 'closing': sound('close'); ui.toast('Tür zu! Noch die letzten Gäste'); break;
@@ -134,7 +178,7 @@ const create: CreateGame = async (ctx) => {
         if (order) lift(order.i);
         return;
       }
-      if (mode !== 'play' || day.s.over || (grip && input.touches.has(grip.touch.id))) return quick(t);
+      if (mode !== 'play' || day.s.over || (grip && input.touches.has(grip.touch.id))) return mode === 'hub' ? void poke(t) : void quick(t);
       const { l } = view, { s } = day;
       for (const st of ['tasse', 'ofen', 'eisen', 'schuessel'] as const) {
         const a = l.stations[st];
@@ -184,7 +228,9 @@ const create: CreateGame = async (ctx) => {
     const { l } = view, jar = l.jars.find((j) => inside(j.box, t.x, t.y));
     if (jar) { pressed = `jar-${jar.id}`; day.top(jar.id); haptic('tick'); if (!grip) hold(t, 'button'); return true; }
     const slip = view.slips_.find((x) => inside(x.box, t.x, t.y));
+    if (slip && day.light(slip.id)) return true;
     if (slip) { day.serveGuest(slip.id); return true; }
+    if (day.s.parcel && inside(view.parcelBox(), t.x, t.y)) { day.packAll(); if (!grip) hold(t, 'button'); return true; }
     if (grip) { const p = l.plates.findIndex((b) => inside(b, t.x, t.y, 1)); if (p >= 0) return day.serve(p); for (const st of ['ofen', 'eisen'] as const) if (inside(l.stations[st].machine, t.x, t.y)) { machine(st, t.x); return true; } if (t.y < l.kitchen.y) { room(t); return true; } }
     return false;
   }
@@ -197,7 +243,10 @@ const create: CreateGame = async (ctx) => {
   function room(t: Touch) {
     if (sweep(t.x, t.y)) return;
     const seat = view.seatNear(t.x, t.y, day, (i) => day.s.guests.some((g) => g.seat === i && g.phase === 'wait'), 22), g = day.s.guests.find((q) => q.seat === seat && q.phase === 'wait');
-    if (seat >= 0 && g) day.serveGuest(g.id);
+    if (seat >= 0 && g && day.light(g.id)) return;
+    if (seat >= 0 && g) { if (day.s.tray.some((p) => p?.dish === g.dish && p.tops.length === g.tops.length && p.tops.every((q) => g.tops.includes(q))) || !day.greet(g.id)) day.serveGuest(g.id); return; }
+    if (poke(t)) return;
+    const near = view.seatNear(t.x, t.y, day, (i) => day.s.guests.some((q) => q.seat === i), 20), other = day.s.guests.find((q) => q.seat === near); if (near >= 0 && other) day.greet(other.id);
   }
 
   /* ------------------------------------------------ lessons */
@@ -213,6 +262,7 @@ const create: CreateGame = async (ctx) => {
     if (first) { const c = s.coins.findIndex((n) => n > 0); if (c >= 0) { const q = view.tile(day.seats[c].px, day.seats[c].py); return { text: 'Taler einsammeln, dann ist der Platz frei', at: { x: q.x, y: q.y - 8 } }; } }
     if (s.flow >= 1 && !know('zauber')) return { text: 'Zimtzauber bereit! Nelke antippen', at: mid(l.chef) };
     for (const g of day.waiting()) if (day.missing(g.dish)) { const st = dish(g.dish).station; if (first && !(st === 'ofen' && s.oven.some(Boolean))) return { text: st === 'tasse' ? 'Kaffee: gedrückt halten' : 'Ab in den Ofen: antippen', at: chip(g.dish) }; if (st === 'eisen' && !know('eisen') || st === 'schuessel' && !know('bowl')) return { text: st === 'eisen' ? 'Neu: das Waffeleisen' : 'Neu: die Rührschüssel', at: chip(g.dish) }; }
+    if (s.parcel && !know('paket')) return s.tray.some((_, i) => day.packs(i) >= 0) ? { text: 'Passt ins Paket: antippen', at: mid(view.parcelBox()) } : { text: 'Post! Diese Teller ohne Extras mitbacken', at: null };
     return first && s.oven.some(Boolean) ? { text: 'Gleich ist es goldbraun …', at: null } : null;
   }
   function learned() {
@@ -221,12 +271,16 @@ const create: CreateGame = async (ctx) => {
   }
 
   // Room and kitchen need about 372 pixels of height when stacked, so a squat tablet shows more of them.
+  /** Game pixels come in whole steps, so on some screens the next size would make the buttons tiny. */
+  const roomy = (w: number, want: number) => { const px = w * (devicePixelRatio || 1); return px / fitScale(px, want) > 262 ? 210 : want; };
   let short = 210;
-  const offView = ctx.view.onResize((v) => {
-    const { clientWidth: w, clientHeight: h } = ctx.ui, want = h >= w * 1.05 ? Math.max(210, Math.round((372 * w) / h)) : 210;
-    if (want !== short) { short = want; return v.configure({ short }); }
-    if (day) view.resize(v, day);
-  });
+  /** Returns true when the scale changed; the viewport then calls back with the new size. */
+  function fit() {
+    const { clientWidth: w, clientHeight: h } = ctx.ui, need = KITCHEN_MIN + 7 + roomNeeds(progress.data.room.d), want = h >= w * 1.05 ? roomy(w, Math.max(210, Math.round((need * w) / h))) : 210;
+    if (want === short) return false;
+    short = want; ctx.view.configure({ short }); return true;
+  }
+  const offView = ctx.view.onResize((v) => { if (!fit() && day) view.resize(v, day); });
   view.onCoin = () => ui.bump();
   let bot: Bot | null = null, hint: { x: number; y: number } | null = null, pourIn = 0;
   title();
@@ -237,10 +291,10 @@ const create: CreateGame = async (ctx) => {
       if (grip) { grip.t += dt; if (grip.what === 'plate' && grip.t > 0.55) { day.toss(grip.i); grip = null; } }
       bot?.step(day, dt); day.step(dt);
       if (day.s.cup?.held && (pourIn -= dt) < 0) { pourIn = 0.1; sound('pour', day.s.cup.fill * 14); }
-      drain(); learned();
+      drain(); learned(); wishes();
       if (after && (wait -= dt) <= 0) { const f = after; after = null; f(); return; }
       const tip = day.s.over ? null : lesson(); hint = tip?.at ?? null; ui.tip(tip?.text ?? null, Math.round((view.l.H - view.l.kitchen.y + 8) * ctx.view.css));
-      ui.tick(purse, day.s.time / day.s.length, day.setup.day);
+      ui.tick(purse, day.s.time / day.s.length, day.setup.day); if (day.feast) ui.feastMeter(feastShare(day.s.stats, day.s.plan.length)); else ui.wishes(progress.data.wishes, day.s.stats);
       audio.layer('voll', day.s.guests.length > 2 || day.s.magic > 0 ? 1 : 0);
       if ((saveIn -= dt) < 0) { saveIn = 5; store(); }
     },

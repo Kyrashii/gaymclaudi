@@ -13,10 +13,85 @@
 - Funkelwacht keeps rules apart from drawing, so a bot can play whole nights in the tests.
 - A resumed night restarts the boss at full strength and clears the crowd. Saving both was not worth the size.
 - Tests run locally only, no GitHub Actions.
+- Mondkalb has its own small WebGL2 renderer: its shadows are the rules, so they are ray marched per pixel and sweep smoothly while the sun moves.
+- Mondkalb levels come from a throwaway search for small boards on which every object matters, plus a few made by hand. Only the levels are committed; the tests prove each one solvable and its par exact.
+- The hint in Mondkalb runs the same solver from where the calf stands, so it is never wrong.
+- Mondkalb's moon and ending still count the first eight worlds only. Worlds nine and ten are extra, so older saves keep their full moon.
+- Mondkalb's clovers buy hats instead of unlocking levels, so nobody has to collect them to go on.
+- Mondkalb's puzzle of the day comes from 53 fixed weeks of boards in the player's own time zone, needs no server, and past days stay open; making them up counts for the streak.
+- Mondkalb's stars unlock furniture for the moon garden: stars had no use before, and the garden is decoration only, so nobody needs them to go on.
+- Home-made Mondkalb puzzles live entirely in their link: no server, no names and no free text, so there is nothing to moderate. They earn no marks.
+- Kullerputt draws live 3D at about a third of the screen resolution instead of sprites, because balls roll, courses tilt and the camera pans. Holes are plain data (`sim/holes`), physics is a pure 240 Hz simulation without a library.
+- Kullerputt stores one known way round every hole in `sim/solutions.json`. The solver prefers putts that still drop when slightly off. The tests replay it, the tip button and the title screen show it. After changing a hole or the physics run `node src/games/kullerputt/tools/solve.mjs [hole]`.
+- Kullerputt's cover comes from the game's own renderer (`tools/cover.mjs`), so it is not part of `npm run sprites`.
+- Kullerputt counts a stroke the moment it is played, and a closed tab puts the ball back where it lay.
+- Butterblum has no indoor maps. A door opens a window, which saves walking and works better with a thumb.
+- Butterblum picks the tool itself. One button and a tap always do the obvious thing, holding does a whole row.
+- Butterblum stops the clock in every window and never punishes: tired mice get carried home, animals only get shy.
+- Butterblum keeps the bag without a limit, because sorting is no fun on a small screen.
 - Kuchenschlacht is a tower defense where thieves have to carry the cake back out, so a lost slice can still be saved.
 - Kuchenschlacht slows time to a fifth while a menu is open instead of pausing: no hurry on a phone, and no free planning either.
+- The pudding in Kuchenschlacht is the only device that stands on the road, and only three fit: more would close the road for good.
+- The dish of the day in Kuchenschlacht comes from the date alone, so it needs no server. It is stored once seen, so winning a map does not change it.
+- In Kuchenschlacht a device goes back for its full price for six seconds, or until the first wave. That replaces a confirmation when building with a thumb.
 - Its maps are 9 by 13 tiles and lie down on wide screens, so tiles stay thumb-sized in both directions.
 - Stars buy recipes and can be handed back at any time, so no choice in the recipe book is ever wrong.
 - Café Zimtschnecke saves the whole day as plain data every few seconds, so a killed tab resumes mid-order.
 - Café Zimtschnecke allows two dishes per station, so every dish button stays big enough for a thumb.
 - Café Zimtschnecke is balanced by a bot that plays 75 days; its casual run decides goals and prices.
+- Café Zimtschnecke: parcels take plain dishes only, so they fill quiet moments without new buttons.
+- Café Zimtschnecke: stickers are counted automatically but glued in by hand; saves from before the album keep what they had already earned.
+- Moosherz writes its rooms as text maps in `data/`. Rules run without a screen, so a bot walks the whole adventure in the tests and proves that nothing locks you out.
+- Moosherz scrolls outside and shows one room at a time inside, because dungeon rooms fit a phone held upright exactly.
+- Moosherz aims by itself: items turn to the nearest thing they can affect, so one thumb walks and one thumb presses.
+- Falling over in Moosherz is a nap: Mirle wakes at the entrance and keeps everything she found.
+- Moosherz has a roll that goes where the thumb points, never at the foe Mirle just hit. The test bot does not roll, so its boss wins are a lower bound.
+- Badges in Moosherz replace the chests that only held money. Saves that opened those chests already get the badge when they load.
+- Boss rematches and endless waves in Moosherz happen in dreams: they cost no hearts, no honey and change nothing in the valley.
+- Pfotenflitzer is live 3D with three.js. Every model is built in code from painted clay shapes, so there are no model files to load.
+- Pfotenflitzer accelerates by itself. One thumb steers, pulls far out to drift and taps for items; buttons for a second thumb are optional.
+- Pfotenflitzer lowers its resolution by itself when frames get slow, before anything stutters.
+- Pfotenflitzer's rivals wait a little when far ahead and hurry a little when far behind, so there is always somebody to race.
+- Pfotenflitzer saves a running race every few seconds. Time trials start over instead, because their ghost would have a gap.
+- Krümel, the cat from the shelf, moves in on the third morning. She walks on Pip's own trail, so she needs no path finding and never gets stuck.
+- Butterblum's new recipes come as ideas the first time an ingredient is gained, so old farms learn them too.
+- Butterblum keeps one real 60-day save from the first release as a test fixture. Every later change must open it without losses.
+- Pfiffikus is played with two thumbs. A platformer needs running and jumping at once; in portrait the controls get their own panel below the picture.
+- Pfiffikus paints its terrain at runtime from text maps, so a level costs a few lines and no art.
+- A solver plays the real movement rules to prove that every light, spoon and exit in Pfiffikus can be reached. It ignores foes; the ways it finds are stored in wege.json so the test takes a second.
+- An open Pfiffikus boss does not hurt on touch, and stays harmless for a moment after it closes.
+- Butterblum's mine lives in a corner of the valley's own tile grid, so walking and path finding stay one piece of code. A floor is never saved; whoever saves down there comes back at the entrance with a full bag.
+- Nobody in the mine is an enemy. Bumping costs breath, tickling ends it, and losing all breath only brings Pip back up.
+- The cat finds the ladder after a few seconds, so no floor depends on luck. One tap on something behind rocks digs the way to it.
+- Kullerputt: a seventh world comes last and needs 84 stars, so hole keys and thresholds of saved games stay as they are.
+- Kullerputt: challenges are stored by their place in `TRICKS`; append new ones, never reorder. Each has a stored solution that a test replays.
+- Kullerputt: the party mode passes one phone round, everyone finishes a hole before handing over. No network play.
+- Kullerputt: the course clock changes speed (slow at the cup, fast under a resting thumb) by running fewer or more fixed steps, so physics and stored solutions are unaffected.
+- Kullerputt: the winter present (24 December to 6 January) only gives something early that is in the gumball machine all year.
+- Funkelwacht's trails, ponds and groves come from the seed, and the view paints them in small tiles ahead of the camera. Nothing about the land is stored.
+- Every lantern in Funkelwacht has its own colour and blessing, so the order of lighting them is a choice. Nights stored before that get colours in a fixed order.
+- Something visits a Funkelwacht night every minute (star, lost lights, moon circle, thief), because the lanterns are usually all lit by minute three.
+- Winning a Funkelwacht place opens moon phases that stack one harder rule each, instead of a difficulty menu.
+- Hits on the same Grummel add up to one number, otherwise late nights cannot be read on a phone.
+- Pfotenflitzer's steering help only acts when a kart is about to leave the road, so good lines and drifts stay as fast as without it.
+- Pfotenflitzer's mirror class still asks for gold in the first four cups only, so nobody lost it when the fifth cup arrived.
+- Pfotenflitzer's hats change nothing but looks. Some are bought, some belong to a task and also turn up for tasks done long ago.
+- Pfiffikus' steam tower is built from the date, so everybody climbs the same one for a day and can learn it. It starts without teas from the shelf, so every record is comparable.
+- Every storey of the tower starts and ends on a full floor. The solver checks each one alone, and any order is climbable.
+- A visit to a Pfiffikus level is only recorded as a ghost when it began at the start. Six letters per tenth of a second keep all ghosts under 100 KB.
+- Every feast in Butterblum has its own 45-second game. All four share one engine and one rule (walk into it), so there is nothing to learn. The clock of the day stands still meanwhile.
+- Feasts come every twelve days, too rare for something this playful, so a feast game Pip knows can be replayed for fun at the notice board on any day. Money is paid only on the feast itself.
+- Bots with different patience set the medal goals in Butterblum: an idle one gets nothing, a slow one a medal, a keen one gold.
+- Pfiffikus' piping bags fire on their own after half a second. Only the swinging ones wait for a tap, because there the moment is the puzzle.
+- Baronin Baiser can only be hit out of a piping bag, so the boss asks for what her world taught.
+- The boss feast keeps one set of hearts and gives one back per boss. The teas on the shelf count, since the record is only against yourself.
+- The house cake of Café Zimtschnecke is drawn from two layers (glazed body and crown), so 384 cakes need 112 small pictures. Its parts are where coins go late in the game.
+- Café feasts replace a normal day and cost a fee. Wishes rest on that day, since some of them cannot come true there. Bots with different skill set the medals.
+- Quick plates in a row (café combos) only add tips, so careful slow players lose nothing.
+- The exams in Pfotenflitzer look the same every time (fixed seed), so they can be learned. Star limits come from bots that aim well and badly.
+- Whoever loses a duel in Pfotenflitzer joins the player for free, and the price in the garage stays as the other way.
+- Night and rain in Pfotenflitzer recolour a world instead of being new ones. Rain only makes drifts charge faster, and best times in the rain are kept apart.
+- Plüschmut: the rules finish every action at once and report events; the screen plays them back. Saves therefore never catch a half-shown fight.
+- Plüschmut: a small card shows only its key number, the full text stands in a strip above the hand. Full card text is unreadable at 84 px.
+- Plüschmut: aimed cards can be dragged onto a foe or tapped and then the foe tapped; both ways do the same on every phone.
+- Plüschmut: balance is held by a bot that looks one card ahead; it should win some runs, but less than half.
