@@ -2,9 +2,11 @@ import './ui.css';
 import iconsUrl from '../art/icons.png?url';
 import heldUrl from '../art/held.png?url';
 import { GOODS, NAMES, type Good } from '../data/talk';
+import { PAGES } from '../data/book';
 import type { Gift, ItemId } from '../sim/area';
 import { FOES } from '../sim/foes';
-import { GIFTS, ITEM_ORDER, MOOS_ALL, goal, type State } from '../sim/state';
+import { PINS, PIN_TEXT, ownsPin, pinRoom, togglePin } from '../sim/pins';
+import { BOOK, GIFTS, ITEM_ORDER, MOOS_ALL, goal, wishes, type State } from '../sim/state';
 import { REST, type World } from '../sim/world';
 import { ICONS, type Icon } from './icons';
 
@@ -24,9 +26,13 @@ export const clock = (s: number) => { const h = Math.floor(s / 3600), m = Math.f
 
 export interface Actions {
   sound(kind: 'tap' | 'back' | 'nope' | 'buy' | 'talk'): void;
-  attack(): void; release(): void; item(id: ItemId): void; bag(): void;
+  attack(): void; release(): void; item(id: ItemId): void; bag(): void; roll(): void;
+  /** One still of a creature, for the beetle book. */
+  picture(sheet: string): HTMLCanvasElement;
 }
 export interface Line { who: string; text: string }
+export interface Pick { icon: Icon; name: string; text?: string; note?: string; off?: boolean; run: () => void }
+type Tab = 'Karte' | 'Anstecker' | 'Käferbuch' | 'Zettel';
 export interface Choice { label: string; cost?: number; run: () => void }
 
 export class Ui {
@@ -93,12 +99,13 @@ export class Ui {
       b.addEventListener('click', (e) => { if (e.detail === 0) { down(); up?.(); } });
       b.addEventListener('contextmenu', (e) => e.preventDefault());
     };
-    const b = (this.bits = { hearts: el('div'), coins: el('span'), keys: el('span', 'mh-keys'), honey: el('span', 'mh-keys'), boss: el('div', 'mh-boss', el('b'), el('div', '', el('i'))), attack: el('button', 'mh-attack'), items: el('div', 'mh-items'), bag: el('button', 'mh-bag', icon('tasche', 1.15)) });
-    (b.attack as HTMLButtonElement).type = (b.bag as HTMLButtonElement).type = 'button'; b.bag.ariaLabel = 'Tasche und Karte'; b.boss.hidden = true;
+    const b = (this.bits = { hearts: el('div'), coins: el('span'), keys: el('span', 'mh-keys'), honey: el('span', 'mh-keys'), boss: el('div', 'mh-boss', el('b'), el('div', '', el('i'))), attack: el('button', 'mh-attack'), roll: el('button', 'mh-roll', icon('rolle', 1.2)), items: el('div', 'mh-items'), bag: el('button', 'mh-bag', icon('tasche', 1.15)) });
+    (b.attack as HTMLButtonElement).type = (b.bag as HTMLButtonElement).type = (b.roll as HTMLButtonElement).type = 'button'; b.roll.ariaLabel = 'Rollen'; b.roll.hidden = true; b.bag.ariaLabel = 'Tasche und Karte'; b.boss.hidden = true;
     press(b.attack, () => this.act.attack(), () => this.act.release());
+    press(b.roll, () => this.act.roll());
     (b.bag as HTMLButtonElement).onclick = () => this.act.bag();
     for (const id of ITEM_ORDER) { const x = el('button', `mh-item ${id}`, el('span'), icon(id, 1.05)); x.type = 'button'; x.ariaLabel = ITEM_NAMES[id]; x.dataset.id = id; press(x, () => this.act.item(id)); b.items.append(x); }
-    this.hudEl = el('div', 'mh-hud', el('div', 'mh-top', b.hearts, el('div', 'mh-purse', el('span', '', icon('taler', 0.75), b.coins), b.keys, b.honey)), b.boss, b.bag, el('div', 'mh-pad', b.items, b.attack));
+    this.hudEl = el('div', 'mh-hud', el('div', 'mh-top', b.hearts, el('div', 'mh-purse', el('span', '', icon('taler', 0.75), b.coins), b.keys, b.honey)), b.boss, b.bag, el('div', 'mh-pad', b.items, b.roll, b.attack));
     this.root.prepend(this.hudEl);
   }
   private put(key: string, v: string, f: () => void) { if (this.shown[key] !== v) { this.shown[key] = v; f(); } }
@@ -111,9 +118,10 @@ export class Ui {
     this.put('honey', String(s.honey), () => { b.honey.replaceChildren(...Array.from({ length: s.honey }, () => icon('honig', 0.75))); });
     const label = f ? (f.k === 'npc' ? 'Reden' : f.k === 'sign' ? 'Lesen' : f.k === 'hole' ? 'Loch' : 'Öffnen') : '';
     this.put('act', `${label}${s.items.nadel}`, () => { const i: Icon | null = f ? (f.k === 'npc' ? 'reden' : f.k === 'sign' ? 'lesen' : f.k === 'hole' ? 'loch' : 'oeffnen') : s.items.nadel ? 'nadel' : null; b.attack.replaceChildren(...(i ? [icon(i, 1.5)] : []), ...(label ? [el('small', '', label)] : [])); b.attack.hidden = !i; b.attack.ariaLabel = label || 'Nadel'; b.attack.classList.toggle('use', !!label); });
-    this.put('charge', w.hero.charge > 0.55 && s.spin ? '1' : '', () => b.attack.classList.toggle('charged', w.hero.charge > 0.55));
+    this.put('charge', w.hero.charge > w.full && s.spin ? '1' : '', () => b.attack.classList.toggle('charged', w.hero.charge > w.full));
+    this.put('roll', `${s.items.nadel}${w.rollRest > 0}`, () => { b.roll.hidden = !s.items.nadel; b.roll.classList.toggle('busy', w.rollRest > 0); });
     for (const x of b.items.children as HTMLCollectionOf<HTMLElement>) {
-      const k = x.dataset.id as ItemId, busy = (k === 'ahorn' && !!w.wing) || (k === 'nuss' && w.bombs.length > 0), rest = REST[k] > 0.5 ? Math.ceil((w.rest[k] / REST[k]) * 20) * 5 : 0;
+      const k = x.dataset.id as ItemId, busy = (k === 'ahorn' && !!w.wing) || (k === 'nuss' && w.bombs.length >= (w.wears('zwilling') ? 2 : 1)), rest = REST[k] > 0.5 ? Math.ceil((w.rest[k] / REST[k]) * 20) * 5 : 0;
       this.put(k, `${s.items[k]}${busy}${rest}`, () => { x.hidden = !s.items[k]; x.classList.toggle('busy', busy || rest > 0); x.style.setProperty('--rest', `${rest}%`); });
     }
     const boss = w.boss;
@@ -148,15 +156,30 @@ export class Ui {
   }
 
   gift(g: Gift, s: State, done: () => void) {
-    const key = g.startsWith('taler') ? 'taler' : g, info = GIFTS[key], extra = g === 'herzblatt' ? (s.leaves === 0 ? 'Das war das vierte. Ein neues Herz!' : `Du hast jetzt ${s.leaves} von 4.`) : '';
-    const card = el('div', 'mh-gift', icon((key === 'herz' ? 'herz' : key) as Icon, 2), el('div', '', el('b', '', info.name), el('p', '', extra || info.text)), el('i', 'mh-more')), layer = el('div', 'mh-talk', card);
+    const key = g.startsWith('taler') ? 'taler' : g, info = GIFTS[key], extra = g === 'herzblatt' ? (s.leaves === 0 ? 'Das war das vierte. Ein neues Herz!' : `Du hast jetzt ${s.leaves} von 4.`) : '', pin = g.startsWith('pin:') ? el('p', 'mh-pinned', s.pins.includes(g.slice(4) as never) ? 'Steckt schon an deinem Umhang.' : 'Dein Umhang ist voll. In der Tasche kannst du tauschen.') : null;
+    const card = el('div', 'mh-gift', icon((key === 'herz' ? 'herz' : key) as Icon, 2), el('div', '', el('b', '', info.name), el('p', '', extra || info.text), pin), el('i', 'mh-more')), layer = el('div', 'mh-talk', card);
     this.show(layer);
     const born = performance.now(), go = () => { if (performance.now() - born < 450) return; this.act.sound('tap'); this.close(); done(); };
     this.next = go; layer.onclick = go;
   }
 
   /* ------------------------------------------------ bag */
-  bag(s: State, map: HTMLCanvasElement, where: string, draw: () => void, done: () => void, swap: () => void) {
+  private tab: Tab = 'Karte';
+  bag(s: State, map: HTMLCanvasElement, where: string, draw: () => void, done: () => void, pinned: () => void, swap: () => void) {
+    const page = el('div', 'mh-page'), tabs = el('nav', 'mh-tabs'), title = el('h2');
+    const pages: Record<Tab, () => string> = {
+      Karte: () => { this.mapPage(page, s, map, swap); this.redraw = draw; draw(); return where; },
+      Anstecker: () => { this.pinPage(page, s, pinned); return 'Anstecker'; },
+      Käferbuch: () => { this.bookPage(page, s); return 'Mirles Käferbuch'; },
+      Zettel: () => { this.notePage(page, s); return 'Merkzettel'; },
+    };
+    const turn = (t: Tab) => { this.tab = t; this.redraw = null; page.replaceChildren(); page.scrollTop = 0; title.textContent = pages[t](); for (const b of tabs.children) b.setAttribute('aria-pressed', String(b.textContent === t)); sheet.scrollTop = 0; };
+    tabs.append(...(Object.keys(pages) as Tab[]).map((t) => this.button(t, 'mh-tab', () => turn(t))));
+    const sheet = el('div', 'mh-panel mh-bagged', el('header', '', title), tabs, page);
+    this.show(sheet); sheet.append(this.back(() => { this.close(); done(); }));
+    turn(this.tab);
+  }
+  private mapPage(page: HTMLElement, s: State, map: HTMLCanvasElement, swap: () => void) {
     const g = goal(s), items = el('div', 'mh-things');
     const add = (i: Icon, name: string, text: string) => { const b = this.button([icon(i, 1)], 'mh-thing', () => { note.replaceChildren(el('b', '', name), ` ${text}`); }); b.ariaLabel = name; items.append(b); };
     const note = el('p', 'mh-note', el('b', '', 'Als Nächstes: '), g.text);
@@ -164,15 +187,49 @@ export class Ui {
     for (const id of ITEM_ORDER) if (s.items[id]) add(id, `${ITEM_NAMES[id]}.`, GIFTS[id].text);
     if (s.flags.kreisel && !s.flags.kreiselzurueck) add('kreisel', 'Bunter Kreisel.', GIFTS.kreisel.text);
     if (s.flags.hut && !s.flags.hutzurueck) add('hut', 'Nasser Hut.', GIFTS.hut.text);
-    const sheet = el('div', 'mh-panel', el('header', '', el('h2', '', where)), el('div', 'mh-map', map), note, items,
+    page.append(el('div', 'mh-map', map), note, items,
       el('div', 'mh-facts', el('span', '', icon('herzblatt', 0.8), `${s.leaves}/4`), el('span', '', icon('moos', 0.8), `${s.moos}/${MOOS_ALL}`), el('span', '', icon('taler', 0.8), String(s.coins)), el('span', '', icon('honig', 0.8), String(s.honey))),
       el('div', 'mh-row', this.button('Knöpfe links/rechts', 'mh-link', swap)));
-    this.show(sheet); sheet.append(this.back(() => { this.close(); done(); }));
-    this.redraw = draw; draw();
+  }
+  private pinPage(page: HTMLElement, s: State, pinned: () => void) {
+    const slots = el('div', 'mh-slots'), grid = el('div', 'mh-pins'), note = el('p', 'mh-note'), all = pinRoom(s);
+    const draw = () => {
+      slots.replaceChildren(...Array.from({ length: Math.max(4, all) }, (_, i) => { const p = s.pins[i], e = el('span', `mh-slot${i >= all ? ' shut' : ''}`, p && icon(`pin:${p}`, 1.3)); return e; }));
+      for (const [i, b] of [...grid.children].entries()) b.setAttribute('aria-pressed', String(s.pins.includes(PINS[i])));
+    };
+    grid.append(...PINS.map((p) => {
+      const own = ownsPin(s, p), b = this.button([own ? icon(`pin:${p}`, 1.15) : el('span', '', '?')], `mh-pin${own ? '' : ' shut'}`, () => {
+        if (!own) { note.replaceChildren(el('b', '', 'Noch nicht gefunden. '), PIN_TEXT[p].hint); return; }
+        const ok = togglePin(s, p), on = s.pins.includes(p);
+        note.replaceChildren(el('b', '', `${PIN_TEXT[p].name}. `), PIN_TEXT[p].text, ok ? '' : ' Dafür ist kein Haken frei, nimm erst einen anderen ab.');
+        this.act.sound(!ok ? 'nope' : on ? 'buy' : 'back'); if (ok) pinned(); draw();
+      }, null);
+      b.ariaLabel = own ? PIN_TEXT[p].name : 'Unbekannter Anstecker'; return b;
+    }));
+    note.append(PINS.some((p) => ownsPin(s, p)) ? 'Antippen steckt einen Anstecker an oder nimmt ihn ab.' : 'Dein Umhang hat Platz für Anstecker. Im Tal liegen zwölf Stück herum.');
+    page.append(slots, note, grid);
+    if (all < 4) page.append(el('p', 'mh-small', `Mehr Haken gibt es ${[!s.flags['boss:d2'] && 'nach der Tropfenmühle', !s.flags.haken && 'für ein volles Käferbuch'].filter(Boolean).join(' und ')}.`));
+    draw();
+  }
+  private bookPage(page: HTMLElement, s: State) {
+    const bosses = [['knurz', 'd1'], ['klapp', 'd2'], ['widder', 'd3'], ['dornling', 'd4']] as const, note = el('p', 'mh-note'), grid = el('div', 'mh-book');
+    const card = (kind: keyof typeof PAGES, n: number, boss: boolean) => {
+      const b = this.button([this.act.picture(kind), el('small', '', n ? (boss ? 'Schläft' : `${n}×`) : '?')], `mh-bug${n ? '' : ' shut'}`, () => { for (const o of grid.children) o.setAttribute('aria-pressed', String(o === b)); note.replaceChildren(el('b', '', n ? `${FOES[kind].name}. ` : 'Noch nicht getroffen. '), n ? PAGES[kind].text : 'Mirle hat nur einen Umriss gezeichnet.', ...(n ? [el('span', 'mh-tip', PAGES[kind].tip)] : [])); });
+      b.ariaLabel = n ? FOES[kind].name : 'Unbekannt'; return b;
+    };
+    grid.append(...BOOK.map((k) => card(k, s.flags[`foe:${k}`] ?? 0, false)), ...bosses.map(([k, d]) => card(k, s.flags[`boss:${d}`] ?? 0, true)));
+    const n = BOOK.filter((k) => s.flags[`foe:${k}`]).length;
+    note.append(n < BOOK.length ? `${n} von ${BOOK.length} Arten. Professor Uhlenspiegel wartet sehnsüchtig auf ein volles Buch.` : s.flags.haken ? 'Alle Arten beschrieben. Die Wissenschaft verneigt sich.' : 'Alle Arten beschrieben! Zeig es Professor Uhlenspiegel.');
+    page.append(note, grid);
+  }
+  private notePage(page: HTMLElement, s: State) {
+    const list = wishes(s), row = (text: string, done: boolean) => el('li', done ? 'done' : '', text);
+    page.append(el('ul', 'mh-paper mh-wishes', row(goal(s).text, false), ...list.filter((w) => !w.done).map((w) => row(w.text, false)), ...list.filter((w) => w.done).map((w) => row(w.text, true))));
   }
 
-  travel(holes: { name: string; here: boolean; run: () => void }[], done: () => void) {
-    const sheet = el('div', 'mh-panel', el('header', '', el('h2', '', 'Wohin rutschen?')), el('div', 'mh-list', ...holes.map((h) => { const b = this.button([icon('loch', 1), el('span', '', h.name), h.here && el('small', '', 'Hier bist du')], 'mh-card', h.run); b.disabled = h.here; return b; })));
+  /** A list to choose from: where to slide, what to dream. */
+  pick(title: string, rows: Pick[], done: () => void) {
+    const sheet = el('div', 'mh-panel', el('header', '', el('h2', '', title)), el('div', 'mh-list', ...rows.map((h) => { const b = this.button([icon(h.icon, 1), el('span', '', el('b', '', h.name), h.text && el('small', '', h.text)), h.note && el('em', '', h.note)], 'mh-card', h.run); b.disabled = !!h.off; return b; })));
     this.show(sheet); sheet.append(this.back(() => { this.close(); done(); }));
   }
 
@@ -191,7 +248,7 @@ export class Ui {
     this.show(sheet); sheet.append(this.back(() => { this.close(); done(); }));
   }
 
-  nap(text: string, done: () => void) { const b = this.button('Aufwachen', 'key', () => { this.close(); done(); }); this.show(el('div', 'mh-nap', el('h2', '', 'Kurz weggenickt'), el('p', '', text), b)); this.next = () => b.click(); }
+  nap(text: string, done: () => void, title = 'Kurz weggenickt') { const b = this.button('Aufwachen', 'key', () => { this.close(); done(); }); this.show(el('div', 'mh-nap', el('h2', '', title), el('p', '', text), b)); this.next = () => b.click(); }
 
   credits(s: State, leaves: number, done: () => void) {
     const fact = (k: string, v: string) => el('div', '', el('dt', '', k), el('dd', '', v));

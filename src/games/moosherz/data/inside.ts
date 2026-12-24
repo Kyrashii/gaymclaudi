@@ -184,7 +184,7 @@ export const inside: AreaDef = {
       #....5.5....#
       #...........#
       #T.........T#
-      ######E######`, { theme: 'hoehle', name: 'Fledderloch', chests: ['taler:60'] }),
+      ######E######`, { theme: 'hoehle', name: 'Fledderloch', chests: ['pin:beere'] }),
     z: room(`
       #############
       #T....%....T#
@@ -202,4 +202,25 @@ export const inside: AreaDef = {
       #T.........T#
       ######E######`, { theme: 'hoehle', name: 'Klackhöhle', solve: 'clear', chests: ['herzblatt'] }),
   },
+};
+
+/** Where Mirle fights while she sleeps. No way in or out, dreams begin and end by themselves. */
+export const traum: AreaDef = {
+  id: 'traum', name: 'Traum', theme: 'traum', layout: ['a'],
+  rooms: { a: room(`
+      #############
+      #T.........T#
+      #...........#
+      #...........#
+      #...........#
+      #...........#
+      #...........#
+      #...........#
+      #...........#
+      #...........#
+      #...........#
+      #...........#
+      #...........#
+      #T.........T#
+      #############`, {}) },
 };

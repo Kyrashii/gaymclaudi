@@ -266,7 +266,7 @@ export class Bot {
     return (x: number, y: number, f: boolean) => { for (const g of out) { const r = g(x, y, f); if (r && !((this.failed.get(r.name) ?? 0) > 3)) return r; } return null; };
   }
   /** Changes whenever old places are worth another visit. */
-  private chapter() { const i = this.s.items; return `${+i.nadel}${+i.ahorn}${+i.nuss}${+i.ranke}${+i.glut}${['d1', 'd2', 'd3', 'd4'].map((d) => flag(this.s, `boss:${d}`)).join('')}`; }
+  private chapter() { const i = this.s.items; return `${+i.nadel}${+i.ahorn}${+i.nuss}${+i.ranke}${+i.glut}${['boss:d1', 'boss:d2', 'boss:d3', 'boss:d4', 'post', 'post:meister', 'post:buddel', 'post:frosch', 'post:uhu'].map((d) => flag(this.s, d)).join('')}`; }
 
   /** Every tile that can be reached from here right now. */
   reach() { const out = new Set<string>(); this.find((x, y) => { out.add(`${x},${y}`); return null; }); return out; }

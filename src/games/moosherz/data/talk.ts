@@ -1,5 +1,5 @@
 import type { Gift } from '../sim/area';
-import { HEARTS_FULL, MOOS_ALL, flag, type State } from '../sim/state';
+import { BOOK, HEARTS_FULL, MOOS_ALL, POST, bookFull, flag, type State } from '../sim/state';
 
 /** One conversation. Lines belong to `who` unless they name another speaker. */
 export interface Scene {
@@ -11,6 +11,8 @@ export interface Scene {
   /** Choices after the last line. */
   ask?: { label: string; scene: Scene | null; cost?: number }[];
   shop?: boolean;
+  /** Opens the list of dreams. */
+  dream?: boolean;
   /** Fills all hearts. */
   tea?: boolean;
 }
@@ -22,16 +24,28 @@ export const NAMES: Record<string, string> = {
 const has = (s: State, n: string) => flag(s, n) > 0;
 const set = (n: string) => (s: State) => { s.flags[n] = 1; };
 const PRIZES: { at: number; flag: string; scene: Scene }[] = [
-  { at: 6, flag: 'moos6', scene: { who: 'moosmutter', say: ['Sechs sind wieder da! Und alle haben kalte Füße.', 'Hier, das lag im Moos. Leute verlieren ständig Geld im Moos.'], give: 'taler:50' } },
+  { at: 6, flag: 'moos6', scene: { who: 'moosmutter', say: ['Sechs sind wieder da! Und alle haben kalte Füße.', 'Hier, ein Moosglöckchen. Es klingelt, wenn sich noch eins in deiner Nähe versteckt.'], give: 'pin:glocke' } },
   { at: 12, flag: 'moos12', scene: { who: 'moosmutter', say: ['Zwölf! Jetzt klingt der Wald schon fast wieder wie früher.', 'Das hier hat einer von ihnen den ganzen Weg getragen. Für dich.'], give: 'herzblatt' } },
   { at: 18, flag: 'moos18', scene: { who: 'moosmutter', say: ['Achtzehn. Sie haben heute Nacht an deinem Ahornflügler geknabbert.', 'Schau nicht so. Er fliegt jetzt weiter und zwickt sogar ein bisschen.'], then: (s) => { s.wing = 1; } } },
   { at: MOOS_ALL, flag: 'moos26', scene: { who: 'moosmutter', say: ['Alle. Wirklich alle. Ich hab dreimal gezählt.', 'Von heute an trägst du ein Stück Wald in dir. Wenn du dich ausruhst, wachsen deine Herzen von selbst nach.'], then: set('waldkind') } },
 ];
 export const prize = (s: State) => PRIZES.find((p) => s.moos >= p.at && !has(s, p.flag));
 
+const LETTERS: Record<string, string[]> = {
+  meister: ['Post? Für mich?', '„Sehr geehrter Herr Borstel, Ihre Bestellung (1 Suppenlöffel) ist da.“ … Ich hatte ein Schwert bestellt.'],
+  buddel: ['Ein Brief! Von meiner Tante aus dem Untergrund.', '„Lieber Buddel, hörst du mich? Du hörst ja nie. Deine Tante.“ Hm? Was steht da?'],
+  frosch: ['Quak! Ein Liebesbrief? Nein. Eine Hutrechnung. Von vor sechs Jahren.', 'Ich habe das nie bekommen. Du hast mich nie gesehen.'],
+  uhu: ['Ah, der Sternkatalog. Auf Seite eins ist bereits ein Fehler. Wunderbar!', 'Damit bin ich bis zum Frühling beschäftigt.'],
+};
+/** A letter for `who` is in the bag. */
+const letter = (who: string, s: State) => has(s, 'post') && who in POST && !has(s, `post:${who}`);
+const postDone = (s: State) => has(s, 'post') && !has(s, 'postfertig') && Object.keys(POST).every((w) => has(s, `post:${w}`));
+
 /** Has someone something new to say that matters? Shows as a mark over their head. */
 export function news(who: string, s: State): boolean {
+  if (letter(who, s)) return true;
   switch (who) {
+    case 'schneck': return (has(s, 'boss:d1') && !has(s, 'post')) || postDone(s);
     case 'oma': return !s.items.nadel;
     case 'buddel': return !s.items.nuss;
     case 'stups': return !has(s, 'stups') || (has(s, 'kreisel') && !has(s, 'kreiselzurueck'));
@@ -39,7 +53,7 @@ export function news(who: string, s: State): boolean {
     case 'moosmutter': return !has(s, 'moosmutter') || !!prize(s);
     case 'meister': return (has(s, 'boss:d1') && !s.spin) || (has(s, 'boss:d2') && s.needle < 2 && s.coins >= 80) || (has(s, 'boss:d3') && s.needle === 2 && s.coins >= 150);
     case 'dornkind': return !has(s, 'dornkind');
-    case 'uhu': return !has(s, 'uhu');
+    case 'uhu': return !has(s, 'uhu') || (bookFull(s) && !has(s, 'haken')) || (has(s, 'boss:d1') && !has(s, 'traumzeit'));
     default: return false;
   }
 }
@@ -73,6 +87,7 @@ export const ENDING: Scene = {
 
 export function talk(who: string, s: State): Scene {
   const n = ['d1', 'd2', 'd3', 'd4'].filter((d) => has(s, `boss:${d}`)).length;
+  if (letter(who, s)) return { who, say: LETTERS[who], then: set(`post:${who}`) };
   switch (who) {
     case 'oma':
       if (!s.items.nadel) return { who, say: ['Da ist ja mein Schlafmützchen. Jemand hat der Alten Linde das Herz gestohlen. Einfach so, über Nacht!', 'Ich würde ja selber gehen. Aber mein Knie, und der Kuchen ist im Ofen.', 'Nimm meine Grasnadel. Damit hab ich früher Wölfe vertrieben. Na gut, einen. Er war sehr klein.'], give: 'nadel' };
@@ -90,7 +105,13 @@ export function talk(who: string, s: State): Scene {
     case 'buddel':
       if (!s.items.nuss) return { who, say: ['WAS? Ach, Besuch! Moment, ich hab noch Watte in den Ohren.', 'Felsen im Weg? Kenn ich. Hinlegen, weglaufen, Ohren zu. BUMM!', 'Hier, ein Knallnusskern. Der wächst immer wieder nach. Bitte nicht drinnen benutzen. Ich mach das auch nie. Fast nie.'], give: 'nuss' };
       return { who, say: [n < 2 ? 'Im Osten hinter der Lindenwiese liegt ein Felsrutsch auf der Straße. Eine Nuss, und du stehst am Spiegelsee.' : 'Risse in der Wand? Einsamer Felsen auf der Wiese? Immer erst sprengen, dann fragen.', 'Meine Löcher hast du ja gesehen. Kennst du zwei davon, kannst du hindurchrutschen.'] };
-    case 'uhu': { const left = (HEARTS_FULL - s.max) / 2; return { who, say: has(s, 'ende') ? ['Ein neuer Stern ist aufgegangen, genau über der Linde. Ich habe ihn Mirle genannt. Der Papierkram war enorm.', left > 0 ? `Mein Fernrohr zeigt noch Platz für ${left} ${left === 1 ? 'Herz' : 'Herzen'} in dir. Such weiter.` : 'Und alle deine Herzen leuchten. Vollständig! Ich mag vollständig.'] : ['Leise bitte, ich zähle Sterne. Siebentausendund … ach.', 'Weißt du, warum der Dornbusch das Herz wollte? Von hier oben sieht man es: Auf seinen Fleck unter der Linde fällt das ganze Jahr keine Sonne.', `Vier Herzblätter ergeben ein Herz. In dir ist noch Platz für ${left}. Ein Blatt liegt im Eis auf dem zugefrorenen Teich im Westen.`], then: set('uhu') }; }
+    case 'uhu': {
+      if (bookFull(s) && !has(s, 'haken')) return { who, say: ['Alle neun Arten! In EINEM Buch! Darf ich es kurz halten? Nur kurz. … Danke.', 'Für eine Forscherin von Rang: ein weiterer Haken für deinen Umhang. Jetzt passt noch ein Anstecker dran.'], then: set('haken') };
+      const left = (HEARTS_FULL - s.max) / 2, chat: Scene = { who, say: has(s, 'ende') ? ['Ein neuer Stern ist aufgegangen, genau über der Linde. Ich habe ihn Mirle genannt. Der Papierkram war enorm.', left > 0 ? `Mein Fernrohr zeigt noch Platz für ${left} ${left === 1 ? 'Herz' : 'Herzen'} in dir. Such weiter.` : 'Und alle deine Herzen leuchten. Vollständig! Ich mag vollständig.'] : ['Leise bitte, ich zähle Sterne. Siebentausendund … ach.', 'Weißt du, warum der Dornbusch das Herz wollte? Von hier oben sieht man es: Auf seinen Fleck unter der Linde fällt das ganze Jahr keine Sonne.', `Vier Herzblätter ergeben ein Herz. In dir ist noch Platz für ${left}. Ein Blatt liegt im Eis auf dem zugefrorenen Teich im Westen.`], then: set('uhu') };
+      if (!has(s, 'uhu')) return { ...chat, say: ['Ah, Besuch! Schreib doch mit, was dir unterwegs begegnet. Ein Käferbuch! Es fehlt der Wissenschaft.', ...chat.say] };
+      if (!has(s, 'boss:d1')) return { ...chat, say: [`Wie geht es dem Käferbuch? ${BOOK.filter((k) => has(s, `foe:${k}`)).length} von ${BOOK.length} Arten. Forschung braucht Geduld.`, ...chat.say] };
+      return { who, say: has(s, 'traumzeit') ? ['Noch ein Schläfchen unter dem Fernrohr?'] : ['Wusstest du, dass mein Fernrohr auch nach innen schaut? Leg dich darunter und du träumst von deinen Kämpfen.', 'Es tut nicht weh. Höchstens ein bisschen im Stolz. Und wer gewinnt, wacht mit etwas in der Pfote auf.'], then: set('traumzeit'), ask: [{ label: 'Träumen', scene: { who, dream: true, say: ['Augen zu. Nicht blinzeln.'] } }, { label: 'Plaudern', scene: chat }] };
+    }
     case 'frosch':
       if (has(s, 'hutzurueck')) return { who, say: ['Ein Herr ohne Hut ist ein Frosch. Ein Frosch MIT Hut ist Quentin.'] };
       if (has(s, 'hut')) return { who, say: ['Mein Hut! Er riecht noch nach mir. Himmlisch.', 'Nimm dies. Ich saß jahrelang drauf und hielt es für ein Seerosenblatt.'], give: 'herzblatt', then: set('hutzurueck') };
@@ -103,15 +124,19 @@ export function talk(who: string, s: State): Scene {
       return { who, say: [next ? `${s.moos} von ${MOOS_ALL} sind zu Hause. Bei ${next.at} hab ich etwas für dich.` : 'Alle zu Hause. Alle satt. Alle laut.'] };
     }
     case 'biene': return { who, say: ['Bzz! Frischer Honig, 25 Taler! Kippst du um, hilft er dir von selbst wieder auf.', s.honey >= 3 ? 'Oh, du hast schon drei Gläser. Mehr kannst du nicht tragen, sonst klebst du.' : ''].filter(Boolean), ask: s.honey >= 3 ? undefined : [{ label: 'Ein Glas', cost: 25, scene: { who, say: ['Bzz! Gern geschehen!'], give: 'honig' } }, { label: 'Nein danke', scene: null }] };
-    case 'schneck': return { who, shop: true, say: [has(s, 'schneck') ? 'Schön … dass … du … wieder … da … bist.' : 'Willkommen … im … schnellsten … Laden … im … Tal.'], then: set('schneck') };
+    case 'schneck':
+      if (postDone(s)) return { who, say: ['Alle … Briefe … schon … da? Ich … hatte … mit … nächstem … Jahr … gerechnet.', 'Diese … Feder … war … mir … immer … zu … schnell.'], give: 'pin:feder', then: set('postfertig') };
+      if (has(s, 'boss:d1') && !has(s, 'post')) return { who, say: ['Ich … bin … auch … die … Post. Vier … Briefe … liegen … hier … seit … dem … Frühling.', 'Du … hast … so … flinke … Füße …'], ask: [{ label: 'Ich trage sie aus', scene: { who, say: ['Für … Borstel, … Buddel, … Quentin … und … den … Professor. Danke!'], then: set('post') } }, { label: 'Nur einkaufen', scene: { who, shop: true, say: ['Sehr … wohl.'] } }] };
+      return { who, shop: true, say: [has(s, 'schneck') ? 'Schön … dass … du … wieder … da … bist.' : 'Willkommen … im … schnellsten … Laden … im … Tal.'], then: set('schneck') };
     case 'dornkind': return { who, then: set('dornkind'), say: has(s, 'dornkind') ? ['Riechst du das? Ich hab eine Blüte. Eine! Ich!'] : ['Hallo. Ich … ich steh jetzt hier. In der Sonne. Das ist erlaubt, hat Oma Hasel gesagt.', 'Stups kommt jeden Tag und erzählt mir von seinem Kreisel. Sehr lang.', 'Danke, dass du nicht weggelaufen bist.'] };
   }
   return { who, say: ['…'] };
 }
 
-export interface Good { id: string; icon: 'honig' | 'herzblatt' | 'moos'; name: string; text: string; cost: number; gift?: Gift; sold: (s: State) => string | null; buy?: (s: State) => void }
+export interface Good { id: string; icon: 'honig' | 'herzblatt' | 'moos' | 'pin:klee'; name: string; text: string; cost: number; gift?: Gift; sold: (s: State) => string | null; buy?: (s: State) => void }
 export const GOODS: Good[] = [
   { id: 'honig', icon: 'honig', name: 'Glas Honig', text: 'Hilft dir auf, wenn du umkippst.', cost: 25, gift: 'honig', sold: (s) => (s.honey >= 3 ? 'Tasche voll' : null) },
   { id: 'blatt', icon: 'herzblatt', name: 'Herzblatt', text: 'Vier davon sind ein Herz. Nur eins da.', cost: 90, gift: 'herzblatt', sold: (s) => (flag(s, 'ladenblatt') ? 'Verkauft' : null), buy: set('ladenblatt') },
+  { id: 'klee', icon: 'pin:klee', name: 'Glücksklee', text: 'Ein Anstecker. Büsche und Gegner lassen mehr fallen.', cost: 70, gift: 'pin:klee', sold: (s) => (flag(s, 'pin:klee') ? 'Gekauft' : null) },
   { id: 'lupe', icon: 'moos', name: 'Moosbrille', text: 'Zeigt versteckte Moosmännchen auf der Karte.', cost: 60, sold: (s) => (flag(s, 'moosbrille') ? 'Gekauft' : null), buy: set('moosbrille') },
 ];

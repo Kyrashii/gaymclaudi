@@ -35,6 +35,9 @@
 - Moosherz scrolls outside and shows one room at a time inside, because dungeon rooms fit a phone held upright exactly.
 - Moosherz aims by itself: items turn to the nearest thing they can affect, so one thumb walks and one thumb presses.
 - Falling over in Moosherz is a nap: Mirle wakes at the entrance and keeps everything she found.
+- Moosherz has a roll that goes where the thumb points, never at the foe Mirle just hit. The test bot does not roll, so its boss wins are a lower bound.
+- Badges in Moosherz replace the chests that only held money. Saves that opened those chests already get the badge when they load.
+- Boss rematches and endless waves in Moosherz happen in dreams: they cost no hearts, no honey and change nothing in the valley.
 - Pfotenflitzer is live 3D with three.js. Every model is built in code from painted clay shapes, so there are no model files to load.
 - Pfotenflitzer accelerates by itself. One thumb steers, pulls far out to drift and taps for items; buttons for a second thumb are optional.
 - Pfotenflitzer lowers its resolution by itself when frames get slow, before anything stutters.

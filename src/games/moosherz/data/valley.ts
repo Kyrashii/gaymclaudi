@@ -164,7 +164,7 @@ export function valley(): Area {
   d.blob('~', 100, 92, 4, 5); d.blob('.', 80, 98, 5, 3); d.cave(82, 88, 'innen:v');
   d.put(95, 86, sign('Dünen. Vorsicht: Unter jedem Hügel schläft jemand.'));
   d.rect('O', 72, 94, 72, 94); d.rect('.', 67, 94, 74, 96); d.rect('O', 68, 94, 71, 96); d.put(74, 95, { k: 'post' }); d.put(66, 95, { k: 'post' });
-  d.put(77, 98, { k: 'moos' }); d.put(96, 97, { k: 'boulder', moos: true }); d.put(75, 85, { k: 'chest', gives: 'taler:60' }); d.put(88, 97, { k: 'hole', name: 'Dünen' });
+  d.put(77, 98, { k: 'moos' }); d.put(96, 97, { k: 'boulder', moos: true }); d.put(75, 85, { k: 'chest', gives: 'pin:zucker' }); d.put(88, 97, { k: 'hole', name: 'Dünen' });
 
   /* ---------------- snow */
   d.line(':', [[52, 27], [52, 21], [47, 17], [52, 12], [52, 9]], 1.8, '_:');
@@ -172,7 +172,7 @@ export function valley(): Area {
   d.cave(52, 7, 'd3', 'eistor'); d.cave(17, 9, 'innen:w'); d.cave(32, 24, 'innen:y'); d.house(82, 13, 'sternwarte', 'innen:u');
   d.put(56, 24, { k: 'hole', name: 'Schneepass' }); d.put(49, 24, sign('Norden: Frostkammer. Osten: Sternwarte. Bitte Mütze aufsetzen.'));
   d.put(28, 15, { k: 'leaf' }); d.each({ k: 'ice' }, [27, 14], [28, 14], [29, 14], [27, 15], [29, 15], [27, 16], [28, 16], [29, 16]);
-  d.put(97, 9, { k: 'moos' }); d.put(6, 14, { k: 'moos' }); d.put(95, 24, { k: 'chest', gives: 'taler:60' }); d.put(71, 24, { k: 'boulder', moos: true });
+  d.put(97, 9, { k: 'moos' }); d.put(6, 14, { k: 'moos' }); d.put(95, 24, { k: 'chest', gives: 'pin:stachel' }); d.put(71, 24, { k: 'boulder', moos: true });
 
   /* ---------------- who lives where */
   d.each(foe('tropf'), [45, 63], [59, 64], [42, 47], [60, 50], [41, 58], [63, 60], [40, 72], [48, 72], [58, 73]);
