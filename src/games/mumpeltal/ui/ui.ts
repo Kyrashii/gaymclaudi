@@ -5,10 +5,12 @@ import { ITEMS, ITEM_IDS, item, type ItemId } from '../data/items';
 import { MOVES, STATUS_INFO, type MoveId } from '../data/moves';
 import { SPECIES, SPECIES_IDS, STARTERS, TRAITS, type SpeciesId } from '../data/species';
 import { TYPE_INFO } from '../data/types';
-import type { Action, Battle, Beat, Who } from '../sim/battle';
+import { CLOSE, type Action, type Battle, type Beat, type Who } from '../sim/battle';
 import { NATURES, TOP, alive, canEvolve, maxHp, nameOf, stat, xpFor, type Mon } from '../sim/mon';
 import { TEAM, clock, goal, type State } from '../state';
 import { maps } from '../world/maps';
+import { WISHES, granted, type Wish } from '../world/wishes';
+import { BUTTONS } from '../world/buttons';
 import { Pictures, bar, button, el, icon, moveCard, pips, row, typesOf, xpPart } from './dom';
 import { paintChart } from './chart';
 import { ICONS, type Icon } from './icons';
@@ -107,17 +109,25 @@ export class Ui {
   menu() {
     this.on.menu(true); this.showHud(false); const { d } = this.st, c = clock(d.time) * 24, tile = (ic: Icon, t: string, sub: string, f: () => void) => button('mt-tile', () => { this.on.sound('tap'); f(); }, icon(ic, 2), el('span', '', el('strong', '', t), el('small', '', sub)));
     this.sheet(d.player, null, el('div', 'mt-goal', icon('fuss', 1.4), el('p', '', goal(d.flags))),
-      el('div', 'mt-tiles', d.team.length ? tile('team', 'Team', `${d.team.length} dabei, ${d.meadow.length} auf der Wiese`, () => this.team()) : null, tile('beutel', 'Beutel', `${d.knoepfe} Knöpfe`, () => this.bag()), d.flags.buch ? tile('buch', 'Mumpelbuch', `${d.caught.length} von 50`, () => this.book()) : null, tile('karte', 'Karte', maps()[d.at.map].name, () => this.chart())),
+      el('div', 'mt-tiles', d.team.length ? tile('team', 'Team', `${d.team.length} dabei, ${d.meadow.length} auf der Wiese`, () => this.team()) : null, tile('beutel', 'Beutel', `${d.knoepfe} Knöpfe`, () => this.bag()), d.flags.buch ? tile('buch', 'Mumpelbuch', `${d.caught.length} von 50`, () => this.book()) : null, tile('karte', 'Karte', maps()[d.at.map].name, () => this.chart()), d.flags.rivale1 ? tile('wunsch', 'Wünsche', `${WISHES.filter((w) => granted(d.flags, w.id)).length} von ${WISHES.length} erfüllt`, () => this.wishes()) : null),
       el('div', 'mt-notes', ...['Blüte', 'Welle', 'Glut', 'Nacht'].map((n, i) => el('span', d.flags[`note${i + 1}`] ? 'on' : '', icon('ton', 1.6), n))),
       el('p', 'mt-dim', `${String(Math.floor(c)).padStart(2, '0')}:${String(Math.floor((c % 1) * 6) * 10).padStart(2, '0')} Uhr im Tal · ${hours(d.time)} gespielt`),
       el('div', 'mt-switches', this.toggle('Takt-Hilfe', 'Treffer landen von allein im Takt', d.help, (v) => { d.help = v; this.on.changed(); }), this.toggle('Schnelle Kämpfe', 'Weniger Pausen zwischen den Zügen', d.quick, (v) => { d.quick = v; this.on.changed(); })));
   }
   private toggle(name: string, text: string, on: boolean, f: (v: boolean) => void) { const b = button('mt-toggle', () => { on = !on; b.setAttribute('aria-pressed', String(on)); this.on.sound('tap'); f(on); }, el('span', '', el('strong', '', name), el('small', '', text)), el('i')); b.setAttribute('aria-pressed', String(on)); return b; }
 
+  /** The diary: who wishes for what, and how many of the giant's buttons are found. */
+  wishes(back: () => void = () => this.menu()) {
+    const { d, pockets } = this.st, known = WISHES.filter((w) => d.flags[`w:${w.id}`]), open = known.filter((w) => !granted(d.flags, w.id)).sort((a, b) => Number(b.ready(pockets)) - Number(a.ready(pockets))), done = known.filter((w) => granted(d.flags, w.id)), n = Object.keys(d.flags).filter((k) => k.startsWith('gk:')).length;
+    const card = (w: Wish, ok: boolean) => el('div', `mt-wish${ok ? ' done' : w.ready(pockets) ? ' ready' : ''}`, icon(ok ? 'haken' : 'wunsch', 1.5), el('span', 'mt-text', el('strong', '', w.title), el('small', 'mt-dim', `${w.name}, ${w.place}`), el('p', '', ok ? w.thanks : w.ready(pockets) ? `Geschafft! ${w.name} wartet auf dich in ${w.place}.` : w.text(d.flags))));
+    this.sheet('Wünsche', back, el('div', 'mt-list', el('div', 'mt-wish gold', icon('goldknopf', 1.5), el('span', 'mt-text', el('strong', '', 'Die Knöpfe des Riesen'), el('p', '', n ? `${n} von ${BUTTONS} gefunden. Perle in Knöpfingen tauscht sie gegen Schönes.` : 'Dein Mumpel riecht verborgene Goldknöpfe. Lauf ihm nach, wenn es loswill.'), bar(n / BUTTONS, 'xp'))),
+      ...open.map((w) => card(w, false)), open.length ? null : el('p', 'mt-empty', known.length < WISHES.length ? 'Gerade wünscht sich niemand etwas. Achte auf Herzblasen über den Köpfen!' : 'Alle Wünsche im Tal sind erfüllt.'), done.length ? el('h3', '', `Erfüllt (${done.length})`) : null, ...done.map((w) => card(w, true))));
+  }
   /** The team, and behind it everyone on the meadow. */
   team(back: () => void = () => this.menu()) {
     const { d } = this.st, list = el('div', 'mt-list');
     d.team.forEach((m, i) => list.append(button('mt-row', () => { this.on.sound('tap'); this.mon(m, () => this.team(back)); }, ...row(this.pics, m), i === 0 ? el('span', 'mt-badge', 'vorn') : null)));
+    if (d.wolle) { const w = d.wolle, k = 1 - w.left / w.all; list.append(el('div', 'mt-row flat', icon('knaeuel', 2), el('span', 'mt-text', el('strong', '', w.gold ? 'Goldenes Knäuel' : 'Wollknäuel'), el('small', '', k > 0.94 ? 'Es zappelt! Gleich ist es so weit.' : k > 0.5 ? 'Es kichert im Schlaf. Lauf weiter!' : `Aus ${w.von}. Lauf, bis es abgerollt ist.`), bar(k, 'xp')))); }
     if (d.meadow.length) { list.append(el('h3', '', `Auf der Mumpelwiese (${d.meadow.length})`), el('div', 'mt-grid', ...[...d.meadow].sort((a, b) => SPECIES[a.id].nr - SPECIES[b.id].nr || b.lvl - a.lvl).map((m) => button('mt-cell', () => { this.on.sound('tap'); this.mon(m, () => this.team(back)); }, this.pics.mini(m), el('small', '', nameOf(m)), el('small', 'mt-dim', `St. ${m.lvl}`))))); }
     this.sheet('Team', back, list);
   }
@@ -130,7 +140,7 @@ export class Ui {
     if (inTeam && d.team.filter((x) => x !== m && alive(x)).length) act.append(button('key quiet', () => { d.team.splice(d.team.indexOf(m), 1); d.meadow.push(m); this.on.sound('tap'); this.on.changed(); back(); }, 'Auf die Wiese'));
     if (!inTeam) act.append(button('key', () => { if (d.team.length < TEAM) { d.meadow.splice(d.meadow.indexOf(m), 1); d.team.push(m); this.on.sound('buy'); this.on.changed(); back(); } else this.swap(m, again, back); }, 'Ins Team holen'));
     act.append(button('key quiet', () => this.rename(m, again), 'Umbenennen'));
-    this.sheet(nameOf(m), back, el('div', 'mt-list', el('div', 'mt-hero', el('div', 'mt-big', this.pics.mon(m, 150)), el('div', '', typesOf(m), el('p', '', `Stufe ${m.lvl}${m.gold ? ' · golden' : ''}`), m.lvl < TOP ? el('small', 'mt-dim', `noch ${xpFor(m.lvl + 1) - m.xp} bis Stufe ${m.lvl + 1}`) : null, bar(m.lvl < TOP ? xpPart(m) : 1, 'xp'), el('small', '', 'Zuneigung'), bar(m.heart / 100, 'heart'))),
+    this.sheet(nameOf(m), back, el('div', 'mt-list', el('div', 'mt-hero', el('div', 'mt-big', this.pics.mon(m, 150)), el('div', '', typesOf(m), el('p', '', `Stufe ${m.lvl}${m.gold ? ' · golden' : ''}`), m.lvl < TOP ? el('small', 'mt-dim', `noch ${xpFor(m.lvl + 1) - m.xp} bis Stufe ${m.lvl + 1}`) : null, bar(m.lvl < TOP ? xpPart(m) : 1, 'xp'), el('small', '', 'Zuneigung'), bar(m.heart / 100, 'heart'), m.heart >= CLOSE ? el('small', 'mt-dim', 'Hält im Kampf manchmal für dich durch.') : null)),
       el('div', 'mt-vals', val('herz', 'Kraftpunkte', maxHp(m), 0), val('kraft', 'Kraft', stat(m, 'kraft'), 1), val('schutz', 'Schutz', stat(m, 'schutz'), 2), val('tempo', 'Tempo', stat(m, 'tempo'), 3)),
       el('div', 'mt-info', el('p', '', el('strong', '', TRAITS[s.trait][0]), `: ${TRAITS[s.trait][1]}`), el('p', '', el('strong', '', `Eher ${n.name}`), n.up ? `: mehr ${STAT[n.up]}, weniger ${STAT[n.down!]}` : '', m.from ? `. Getroffen: ${m.from}.` : '.')),
       button('mt-row', () => { this.on.sound('tap'); this.wear(m, again); }, icon(m.charm ? item(m.charm).icon : 'beutel', 1.8), el('span', 'mt-text', el('strong', '', m.charm ? item(m.charm).name : 'Trägt nichts'), el('small', '', m.charm ? item(m.charm).text : 'Tippe, um etwas mitzugeben.'))),
@@ -212,7 +222,7 @@ export class Ui {
     }
     const i = p.querySelector<HTMLElement>('.mt-bar i')!; i.style.width = `${k * 100}%`; i.parentElement!.dataset.low = k < 0.22 ? '2' : k < 0.5 ? '1' : '0';
     const x = p.querySelector<HTMLElement>('.mt-bar.xp i'); if (x) x.style.width = `${(m.lvl < TOP ? xpPart(m) : 1) * 100}%`; p.querySelector('.mt-lvl')!.textContent = `${m.lvl}`;
-    p.querySelector('.mt-hp')!.textContent = w === 'me' ? `${m.hp} / ${maxHp(m)}` : b.s.kind === 'trainer' ? '' : this.st.d.caught.includes(m.id) ? 'im Mumpelbuch' : 'neu!';
+    p.querySelector('.mt-hp')!.textContent = w === 'me' ? `${m.hp} / ${maxHp(m)}` : b.s.kind === 'trainer' ? '' : this.st.d.caught.includes(m.id) ? 'bekannt' : 'neu!';
     if (w === 'foe' && b.s.kind === 'trainer') p.querySelector('.mt-hp')!.replaceChildren(el('span', 'mt-balls', ...s.team.map((t) => el('i', alive(t) ? '' : 'out'))));
     p.querySelector('.mt-puste')!.replaceChildren(...Array.from({ length: 5 }, (_, n) => el('i', n < s.breath ? 'on' : '')));
     p.querySelector('.mt-marks')!.replaceChildren(...(m.status ? [el('span', 'mt-status', icon(m.status, 0.9), STATUS_INFO[m.status].name)] : []), ...(['kraft', 'schutz', 'tempo'] as const).filter((q) => s.stages[q]).map((q) => el('span', s.stages[q] > 0 ? 'mt-mark up' : 'mt-mark', icon(q, 0.8), (s.stages[q] > 0 ? '▲' : '▼').repeat(Math.abs(s.stages[q])))));

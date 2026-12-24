@@ -3,7 +3,8 @@ import type { SpeciesId } from '../data/species';
 import { alive, type Mon } from '../sim/mon';
 import { isNight, type State } from '../state';
 import { TILE, type Berry, type Exit, type Face, type GameMap, type Npc, type Pickup, type Spot, type Thing } from './builder';
-import { maps } from './maps';
+import { buttonsOf, maps } from './maps';
+import type { Button } from './buttons';
 import { blocked, carried, kindAt, type Ground } from './walk';
 
 export const FACE: Record<Face, number> = { o: 0, s: Math.PI / 2, w: Math.PI, n: -Math.PI / 2 };
@@ -14,6 +15,12 @@ export type Target = { t: 'npc'; a: Actor } | { t: 'thing'; o: Thing } | { t: 'p
 export interface Hooks {
   exit(e: Exit): void; spot(s: Spot): void; wild(r: Roamer): void; trainer(a: Actor): void; use(t: Target): void;
   step(kind: string): void; burnt(): void;
+  /** Stepped onto a hidden golden button. */
+  gold(b: Button): void;
+  /** The yarn is all unrolled. */
+  hatch(): void;
+  /** Someone brought the ball back. */
+  fetched(m: Mon, x: number, y: number): void; bounce(): void;
 }
 const R = 5, SPEED = 82;
 export const VENT = { period: 2.6, hot: 0.95 };
@@ -24,7 +31,12 @@ export class World {
   x = 0; y = 0; heading = Math.PI / 2; moving = false; t = 0; steps = 0;
   actors: Actor[] = []; roamers: Roamer[] = []; target: Target | null = null;
   /** Where the first of the team walks, some steps behind. */
-  pal = { x: 0, y: 0, heading: 0, moving: false, hop: 0 };
+  pal: { x: number; y: number; heading: number; moving: boolean; hop: number; sniff: Button | null; mood: string | null; moodT: number } = { x: 0, y: 0, heading: 0, moving: false, hop: 0, sniff: null, mood: null, moodT: 0 };
+  /** The ball of yarn that rolls behind everyone. */
+  yarn = { x: 0, y: 0, rot: 0 };
+  /** The ball one throws on the meadow. */
+  ball: { x: number; y: number; z: number; vx: number; vy: number; vz: number; t: number; by: Roamer | 'pal' | null } | null = null;
+  private still = 0;
   /** A script or a menu has the say. */
   busy = false;
   /** Way to a tapped place. */
@@ -48,9 +60,9 @@ export class World {
     this.map = maps()[id]; this.x = x * TILE; this.y = y * TILE; this.heading = FACE[face]; this.moving = false; this.slide = null; this.route = []; this.then = null; this.safe = [this.x, this.y];
     if (other) { this.st.d.gates = 0; this.roamers = []; this.inSpot.clear(); }
     this.st.d.flags[`ort:${id}`] = 1; this.outside = false;
-    this.pal = { x: this.x - Math.cos(this.heading) * 14, y: this.y - Math.sin(this.heading) * 10, heading: this.heading, moving: false, hop: 0 };
+    this.pal = { x: this.x - Math.cos(this.heading) * 14, y: this.y - Math.sin(this.heading) * 10, heading: this.heading, moving: false, hop: 0, sniff: null, mood: null, moodT: 0 }; this.ball = null; this.still = 0;
     if (this.solidAt(this.pal.x, this.pal.y)) { this.pal.x = this.x; this.pal.y = this.y; }
-    this.trail = [[this.pal.x, this.pal.y]]; this.grace = 1; this.spawnIn = 0;
+    this.yarn.x = this.pal.x; this.yarn.y = this.pal.y; this.trail = [[this.pal.x, this.pal.y]]; this.grace = 1; this.spawnIn = 0;
     this.actors = []; this.refresh();
     if (id === 'mumpelwiese') this.graze(); else for (let i = 0; i < 7; i++) this.spawn(true);
   }
@@ -153,11 +165,12 @@ export class World {
       if (own) { this.x += vx * v; this.y += vy * v; } else this.move(vx * v, vy * v);
       const went = Math.hypot(this.x - x0, this.y - y0); this.moving = went > 0.15 * v || l > 0.3;
       if (went < 0.1 * v && this.route.length && (this.stuck += dt) > 0.5) { this.route = []; this.then = null; this.stuck = 0; } else if (went >= 0.1 * v) this.stuck = 0;
-      const before = Math.floor(this.steps / 15); this.steps += went; if (Math.floor(this.steps / 15) !== before) this.hooks.step(kindAt(this.map, Math.floor(this.x / TILE), Math.floor(this.y / TILE)));
+      const before = Math.floor(this.steps / 15); this.steps += went; if (this.st.d.wolle && !own) this.st.d.wolle.left = Math.max(0, this.st.d.wolle.left - went); if (Math.floor(this.steps / 15) !== before) this.hooks.step(kindAt(this.map, Math.floor(this.x / TILE), Math.floor(this.y / TILE)));
     }
-    this.people(dt); this.follow(dt); this.wilds(dt);
+    this.people(dt); this.follow(dt); this.wilds(dt); this.play(dt);
     if (this.busy || own) { this.target = null; return; }
     this.floor(); if (this.busy) return;
+    if (this.secrets()) return;
     this.reachable();
   }
   look(x: number, y: number) { this.heading = Math.atan2(y - this.y, x - this.x); }
@@ -221,9 +234,52 @@ export class World {
       if (l < 11 && !this.walks.has(null) && !w) { a.push += dt; if (a.push < 0.7 && l > 0.1) { const k = (11 - l) / l; if (this.free(this.x + dx * k, this.y)) this.x += dx * k; if (this.free(this.x, this.y + dy * k)) this.y += dy * k; } } else a.push = Math.max(0, a.push - dt * 2);
     }
   }
+  /** Hidden buttons and the yarn: things that happen by walking. */
+  private secrets() {
+    const { d } = this.st;
+    if (d.wolle && d.wolle.left <= 0 && !this.slide) { this.hooks.hatch(); return true; }
+    this.pal.sniff = null;
+    for (const b of buttonsOf(this.map.id)) {
+      if (d.flags[b.id]) continue; const dx = b.x * TILE + 8 - this.x, dy = b.y * TILE + 10 - this.y, l = Math.hypot(dx, dy);
+      if (l < 13) { this.hooks.gold(b); return true; }
+      if (l < 88 && d.team.length) this.pal.sniff = b;
+    }
+    return false;
+  }
+  /** Throws the ball ahead; everyone on the meadow runs after it. */
+  throwBall() { if (this.ball) return; const c = Math.cos(this.heading), s = Math.sin(this.heading); this.ball = { x: this.x + c * 6, y: this.y + s * 6, z: 14, vx: c * 105, vy: s * 105, vz: 95, t: 0, by: null }; }
+  private play(dt: number) {
+    const b = this.ball; if (!b) return; b.t += dt; if (b.t > 14) { this.ball = null; return; }
+    if (!b.by) {
+      const nx = b.x + b.vx * dt, ny = b.y + b.vy * dt; if (this.solidAt(nx, b.y)) b.vx *= -0.6; else b.x = nx; if (this.solidAt(b.x, ny)) b.vy *= -0.6; else b.y = ny;
+      b.vz -= 330 * dt; b.z += b.vz * dt; if (b.z < 0) { b.z = 0; if (b.vz < -40) this.hooks.bounce(); b.vz = b.vz < -30 ? -b.vz * 0.55 : 0; b.vx *= 0.72; b.vy *= 0.72; }
+    }
+    const chase = this.roamers.filter((r) => r.mon).sort((p, q) => Math.hypot(p.x - b.x, p.y - b.y) - Math.hypot(q.x - b.x, q.y - b.y)).slice(0, 5);
+    const run = (o: { x: number; y: number; heading: number }, tx: number, ty: number, v: number) => { const dx = tx - o.x, dy = ty - o.y, l = Math.hypot(dx, dy) || 1, nx = o.x + (dx / l) * v * dt, ny = o.y + (dy / l) * v * dt; if (!this.solidAt(nx, o.y)) o.x = nx; if (!this.solidAt(o.x, ny)) o.y = ny; o.heading = Math.atan2(dy, dx); return l; };
+    if (!b.by) {
+      if (b.t < 0.35) return;
+      for (const [i, r] of chase.entries()) { r.goal = [b.x, b.y]; r.idle = 1; if (run(r, b.x + Math.cos(i * 2.4) * 7 * Math.min(1, i), b.y + Math.sin(i * 2.4) * 5 * Math.min(1, i), 62 - i * 3) < 9 && b.z < 9) { b.by = r; return; } }
+      if (this.st.lead) { const p = this.pal; p.moving = true; if (run(p, b.x, b.y, 58) < 9 && b.z < 9) b.by = 'pal'; }
+      return;
+    }
+    const o = b.by === 'pal' ? this.pal : b.by, m = b.by === 'pal' ? this.st.lead : b.by.mon; if (!m) { this.ball = null; return; }
+    if (b.by === 'pal') this.pal.moving = true; else { b.by.goal = [this.x, this.y]; b.by.idle = 1; }
+    const l = run(o, this.x, this.y, 68); b.x = o.x + Math.cos(o.heading) * 7; b.y = o.y + 1; b.z = 5;
+    if (l < 21) { this.ball = null; this.trail = [[this.pal.x, this.pal.y]]; this.hooks.fetched(m, o.x, o.y); }
+  }
   private follow(dt: number) {
-    const p = this.pal, last = this.trail.at(-1)!;
+    const p = this.pal, last = this.trail.at(-1)!, y = this.yarn, yx = p.x - y.x, yy = p.y - y.y, yl = Math.hypot(yx, yy);
+    if (yl > 60) { y.x = p.x; y.y = p.y; } else if (yl > 13) { const k = (yl - 13) / yl, s = Math.min(1, 9 * dt); y.x += yx * k * s; y.y += yy * k * s; y.rot += ((yx < 0 ? -1 : 1) * yl * k * s) / 6; }
     p.hop = Math.max(0, p.hop - dt * 2.4);
+    // After a while of standing around it shows how it feels.
+    p.moodT = Math.max(0, p.moodT - dt); this.still = this.moving || this.busy ? 0 : this.still + dt;
+    if (this.still > 4) { this.still = -9; const m = this.st.lead; if (m) { p.moodT = 2.2; p.mood = m.hp < m.lvl ? 'fx-tropfen' : this.night ? 'fx-zz' : m.heart > 50 ? 'fx-herz' : this.map.biome.indoor ? 'fx-funkeln' : 'fx-note'; p.hop = 1; } }
+    if (this.ball && this.ball.t > 0.35) return;
+    // Its nose is better than yours: it runs ahead and digs.
+    if (p.sniff && !this.busy) {
+      const gx = p.sniff.x * TILE + 8 - p.x, gy = p.sniff.y * TILE + 12 - p.y, l = Math.hypot(gx, gy); let clear = true; for (let k = 8; k < l; k += 8) if (this.solidAt(p.x + (gx / l) * k, p.y + (gy / l) * k)) clear = false;
+      if (clear) { p.moving = l > 9; if (p.moving) { p.x += (gx / l) * SPEED * dt; p.y += (gy / l) * SPEED * dt; p.heading = Math.atan2(gy, gx); } else if (p.hop <= 0) p.hop = 0.8; this.trail = [[p.x, p.y]]; return; }
+    }
     if (Math.hypot(this.x - last[0], this.y - last[1]) > 2) this.trail.push([this.x, this.y]);
     if (this.trail.length > 60) this.trail.shift();
     let far = Math.hypot(this.x - p.x, this.y - p.y); p.moving = false;

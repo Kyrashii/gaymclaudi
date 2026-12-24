@@ -8,6 +8,7 @@ import {
 } from './sim/data';
 import { STICKERS, TROPHIES, makeWishes, wishHave, type Wish } from './sim/album';
 import { FEASTS, FEAST_LEVEL, feastCost, feastShare, medalOf } from './sim/feste';
+import { NIGHT_GIFTS, NIGHT_LEVEL, type NightState } from './sim/nacht';
 import { FRESH_HOUSE, NAME_MAX, bakeHouse, ownsPart, partOf, type House, type PartKind } from './sim/haus';
 import { stationOpen, kitchen, type DaySetup, type DayStats } from './sim/day';
 import { FIRST_ROOM, cosiness, type Room } from './sim/room';
@@ -25,6 +26,10 @@ export interface Data {
   /** What the guests would like to see on the coming day, and the stickers glued into the album. */
   wishes: Wish[]; stickers: string[]; home: boolean;
   house: House; medals: Partial<Record<PlaceId, number>>;
+  /** Best midnight so far. */
+  night: { round: number; score: number; plates: number };
+  /** Evening stories already told. */
+  tales: string[];
 }
 export const FRESH: Data = {
   day: 1, coins: 40, rep: 0, place: 'wald', far: 'wald',
@@ -36,6 +41,7 @@ export const FRESH: Data = {
   seen: [], best: { coins: 0, streak: 0, combo: 0 }, totals: { served: 0, coins: 0, perfect: 0, tops: 0, magic: 0, parcels: 0, greeted: 0, wishes: 0, flawless: 0 }, ended: false,
   wishes: [], stickers: [], home: false,
   house: FRESH_HOUSE, medals: {},
+  night: { round: 0, score: 0, plates: 0 }, tales: [],
 };
 
 export type Lock = { level: number } | { place: PlaceId } | null;
@@ -45,6 +51,8 @@ export interface DayResult {
   /** Medal of a feast, and what a better one than before brings. */
   feast: { place: PlaceId; share: number; medal: number; best: number; prize: number; gift: FurnitureId | null } | null;
 }
+
+export interface NightResult { round: number; score: number; plates: number; best: { round: number; score: number }; won: typeof NIGHT_GIFTS }
 
 export class Progress {
   constructor(private save: Save<Data>) { bakeHouse(this.data.house); this.tidy(); if (!this.data.wishes.length) this.wish(new Rng(this.data.tomorrow.seed)); }
@@ -104,6 +112,16 @@ export class Progress {
     if (this.feastLock || !this.pay(this.feastCost)) return null;
     this.write();
     return { ...this.setup(), event: 'normal', craving: undefined, feast: true };
+  }
+  /* midnight */
+  get nightLock(): Lock { return this.lock({ level: NIGHT_LEVEL }); }
+  /** The team sleeps at midnight, so it is only Nelke and the thumb. */
+  midnight(): DaySetup { return { ...this.setup(), seed: Math.floor(Math.random() * 1e9), event: 'normal', craving: undefined, night: true, team: [] }; }
+  dawn(n: NightState): NightResult {
+    const { data } = this, best = { ...data.night }, won = NIGHT_GIFTS.filter((g) => g.round <= n.round && g.round > best.round);
+    data.night = { round: Math.max(best.round, n.round), score: Math.max(best.score, n.score), plates: best.plates + n.plates };
+    for (const { gift, coins } of won) { if (gift) data.store[gift] = (data.store[gift] ?? 0) + 1; data.coins += coins ?? 0; }
+    this.write(); return { round: n.round, score: n.score, plates: n.plates, best, won };
   }
   medals(place: PlaceId) { return this.data.medals[place] ?? 0; }
 
@@ -177,11 +195,11 @@ export class Progress {
   private goalId(g: Goal) { return `${this.data.place}:${g.key}`; }
   /** The next place, once the current one is finished and it is new. */
   get next(): PlaceId | null { const i = PLACE_ORDER.indexOf(this.data.far); return this.data.place === this.data.far && i < PLACE_ORDER.length - 1 && this.goals().every((g) => g.done) ? PLACE_ORDER[i + 1] : null; }
-  travel(to: PlaceId) {
+  travel(to: PlaceId, rng = new Rng()) {
     const { data } = this, fresh = PLACE_ORDER.indexOf(to) > PLACE_ORDER.indexOf(data.far);
     if (fresh && to !== this.next) return false;
     if (fresh) { data.far = to; data.counts = {}; }
-    data.place = to; this.plan(); this.write();
+    data.place = to; this.plan(rng); this.write();
     return true;
   }
 

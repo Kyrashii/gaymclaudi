@@ -4,7 +4,9 @@ import { clock } from '../state';
 import { alive } from '../sim/mon';
 import { TILE, KINDS, type Thing } from './builder';
 import { bake, type Shade } from './ground';
+import { buttonsOf } from './maps';
 import { VENT, type World } from './world';
+import { bubble } from './wishes';
 
 const GOLD: Rgb = [1.25, 1.02, 0.55], WHITE: Rgb = [1, 1, 1];
 interface Bit { x: number; y: number; vx: number; vy: number; sheet: string; t: number; life: number; g: number; size: number; spin: number }
@@ -80,6 +82,8 @@ export class WorldView {
     }
     for (const a of w.actors) if (see(a.x, a.y)) put(a.y, () => {
       const l = atlas.look(a.npc.who, a.moving ? 'walk' : 'idle', a.t, a.heading); shadow(a.x, a.y, 6); r.sprite(l.frame, a.x, a.y, { flip: l.flip });
+      const wish = w.busy || a.alert > 0 ? null : bubble(w.st.pockets, `${m.id}:${a.npc.id}`);
+      if (wish && (!a.npc.trainer || w.beaten(a.npc))) { const s = 0.92 + Math.sin(t * (wish === 'bereit' ? 7 : 2.6) + a.x) * (wish === 'bereit' ? 0.1 : 0.04); r.sprite(atlas.look('fx-wunsch', 'idle', 0).frame, a.x + 1, a.y - 33 + Math.sin(t * 2.6 + a.x) * 1.5, { glow: 0.8, sx: s, sy: s }); }
       if (a.alert > 0) r.sprite(atlas.look('fx-ausruf', 'idle', 0).frame, a.x, a.y - 30 - Math.sin(clamp((1 - a.alert) * 5) * Math.PI) * 5, { glow: 1 });
       else if (!w.busy && a.npc.trainer && !w.beaten(a.npc)) r.sprite(atlas.look('fx-ausruf', 'idle', 0).frame, a.x + 0, a.y - 29 + Math.sin(t * 3) * 1, { glow: 1, sx: 0.6, sy: 0.6, alpha: 0.85 });
     });
@@ -92,6 +96,14 @@ export class WorldView {
     });
     const lead = d.team.find(alive) ?? d.team[0];
     if (lead) { const p = w.pal, hop = Math.sin(clamp(p.hop) * Math.PI) * 9; put(p.y - 0.5, () => { const l = atlas.look(`w-${lead.id}`, 'walk', p.moving ? t * 1.3 : t * 0.4, p.moving ? p.heading : Math.atan2(w.y - p.y, w.x - p.x)); shadow(p.x, p.y, 6); r.sprite(l.frame, p.x, p.y - hop, { flip: l.flip, tint: lead.gold ? GOLD : undefined, alpha: Math.hypot(p.x - w.x, p.y - w.y) < 5 ? 0 : 1 }); }); }
+    if (lead && w.pal.moodT > 0 && !w.busy) { const p = w.pal, k = p.moodT; r.onTop(() => r.sprite(atlas.look(p.mood!, 'idle', t * 0.6).frame, p.x + 4, p.y - 23 - (2.2 - k) * 3, { glow: 1, sx: 0.8, sy: 0.8, alpha: clamp(k * 2) * clamp((2.2 - k) * 5) })); }
+    // Hidden buttons only blink when somebody with a good nose stands near.
+    for (const b of buttonsOf(m.id)) if (!f[b.id] && w.pal.sniff === b) { const x = b.x * TILE + 8, y = b.y * TILE + 11, q = Math.sin(t * 5); put(y - 6, () => { if (q > 0) r.sprite(atlas.look('fx-funkeln', 'idle', 0).frame, x, y - 3, { glow: 1, sx: q * 0.8, sy: q * 0.8, rot: t }); }); r.light(x, y, 22, [1, 0.85, 0.4], 0.5); put(w.pal.y + 0.2, () => r.sprite(atlas.look('fx-ausruf', 'idle', 0).frame, w.pal.x, w.pal.y - 25, { glow: 1, sx: 0.7, sy: 0.7 })); }
+    if (d.wolle && lead) {
+      const y = w.yarn, k = d.wolle.left / d.wolle.all, s = 0.62 + 0.38 * k, soon = k < 0.06 ? Math.sin(t * 24) * 1.2 : 0, px = w.pal.x, py = w.pal.y - 2;
+      put(y.y, () => { for (let i = 1; i < 9; i++) { const q = i / 9; r.rect(y.x + (px - y.x) * q, y.y - 2 + (py - y.y) * q + Math.sin(q * Math.PI) * 4, 2, 1, [0.95, 0.56, 0.68]); } shadow(y.x, y.y, 5 * s); r.sprite(atlas.look('fx-knaeuel', 'idle', (((y.rot / TAU) % 1) + 1) * 0.8).frame, y.x + soon, y.y - 5 * s, { sx: s, sy: s }); });
+    }
+    if (w.ball) { const b = w.ball; put(b.y + 0.4, () => { shadow(b.x, b.y, 3.5); r.sprite(atlas.look('fx-ball', 'idle', b.by ? 0 : b.t).frame, b.x, b.y - 4 - b.z); }); }
     put(w.y, () => { const l = atlas.look(d.look, w.moving ? 'walk' : 'idle', t, w.heading); shadow(w.x, w.y, 6); r.sprite(l.frame, w.x, w.y, { flip: l.flip }); });
     list.sort((a, b) => a[0] - b[0]); for (const [, draw] of list) draw();
 
@@ -105,7 +117,7 @@ export class WorldView {
     const tint = m.biome.tint ?? WHITE, amb: Rgb = [sky[0] * tint[0], sky[1] * tint[1], sky[2] * tint[2]];
     r.end({ ambient: m.biome.dark ? [amb[0] * 0.78, amb[1] * 0.78, amb[2] * 0.9] : amb, vignette: m.biome.dark ? 0.55 : 0.12 + dark * 0.22, fade: this.fade, fadeTo: [0.1, 0.07, 0.16], clear: [0.1, 0.08, 0.16] });
   }
-  private weather(look: string, dt: number, W: number, H: number, dark: number) {
+  weather(look: string, dt: number, W: number, H: number, dark: number) {
     const { r } = this, t = performance.now() / 1000;
     const kind = look === 'schnee' ? 'schnee' : look === 'wald' ? 'fx-blatt' : look === 'wiese' ? 'fx-bluete' : look === 'glut' ? 'funke' : look === 'stern' ? 'stern' : look === 'moor' ? 'nebel' : null;
     if (kind === 'schnee') for (let i = 0; i < 46; i++) { const h = hash2(i, 5), v = 14 + h * 22, x = ((hash2(i, 6) * 700 + Math.sin(t * 0.8 + i) * 12 - r.camX * (0.4 + h * 0.6)) % W + W) % W, y = ((t * v + hash2(i, 7) * 900 - r.camY * (0.4 + h * 0.6)) % H + H) % H; r.rectAt(x, y, h > 0.6 ? 2 : 1, h > 0.6 ? 2 : 1, WHITE, 0.85); }

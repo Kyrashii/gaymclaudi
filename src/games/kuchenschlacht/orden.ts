@@ -4,11 +4,11 @@ import { MAPS } from './sim/maps';
 import type { Icon } from './ui/icons';
 
 /** Things counted across all games. */
-export type Count = 'combos' | 'bosses' | 'masters' | 'perfect' | 'levers' | 'pudding' | 'films' | 'pancake' | 'early' | 'cooked' | 'chef' | 'perks' | 'elites';
+export type Count = 'combos' | 'bosses' | 'masters' | 'perfect' | 'levers' | 'pudding' | 'films' | 'pancake' | 'early' | 'cooked' | 'chef' | 'perks' | 'elites' | 'tours' | 'grade' | 'finds' | 'stops';
 /** Looks of the cake. The first one is always there. */
-export const CAKES = ['klassisch', 'schoko', 'blaubeer', 'minze', 'regenbogen', 'nacht'] as const;
+export const CAKES = ['klassisch', 'schoko', 'blaubeer', 'minze', 'regenbogen', 'nacht', 'zitrone', 'karamell', 'gold'] as const;
 export type CakeId = (typeof CAKES)[number];
-export const CAKE_NAMES: Record<CakeId, string> = { klassisch: 'Erdbeer-Sahne', schoko: 'Dreifach Schoko', blaubeer: 'Blaubeertraum', minze: 'Minzsplitter', regenbogen: 'Regenbogen', nacht: 'Sternennacht' };
+export const CAKE_NAMES: Record<CakeId, string> = { klassisch: 'Erdbeer-Sahne', schoko: 'Dreifach Schoko', blaubeer: 'Blaubeertraum', minze: 'Minzsplitter', regenbogen: 'Regenbogen', nacht: 'Sternennacht', zitrone: 'Zitronentraum', karamell: 'Karamellkrokant', gold: 'Goldstück' };
 
 export interface Medal { id: string; name: string; text: string; icon: Icon; goal: number; value(d: ProgressData): number; cake?: CakeId }
 const count = (id: Count) => (d: ProgressData) => d.counts[id] ?? 0;
@@ -37,6 +37,10 @@ export const MEDALS: Medal[] = [
   { id: 'koch2', name: 'Fünf Sterne', text: 'Köche 10-mal in einer Partie auf Stufe 5 bringen', icon: 'stern', goal: 10, value: count('chef') },
   { id: 'zutat', name: 'Geheimrezept', text: '50 Geheimzutaten in den Topf werfen', icon: 'suess', goal: 50, value: count('perks') },
   { id: 'fein', name: 'Für Kenner', text: '40 Feinschmecker satt machen', icon: 'teller', goal: 40, value: count('elites') },
+  { id: 'tour1', name: 'Gute Fahrt', text: 'Eine Tortentour bis zum Ende schaffen', icon: 'wagen', goal: 1, value: count('tours'), cake: 'zitrone' },
+  { id: 'tour2', name: 'Kofferraum voll', text: '15 verschiedene Mitbringsel finden', icon: 'koffer', goal: 15, value: count('finds'), cake: 'karamell' },
+  { id: 'tour3', name: 'Goldene Route', text: 'Eine Tortentour auf Schärfegrad 3 schaffen', icon: 'chili', goal: 3, value: count('grade'), cake: 'gold' },
+  { id: 'tour4', name: 'Immer der Nase nach', text: '100 Halte anfahren', icon: 'fahne', goal: 100, value: count('stops') },
   { id: 'tag1', name: 'Stammgast', text: '3 Tagesgerichte schaffen', icon: 'kaffee', goal: 3, value: (d) => d.stamps },
   { id: 'tag2', name: 'Lieblingstisch', text: '10 Tagesgerichte schaffen', icon: 'kaffee', goal: 10, value: (d) => d.stamps, cake: 'nacht' },
 ];
