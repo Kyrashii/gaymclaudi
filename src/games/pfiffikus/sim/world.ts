@@ -6,7 +6,7 @@ import { makeBoss, type Boss } from './bosses';
 import type { TeaId } from './teas';
 
 export interface Foe { kind: FoeKind; x: number; y: number; vx: number; vy: number; face: 1 | -1; mode: number; t: number; age: number; hx: number; hy: number; up: boolean; gone: boolean; squash: number }
-export type ShotKind = 'pfeffer' | 'welle' | 'toast' | 'honig' | 'stachel' | 'schnee' | 'zapfen' | 'bohne' | 'tasse' | 'hitze';
+export type ShotKind = 'pfeffer' | 'welle' | 'toast' | 'honig' | 'stachel' | 'schnee' | 'zapfen' | 'bohne' | 'tasse' | 'hitze' | 'blitz' | 'makro' | 'wirbel' | 'kirsche';
 export interface Shot { kind: ShotKind; x: number; y: number; vx: number; vy: number; g: number; r: number; age: number; life: number; /** Still hanging in the air as a warning. */ wait: number; mine?: boolean }
 /** A steam column that rises from the arena floor. */
 export interface Jet { x: number; w: number; t: number; warn: number; blow: number }
@@ -24,9 +24,9 @@ export interface Tower { boil: number; hp: number; maxHp: number; shield: number
 const HEAD_START = 2.5, LAG = 260;
 type Phase = 'play' | 'poof' | 'dead' | 'won';
 
-export const FLOATS: FoeKind[] = ['wespe', 'geist', 'tropfen'];
+export const FLOATS: FoeKind[] = ['wespe', 'geist', 'tropfen', 'wolke'];
 /** Half width and height of the foes. */
-export const SIZE: Record<FoeKind, [number, number]> = { kruemel: [7, 11], wespe: [7, 11], toast: [7, 15], pfeffer: [6, 20], olive: [7, 13], zitrone: [8, 15], tropfen: [5, 10], mello: [9, 13], geist: [8, 15] };
+export const SIZE: Record<FoeKind, [number, number]> = { kruemel: [7, 11], wespe: [7, 11], toast: [7, 15], pfeffer: [6, 20], olive: [7, 13], zitrone: [8, 15], tropfen: [5, 10], mello: [9, 13], geist: [8, 15], makrone: [8, 15], wolke: [10, 14] };
 
 export class World {
   readonly level: Level;
@@ -52,6 +52,8 @@ export class World {
   private homeFor = 0;
   /** Hits that the oven cloths still soak up. */
   shield = 0;
+  /** Storm of the last boss, in pixels per second. */
+  gust = 0;
   private hot = 0;
   private beatWas = 0;
 
@@ -79,14 +81,14 @@ export class World {
   private say(t: Extract<Ev, { n?: number }>['t'], x: number, y: number, n?: number, kind?: string) { this.events.push({ t, x, y, n, kind } as Ev); }
 
   /** Back to the last tea light, with everything but the treasures as it was. */
-  private respawn() {
+  respawn() {
     const spot = this.lamp >= 0 ? this.level.lamps[this.lamp] : this.level.start, keys = [...this.terrain.keys];
     this.terrain = new Terrain(this.level);
     this.terrain.keys = keys; this.terrain.held = keys.filter(Boolean).length;
     this.hero = newHero(spot.x, spot.y);
     this.home = { ...spot }; this.homeFor = 0;
     this.hp = this.maxHp; this.safe = 0.8; this.phase = 'play'; this.since = 0;
-    this.shots = []; this.jets = []; this.puddles = []; this.pulled.clear();
+    this.shots = []; this.jets = []; this.puddles = []; this.pulled.clear(); this.gust = 0;
     this.foes = this.level.foes.map((f) => ({ kind: f.kind, x: f.x, y: f.y, vx: 0, vy: 0, face: -1, mode: 0, t: (f.x % 7) * 0.2, age: f.x * 0.13, hx: f.x, hy: f.y, up: f.up, gone: false, squash: 0 }));
     this.boss = this.def.boss && this.level.boss ? makeBoss(this.def.boss, this.level.boss.x, this.level.boss.y, { x0: this.level.last * T + 8, x1: this.level.w * T - 8, floor: this.level.boss.y }) : null;
   }
@@ -105,10 +107,11 @@ export class World {
 
     const h = this.hero, thud = h.pound;
     stepHero(h, pad, this.terrain, this.skills, dt, (t, x, y, tiles) => this.events.push({ t, x: x ?? h.x, y: y ?? h.y, tiles }));
+    if (this.gust && h.gun < 0 && h.fly <= 0) { const to = h.x + this.gust * (h.ground ? 0.6 : 1) * dt; if (!this.terrain.hits(to - HALF, h.y - TALL, to + HALF, h.y - 0.01)) h.x = to; }
     if (thud && h.ground && this.has('ingwer')) for (const d of [-1, 1]) this.shots.push({ kind: 'hitze', x: h.x + d * 8, y: h.y, vx: d * 170, vy: 0, g: 0, r: 8, age: 0, life: 0.42, wait: 0, mine: true });
     if (this.boss && this.boss.awake) { const a = this.boss.arena; if (h.x < a.x0) { h.x = a.x0; h.vx = Math.max(0, h.vx); } if (h.x > a.x1) { h.x = a.x1; h.vx = Math.min(0, h.vx); } }
     for (const p of this.puddles) if (h.ground && Math.abs(h.x - p.x) < p.w && Math.abs(h.y - p.y) < 3) h.vx *= Math.exp(-14 * dt);
-    this.hot = h.dash > 0 || h.pound ? 0.07 : this.hot - dt;
+    this.hot = h.dash > 0 || h.pound || h.fly > 0 ? 0.07 : this.hot - dt;
 
     /* firm ground to come back to */
     const row = Math.floor((h.y + 1) / T), firm = (x: number) => { const c = this.level.at(Math.floor(x / T), row); return c === Cell.Solid || c === Cell.Ice || c === Cell.Honey || c === Cell.Plank; };
@@ -143,7 +146,8 @@ export class World {
 
   /** Touched something that bites. */
   hurt(from: number) {
-    if (this.safe > 0 || this.phase !== 'play') return false;
+    // Nobody gets bitten inside a piping bag.
+    if (this.safe > 0 || this.phase !== 'play' || this.hero.gun >= 0) return false;
     const h = this.hero;
     if (this.shield > 0) { this.shield--; this.say('clank', h.x, h.y - 8); } else this.hp--;
     this.hits++; this.safe = 1.5;
@@ -172,7 +176,7 @@ export class World {
     const h = this.hero, x = Math.abs(h.x - f.x), top = f.y - tall;
     if (x > w + HALF + 1 || h.y < top || h.y - TALL > f.y || this.phase !== 'play') return;
     if (this.hot > 0 && f.kind !== 'tropfen') { this.pop(f); h.dashes = Math.max(h.dashes, this.skills.dashes); if (h.pound) bounce(h, 230, this.skills); return; }
-    if (h.vy > 30 && h.y < top + 10 && f.kind !== 'olive' && f.kind !== 'tropfen') {
+    if (h.vy > 30 && h.y < top + 10 && f.kind !== 'olive' && f.kind !== 'tropfen' && !(f.kind === 'makrone' && f.mode)) {
       if (f.kind === 'mello') { f.squash = 0.35; h.y = top; bounce(h, 420, this.skills); this.say('squish', f.x, top); } else { this.pop(f); bounce(h, h.jumpWas ? 330 : 235, this.skills); if (h.jumpWas) h.rising = true; }
       return;
     }
@@ -182,7 +186,7 @@ export class World {
   private stepFoes(dt: number) {
     const h = this.hero, t = this.terrain;
     const wall = (f: Foe, d: number, w: number) => t.solid(Math.floor((f.x + d * (w + 1)) / T), Math.floor((f.y - 6) / T)) || f.x + d * w < 2 || f.x + d * w > this.level.w * T - 2;
-    const edge = (f: Foe, d: number, w: number) => { const c = t.at(Math.floor((f.x + d * w) / T), Math.floor((f.y + 2) / T)); return c === Cell.Air || c === Cell.Spike || c === Cell.Liquid || c === Cell.Fake; };
+    const edge = (f: Foe, d: number, w: number) => { const c = t.at(Math.floor((f.x + d * w) / T), Math.floor((f.y + 2) / T)); return c === Cell.Air || c === Cell.Spike || c === Cell.Liquid || c === Cell.Fake || c === Cell.WindRight || c === Cell.WindLeft; };
     for (const f of this.foes) {
       if (f.gone) continue;
       const dx = h.x - f.x, dy = h.y - f.y, [w, tall] = SIZE[f.kind];
@@ -193,6 +197,18 @@ export class World {
           const v = { kruemel: 27, mello: 16, olive: 38 }[f.kind];
           if (wall(f, f.face, w) || edge(f, f.face, w)) f.face = -f.face as 1 | -1;
           if (f.squash <= 0) f.x += f.face * v * dt;
+          break;
+        }
+        case 'makrone': {
+          // Strolls with its mouth shut, then opens wide: only a dash helps against that.
+          if (f.mode === 0) { if (wall(f, f.face, w) || edge(f, f.face, w)) f.face = -f.face as 1 | -1; f.x += f.face * 22 * dt; if (f.t > 1.9) { f.mode = 1; f.t = 0; } } else if (f.t > 1) { f.mode = 0; f.t = 0; }
+          break;
+        }
+        case 'wolke': {
+          // Follows along its own bit of sky and drops a spark.
+          f.face = dx < 0 ? -1 : 1; f.y = f.hy + Math.sin(f.age * 2) * 3;
+          if (f.mode === 0) { const to = Math.abs(dx) < 150 ? Math.max(f.hx - 56, Math.min(f.hx + 56, h.x)) : f.hx; f.x += Math.max(-34, Math.min(34, (to - f.x) * 3)) * dt; if (f.t > 1.8 && Math.abs(dx) < 90 && dy > 0) { f.mode = 1; f.t = 0; this.say('charge', f.x, f.y); } }
+          else if (f.t > 0.5) { f.mode = 0; f.t = 0; this.say('shoot', f.x, f.y, 0, 'blitz'); this.shots.push({ kind: 'blitz', x: f.x, y: f.y + 3, vx: 0, vy: 120, g: 260, r: 4, age: 0, life: 2, wait: 0 }); }
           break;
         }
         case 'wespe': {
@@ -250,12 +266,12 @@ export class World {
       if (s.wait > 0) { s.wait -= dt; continue; }
       s.age += dt; s.vy += s.g * dt; s.x += s.vx * dt; s.y += s.vy * dt;
       if (s.mine) { for (const f of this.foes) if (!f.gone && Math.abs(f.x - s.x) < 14 && Math.abs(f.y - s.y) < 18) this.pop(f); continue; }
-      const cy = s.y - (s.kind === 'welle' ? 6 : 0);
+      const cy = s.y - (s.kind === 'welle' ? 6 : s.kind === 'wirbel' ? 10 : 0);
       if (this.phase === 'play' && Math.abs(h.x - s.x) < s.r + HALF - 1 && Math.abs(h.y - TALL / 2 - cy) < s.r + TALL / 2 - 2) {
-        if (h.dash > 0 && s.kind !== 'welle' && s.kind !== 'zapfen') { s.life = 0; this.say('splat', s.x, s.y, 0, s.kind); continue; }
-        if (this.hurt(s.x)) s.life = s.kind === 'welle' ? s.life : 0;
+        if (h.dash > 0 && s.kind !== 'welle' && s.kind !== 'wirbel' && s.kind !== 'zapfen') { s.life = 0; this.say('splat', s.x, s.y, 0, s.kind); continue; }
+        if (this.hurt(s.x)) s.life = s.kind === 'welle' || s.kind === 'wirbel' ? s.life : 0;
       }
-      if (s.kind === 'welle') { if (t.solid(Math.floor((s.x + Math.sign(s.vx) * 5) / T), Math.floor((s.y - 4) / T))) s.life = 0; continue; }
+      if (s.kind === 'welle' || s.kind === 'wirbel') { if (t.solid(Math.floor((s.x + Math.sign(s.vx) * 5) / T), Math.floor((s.y - 4) / T))) s.life = 0; continue; }
       const c = t.at(Math.floor(s.x / T), Math.floor((s.y + s.r * 0.5) / T));
       if (s.age > 0.06 && (t.solid(Math.floor(s.x / T), Math.floor((s.y + s.r * 0.5) / T)) || (c === Cell.Plank && s.vy > 40 && s.g > 0 && s.kind !== 'zapfen') || s.y > t.flood)) {
         s.life = 0; this.say('splat', s.x, s.y, 0, s.kind);

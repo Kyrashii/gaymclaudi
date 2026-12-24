@@ -9,16 +9,18 @@ import nacht from '../art/kanne-nacht.png?url';
 import hummel from '../art/kanne-hummel.png?url';
 import lok from '../art/kanne-lok.png?url';
 import taube from '../art/kanne-taube.png?url';
+import guss from '../art/kanne-guss.png?url';
+import gold from '../art/kanne-gold.png?url';
 import { BY_ID } from '../levels';
 import type { WorldId } from '../sim/level';
 import { TEAS, type TeaId } from '../sim/teas';
 import type { World } from '../sim/world';
-import { BOSS_GOALS, WORLDS, type Progress, type Result } from '../progress';
+import { BOSS_GOALS, FEAST, WORLDS, type Feast, type Progress, type Result } from '../progress';
 import { ICONS, type Icon } from './icons';
 import { EXTRAS, hearts, type Climb, type Extra } from '../sim/turm';
 import { SKINS, STEAMS, type SkinId, type SteamId } from './skins';
 
-const FACE: Record<SkinId, string> = { rot, minze, delft, kupfer, rose, nacht, hummel, lok, taube };
+const FACE: Record<SkinId, string> = { rot, minze, delft, kupfer, rose, nacht, hummel, lok, taube, guss, gold };
 type Kid = Node | string | null | false | undefined;
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', ...kids: Kid[]): HTMLElementTagNameMap[K] {
   const e = document.createElement(tag);
@@ -46,6 +48,8 @@ export interface Actions {
   climb(fresh: boolean): void;
   choose(e: Extra): void;
   reroll(): void;
+  /** All bosses in a row; `fresh` drops a feast that was left half way. */
+  feast(fresh: boolean): void;
 }
 
 export class Ui {
@@ -128,7 +132,7 @@ export class Ui {
     list.scrollTop = scroll;
   }
   private pots(p: Progress, id: string, scroll = 0) {
-    const unit = { loeffel: 'Goldlöffel', uhr: 'Uhren', turm: 'Meter im Turm' }, d = p.data;
+    const unit = { loeffel: 'Goldlöffel', uhr: 'Uhren', turm: 'Meter im Turm', torte: 'Sieg im Boss-Büfett' }, d = p.data;
     const again = () => { this.haptic('bump'); this.pots(p, id, list.scrollTop); };
     const pots = SKINS.map((s) => {
       const { have, need } = p.toward(s.id), open = have >= need, b = el('button', `pf-pot${d.skin === s.id ? ' on' : ''}${open ? '' : ' shut'}`, kettle(s.id), el('strong', '', open ? s.name : '???'), open ? null : el('small', '', icon(s.need, 0.7), `${have}/${need}`));
@@ -143,7 +147,7 @@ export class Ui {
       return b;
     });
     const list = el('div', 'pf-list pf-grid', ...pots, el('h3', '', 'Dampf'), ...steams);
-    this.panel('Kannen', 'Löffel, Uhren und Turmmeter öffnen Kannen.', p, list, id);
+    this.panel('Kannen', 'Löffel, Uhren, Turm und Büfett öffnen Kannen.', p, list, id);
     list.scrollTop = scroll;
   }
 
@@ -155,10 +159,35 @@ export class Ui {
     const sheet = el('div', 'pf-sheet pf-tower', el('div', 'pf-badge', icon('turm', 3)), el('h2', '', 'Dampfturm'), el('p', 'pf-line', 'Von unten kocht das Frühstück hoch. Wie weit kommst du? Jeden Tag steht hier ein neuer Turm.'),
       el('div', 'pf-tally', this.stat('turm', `${t.today} m`, 'Heute'), this.stat('loeffel', `${t.best} m`, 'Rekord', t.best ? 'have' : '')),
       next ? el('p', 'pf-gift', icon('dampf', 0.8), `Neue Kanne ab ${next.much} m`) : null,
-      el('div', 'pf-keys', go, el('div', 'pf-nav', c ? this.button('Von vorn', 'pf-small', () => this.act.climb(true)) : null, this.button('Zur Karte', 'pf-small', back, 'back'))));
+      el('div', 'pf-keys', go, this.button([icon(p.feastOpen() ? 'torte' : 'schloss'), 'Boss-Büfett'], `pf-small${p.feastOpen() ? '' : ' shut'}`, () => (p.feastOpen() ? this.feast(p, id) : this.toast('Das Büfett öffnet, wenn alle fünf Bosse besiegt sind')), p.feastOpen() ? 'tap' : 'nope'), el('div', 'pf-nav', c ? this.button('Von vorn', 'pf-small', () => this.act.climb(true)) : null, this.button('Zur Karte', 'pf-small', back, 'back'))));
     this.show(el('section', 'pf-over', sheet), sheet);
     this.onKey = (k) => { if (k === 'Escape') back(); if (k === 'Enter' || k === 'Space') go.click(); };
   }
+  /** The door of the feast. */
+  feast(p: Progress, id: string) {
+    const t = p.data.torte, f = t.run, back = () => this.turm(p, id);
+    const go = this.button(f ? `Weiter beim ${f.stage + 1}. Gang` : 'Guten Appetit!', 'key', () => this.act.feast(false));
+    const sheet = el('div', 'pf-sheet pf-tower', el('div', 'pf-badge', icon('torte', 3)), el('h2', '', 'Boss-Büfett'), el('p', 'pf-line', 'Alle fünf Bosse hintereinander, mit einem einzigen Satz Herzen. Nach jedem Gang gibt es eins zurück.'),
+      el('div', 'pf-tally', this.stat('uhr', t.best ? clock(t.best) : '–', 'Bestzeit', t.best ? 'have' : ''), this.stat('torte', String(t.wins), t.wins === 1 ? 'Sieg' : 'Siege')),
+      p.skinOpen('gold') ? null : el('p', 'pf-gift', icon('dampf', 0.8), 'Der Preis: die Goldkanne'),
+      el('div', 'pf-keys', go, el('div', 'pf-nav', f ? this.button('Von vorn', 'pf-small', () => this.act.feast(true)) : null, this.button('Zurück', 'pf-small', back, 'back'))));
+    this.show(el('section', 'pf-over', sheet), sheet);
+    this.onKey = (k) => { if (k === 'Escape') back(); if (k === 'Enter' || k === 'Space') go.click(); };
+  }
+  private feastEnd(p: Progress, head: string, line: string, tally: HTMLElement[], news: string[]) {
+    const born = performance.now(), guard = (f: () => void) => () => { if (performance.now() - born > 600) f(); };
+    const go = this.button('Noch einmal', 'key', guard(() => this.act.feast(true)));
+    const sheet = el('div', 'pf-sheet', kettle(p.data.skin), el('small', '', 'Boss-Büfett'), el('h2', '', head), el('p', 'pf-line', line), el('div', 'pf-tally', ...tally), ...news.map((n) => el('p', 'pf-news', n)), el('div', 'pf-keys', go, el('div', 'pf-nav', this.button('Zur Karte', 'pf-small', guard(() => this.act.map())))));
+    this.show(el('section', 'pf-over', sheet), sheet);
+    this.onKey = (k) => { if (k === 'Enter' || k === 'Space') go.click(); };
+  }
+  feasted(p: Progress, f: Feast, r: { record: boolean; news: string[] }) {
+    this.feastEnd(p, 'Alles verputzt!', f.hits ? `Fünf Bosse, ${f.hits} Treffer kassiert` : 'Fünf Bosse und kein einziger Kratzer!', [this.stat('uhr', clock(f.time), 'Deine Zeit', r.record ? 'have' : ''), this.stat('loeffel', clock(p.data.torte.best), r.record ? 'Neuer Rekord!' : 'Rekord')], r.news);
+  }
+  burnt(p: Progress, stage: number, at: string, time: number) {
+    this.feastEnd(p, `${stage} von ${FEAST.length} Gängen`, `${BY_ID[at].name.split(',')[0]} war zu stark. Beim nächsten Mal!`, [this.stat('uhr', clock(time), 'Deine Zeit'), this.stat('torte', p.data.torte.best ? clock(p.data.torte.best) : '–', 'Bestzeit')], []);
+  }
+
   /** Between two stages: one of three ingredients. */
   brew(p: Progress, c: Climb, price: number) {
     const born = performance.now(), most = hearts(c, p.data.easy);

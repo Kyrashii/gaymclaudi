@@ -8,15 +8,17 @@ import type { WorldId } from './sim/level';
 import { Geist, Recorder } from './geist';
 import { effects, metres, newClimb, offer, stage, take, up, type Climb, type Extra } from './sim/turm';
 import { World, type Ev, type Snapshot } from './sim/world';
-import { FRESH, Progress, WORLDS, today } from './progress';
+import { FEAST, FRESH, Progress, WORLDS, today, type Feast } from './progress';
 import { SONGS, play } from './sound';
 import { C } from './view/look';
-import { Ui } from './ui/ui';
+import { Ui, clock } from './ui/ui';
 import { Controls } from './view/controls';
 import { View } from './view/view';
 
 const INTRO = ['Jeden Morgen weckt Pfiffikus das Frühstücksland mit frischem Tee.', 'Doch heute ist das Teefeuer weg! Graf Espresso hat es gestohlen, denn er duldet nur Kaffee.', 'Ohne Feuer bleibt alles kalt und müde. Also los, kleiner Kessel: Volldampf voraus!'];
 const ENDE = ['Das Teefeuer brennt wieder!', 'Graf Espresso gibt es zu: Er war traurig, weil nie jemand mit ihm frühstücken wollte.', 'Ab heute gibt es Tee und Kaffee für alle, an einem langen Tisch. Danke, kleiner Kessel!'];
+const WOLKEN = ['Der lange Tisch ist gedeckt. Nur der Nachtisch fehlt!', 'Baronin Baiser hat ihn in die Wolken entführt. Keiner hatte daran gedacht, sie einzuladen.', 'Dort oben schießen Spritztüten jeden durch die Luft, der hineinhüpft. Also hoch hinaus, kleiner Kessel!'];
+const NACHTISCH = ['Baronin Baiser fällt in sich zusammen und kichert.', 'Pfiffikus schiebt ihr einen Stuhl hin. „Für mich?“, fragt sie, und ihre Kirsche wird noch röter.', 'Jetzt sitzen alle am Tisch, und es gibt Torte bis zum Abend. Schön, dass du dabei bist!'];
 const WARNING = 'Von unten kocht es hoch. Kletter nach oben!';
 type Mode = 'title' | 'map' | 'story' | 'level' | 'over';
 
@@ -28,7 +30,7 @@ const create: CreateGame = async (ctx) => {
   const run = ctx.save<{ level: Snapshot | null; had: number[] }>('level', { level: null, had: [] });
   /** The best visit of every level, written down. */
   const traces = ctx.save<Record<string, string>>('geister', {});
-  let geist: Geist | null = null, recorder: Recorder | null = null, climb: Climb | null = null, beaten = false, hotNow = false;
+  let geist: Geist | null = null, recorder: Recorder | null = null, climb: Climb | null = null, feast: Feast | null = null, beaten = false, hotNow = false;
   let mode: Mode = 'title', world!: World, had: number[] = [], wait = 0, saveIn = 0, steps = 0;
   const controls = new Controls(input, ctx.view, () => mode === 'level');
   const [w0, n0] = (BY_ID[progress.data.at] ? progress.data.at : 'wiese-1').split('-') as [WorldId, string];
@@ -38,29 +40,30 @@ const create: CreateGame = async (ctx) => {
     sound: (k, pitch) => play(audio, k, pitch), title,
     open: () => { if (progress.data.told.includes('intro')) map(); else { mode = 'story'; ui.story(INTRO, progress.data.skin, 'Volldampf!', () => { progress.data.told.push('intro'); progress.write(); start('wiese-1'); }); } },
     resume: () => { const s = run.data.level; if (s) start(s.level, s); },
-    map, start, move, world: (id) => go(id, id === karte.id ? karte.at : firstOpen(id)),
+    map, start: (id) => { if (id === 'sahne-1' && !progress.data.told.includes('wolken')) { mode = 'story'; calm(); ui.story(WOLKEN, progress.data.skin, 'Ab in die Wolken!', () => { progress.data.told.push('wolken'); progress.write(); start(id); }); } else start(id); }, move, world: (id) => go(id, id === karte.id ? karte.at : firstOpen(id)),
     climb: (fresh) => { const t = progress.turmDay(); if (fresh || !t.climb) t.climb = newClimb(today(), progress.data.easy); climb = t.climb; beaten = false; progress.write(); if (climb.offer) brew(); else ascend(); },
     choose: (e: Extra) => { if (!climb) return; take(climb, e, progress.data.easy); progress.write(); ascend(); },
     reroll,
+    feast: (fresh) => { const t = progress.data.torte; if (fresh || !t.run) t.run = { stage: 0, hp: 9, time: 0, hits: 0 }; serve(t.run); },
   }, haptic);
   input.on('key', (k) => ui.onKey?.(k));
   input.on('tap', (t) => { if (mode === 'map') { const n = karte.near(t.x + view.camX, t.y + view.camY); if (n >= 0) go(karte.id, n); } });
   input.on('swipe', (t) => { if (mode === 'map') move(t.dir === 'left' ? 1 : t.dir === 'right' ? -1 : 0); });
-  ctx.pauseAction('Level neu starten', () => { if (mode !== 'level') return; if (climb) { progress.data.turm.climb = climb = newClimb(today(), progress.data.easy); beaten = false; progress.write(); ascend(); } else { bank(); start(world.def.id); } });
-  ctx.pauseAction('Zur Karte', () => { if (mode === 'level') { if (!climb) bank(); map(); } });
+  ctx.pauseAction('Level neu starten', () => { if (mode !== 'level') return; if (feast) { progress.data.torte.run = { stage: 0, hp: 9, time: 0, hits: 0 }; serve(progress.data.torte.run); } else if (climb) { progress.data.turm.climb = climb = newClimb(today(), progress.data.easy); beaten = false; progress.write(); ascend(); } else { bank(); start(world.def.id); } });
+  ctx.pauseAction('Zur Karte', () => { if (mode === 'level') { if (feast) store(); else if (!climb) bank(); map(); } });
 
   function setMap(id: WorldId, node: number) { karte.open(id, node); world = karte.world; view.open(world); }
   const firstOpen = (id: WorldId) => { for (let i = 1; i <= 5; i++) if (!progress.mark(`${id}-${i}`).done) return i - 1; return 0; };
   function calm() { ctx.pausable(false); input.release(); controls.release(); }
 
   function title() {
-    mode = 'title'; climb = null; calm();
+    mode = 'title'; climb = null; feast = null; calm();
     if (world !== karte.world || !world) setMap(karte.id, karte.at);
     ui.title(progress, run.data.level && BY_ID[run.data.level.level] ? run.data.level.level : null);
     audio.play(SONGS.menu);
   }
   function map() {
-    mode = 'map'; climb = null; calm();
+    mode = 'map'; climb = null; feast = null; calm();
     if (world !== karte.world) { const [w, n] = progress.data.at.split('-') as [WorldId, string]; setMap(w, Number(n) - 1); }
     ui.map(progress, karte.level); audio.play(SONGS.menu);
   }
@@ -78,7 +81,7 @@ const create: CreateGame = async (ctx) => {
 
   function start(id: string, from: Snapshot | null = null) {
     const def = BY_ID[id];
-    climb = null;
+    climb = null; feast = null;
     had = from ? run.data.had : [...progress.mark(id).spoons];
     progress.data.at = id; progress.write();
     world = new World(def, { teas: progress.data.cup, easy: progress.data.easy, from, owned: def.boss ? [] : had, seed: 7 + (Date.now() % 1000) });
@@ -89,9 +92,37 @@ const create: CreateGame = async (ctx) => {
     audio.layer('hot', 0); audio.layer('drums', def.dark ? 0 : 1); audio.play(SONGS[def.world]);
     store();
   }
-  function store() { if (mode === 'level' && !climb && world.phase !== 'won') { run.data.level = world.snapshot(); run.data.had = had; run.write(); } }
+  function store() {
+    if (feast && mode === 'level' && world.phase !== 'won') { Object.assign(feast, { hp: Math.max(1, world.hp), time: world.time, hits: world.hits }); progress.write(); return; }
+    if (mode === 'level' && !climb && world.phase !== 'won') { run.data.level = world.snapshot(); run.data.had = had; run.write(); }
+  }
   function forget() { run.data.level = null; run.write(); }
   function bank() { progress.bank(world.gotSugar.size); forget(); }
+
+  /* ------------------------------------------------------------ all bosses in a row */
+  /** The next boss, right at the door of the arena. */
+  function serve(f: Feast) {
+    const def = BY_ID[FEAST[f.stage]], none = { sugar: [], spoons: [], keys: [] };
+    climb = null; geist = null; recorder = null; feast = f;
+    world = new World(def, { teas: progress.data.cup, easy: progress.data.easy, from: { level: def.id, lamp: 0, time: f.time, hits: f.hits, ...none }, seed: 7 + (Date.now() % 1000) });
+    // The last lamp stands just before the arena.
+    world.lamp = world.level.lamps.length - 1; world.respawn(); world.hp = f.hp = Math.min(world.maxHp, f.hp);
+    mode = 'level'; steps = 0; saveIn = 6; input.release(); controls.release(); progress.write();
+    view.open(world); ui.close(); ctx.pausable(true); ui.toast(`${f.stage + 1}. Gang: ${def.name}`);
+    audio.layer('hot', 0); audio.layer('drums', 1); audio.play(SONGS[def.world]);
+  }
+  function served() {
+    const f = feast!;
+    Object.assign(f, { stage: f.stage + 1, hp: Math.min(world.maxHp, world.hp + 1), time: world.time, hits: world.hits });
+    if (f.stage < FEAST.length) { serve(f); return; }
+    mode = 'over'; calm(); feast = null;
+    const r = progress.feasted(f.time); ui.feasted(progress, f, r); audio.play(SONGS.ende); play(audio, r.record ? 'rekord' : 'buy');
+  }
+  function burnt() {
+    const f = feast!, time = world.time;
+    mode = 'over'; calm(); feast = null; progress.data.torte.run = null; progress.write();
+    ui.burnt(progress, f.stage, FEAST[f.stage], time); audio.play(SONGS.menu);
+  }
 
   /* ------------------------------------------------------------ steam tower */
   const PRICE = 15;
@@ -140,7 +171,9 @@ const create: CreateGame = async (ctx) => {
     const r = progress.finish(world, world.gotSugar.size, had), next = progress.after(world.def.id);
     if (next) progress.data.at = next; progress.write();
     const card = () => { ui.result(progress, world, r, next); if (r.news.length) play(audio, 'buy'); };
-    if (world.def.id === 'kakao-5' && r.first) { audio.play(SONGS.ende); ui.story(ENDE, progress.data.skin, 'Prost!', card); } else { audio.play(SONGS.menu); card(); }
+    if (world.def.id === 'kakao-5' && r.first) { audio.play(SONGS.ende); ui.story(ENDE, progress.data.skin, 'Prost!', card); }
+    else if (id === 'sahne-5' && r.first) { audio.play(SONGS.ende); ui.story(NACHTISCH, progress.data.skin, 'Guten Appetit!', card); }
+    else { audio.play(SONGS.menu); card(); }
   }
 
   function hear(e: Ev) {
@@ -155,6 +188,8 @@ const create: CreateGame = async (ctx) => {
         if (was && recorder) { const d = world.time - was; view.note(`${d < 0 ? '−' : '+'}${Math.abs(d).toFixed(1).replace('.', ',')} s`, e.x, e.y - 30, d < 0 ? C.mint : C.pink); }
         break;
       }
+      case 'load': play(audio, 'load'); haptic('tick'); break;
+      case 'cannon': play(audio, 'cannon'); haptic('bump'); break;
       case 'thud': play(audio, 'thud'); haptic('bump'); break;
       case 'pop': play(audio, 'pop'); haptic('tick'); break;
       case 'ouch': play(audio, 'ouch'); haptic('thud'); break;
@@ -184,7 +219,8 @@ const create: CreateGame = async (ctx) => {
       if (view.freeze > 0) { view.freeze -= dt; return; }
       if (mode === 'level') {
         view.mark(world); world.step(dt, controls.read()); drain(true); steps++; recorder?.add(world, view.pose(world)); if (climb) watch();
-        if (climb && world.phase === 'dead') { if (world.since > 1.1) fallen(); } else if (world.phase === 'won') { if ((wait -= dt) <= 0) { if (climb) stageDone(); else finish(); } } else if ((saveIn -= dt) < 0) { saveIn = 6; store(); }
+        if (feast && world.phase === 'dead') { if (world.since > 1) burnt(); }
+        else if (climb && world.phase === 'dead') { if (world.since > 1.1) fallen(); } else if (world.phase === 'won') { if ((wait -= dt) <= 0) { if (feast) served(); else if (climb) stageDone(); else finish(); } } else if ((saveIn -= dt) < 0) { saveIn = 6; store(); }
         return;
       }
       view.mark(world);
@@ -192,12 +228,12 @@ const create: CreateGame = async (ctx) => {
     },
     render(alpha, dt) {
       const level = mode === 'level';
-      view.draw(world, Math.min(dt, 0.05), { hud: level, controls: level ? controls : null, skin: progress.data.skin, steam: progress.data.steam, alpha, shade: level && world.phase !== 'won' ? geist?.at(world.time) : null, tower: climb && level ? { metres: Math.max(climb.metres, highest), best: progress.data.turm.best, base: climb.metres } : null, panel: level ? 0 : ui.covered() / ctx.view.css, nodes: world === karte.world ? karte.nodes() : undefined });
+      view.draw(world, Math.min(dt, 0.05), { hud: level, note: feast && level ? `${feast.stage + 1}/${FEAST.length}  ${clock(world.time)}` : null, controls: level ? controls : null, skin: progress.data.skin, steam: progress.data.steam, alpha, shade: level && world.phase !== 'won' ? geist?.at(world.time) : null, tower: climb && level ? { metres: Math.max(climb.metres, highest), best: progress.data.turm.best, base: climb.metres } : null, panel: level ? 0 : ui.covered() / ctx.view.css, nodes: world === karte.world ? karte.nodes() : undefined });
     },
     pause: store,
     destroy() { offView(); controls.destroy(); view.r.destroy(); },
   };
-  if (ctx.debug) Object.assign(game, { debug: { get world() { return world; }, get mode() { return mode; }, get steps() { return steps; }, view, controls, progress, karte, start, map, finish, ascend, get climb() { return climb; }, traces, LEVELS, go(id: string, x?: number, y?: number) { start(id); if (x !== undefined) { Object.assign(world.hero, { x: x * 16 + 8, y: y! * 16 }); world.home = { x: world.hero.x, y: world.hero.y }; view.open(world); view.iris = 1; } } } });
+  if (ctx.debug) Object.assign(game, { debug: { get world() { return world; }, get mode() { return mode; }, get steps() { return steps; }, view, controls, progress, karte, start, map, finish, ascend, get climb() { return climb; }, get feast() { return feast; }, serve, traces, LEVELS, go(id: string, x?: number, y?: number) { start(id); if (x !== undefined) { Object.assign(world.hero, { x: x * 16 + 8, y: y! * 16 }); world.home = { x: world.hero.x, y: world.hero.y }; view.open(world); view.iris = 1; } } } });
   return game;
 };
 export default create;
