@@ -54,9 +54,47 @@ const ROOMS: Record<Exclude<Theme, 'welt'>, Room> = {
   frost: { floor: hex('9db8dc b0c9e8 c4d9f1 d9e8f8'), alt: hex('8fa9d4 a3bbe0'), wall: hex('4a62a0 6482bd 86a7d9 b7d4f2'), top: hex('5a74b0 6d8ac4'), void: 0x171d3c, kind: 'flags', face: 'ice', water: hex('3f6fb8 4b84c8 5f9cd8 90c4ec e0f5fd'), pit: hex('28346a 1a2148') },
   dorn: { floor: hex('5d4668 6b5277 7a5f86 8b6f96'), alt: hex('8a4560 a0526c'), wall: hex('3b2350 532f66 6f3f78 92548a'), top: hex('2c1c40 3a254f'), void: 0x160e24, kind: 'flags', face: 'brick', water: hex('5a3a90 6b48a4 8059b8 a981d4 e4ccf5'), pit: hex('241536 170c24') },
   haus: { floor: hex('b5794a c58856 d29864 dfaa76'), alt: hex('a56b42 b5794a'), wall: hex('b99a7c e3cba6 f0dfbf faf0d8'), top: hex('6b4438 7d5242'), void: 0x241a2c, kind: 'planks', face: 'plaster', water: hex('3f7fc4 4b92d2 5ca8df 86cbee d4f3fb'), pit: hex('2a1c26 1c1320') },
+  traum: { floor: hex('54509c 625eae 726cc0 8a82d2'), alt: hex('8a82d2 a79ae0'), wall: hex('a77cc8 cf9ade efbfe8 ffe6f6'), top: hex('f3cdee fbe0f5'), void: 0x1b1842, kind: 'earth', face: 'rock', water: hex('5a3a90 6b48a4 8059b8 a981d4 e4ccf5'), pit: hex('2a2560 1b1842') },
   hoehle: { floor: hex('6c6070 7a6d7a 887a84 988a90'), alt: hex('7f7078 8d7d82'), wall: hex('3a3448 504860 6a6076 8a7f90'), top: hex('302a3e 3c354a'), void: 0x17131f, kind: 'earth', face: 'rock', water: hex('35709a 4286ac 529dbe 82c4d6 d4f2f5'), pit: hex('231d2e 17121f') },
 };
 const RUG = hex('a83c52 c94f60 e0697a f3c46a'), PLANK = hex('7a4f38 96653f b17f4f c99862'), ICE = hex('a9d3ee bfe2f5 d5effa f4fcff'), BELT = hex('4a4658 5b566a 6e687e');
+
+/* Small things lying around, drawn by hand. Letters pick from the ink list of the theme. */
+const STAMPS: Record<string, { ink: Record<string, number>; floor: string[]; edge: string[]; face: string[] }> = {
+  wurzel: { ink: { o: 0x3a2430, a: 0xd9485a, b: 0xff8f8a, c: 0xf5e6c8, d: 0x4c7a40, e: 0x86b45c, f: 0x5b3f35, g: 0x9a7350, w: 0xfff3d6 },
+    floor: ['.e.e./e.d.e/.eded/..d..', '.ff../fggf./fgggf/.fff.', 'e...e/.e.e./.ded.'],
+    edge: ['...ooo..../..obbao.../.obwaaao../.oaaawao../..oocooo../...oco.oo./...ocoobao/.ooocoowao/...ooo.oco', '..oo...../.obao..oo/.oaaoobao/..oco.oco/..oco.oco/..eoe.eoe', '.oooo...../ogggfo..../offggfooo./.oofgggffo/...ooffffo/.....oooo.', 'e...e..e./.e.e.e.e./.dedeede./..dde.dd./...d..d..'],
+    face: ['..e...e./.de..de./.d.e.d../..de..../..d.....', '..oooo../.obbao../obwaaao./oocccoo.', '.f...f./.g..g../.f..f../..f..g./.....f.'] },
+  muehle: { ink: { o: 0x233848, a: 0xc98a4a, b: 0xf0c070, c: 0x8a5f3c, d: 0x3f8a6a, e: 0x7cc490, g: 0x8fc4d0, w: 0xeafcff },
+    floor: ['..ggg../.gwwgg./ggwgggg/.ggggg.', '.ob/ab./ba.', 'e.e/ded/.d.'],
+    edge: ['...oo.oo.../..obboabo../.oobaaaboo./obaaoooaabo/.oaoc.coao./.oaoc.coao./obaaoooaaco/.oobaaacoo./..oacoaco../...oo.oo...', '.oooooooo./obbabbabbo/oaaaaaaaao/occcccccco/.oooooooo./..oabbao../..oaaaao../...oooo...', 'e..e...e./.e.e.e.e./.dede.de./..ddeedd./...dddd..', '..gggg.../.gwwwggg./ggwggggwg/.gggggggg/...gggg..'],
+    face: ['...oo.../.oboobo./oobaaboo/.oaooao./.oaooco./ooaccaoo/.oaooco./...oo...', '.oo./oabo/oaco/.oo./.oo./oabo/oaco/.oo.', 'e.e.e/e.d.e/.dd../..d..'] },
+  frost: { ink: { o: 0x4e74bd, a: 0x86b8ee, b: 0xbfe2ff, c: 0xffffff, d: 0x6c98dc, e: 0xeaf5ff, f: 0xa9c4ea },
+    floor: ['..c../c.c.c/.ccc./c.c.c/..c..', '.eeee./eeeeee/.ffff.', 'o..../.o.../.oo.o/...o.'],
+    edge: ['....oo..../...obao.../...obao.o./.o.obdooco/oboocdobao/obaobdobdo/oadobdoado/.ooooooooo', '..oo..../.ocbo.../.obao.o./.obdoobo/.obdobao/oobdoado/.ooooooo', '...eeee.../.eeceeeee./eeeeeeeeee/eefeeeefee/.ffffffff.', '...oo.../..oeeo../..oeeo../.oeeeeo./oeeeeeeo/oeeeeefo/.offffo./..oooo..'],
+    face: ['obobob/obobob/.o.ob./...o..', 'cbcbc/obobo/.o.b./...o.', '..c../.cbc./cbobc/.cbc./..c..'] },
+  dorn: { ink: { o: 0x2a1838, a: 0xc84f74, b: 0xf490ac, c: 0xffd6e0, d: 0x5a7a52, e: 0x86a870, g: 0x8a7a9c, w: 0xc9b8d6 },
+    floor: ['.b../bab./.b.b/..b.', 'o...o/.o.o./..oo./....o', 'bb./.a.'],
+    edge: ['..oooo.../.obbaao../obbcaaao./obcaacao./.oaacao../..oooo.oo/...dooeo./.edd..o../...d.....', 'ooo....../.oado..../..oaao.o./oo.oaaoo./.oaaoaao./..ooaao../....oo...', '.b...b../bcb.bcb./.b.d.b../.d.d.d../..ddd.../...d....'],
+    face: ['.gg./g..g/.gg./.ww./w..w/.ww./.gg./g..g/.gg.', 'w..w..w/.w.w.w./..www../ww.w.ww/..www../.w.w.w./w..w..w', 'e...e../.d.d.../..d.b../.d.bcb./..d.b..'] },
+  hoehle: { ink: { o: 0x322a40, a: 0x59b8c8, b: 0x9ae8ec, c: 0xf0fffc, d: 0xb8a8a0, e: 0x7f9a6a, f: 0x5a4e62, g: 0x9a8e9c, w: 0xd4c8cc },
+    floor: ['.ooo./ogwgo/offfo/.ooo.', 'g..g/.g../...g', 'e.e/.../e..'],
+    edge: ['...oooo.../..obbabo../.obcaaabo./.oaaacaao./..ooddoo../...oddo.oo/...oddooba/..ooooooda', '....o..../.o.obo.../obooabo../obaoabooo/oaaoacoao/.oooooooo', '..ooo..../.ogwgoo../oggggfgo./offgffffo/.ooooooo.'],
+    face: ['...o./..obo/.obao/.oaao/..oo.', 'e.e.e./.ede.e/..e.e./....e.'] },
+  traum: { ink: { a: 0xffe27a, b: 0xfff6c8, c: 0xffffff, e: 0xf3b8e4, g: 0x9c94e4, w: 0xffffff },
+    floor: ['...a.../...b.../..aba../abbcbba/..aba../...b.../...a...', '..a../.aba./..a..', '..gg.g.../.gggggg../ggggggggg', 'b'],
+    edge: ['..aaa./.aba../aba.../aba.../abba.a/.abba./..aa..', '...ee..../..eccee../.ecceeee./eeeeeeeee/.gggggggg'],
+    face: ['..a../.aba./..a..'] },
+};
+interface Stamp { w: number; h: number; dots: (number | null)[] }
+const stamps = new Map<string, Record<'floor' | 'edge' | 'face', Stamp[]>>();
+function stampsOf(theme: string) {
+  const s = STAMPS[theme]; if (!s) return null;
+  let out = stamps.get(theme); if (out) return out;
+  const cut = (list: string[]) => list.map((t) => { const rows = t.split('/'), w = Math.max(...rows.map((r) => r.length)); return { w, h: rows.length, dots: rows.flatMap((r) => [...r.padEnd(w, '.')].map((c) => s.ink[c] ?? null)) }; });
+  stamps.set(theme, (out = { floor: cut(s.floor), edge: cut(s.edge), face: cut(s.face) }));
+  return out;
+}
 
 /** Colours of a place that lost its heart: paler and colder. */
 const fade = (c: number, life: number) => {
@@ -116,6 +154,24 @@ export class Ground {
   private palette(name: string): Land { const life = this.life(name), l = { ...MEADOW, ...LANDS[name] }; for (const k of Object.keys(l) as (keyof Land)[]) l[k] = l[k].map((c) => fade(c, life)); return l; }
   private raw(px: number, py: number): C { const { area: a } = this, x = Math.floor(px / T), y = Math.floor(py / T); return x < 0 || y < 0 || x >= a.w || y >= a.h ? C.Void : this.code[y * a.w + x]; }
 
+  /** What lies on the floor of a room, most of it along the walls and under nobody's feet. */
+  private litter(X: number, Y: number, tx: number, ty: number, theme: string): number | null {
+    const set = stampsOf(theme); if (!set || this.area.at(tx, ty)) return null;
+    const solid = (x: number, y: number) => { const c = this.raw(x * T, y * T); return c === C.Wall || c === C.Void; }, open = (x: number, y: number) => { const c = this.raw(x * T, y * T); return c === C.Grass || c === C.Path; };
+    if (!open(tx, ty)) return null;
+    const edge = solid(tx - 1, ty) || solid(tx + 1, ty) || solid(tx, ty - 1) || solid(tx, ty + 1), h = hash2(tx, ty, 61);
+    if (h > (edge ? 0.42 : 0.15)) return null;
+    const list = edge && h > 0.1 ? set.edge : set.floor, s = list[Math.floor(hash2(tx, ty, 62) * list.length)], x = (X & 15) - 2 - Math.floor(hash2(tx, ty, 63) * (13 - s.w)), y = (Y & 15) - 3 - Math.floor(hash2(tx, ty, 64) * (12 - s.h));
+    if (x < 0 || y < 0 || x >= s.w || y >= s.h) return null;
+    return s.dots[y * s.w + (hash2(tx, ty, 65) > 0.5 ? s.w - 1 - x : x)];
+  }
+  /** What hangs on the face of a wall, `k` pixels above the floor at row `foot`. */
+  private hung(X: number, k: number, tx: number, foot: number, theme: string): number | null {
+    const set = stampsOf(theme), ty = foot >> 4; if (!set || hash2(tx, ty, 71) > 0.3) return null;
+    const s = set.face[Math.floor(hash2(tx, ty, 72) * set.face.length)], x = (X & 15) - 2 - Math.floor(hash2(tx, ty, 73) * (13 - s.w)), y = 12 - k - Math.floor(hash2(tx, ty, 74) * 3);
+    return x < 0 || y < 0 || x >= s.w || y >= s.h ? null : s.dots[y * s.w + x];
+  }
+
   private paint(cx: number, cy: number, key: string) {
     const { grid, below, area } = this, n = tables!, out = area.id === 'welt', ox = cx * SIDE - WIDE, oy = cy * SIDE - UP;
     const image = new ImageData(SIDE, SIDE), normal = new ImageData(SIDE, SIDE), d = image.data, nd = normal.data;
@@ -134,11 +190,11 @@ export class Ground {
     const solid = (c: C) => c === C.Wall || c === C.Void;
     for (let x = 0; x < W; x++) { let k = 99; for (let y = H - 1; y >= 0; y--) { k = solid(grid[y * W + x]) ? Math.min(99, k + 1) : 0; below[y * W + x] = k; } }
 
-    let land = MEADOW, room = ROOMS.haus, lastX = -1, lastY = -1;
+    let land = MEADOW, room = ROOMS.haus, theme: string = area.theme, lastX = -1, lastY = -1;
     for (let y = 0; y < SIDE; y++) for (let x = 0; x < SIDE; x++) {
       const X = ox + x + WIDE, Y = oy + y + UP, i = (y + UP) * W + x + WIDE, c: C = grid[i];
       const tx = X >> 4, ty = Y >> 4;
-      if (tx !== lastX || ty !== lastY) { lastX = tx; lastY = ty; if (!out) room = ROOMS[(area.rooms[area.room(tx, ty)]?.def?.theme ?? area.theme) as 'haus'] ?? ROOMS.haus; }
+      if (tx !== lastX || ty !== lastY) { lastX = tx; lastY = ty; if (!out) { theme = area.rooms[area.room(tx, ty)]?.def?.theme ?? area.theme; room = ROOMS[theme as 'haus'] ?? ROOMS.haus; } }
       const big = at(n.big, X, Y), mid = at(n.mid, X, Y), fine = at(n.fine, X, Y), speck = hash2(X, Y, 9), v = big * 0.5 + mid * 0.35 + fine * 0.15;
       if (out) land = this.land(X + (((at(n.wx, X, Y) - 0.5) * 26 + (fine - 0.5) * 10) | 0), Y + (((at(n.wy, X, Y) - 0.5) * 34 + (fine - 0.5) * 12) | 0));
       let col = 0, nx = 128, ny = 204;
@@ -160,6 +216,7 @@ export class Ground {
           } else { s = k < 6 ? (X % 6 === 0 ? 0 : k === 5 ? 0 : -1) : k === 6 ? 0 : fine > 0.78 ? 1 : k > 12 ? 1 : 2; ny = 70; if (s === -1) { s = 1; } }
           if (k <= 1) s = 0;
           col = room.face === 'plaster' && !out && k < 6 ? (s ? 0x9a6a4a : 0x7a4f3a) : wall[s];
+          if (!out && k > 2 && k < 13) { const q = this.hung(X, k, tx, Y + k, theme); if (q !== null) col = q; }
         } else {
           const top = out ? land.top : room.top;
           if (k === FACE + 1) col = out ? land.rock[3] : room.wall[3];
@@ -204,6 +261,7 @@ export class Ground {
           col = f[px === 0 || py === 0 || crack ? 0 : px === 1 || py === 1 ? 3 : h > 0.6 ? 2 : 1]; if (px === 0) nx = 80; if (py === 0) ny = 240;
           if (fine > 0.8 && mid > 0.6 && col !== f[0]) col = f[2];
         } else { col = f[v > 0.62 ? 3 : v > 0.5 ? 2 : v > 0.36 ? 1 : 0]; if (speck > 0.985) col = f[3]; else if (speck < 0.012) col = f[0]; if (area.theme === 'wurzel' && mid > 0.7 && fine > 0.4) col = room.alt[fine > 0.7 ? 1 : 0]; }
+        const s = this.litter(X, Y, tx, ty, theme); if (s !== null) col = s;
         // Shade under walls.
         for (let k = 1; k <= 5; k++) if (solid(up(k))) { col = dark(col, k <= 2 ? 0.62 : 0.8); break; }
         if (solid(grid[i - 1]) || solid(grid[i - 2])) col = dark(col, 0.8);

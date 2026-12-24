@@ -2,9 +2,11 @@ import { Rng, clamp } from '@kit/math';
 import { Area, T, type Gift, type ItemId, type Room, type Spec, type Thing } from './area';
 import { BOSSES } from './bosses';
 import { BRAINS, FOES, blocks, bump, gap, type BossId, type Foe, type FoeId, type How } from './foes';
+import { DREAMS, endless, type Dream, type DreamId } from './dreams';
+import type { PinId } from './pins';
 import { flag, receive, type State } from './state';
 
-export type Act = 'free' | 'slash' | 'spin' | 'use' | 'hook' | 'fly' | 'fall' | 'hold' | 'walk' | 'dead';
+export type Act = 'free' | 'roll' | 'slash' | 'spin' | 'use' | 'hook' | 'fly' | 'fall' | 'hold' | 'walk' | 'dead';
 export interface Hero {
   x: number; y: number; px: number; py: number;
   /** Walking speed including ice and wind, plus the push from hits. */
@@ -16,8 +18,10 @@ export interface Hero {
   /** Seconds the needle button has been held. */
   charge: number;
   pushing: number;
+  /** Which strike of the three this is, the third hits hardest. */
+  combo: number;
 }
-export type ShotKind = 'samen' | 'eis' | 'stein' | 'blase' | 'dorn' | 'glut' | 'spiegel';
+export type ShotKind = 'samen' | 'eis' | 'stein' | 'blase' | 'dorn' | 'glut' | 'spiegel' | 'funke';
 export interface Shot { kind: ShotKind; x: number; y: number; px: number; py: number; vx: number; vy: number; age: number; life: number; foe: boolean; room: number }
 export interface Drop { kind: 'herz' | 'taler' | 'taler5'; x: number; y: number; px: number; py: number; z: number; vx: number; vy: number; vz: number; age: number }
 export interface Zone { kind: 'zapfen' | 'wurzel'; x: number; y: number; r: number; age: number; life: number }
@@ -27,15 +31,18 @@ export interface Hook { x: number; y: number; px: number; py: number; a: number;
 export interface Roller { x: number; y: number; px: number; py: number; dx: number; dy: number; room: number }
 
 export type SimEvent =
-  | { t: 'slash' | 'spin' | 'throw' | 'hookshot' | 'glut' | 'charge' | 'fall' | 'dead' | 'solved' | 'honey' | 'pushed' | 'full' }
+  | { t: 'slash' | 'spin' | 'throw' | 'hookshot' | 'glut' | 'charge' | 'fall' | 'dead' | 'solved' | 'honey' | 'pushed' | 'full' | 'roll' | 'smite' | 'comb' }
   | { t: 'hit' | 'clink' | 'stun' | 'dash' | 'thud' | 'rumble' | 'land' | 'blub' | 'lid' | 'melt' | 'freeze' | 'boom' | 'cut' | 'smash' | 'burn' | 'fire' | 'target' | 'switch' | 'plate' | 'hooked' | 'plop'; x: number; y: number; look?: string }
   | { t: 'sleep'; x: number; y: number; foe: Foe } | { t: 'ouch'; dmg: number } | { t: 'pick'; kind: Drop['kind'] }
   | { t: 'gift'; gift: Gift; from: string } | { t: 'moos'; x: number; y: number } | { t: 'door'; x: number; y: number; how: string } | { t: 'nokey'; big: boolean }
   | { t: 'room'; room: number } | { t: 'area'; id: string } | { t: 'leave'; link: string } | { t: 'talk'; who: string } | { t: 'read'; text: string } | { t: 'hole'; name: string } | { t: 'bell'; opens: string }
+  | { t: 'shield' | 'chime'; x: number; y: number } | { t: 'wave'; n: number; of: number } | { t: 'dreamwon'; id: DreamId }
   | { t: 'boss'; name: string } | { t: 'bossdown'; x: number; y: number; id: string };
 
 export interface Move { x: number; y: number; held?: boolean }
 const HW = 5, HH = 4, SPEED = 84, REACH = 25;
+/** Seconds a roll takes and how long the next one has to wait. */
+const ROLL = 0.3, ROLL_REST = 0.42;
 export const BOSS_OF: Record<string, BossId> = { d1: 'knurz', d2: 'klapp', d3: 'widder', d4: 'dornling' };
 /** Seconds until an item is ready again. */
 export const REST: Record<ItemId, number> = { nadel: 0, ahorn: 0.1, nuss: 2.2, ranke: 0.25, glut: 0.45 };
@@ -45,7 +52,7 @@ const LOW: ReadonlySet<string> = new Set(['bush', 'grass', 'pot', 'plate', 'peg'
 /** The rules of the game. No drawing, no sound: those listen to `events`. */
 export class World {
   area!: Area;
-  hero: Hero = { x: 0, y: 0, px: 0, py: 0, vx: 0, vy: 0, kx: 0, ky: 0, aim: Math.PI / 2, moving: false, act: 'free', t: 0, safe: 0, hurt: 0, charge: 0, pushing: 0 };
+  hero: Hero = { x: 0, y: 0, px: 0, py: 0, vx: 0, vy: 0, kx: 0, ky: 0, aim: Math.PI / 2, moving: false, act: 'free', t: 0, safe: 0, hurt: 0, charge: 0, pushing: 0, combo: 0 };
   foes: Foe[] = []; shots: Shot[] = []; drops: Drop[] = []; zones: Zone[] = []; bombs: Bomb[] = []; rollers: Roller[] = [];
   wing: Wing | null = null; hook: Hook | null = null;
   events: SimEvent[] = [];
@@ -63,10 +70,23 @@ export class World {
   private cleared = new Set<number>();
   private entry = { x: 0, y: 0 };
   private hadFoes = false;
+  /** Fights that only happen while Mirle sleeps. */
+  dream: Dream | null = null;
+  /** The shell badge is up. */
+  shell = false;
+  rollRest = 0;
+  private rolling = { x: 0, y: 1 };
+  /** Where the thumb points right now, so a roll out of a swing goes there and not at the foe. */
+  private wish = { x: 0, y: 0 };
+  private struck = -9;
+  private heavy = false;
 
   constructor(readonly state: State, private make: (id: string) => Area, seed = 7) { this.rng = new Rng(seed); }
 
   emit(e: SimEvent) { this.events.push(e); }
+  wears(p: PinId) { return this.state.pins.includes(p); }
+  /** Seconds the button has to be held for the whirl. */
+  get full() { return this.wears('krone') ? 0.28 : 0.55; }
 
   /* ------------------------------------------------ places */
   /** Loads a map and puts the hero at a portal, or at x, y in pixels. */
@@ -115,7 +135,7 @@ export class World {
   private enterRoom(i: number) {
     const from = this.room, st = this.state, h = this.hero;
     this.room = i; this.foes = []; this.shots = []; this.zones = []; this.bombs = []; this.rollers = []; this.wing = this.hook = null; this.boss = null;
-    this.entry = { x: h.x, y: h.y };
+    this.entry = { x: h.x, y: h.y }; this.shell = this.wears('muschel');
     for (const t of this.area.things) {
       if (t.room !== i) continue;
       const s = t.s;
@@ -129,6 +149,7 @@ export class World {
       if (s.k === 'torch' && !s.lit && !this.solved(i)) t.on = 0;
     }
     this.hadFoes = this.foes.length > 0;
+    if (this.dream) { this.emit({ t: 'room', room: i }); return; }
     if (!this.outdoors) st.flags[`seen:${this.area.id}:${this.area.rooms[i].key}`] = 1;
     Object.assign(st, { area: this.area.id, x: h.x, y: h.y });
     this.emit({ t: 'room', room: i });
@@ -220,15 +241,32 @@ export class World {
     if (t && !this.foes.some((f) => Math.hypot(f.x - h.x, f.y - h.y) < 40)) { h.aim = Math.atan2(t.y - h.y, t.x - h.x); this.use(t); return; }
     if (!this.state.items.nadel) return;
     this.lock(46, 1.7);
-    h.act = 'slash'; h.t = 0; this.emit({ t: 'slash' });
-    this.strike(REACH, 1.35, 'nadel', this.state.needle);
+    // Three in a row: the last one is wide and strong.
+    h.combo = this.time - this.struck < 0.5 ? (h.combo % 3) + 1 : 1; this.struck = this.time; this.heavy = h.combo === 3;
+    h.act = 'slash'; h.t = 0; this.emit({ t: this.heavy ? 'smite' : 'slash' });
+    const long = this.wears('tatze') ? 8 : 0;
+    this.strike(REACH + long + (this.heavy ? 6 : 0), this.heavy ? 1.9 : 1.35, 'nadel', this.power + (this.heavy ? 1 : 0));
+    this.heavy = false;
+    if (this.wears('funke') && this.state.hp >= this.state.max) this.shots.push({ kind: 'funke', x: h.x + Math.cos(h.aim) * 14, y: h.y - 4 + Math.sin(h.aim) * 12, px: h.x, py: h.y, vx: Math.cos(h.aim) * 230, vy: Math.sin(h.aim) * 230, age: 0, life: 0.5, foe: false, room: this.room });
     // Swinging at a seed sends it back.
     for (const s of this.shots) if (s.foe && Math.hypot(s.x - h.x, s.y - h.y) < REACH + 6 && s.kind !== 'eis') { const v = Math.hypot(s.vx, s.vy) * 1.5; s.foe = false; s.kind = s.kind === 'samen' ? 'spiegel' : s.kind; s.vx = Math.cos(h.aim) * v; s.vy = Math.sin(h.aim) * v; s.age = 0; this.emit({ t: 'clink', x: s.x, y: s.y }); }
+  }
+  /** What one strike takes off. */
+  private get power() { return this.state.needle + (this.wears('beere') && this.state.hp <= 4 ? 1 : 0); }
+  /** Tumbles out of the way. Nothing hurts on the way, but pits stay pits. */
+  roll() {
+    const h = this.hero;
+    if (!this.state.items.nadel || this.rollRest > 0 || this.slide || !['free', 'slash', 'use'].includes(h.act)) return false;
+    if (Math.hypot(this.wish.x, this.wish.y) > 0.2) h.aim = Math.atan2(this.wish.y, this.wish.x);
+    this.rolling = { x: Math.cos(h.aim), y: Math.sin(h.aim) };
+    h.act = 'roll'; h.t = 0; h.charge = 0; h.safe = Math.max(h.safe, ROLL + 0.06); this.rollRest = ROLL + (this.wears('feder') ? 0.04 : ROLL_REST);
+    this.emit({ t: 'roll' });
+    return true;
   }
   /** Letting go after holding the button. */
   release() {
     const h = this.hero;
-    if (h.charge > 0.55 && this.state.spin && (h.act === 'free' || h.act === 'slash')) { h.act = 'spin'; h.t = 0; this.emit({ t: 'spin' }); this.strike(33, 7, 'wirbel', this.state.needle * 2); }
+    if (h.charge > this.full && this.state.spin && (h.act === 'free' || h.act === 'slash')) { h.act = 'spin'; h.t = 0; this.emit({ t: 'spin' }); this.strike(this.wears('krone') ? 42 : 33, 7, 'wirbel', this.power * 2); }
     h.charge = 0;
   }
   /** Turns the hero towards the closest foe, so thumbs need no precision. */
@@ -252,7 +290,7 @@ export class World {
       this.wing = { x: h.x, y: h.y - 6, px: h.x, py: h.y - 6, a, age: 0, back: false, carry: [], hit: new Set() };
       this.emit({ t: 'throw' });
     } else if (id === 'nuss') {
-      if (this.bombs.length) return false;
+      if (this.bombs.length >= (this.wears('zwilling') ? 2 : 1)) return false;
       const v = h.moving ? 74 : 26;
       this.bombs.push({ x: h.x + Math.cos(h.aim) * 8, y: h.y + Math.sin(h.aim) * 6, px: h.x, py: h.y, vx: Math.cos(h.aim) * v, vy: Math.sin(h.aim) * v, z: 8, vz: 60, age: 0 });
       this.emit({ t: 'throw' });
@@ -267,7 +305,7 @@ export class World {
       h.aim = a; this.emit({ t: 'glut' });
     }
     h.aim = this.wing?.age === 0 ? this.wing.a : h.aim;
-    h.act = 'use'; h.t = 0; this.rest[id] = REST[id];
+    h.act = 'use'; h.t = 0; this.rest[id] = id === 'nuss' && this.wears('zwilling') ? 0.5 : REST[id];
     return true;
   }
   private aimAt(range: number, cone: number, want: (t: Thing) => boolean, foesToo: boolean) {
@@ -317,7 +355,7 @@ export class World {
   private openDoor(t: Thing, how: string) { t.gone = true; this.state.flags[t.id] = 1; this.emit({ t: 'door', x: t.x, y: t.y, how }); }
 
   private loot(x: number, y: number, p: number) {
-    if (!this.rng.chance(p)) return;
+    if (!this.rng.chance(this.wears('klee') ? p * 1.8 : p)) return;
     const low = this.state.hp <= this.state.max * 0.4, kind = this.rng.chance(low ? 0.6 : 0.25) && this.state.hp < this.state.max ? 'herz' : this.rng.chance(0.08) ? 'taler5' : 'taler';
     this.drop(kind, x, y);
   }
@@ -338,13 +376,19 @@ export class World {
     if (how === 'ahorn') { f.stun = f.big ? 1.2 : 1.9; f.z = Math.min(f.z, 4); dmg = f.kind === 'fledder' ? 1 : this.state.wing ? 1 : 0; this.emit({ t: 'stun', x: f.x, y: f.y - 12 }); }
     if (how === 'ranke') { f.stun = 0.7; dmg = 0; if (!f.big && f.def.light > 0) shove(f, a + Math.PI, 250); }
     f.hp -= dmg;
-    if (dmg || how === 'ahorn') { f.hurt = 0.2; if (how !== 'ahorn') shove(f, a, how === 'nuss' ? 260 : 190); if (dmg) this.emit({ t: 'hit', x: f.x, y: f.y - 6 - f.z }); }
+    if (dmg || how === 'ahorn') { f.hurt = 0.2; if (how !== 'ahorn') shove(f, a, how === 'nuss' || this.heavy ? 270 : 190); if (dmg) this.emit({ t: 'hit', x: f.x, y: f.y - 6 - f.z }); }
     if (f.hp <= 0) this.sleep(f);
     return true;
   }
-  private sleep(f: Foe) { this.foes.splice(this.foes.indexOf(f), 1); this.emit({ t: 'sleep', x: f.x, y: f.y, foe: f }); if (f.big) for (let i = 0; i < 4; i++) this.drop(i ? 'taler' : 'herz', f.x, f.y); else this.loot(f.x, f.y, 0.42); }
+  private sleep(f: Foe) {
+    const st = this.state, key = `foe:${f.kind}`; st.flags[key] = flag(st, key) + 1;
+    if (this.wears('wabe') && (st.flags.wabe = flag(st, 'wabe') + 1) >= 8) { st.flags.wabe = 0; if (st.hp < st.max) { st.hp++; this.emit({ t: 'comb' }); } }
+    this.lull(f);
+  }
+  private lull(f: Foe) { this.foes.splice(this.foes.indexOf(f), 1); this.emit({ t: 'sleep', x: f.x, y: f.y, foe: f }); if (f.big) for (let i = 0; i < 4; i++) this.drop(i ? 'taler' : 'herz', f.x, f.y); else this.loot(f.x, f.y, 0.42); }
   private bossDown(f: Foe) {
     this.foes = []; this.shots = []; this.zones = []; this.boss = null;
+    if (this.dream) { this.emit({ t: 'bossdown', x: f.x, y: f.y, id: 'traum' }); return; }
     this.state.flags[`boss:${this.area.id}`] = 1;
     this.uncage(); this.cleared.add(this.room);
     this.emit({ t: 'bossdown', x: f.x, y: f.y, id: this.area.id });
@@ -354,6 +398,7 @@ export class World {
     const h = this.hero, st = this.state;
     if (h.safe > 0 || h.act === 'dead' || h.act === 'hold' || h.act === 'fall' || h.act === 'fly' || this.slide) return;
     const a = Math.atan2(h.y - fromY, h.x - fromX);
+    if (this.shell) { this.shell = false; h.safe = 1; h.kx = Math.cos(a) * 120; h.ky = Math.sin(a) * 120; this.emit({ t: 'shield', x: h.x, y: h.y }); return; }
     h.kx = Math.cos(a) * 210; h.ky = Math.sin(a) * 210; h.safe = 1.15; h.hurt = 0.22; h.charge = 0;
     if (h.act === 'hook') { this.hook = null; h.act = 'free'; }
     this.pain(dmg); if (st.hp > 0) this.emit({ t: 'ouch', dmg });
@@ -362,7 +407,7 @@ export class World {
     const st = this.state, h = this.hero;
     st.hp = Math.max(0, st.hp - dmg);
     if (st.hp > 0) return;
-    if (st.honey > 0) { st.honey--; st.hp = Math.min(st.max, 10); h.safe = 2.2; this.emit({ t: 'honey' }); return; }
+    if (st.honey > 0 && !this.dream) { st.honey--; st.hp = Math.min(st.max, 10); h.safe = 2.2; this.emit({ t: 'honey' }); return; }
     h.act = 'dead'; h.t = 0; h.moving = false; this.wing = this.hook = null; this.emit({ t: 'dead' });
   }
 
@@ -376,7 +421,8 @@ export class World {
   /* ------------------------------------------------ time */
   step(dt: number, m: Move) {
     const h = this.hero, st = this.state;
-    this.time += dt; st.seconds += dt;
+    this.wish = { x: m.x, y: m.y };
+    this.time += dt; st.seconds += dt; this.rollRest = Math.max(0, this.rollRest - dt);
     if (flag(st, 'waldkind') && st.hp > 0 && st.hp < st.max && Math.floor(this.time / 6) !== Math.floor((this.time - dt) / 6)) st.hp++;
     for (const b of [h, ...this.foes, ...this.shots, ...this.drops, ...this.bombs, ...this.rollers, ...(this.wing ? [this.wing] : []), ...(this.hook ? [this.hook] : [])]) { b.px = b.x; b.py = b.y; }
     h.t += dt; h.safe = Math.max(0, h.safe - dt); h.hurt = Math.max(0, h.hurt - dt);
@@ -385,13 +431,46 @@ export class World {
     this.moveHero(dt, m);
     if (h.act === 'dead' || h.act === 'hold') { this.moveDrops(dt); this.tickThings(dt); return; }
     this.moveFoes(dt); this.moveShots(dt); this.moveTools(dt); this.moveDrops(dt); this.tickThings(dt);
-    if (!this.outdoors) this.checkRoom();
+    if (this.outdoors && !this.shell && this.wears('muschel') && Math.floor(this.time / 20) !== Math.floor((this.time - dt) / 20)) this.shell = true;
+    if (this.dream) this.dreaming(dt); else if (!this.outdoors) this.checkRoom();
+    if (this.wears('glocke') && Math.floor(this.time / 1.6) !== Math.floor((this.time - dt) / 1.6)) this.chime();
+  }
+
+  /** The bell badge: rings towards the closest moss child that is still out. */
+  private chime() {
+    const h = this.hero; let best: Thing | null = null, bd = 130;
+    for (const t of this.around(h.x, h.y, 8)) if ((t.k === 'moos' || ('moos' in t.s && t.s.moos)) && !flag(this.state, t.id)) { const d = Math.hypot(t.x - h.x, t.y - h.y); if (d < bd) { bd = d; best = t; } }
+    if (best) this.emit({ t: 'chime', x: best.x, y: best.y });
+  }
+
+  /* ------------------------------------------------ dreams */
+  sleepIn(id: DreamId) { this.dream = { id, n: 0, wait: 1.4, done: false }; this.enter('traum', { x: 6.5 * T, y: 9 * T }); }
+  private dreaming(dt: number) {
+    const d = this.dream!, def = DREAMS[d.id], h = this.hero;
+    if (d.done || this.foes.length) return;
+    if (d.wait <= 0) {
+      // The last one just fell asleep.
+      if (def.waves && d.n >= def.waves.length) { d.done = true; this.emit({ t: 'dreamwon', id: d.id }); return; }
+      d.wait = 1.5; const r = this.roomRect(); if (this.state.hp < this.state.max) for (let i = def.waves?.[0] === 'knurz' ? -1 : 0; i < 1; i++) this.drop('herz', (r.x0 + r.x1) / 2, (r.y0 + r.y1) / 2);
+      return;
+    }
+    if ((d.wait -= dt) > 0) return;
+    d.wait = 0; d.n++;
+    const wave = def.waves ? def.waves[d.n - 1] : endless(d.n, this.rng), r = this.roomRect();
+    this.emit({ t: 'wave', n: d.n, of: def.waves?.length ?? 0 });
+    if (typeof wave === 'string') { this.boss = this.spawn(wave, (r.x0 + r.x1) / 2, r.y0 + 74); this.boss.t = -1.6; this.emit({ t: 'boss', name: this.boss.def.name }); return; }
+    for (const [who, many] of wave) for (let i = 0; i < many; i++) {
+      const big = who.endsWith('B'); let x = 0, y = 0;
+      for (let k = 0; k < 20; k++) { x = this.rng.range(r.x0 + 30, r.x1 - 30); y = this.rng.range(r.y0 + 42, r.y1 - 34); if (Math.hypot(x - h.x, y - h.y) > 62) break; }
+      const f = this.spawn((big ? who.slice(0, -1) : who) as FoeId, x, y, big); f.stun = 0.7; this.emit({ t: 'plop', x, y });
+    }
   }
 
   private moveHero(dt: number, m: Move) {
     const h = this.hero, a = this.area, st = this.state;
-    if (m.held && st.items.nadel) { const was = h.charge; h.charge += dt; if (st.spin && was < 0.55 && h.charge >= 0.55) this.emit({ t: 'charge' }); }
-    if (h.act === 'slash' && h.t > 0.24) h.act = 'free';
+    if (m.held && st.items.nadel) { const was = h.charge; h.charge += dt; if (st.spin && was < this.full && h.charge >= this.full) this.emit({ t: 'charge' }); }
+    if (h.act === 'slash' && h.t > (h.combo === 3 ? 0.32 : 0.24)) h.act = 'free';
+    if (h.act === 'roll' && h.t > ROLL) { h.act = 'free'; h.vx *= 0.4; h.vy *= 0.4; }
     if (h.act === 'spin' && h.t > 0.42) h.act = 'free';
     if (h.act === 'use' && h.t > 0.2) h.act = 'free';
     if (h.act === 'dead' || h.act === 'hold' || h.act === 'hook') { h.moving = false; h.vx = h.vy = 0; return; }
@@ -405,9 +484,13 @@ export class World {
     const tx = Math.floor(h.x / T), ty = Math.floor((h.y + 1) / T), g = a.g(tx, ty), len = Math.hypot(m.x, m.y);
     h.moving = len > 0.08;
     // Turning is locked during a swing, walking only slows down.
-    const slow = h.act === 'slash' ? 0.45 : h.act === 'spin' ? 0.3 : h.act === 'use' ? 0.4 : h.charge > 0.55 && st.spin ? 0.6 : 1, grip = g === 'e' ? 2.1 : 16;
+    const slow = h.act === 'slash' ? 0.45 : h.act === 'spin' ? 0.3 : h.act === 'use' ? 0.4 : h.charge > this.full && st.spin ? 0.6 : 1, speed = SPEED * (this.wears('zucker') ? 1.14 : 1), grip = g === 'e' ? 2.1 : 16;
     if (h.moving && h.act === 'free') h.aim = Math.atan2(m.y, m.x);
-    const k = 1 - Math.exp(-grip * dt); h.vx += (m.x * SPEED * slow - h.vx) * k; h.vy += (m.y * SPEED * slow - h.vy) * k;
+    if (h.act === 'roll') {
+      const v = (this.wears('feder') ? 250 : 205) * (1 - (h.t / ROLL) ** 2 * 0.55); h.vx = this.rolling.x * v; h.vy = this.rolling.y * v; h.moving = true;
+      if (this.wears('stachel')) for (const f of [...this.foes]) if (Math.hypot(f.x - h.x, f.y - h.y) < f.def.r + 10) this.hit(f, this.power, 'rolle', h.x, h.y);
+    }
+    const k = h.act === 'roll' ? 0 : 1 - Math.exp(-grip * dt); h.vx += (m.x * speed * slow - h.vx) * k; h.vy += (m.y * speed * slow - h.vy) * k;
     const belt = { '^': [0, -1], v: [0, 1], '<': [-1, 0], '>': [1, 0] }[g] ?? [0, 0], fade = Math.exp(-9 * dt);
     h.kx *= fade; h.ky *= fade;
     this.walk((h.vx + h.kx + belt[0] * 46) * dt, (h.vy + h.ky + belt[1] * 46) * dt);
@@ -487,7 +570,7 @@ export class World {
   }
 
   private moveShots(dt: number) {
-    const h = this.hero;
+    const h = this.hero, st = this.state;
     this.shots = this.shots.filter((s) => {
       s.age += dt; s.x += s.vx * dt; s.y += s.vy * dt;
       if (s.kind === 'blase') { s.vx += Math.cos(s.age * 5) * 40 * dt; }
@@ -500,7 +583,7 @@ export class World {
       }
       if (this.area.wall(tx, ty) || (t?.solid && !LOW.has(t.k))) return false;
       if (s.foe) { if (Math.hypot(s.x - h.x, s.y + 3 - h.y) < 9) { this.hurt(1, s.x, s.y); return false; } }
-      else for (const f of [...this.foes]) if (Math.hypot(f.x - s.x, f.y - f.z * 0.5 - s.y) < f.def.r + 5) { this.hit(f, 2, 'spiegel', s.x - s.vx, s.y - s.vy); return false; }
+      else for (const f of [...this.foes]) if (Math.hypot(f.x - s.x, f.y - f.z * 0.5 - s.y) < f.def.r + 5) { this.hit(f, s.kind === 'funke' ? Math.max(1, st.needle - 1) : 2, 'spiegel', s.x - s.vx, s.y - s.vy); return false; }
       return true;
     });
   }
@@ -563,7 +646,7 @@ export class World {
       d.age += dt; d.vz -= 380 * dt; d.z += d.vz * dt; if (d.z < 0) { d.z = 0; d.vz = d.vz < -50 ? -d.vz * 0.45 : 0; }
       const f = Math.exp(-3 * dt); d.vx *= f; d.vy *= f;
       const dist = Math.hypot(d.x - h.x, d.y - h.y);
-      if (d.age > 0.35 && dist < 30 && h.act !== 'dead') { d.x += ((h.x - d.x) / (dist || 1)) * 130 * dt; d.y += ((h.y - d.y) / (dist || 1)) * 130 * dt; }
+      if (d.age > 0.35 && dist < 44 && h.act !== 'dead') { d.x += ((h.x - d.x) / (dist || 1)) * 130 * dt; d.y += ((h.y - d.y) / (dist || 1)) * 130 * dt; }
       else { const nx = d.x + d.vx * dt, ny = d.y + d.vy * dt; if (!this.area.wall(Math.floor(nx / T), Math.floor(ny / T))) { d.x = nx; d.y = ny; } }
       if (d.age > 0.3 && dist < 10 && h.act !== 'dead') { if (d.kind === 'herz') st.hp = Math.min(st.max, st.hp + 2); else st.coins = Math.min(999, st.coins + (d.kind === 'taler5' ? 5 : 1)); this.emit({ t: 'pick', kind: d.kind }); return false; }
       return d.age < 14;

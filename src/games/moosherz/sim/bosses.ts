@@ -148,7 +148,7 @@ export const BOSSES: Record<BossId, Boss> = {
     },
     bump(f) { if (f.mode === DORNLING.shell) f.heading += Math.PI + 0.7; },
     hit(f, w, how, dmg) {
-      const open = (m: number) => { next(f, m); f.guard = 7; stop(f); w.emit({ t: 'stun', x: f.x, y: f.y - 24 }); return 0; };
+      const open = (m: number) => { next(f, m); f.guard = 9; stop(f); w.emit({ t: 'stun', x: f.x, y: f.y - 24 }); return 0; };
       if (f.mode === DORNLING.armour) return how === 'glut' ? (w.emit({ t: 'melt', x: f.x, y: f.y - 10 }), open(DORNLING.bare)) : 0;
       if (f.mode === DORNLING.fly) return how === 'ahorn' ? open(DORNLING.fallen) : 0;
       if (f.mode === DORNLING.shell) return how === 'nuss' ? open(DORNLING.cracked) : 0;

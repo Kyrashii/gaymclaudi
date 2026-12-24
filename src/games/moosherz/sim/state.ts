@@ -1,4 +1,5 @@
 import type { Gift, ItemId } from './area';
+import { PINS, PIN_TEXT, pinRoom, type PinId } from './pins';
 
 /** Everything a save needs. Only add fields: old saves are filled up with these values. */
 export const FRESH = {
@@ -12,6 +13,8 @@ export const FRESH = {
   /** Opened chests, burnt thorns, beaten bosses, things people told you. */
   flags: {} as Record<string, number>,
   moos: 0, seconds: 0, naps: 0,
+  /** Badges Mirle wears right now, and the best wave of the endless dream. */
+  pins: [] as PinId[], dream: 0,
 };
 export type State = typeof FRESH;
 
@@ -33,11 +36,13 @@ export const GIFTS: Record<string, { name: string; text: string }> = {
   kreisel: { name: 'Ein bunter Kreisel', text: 'Stups steht drauf. Da vermisst ihn bestimmt jemand.' },
   hut: { name: 'Ein nasser Hut', text: 'Riecht nach Teich. Gehört vermutlich einem Frosch.' },
   taler: { name: 'Samentaler', text: 'Glänzen wie neu.' },
+  ...Object.fromEntries(PINS.map((p) => [`pin:${p}`, { name: PIN_TEXT[p].name, text: PIN_TEXT[p].text }])),
 };
 
 export const flag = (s: State, name: string) => s.flags[name] ?? 0;
 export function receive(s: State, g: Gift, area: string) {
   if (g.startsWith('taler:')) { s.coins = Math.min(999, s.coins + Number(g.slice(6))); return; }
+  if (g.startsWith('pin:')) { const p = g.slice(4) as PinId; s.flags[g] = 1; if (!s.pins.includes(p) && s.pins.length < pinRoom(s)) s.pins = [...s.pins, p]; return; }
   switch (g) {
     case 'nadel': s.items.nadel = true; s.needle = Math.max(1, s.needle); break;
     case 'key': s.keys[area] = (s.keys[area] ?? 0) + 1; break;
@@ -51,6 +56,21 @@ export function receive(s: State, g: Gift, area: string) {
   }
 }
 
+/** The nine small foes of the beetle book, in the order they show up. */
+export const BOOK = ['tropf', 'distel', 'kaefer', 'blume', 'fledder', 'krabbe', 'assel', 'flocke', 'wicht'] as const;
+export const bookFull = (s: State) => BOOK.every((k) => flag(s, `foe:${k}`) > 0);
+export const POST = { meister: 'Meister Borstel', buddel: 'Buddel', frosch: 'Quentin', uhu: 'Professor Uhlenspiegel' };
+/** Small things people hope for, shown on the note in the bag. */
+export function wishes(s: State): { text: string; done: boolean }[] {
+  const f = (n: string) => flag(s, n) > 0, out: { text: string; done: boolean }[] = [];
+  if (f('stups')) out.push({ text: 'Stups vermisst seinen Kreisel in der Pilzhöhle im Flüsterwald.', done: f('kreiselzurueck') });
+  if (f('frosch')) out.push({ text: 'Quentins Hut ist auf die Insel im Nordosten geweht.', done: f('hutzurueck') });
+  if (f('post')) { const left = Object.entries(POST).filter(([k]) => !f(`post:${k}`)).map(([, n]) => n); out.push({ text: left.length ? `Briefe austragen: ${left.join(', ')}` : 'Alle Briefe sind da. Sag Fräulein Schneck Bescheid.', done: f('postfertig') }); }
+  if (f('moosmutter')) out.push({ text: `Moosmännchen nach Hause schicken: ${s.moos} von ${MOOS_ALL}`, done: s.moos >= MOOS_ALL });
+  if (f('uhu')) out.push({ text: `Käferbuch füllen: ${BOOK.filter((k) => f(`foe:${k}`)).length} von ${BOOK.length}`, done: f('haken') });
+  return out;
+}
+
 /** What to do next, and where on the big map. */
 export function goal(s: State): { text: string; link: string | null; who?: string } {
   const f = (n: string) => flag(s, n) > 0;
@@ -59,6 +79,6 @@ export function goal(s: State): { text: string; link: string | null; who?: strin
   if (!s.items.nuss) return { text: 'Läute die Glocke am Fluss südwestlich vom Dorf und besuche Maulwurf Buddel.', link: 'innen:m' };
   if (!f('boss:d2')) return { text: 'Spreng den Weg nach Osten frei. Auf dem Spiegelsee steht die alte Tropfenmühle.', link: 'd2' };
   if (!f('boss:d3')) return { text: 'Zieh dich über die Schlucht im Norden. Hinter dem Schnee liegt die Frostkammer.', link: 'd3' };
-  if (!f('boss:d4')) return { text: 'Verbrenne die Dornen um die Alte Linde und bring ihr das Moosherz zurück.', link: 'd4' };
+  if (!f('boss:d4')) return { text: 'Verbrenne die Dornen um die alte Linde und bring ihr das Moosherz zurück.', link: 'd4' };
   return { text: s.moos < MOOS_ALL ? 'Das Tal blüht. Ein paar Moosmännchen sind noch unterwegs.' : 'Das Tal blüht. Alle sind zu Hause.', link: null };
 }
