@@ -10,10 +10,12 @@ import abend from './abend';
 import see from './see';
 import mond from './mond';
 import { daily } from './daily';
+import { own } from '../workshop';
 
-/** `world` is -1 for the puzzle of a day; `n` then counts days since 1970. */
+/** `world` is -1 for the puzzle of a day, `n` then counts days since 1970. -2 is a home-made board. */
 export interface LevelRef { world: number; n: number }
 export interface World { name: string; idea: string; levels: Sketch[] }
+export const OWN = -2;
 export const PER_WORLD = 12;
 /** The moon fills up over the first eight worlds. What lies behind it is extra. */
 export const MAIN = 8;
@@ -30,7 +32,7 @@ export const WORLDS: World[] = [
   { name: 'Hinter dem Mond', idea: 'Mondlöcher führen woandershin', levels: mond },
 ];
 /** Key in the save. Levels may change their look, but keep their place. */
-export const levelId = (r: LevelRef) => (r.world < 0 ? `tag-${r.n}` : `${r.world + 1}-${r.n + 1}`);
-export const sketchOf = (r: LevelRef): Sketch => (r.world < 0 ? daily(r.n) : WORLDS[r.world].levels[r.n]);
+export const levelId = (r: LevelRef) => (r.world === OWN ? 'eigen' : r.world < 0 ? `tag-${r.n}` : `${r.world + 1}-${r.n + 1}`);
+export const sketchOf = (r: LevelRef): Sketch => (r.world === OWN ? own() : r.world < 0 ? daily(r.n) : WORLDS[r.world].levels[r.n]);
 /** Index of the scenery. */
-export const lookOf = (r: LevelRef) => (r.world < 0 ? daily(r.n).look : r.world);
+export const lookOf = (r: LevelRef) => (r.world === OWN ? own().look : r.world < 0 ? daily(r.n).look : r.world);

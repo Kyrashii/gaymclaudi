@@ -10,6 +10,8 @@ interface Mover { x: number; y: number; fx: number; fy: number; tx: number; ty: 
 interface Bit { x: number; y: number; vx: number; vy: number; g: number; age: number; life: number; size: number; color: Rgb; glow: boolean }
 /** `bold` is how sure a butterfly is of its flower; below zero it takes off. */
 interface Flutter { x: number; y: number; tx: number; ty: number; cell: number; stay: number; tint: Rgb; seed: number; flip: boolean }
+/** A piece of furniture. `lift` is above zero while a finger holds it, `born` lets it pop up. */
+export interface Prop { id: string; x: number; y: number; high: number; lift: number; age: number }
 export interface Marks { dots: boolean; hint: { at: number; dir: number | null } | null }
 
 const C = { gold: rgb('#ffd566'), cream: rgb('#fff6dc'), white: rgb('#ffffff'), mint: rgb('#9df7c4'), pink: rgb('#ff9fd0'), blue: rgb('#9fe6ff'), ink: rgb('#2a2050'), red: rgb('#ff7a7a'), leaf: rgb('#a6e07a'), dust: rgb('#e9d3ae'), firefly: rgb('#ffe98a') };
@@ -25,6 +27,10 @@ export class Scene {
   private look = LOOKS[0];
   /** What the calf wears. */
   hat: Hat | null = null;
+  /** Only in the moon garden: furniture, Mama and how high the calf sits. */
+  props: Prop[] = []; mama: { x: number; y: number; clip: string } | null = null; perch = 0; home = false;
+  /** Shows where the workshop could still put ground. */
+  grid = false;
   private wings: Flutter[] = []; private beams = new Float32Array(1); private born = 9; private warp: { to: number; at: number } | null = null;
   private hero!: Mover; private crates: (Mover & { high: number; wet: number })[] = []; private cats: Mover[] = []; private clouds: Mover[] = [];
   private beans: number[] = []; private raise = new Float32Array(1); private open = 0; private reach = 1;
@@ -41,6 +47,7 @@ export class Scene {
 
   /** `rise` lets everything grow out of the ground first. */
   load(l: Level, s: State, world: number, seed: number, rise = true) {
+    this.props = []; this.mama = null; this.perch = 0; this.home = false; this.grid = false;
     this.level = l; this.look = LOOKS[world]; this.born = rise && !calm.matches ? 0 : 9;
     this.stage.setBoard(paint(l, this.look, seed), [l.w, l.h], MARGIN);
     this.rw = (l.w + PAD * 2) * RES; this.rh = (l.h + PAD * 2) * RES; this.relief = new Uint8Array(this.rw * this.rh * 3);
@@ -98,6 +105,15 @@ export class Scene {
     this.reachable();
   }
 
+  /** A quiet walk to the next cell, without any rules. */
+  stroll(c: number) { this.state = { ...this.state, hero: c }; this.hero.x = this.hero.tx; this.hero.y = this.hero.ty; this.go(this.hero, c, 0.26); this.clip('walk'); }
+  get strolling() { return this.hero.t < 1; }
+  /** Lets the calf do something: sleep, joy or idle, facing a side. */
+  mood(clip: 'sleep' | 'joy' | 'idle', dir = 2) { this.hero.dir = dir; this.clip(clip); }
+  love(bx: number, by: number, n = 7) { const [x, y] = this.at(bx, by); for (let i = 0; i < n; i++) this.hearts.push({ x: x + (Math.random() - 0.5) * 22, y: y - 14 - Math.random() * 8, age: -i * 0.09, seed: i }); }
+  private hearts: { x: number; y: number; age: number; seed: number }[] = [];
+  dust(bx: number, by: number) { const [x, y] = this.at(bx, by); this.rings.push({ x, y, age: 0, life: 0.4, r: 20, color: C.cream }); for (let i = 0; i < 9; i++) this.bit(x, y, { vx: Math.cos(i * 0.7) * 34, vy: Math.sin(i * 0.7) * 18 - 8, color: C.cream, life: 0.4 }); }
+
   /** The calf does not dare. */
   refuse(why: 'bright' | 'blocked' | 'heavy', dir?: number, by?: number) {
     if (dir !== undefined) { this.hero.dir = dir; this.bump = { x: [0, 1, 0, -1][dir], y: [-1, 0, 1, 0][dir], t: 1 }; }
@@ -149,6 +165,9 @@ export class Scene {
     for (const c of this.clouds) this.stamp(c.x, c.y, 4, 1);
     st.setRelief(this.rw, this.rh, this.relief);
 
+    for (const p of this.props) { p.age += dt; this.stamp(p.x, p.y, p.high * ease.back(clamp(p.age / 0.3)) * (p.lift ? 0.6 : 1)); }
+    if (this.home) this.sunTo += dt * 0.045;
+
     /* light */
     const angle = (this.sunAt * Math.PI) / 2, sx = Math.sin(angle), sy = -Math.cos(angle), low = this.reach - 1, up = lerp(0.72, 0.42, low), P = (50 * Math.PI) / 180, zz = sy * 0.8;
     const v: [number, number, number] = [sx * 0.8, up * Math.cos(P) - zz * Math.sin(P), up * Math.sin(P) + zz * Math.cos(P)], len = Math.hypot(...v);
@@ -175,6 +194,7 @@ export class Scene {
       else if (k === T.Hole) { const on = f.shade[c] === 1 && f.shade[l.twin[c]] === 1, pair = l.twin.findIndex((q) => q >= 0) === Math.min(c, l.twin[c]) ? 1 : 2, [x, y] = this.at(...this.xy(c)); flat(`loch-${pair}`, on ? 'open' : 'shut', c); if (on) st.glow(x, y, 20, 17, pair === 1 ? C.blue : C.pink, 0.3 + 0.08 * Math.sin(t * 3)); }
       else if (k === T.MoonRune || k === T.SunRune) flat(k === T.MoonRune ? 'mondrune' : 'sonnenrune', (f.shade[c] === 1) === (k === T.MoonRune) ? 'on' : 'off', c);
     }
+    if (this.grid) for (let c = 0; c < l.w * l.h; c++) if (l.terrain[c] === T.Void) { const [x, y] = this.at(...this.xy(c)); for (const i of [-1, 1]) for (const j of [-1, 1]) { st.rect(x + i * 9, y + j * 8, 4, 1, C.white, 0.6); st.rect(x + i * 11, y + j * 7, 1, 3, C.white, 0.6); } }
     this.shine(t);
     if (marks.dots) for (const c of this.patch) if (c !== s.hero) { const [x, y] = this.at(...this.xy(c)); st.rect(x, y, 2, 2, C.cream, 0.42 + 0.18 * Math.sin(t * 3 + c)); }
     if (marks.hint) this.hint(marks.hint, t);
@@ -206,6 +226,14 @@ export class Scene {
     });
     if (l.star >= 0 && this.starGone < 1) { const [bx, by] = this.xy(l.star), [x, y] = this.at(bx, by), k = this.starGone; put(by, () => { st.sprite(at.look('klee', 'idle', t).frame, x, y - k * 18, { at: [bx, by], own: 0.7, sx: 1 + k * 0.6, sy: 1 + k * 0.6, alpha: 1 - k }); st.glow(x, y - 12, 15, 15, C.mint, 0.3 * (1 - k)); }); }
 
+    for (const p of this.props) {
+      const k = ease.back(clamp(p.age / 0.3)), sleepy = p.id === 'bett' && this.perch > 0;
+      put(p.lift ? 99 : p.y - (p.high ? 0 : 0.45), () => { const [x, y] = this.at(p.x, p.y); if (p.lift) st.disc(x, y + 2, 12, 6, C.ink, 0.35); st.sprite(at.look(`m-${p.id}`, 'idle', sleepy ? t * 0.6 : t + p.x).frame, x, y - p.lift, { at: [p.x, p.y], own: 0.5, sx: 1.3 - k * 0.3, sy: k, alpha: p.lift ? 0.9 : veil(p.x, p.y, p.high) }); });
+      if (p.id === 'laterne' || p.id === 'baum' || p.id === 'zelt') put(p.y + 0.01, () => { const [x, y] = this.at(p.x, p.y); st.glow(x + (p.id === 'laterne' ? 6 : 0), y - (p.id === 'zelt' ? 11 : 26) - p.lift, 26, 24, C.gold, 0.32 + 0.05 * Math.sin(t * 2)); });
+      if (p.id === 'musik' && Math.sin(t * 1.4) > 0.97) { const [x, y] = this.at(p.x, p.y); this.bit(x + 4, y - 22, { vx: 8 + Math.random() * 8, vy: -16, life: 1.2, color: C.pink, glow: true }); }
+    }
+    if (this.mama) { const m = this.mama; put(m.y, () => { const [x, y] = this.at(m.x, m.y); st.glow(x, y - 12, 38, 34, C.blue, 0.25); st.disc(x, y + 1, 13, 6, C.ink, 0.3); st.sprite(at.look('mama', m.clip, t).frame, x, y + 4, { at: [m.x, m.y], own: 0.62 }); }); }
+
     /* the calf */
     this.fear = Math.max(0, this.fear - dt); this.bump.t = Math.max(0, this.bump.t - dt * 6);
     if (this.hero.t >= 1) { this.walked += dt; if ((this.heroClip === 'walk' || this.heroClip === 'push') && this.walked > 0.05) this.clip('idle'); if (this.heroClip === 'scared' && this.fear <= 0 && !this.nudged()) this.clip('idle'); } else this.walked = 0;
@@ -221,7 +249,8 @@ export class Scene {
     const hx = this.hero.x, hy = this.hero.y;
     if (!gone) {
       const face = this.heroClip === 'idle' && t - this.clipAt > 2.5 ? 2 : this.heroClip === 'joy' ? 2 : this.hero.dir, clock = this.heroClip === 'walk' || this.heroClip === 'push' ? t : t - this.clipAt, k = at.look('kalb', this.heroClip, clock, HEADING[face]), hat = this.hat && at.look(`hut-${this.hat}`, this.heroClip, clock, HEADING[face]), b = Math.sin(this.bump.t * Math.PI) * 4, [x, y] = this.at(hx, hy), hop = this.heroClip === 'walk' ? Math.sin(this.hero.t * Math.PI) * 2 : 0;
-      put(hy + 0.12, () => { st.glow(x, y - 8, 30, 27, C.blue, 0.34); st.disc(x, y + 1, 9, 5, C.ink, 0.3); const o: Draw = { flip: k.flip, at: [hx, hy + 0.12], own: 0.62, sx: size, sy: size }, px = x + this.bump.x * b, py = y + 3 - hop + this.bump.y * b; st.sprite(k.frame, px, py, o); if (hat) st.sprite(hat.frame, px, py, o); });
+      if (this.heroClip === 'sleep' && Math.sin(t * 1.7) > 0.97) this.bit(x + 8, y - 24, { vy: -11, vx: 4, life: 1.5, color: C.cream });
+      put(hy + 0.12, () => { st.glow(x, y - 8, 30, 27, C.blue, 0.34); st.disc(x, y + 1, 9, 5, C.ink, 0.3); const o: Draw = { flip: k.flip, at: [hx, hy + 0.12], own: 0.62, sx: size, sy: size }, px = x + this.bump.x * b, py = y + 3 - this.perch - hop + this.bump.y * b; st.sprite(k.frame, px, py, o); if (hat) st.sprite(hat.frame, px, py, o); });
     }
     if (this.splash > 0 && (this.splash -= dt) <= 0) { const [x, y] = this.at(hx, hy); for (let i = 0; i < 26; i++) { const a = (i / 26) * TAU; this.bit(x, y, { vx: Math.cos(a) * (24 + Math.random() * 40), vy: -46 - Math.random() * 60, g: 190, color: i % 3 ? C.blue : C.cream, size: 2, life: 0.8, glow: true }); } }
     this.flutter(dt, t, put);
@@ -281,6 +310,8 @@ export class Scene {
     const st = this.stage;
     for (const b of this.bits) { b.age += dt; b.vy += b.g * dt; b.x += b.vx * dt; b.y += b.vy * dt; const k = 1 - b.age / b.life, z = k > 0.4 ? b.size : 1; if (k > 0) { st.rect(Math.round(b.x), Math.round(b.y), z, z, b.color, Math.min(1, k * 2)); if (b.glow) st.glow(b.x, b.y, 7, 7, b.color, 0.3 * k); } }
     this.bits = this.bits.filter((b) => b.age < b.life);
+    for (const h of this.hearts) { h.age += dt; if (h.age < 0) continue; const k = h.age / 1.1, x = Math.round(h.x + Math.sin(h.age * 5 + h.seed) * 3), y = Math.round(h.y - h.age * 22), a = Math.min(1, (1 - k) * 2); if (k < 1) { st.rect(x - 2, y, 3, 3, C.pink, a); st.rect(x + 2, y, 3, 3, C.pink, a); st.rect(x, y + 2, 5, 2, C.pink, a); st.rect(x, y + 4, 2, 2, C.pink, a); } }
+    this.hearts = this.hearts.filter((h) => h.age < 1.1);
     for (const r of this.rings) { r.age += dt; if (r.age > 0) { const k = ease.out(clamp(r.age / r.life)); st.ring(r.x, r.y, r.r * k, r.r * k * 0.8, r.color, 1 - k, 2); } }
     this.rings = this.rings.filter((r) => r.age < r.life);
     if (calm.matches) return;
