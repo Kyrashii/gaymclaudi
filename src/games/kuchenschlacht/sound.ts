@@ -41,6 +41,10 @@ export const SONGS: Record<WorldId | 'menu' | 'boss', Song> = {
   winter: song(116, 'D G D A Bm G A7 D G A D Bm G A D A',
     'D5 F#5 A5 F#5 D6 - A5 - | B5 - G5 B5 D6 - B5 - | A5 F#5 D5 F#5 A5 - F#5 - | E5 - C#5 E5 A4 - . . | B4 D5 F#5 D5 B5 - F#5 - | G5 - B5 - D6 - B5 - | A5 G5 E5 C#5 G5 - E5 - | D5 - F#5 - A5 - . . | B5 D6 B5 G5 D5 - G5 - | C#6 - A5 E5 C#5 - E5 - | D6 - A5 F#5 A5 - F#5 - | B5 - F#5 D5 B4 - - . | G5 - B5 G5 D5 - B4 - | A4 C#5 E5 A5 C#6 - A5 - | D6 - A5 - F#5 - D5 - | E5 - C#5 - A4 - . .',
     { bass: '1...5...1...5...', pluck: '..1.1...1.1...1.', drums: ['x.......x.......', '....x.......x...', 'x.xxx.xxx.xxx.xx'], hot: '3.1.2.1.3.1.2.1.' }),
+  // The night shift hums while the belt runs.
+  stube: song(108, 'F Dm Gm C F Dm Bb C Am D Gm C F A7 Dm C',
+    'A4 - C5 - F5 - E5 C5 | D5 - - F5 A4 - - . | Bb4 - D5 - G5 - F5 D5 | E5 - - C5 G4 - . . | A4 - C5 - F5 - A5 G5 | F5 - D5 - A4 - D5 - | D5 F5 Bb5 - A5 - F5 - | G5 - E5 - C5 - . . | C6 - A5 - E5 - A5 - | F#5 - A5 - D5 - . . | Bb5 - G5 - D5 - G5 - | E5 G5 C6 - Bb5 - G5 - | A5 - F5 - C5 - F5 - | E5 - C#5 - A4 - E5 - | F5 - A5 - D5 - F5 - | E5 - D5 - C5 - . .',
+    { bass: '1..15..11..15...', pluck: '....1..1....1.1.', drums: ['x.....x.x.......', '....x.......x..x', 'x.xxx.xxx.xxx.xx'], hot: '1.2.3.2.1.3.2.3.', swing: 0.24 }),
   boss: song(148, 'Cm Cm Bb G Cm Eb Gm G',
     'C5 C5 Eb5 C5 G5 - F5 Eb5 | D5 Eb5 D5 C5 G4 - - - | D5 D5 F5 D5 Bb5 - G5 F5 | D5 - B4 - G4 - B4 - | C5 Eb5 G5 - C6 - Bb5 G5 | G5 - Eb5 - Bb4 - Eb5 - | D5 G5 Bb5 - A5 G5 F#5 G5 | B5 - G5 - D5 - B4 -',
     { bass: '1.1.5.1.1.1.5.1.', pluck: '..1...1...1...1.', lead: 'triangle', drums: ['x...x...x...x...', '....x.......x..x', 'xxxxxxxxxxxxxxxx'], hot: '3231323132313231' }),
@@ -61,6 +65,9 @@ export const SFX = s({
   wave: { wave: 'triangle', from: 392, time: 0.4, gain: 0.22, arp: [0, 7, 12], echo: 0.4 }, boss: { wave: 'sawtooth', from: 98, to: 62, time: 1, gain: 0.24, soft: 700, vibrato: 0.05, echo: 0.5 },
   fall: { wave: 'sine', from: 900, to: 180, time: 0.5, gain: 0.14 }, land: { wave: 'sine', from: 150, to: 40, time: 0.3, gain: 0.5, and: { wave: 'noise', from: 600, to: 120, time: 0.28, gain: 0.35 } }, coffee: { wave: 'triangle', from: 440, time: 0.4, gain: 0.2, arp: [0, 3, 7, 10, 14], echo: 0.3 }, dome: { wave: 'sine', from: 1568, to: 1560, time: 0.7, gain: 0.18, echo: 0.6 },
   unplug: { wave: 'square', from: 500, to: 70, time: 0.24, gain: 0.09, soft: 1500, gap: 0.2 }, dig: { wave: 'noise', from: 300, to: 160, time: 0.4, gain: 0.3 }, roar: { wave: 'sawtooth', from: 130, to: 60, time: 0.8, gain: 0.3, soft: 900, vibrato: 0.12, echo: 0.4 }, smoke: { wave: 'noise', from: 500, to: 1500, time: 0.6, gain: 0.22, attack: 0.05 }, clang: { wave: 'square', from: 740, to: 700, time: 0.16, gain: 0.08, soft: 3200 },
+  popcorn: { wave: 'triangle', from: 1100, to: 620, time: 0.05, gain: 0.08, vary: 5, gap: 0.05 }, show: { wave: 'triangle', from: 523, time: 0.5, gain: 0.18, arp: [0, 4, 7, 11, 14], echo: 0.4 }, combo: { wave: 'triangle', from: 988, time: 0.18, gain: 0.1, arp: [0, 7], echo: 0.3, gap: 0.5 },
+  boing: { wave: 'sine', from: 160, to: 620, time: 0.3, gain: 0.26, vibrato: 0.1, gap: 0.2 }, gone: { wave: 'sine', from: 420, to: 120, time: 0.24, gain: 0.18 }, set: { wave: 'sine', from: 300, to: 480, time: 0.16, gain: 0.14, gap: 0.1 },
+  lever: { wave: 'square', from: 220, to: 330, time: 0.2, gain: 0.1, soft: 1600, and: { wave: 'noise', from: 500, to: 1400, time: 0.3, gain: 0.2 } }, rally: { wave: 'sawtooth', from: 392, time: 0.36, gain: 0.08, arp: [0, 5, 0, 7], soft: 2400, gap: 0.5 }, fade: { wave: 'sine', from: 900, to: 500, time: 0.3, gain: 0.06, vibrato: 0.2, gap: 0.3 },
   star: { wave: 'triangle', from: 784, time: 0.3, gain: 0.24, arp: [0, 4, 12], echo: 0.5 }, won: { wave: 'triangle', from: 523, time: 1.3, gain: 0.28, arp: [0, 4, 7, 12, 7, 12, 16, 24], echo: 0.6 }, over: { wave: 'triangle', from: 440, time: 1.1, gain: 0.24, arp: [0, -2, -4, -7, -12], echo: 0.5 },
 });
 export const play = (audio: Audio, name: keyof typeof SFX, pitch = 0) => audio.sfx(SFX[name], pitch);

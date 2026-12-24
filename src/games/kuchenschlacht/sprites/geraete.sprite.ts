@@ -171,6 +171,51 @@ const makers: Record<TowerId, Make> = {
     const f = face(k, { x: 0.2, y: 0.42, z: 0.55, mouth: true }); b.add(f.root);
     return { body: b, face: f, idle: ({ a }) => { heap.position.y = 0.74 + max(0, sin(a)) * 0.05; } };
   },
+  pudding(k, s) {
+    const b = k.group(), jelly = k.mat([['#a82a4e', '#dd4668', '#f56f8a', '#ffa3b2', '#fff0f2'], ['#b04a1a', '#e8792e', '#ffa04d', '#ffc98a', '#fff4e0'], ['#6a3aa0', '#9560d0', '#b98af0', '#dabcff', '#ffffff'], ['#2a6fb0', '#3f9fdc', '#6fc4f0', '#aee4ff', '#ffffff'], ['#a83a6a', '#e0608f', '#ff8fb2', '#ffc0d4', '#ffffff']][s], { glow: 0.12 });
+    const cream = k.mat('#fff8ee'), sauce = k.mat(s === 0 ? '#ffd9df' : s === 1 ? '#fff0c4' : '#fff8ee'), gold = k.mat('#ffc94f'), wob = k.group(); b.add(wob);
+    // A fluted mould: the rim waves around the middle.
+    const mould = (r: number, h: number, folds: number, at: V, paint = jelly) => k.sdf((x, y, z) => { const a = Math.atan2(z, x), q = Math.hypot(x, z), u = Math.min(1, max(0, y / h)), R = r * (1 - u * 0.3) + cos(a * folds) * 0.045 * r * 2; const d = q - R + 0.08, e = max(-y, y - h) + 0.08; return (Math.hypot(max(d, 0), max(e, 0)) + Math.min(max(d, e), 0) - 0.08) * 0.8; }, paint, [[-r - 0.2, -0.1, -r - 0.2], [r + 0.2, h + 0.1, r + 0.2]], 0.045);
+    let y = 0.36;
+    if (s === 3) {
+      const ring = k.mat('#ffd05a'), coil = k.mat('#e9eef7');
+      wob.add(mould(0.66, 0.6, 9, [0, 0, 0])); const t = k.torus(0.5, 0.09, ring, [0, 0.6, 0]); t.rotation.x = PI / 2; wob.add(t, k.ball(0.46, k.mat('#ff7f9c'), [0, 0.6, 0], [1, 0.14, 1]));
+      for (const q of [0.35, 0.14]) { const c = k.torus(0.7 - q * 0.1, 0.035, coil, [0, q, 0]); c.rotation.x = PI / 2; wob.add(c); } y = 0.34;
+    } else if (s === 4) {
+      wob.add(mould(0.68, 0.5, 10, [0, 0, 0])); const mid = mould(0.42, 0.42, 8, [0, 0, 0]); mid.position.y = 0.48; wob.add(mid);
+      for (const [x, z] of [[0.5, 0.18], [-0.5, 0.18], [0.36, -0.4], [-0.36, -0.4]]) wob.add(k.tube(0.15, 0.13, 0.36, jelly, [x, 0.42, z], 12), k.tube(0.18, 0.01, 0.26, cream, [x, 0.78, z], 12));
+      wob.add(k.tube(0.03, 0.03, 0.4, gold, [0, 0.9, 0], 8), k.cookie([[0, 0], [0.3, 0.09], [0, 0.18]], 0.04, k.mat('#ffd05a'), [0.02, 1.12, 0], 0.01)); y = 0.28;
+    } else {
+      const r = 0.6 + s * 0.03, h = 0.66 + s * 0.05; wob.add(mould(r, h, 8, [0, 0, 0]));
+      wob.add(k.sdf(S.melt(0.1, S.egg(0, h, 0, 0.36, 0.1, 0.36), ...[0.4, 1.7, 2.9, 4.1, 5.4].map((a, i) => S.limb([cos(a) * 0.28, h, sin(a) * 0.28], [cos(a) * 0.5, h - 0.16 - (i % 2) * 0.14, sin(a) * 0.5], 0.08, 0.08))), sauce, [[-0.7, 0.2, -0.7], [0.7, h + 0.25, 0.7]], 0.045));
+      if (s >= 1) wob.add(k.sdf(S.melt(0.05, S.egg(0, h + 0.1, 0, 0.22, 0.12, 0.22), S.ball(0, h + 0.24, 0, 0.1)), cream, [[-0.35, h - 0.1, -0.35], [0.35, h + 0.5, 0.35]], 0.04));
+      const c = cherry(k, 0.14); c.position.set(0, h + (s ? 0.36 : 0.16), 0); wob.add(c);
+      if (s === 2) for (const a of [0.9, 2.2, 3.6, 5.2]) wob.add(k.ball(0.09, cream, [cos(a) * 0.66, 0.06, sin(a) * 0.66]));
+    }
+    const f = face(k, { x: 0.2, y, z: 0.6, mouth: true, r: 0.1 }); wob.add(f.root);
+    return { body: b, face: f, serve: (u) => { squash(wob, 1 + sin(u * PI * 2) * 0.14); wob.rotation.z = sin(u * PI * 2 + 0.6) * 0.1; }, idle: ({ a }) => { squash(wob, 1 + sin(a) * 0.035); wob.rotation.z = sin(a + 0.8) * 0.035; } };
+  },
+  popcorn(k, s) {
+    const b = k.group(), red = k.mat(['#ff6474', '#ff6474', '#f7506c', '#e08a35', '#9a6ae0'][s], { weight: 1.3 }), white = k.mat('#fff8ee'), gold = k.mat('#ffc94f'), corn = k.mat(s === 3 ? ['#a8501a', '#d98a2e', '#f2b04a', '#ffd382', '#fff3cc'] : ['#d9a84a', '#f5d384', '#fff0c4', '#fffbea', '#ffffff']), dark = k.mat('#5a3348');
+    const stripe = (x: number, _y: number, z: number) => (Math.floor((Math.atan2(z, x) / PI) * 7 + 14) % 2 ? white : red), h = 0.52 + min3(s) * 0.05;
+    const heap = (n: number, r: number, seed: number) => { const g = k.group(); for (let i = 0; i < n; i++) { const a = i * 2.4 + seed, q = Math.sqrt((i + 0.4) / n) * r; g.add(k.sdf(S.melt(0.04, S.ball(0, 0, 0, 0.11), S.ball(0.09, 0.05, 0.02, 0.08), S.ball(-0.07, 0.07, 0.03, 0.08), S.ball(0, 0.04, -0.09, 0.08)), corn, [[-0.25, -0.2, -0.25], [0.25, 0.25, 0.25]], 0.045)); g.children[i].position.set(cos(a) * q, (1 - q / r) * 0.24, sin(a) * q); g.children[i].rotation.y = a; } return g; };
+    b.add(k.lathe([[0.01, 0], [0.42, 0], [0.46, 0.06], [0.58, h], [0.62, h + 0.03], [0.6, h + 0.1], [0.5, h + 0.08]], (x, y, z) => (y > h - 0.02 ? gold : stripe(x, y, z)), [0, 0, 0], 36));
+    const top = k.group([0, h + 0.1, 0], heap(s === 0 ? 9 : 12, 0.44, s)); b.add(top);
+    if (s === 1 || s === 2) for (const q of [-1, 1]) { const w = k.geo(new THREE.CylinderGeometry(0.2, 0.2, 0.1, 16, 2), gold, [0.58 * q, 0.2, 0.06]); w.rotation.z = PI / 2; b.add(w, k.ball(0.07, dark, [0.65 * q, 0.2, 0.06])); }
+    if (s === 2) { for (const q of [-1, 1]) b.add(k.tube(0.04, 0.04, 0.72, gold, [0.52 * q, h, -0.12], 8)); b.add(k.lathe([[0.72, 0], [0.7, 0.06], [0.4, 0.24], [0.01, 0.32]], stripe, [0, h + 0.68, -0.1], 28)); }
+    if (s === 3) { const pot = k.group([0.1, h + 0.62, -0.18], k.lathe([[0.01, 0], [0.24, 0.02], [0.32, 0.18], [0.3, 0.3], [0.34, 0.32]], k.mat('#d98a5a')), k.ball(0.28, k.mat(['#a63f14', '#d8681c', '#f79a2e', '#ffc45e', '#fff0b4'], { glow: 0.4 }), [0, 0.3, 0], [1, 0.25, 1])); pot.rotation.z = 0.5; b.add(k.tube(0.04, 0.04, 0.8, dark, [0.52, h, -0.18], 8), pot, limb(k, [-0.16, h + 0.66, -0.12], [-0.2, h + 0.34, 0.06], 0.06, 0.09, k.mat(['#a63f14', '#d8681c', '#f79a2e', '#ffc45e', '#fff0b4'], { glow: 0.4 }))); }
+    const lamps: THREE.Object3D[] = [];
+    if (s === 4) {
+      const screen = k.mat(['#c8b8a8', '#efe2cc', '#fff6e0', '#fffdf4', '#ffffff'], { glow: 0.5 }), curtain = k.mat('#d9364f'), lamp = k.mat('#ffe27a', { glow: 1, weight: 1.6 });
+      b.add(k.box(1.2, 0.74, 0.08, dark, [0, h + 0.62, -0.3]), k.box(1.02, 0.56, 0.06, screen, [0, h + 0.62, -0.25]), k.cookie(star(5, 0.2, 0.1), 0.05, k.mat('#ffb0c8'), [0, h + 0.66, -0.18], 0.01));
+      for (const q of [-1, 1]) b.add(k.sdf(S.melt(0.04, S.limb([0.5 * q, h + 0.92, -0.2], [0.56 * q, h + 0.36, -0.2], 0.12, 0.08)), curtain, [[-0.8, h, -0.45], [0.8, h + 1.15, 0.05]], 0.045));
+      for (let i = 0; i < 6; i++) { const l = k.ball(0.06, lamp, [-0.5 + i * 0.2, h + 1.02, -0.26]); lamps.push(l); b.add(l); }
+    }
+    const loose = [0, 1, 2].map((i) => { const p = heap(1, 0.1, i); b.add(p); return p; });
+    const f = face(k, { x: 0.19, y: 0.32, z: 0.63, mouth: true }); b.add(k.ball(0.36, k.mat('#fff3dc', { weight: 1.5 }), [0, 0.3, 0.42], [1.2, 0.72, 0.6]), f.root);
+    const jump = (t: number) => loose.forEach((p, i) => { const q = (t + i / 3) % 1; p.position.set((i - 1) * 0.3 + sin(q * 3 + i) * 0.08, h + 0.2 + sin(q * PI) * 0.55, 0.1); p.visible = q > 0.05; });
+    return { body: b, face: f, serve: (u) => { squash(top, 1 + pop(u) * 0.3); jump(u); }, idle: ({ a, frame }) => { squash(top, 1 + sin(a) * 0.05); loose.forEach((p) => (p.visible = false)); lamps.forEach((l, i) => l.scale.setScalar((i + frame) % 2 ? 0.075 : 0.045)); } };
+  },
 };
 function min3(s: number) { return Math.min(s, 2); }
 

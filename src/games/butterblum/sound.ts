@@ -28,7 +28,7 @@ function song(bpm: number, chords: string, o: { pluck: string; bass: string; tun
 }
 const REST = '. . . . . . . .';
 
-export const SONGS: Record<Season | 'titel' | 'nacht' | 'fest', Song> = {
+export const SONGS: Record<Season | 'titel' | 'nacht' | 'fest' | 'stollen', Song> = {
   titel: song(84, 'F C Dm Bb F C Bb C F Am Bb F Gm C F F', {
     swing: 0.18, pluck: '0.2.3.2.1.2.3.2.', bass: '1.......2...1...', warm: 1.3,
     tune: 'C5 - A4 C5 F5 - E5 - | G4 - C5 - E5 - - - | F5 - E5 D5 A4 - D5 - | D5 - C5 Bb4 F4 - - - | C5 - A4 C5 F5 - G5 - | E5 - C5 - G4 - - - | Bb4 - D5 F5 E5 D5 - - | C5 - - - - - . . | A5 - G5 F5 C5 - F5 - | E5 - C5 - A4 - - - | D5 - F5 - Bb5 - A5 - | A5 - F5 - C5 - - - | Bb4 - D5 - G5 - F5 - | E5 - G5 - C5 - E5 - | F5 - - - - - - - | . . . . . . . .',
@@ -58,6 +58,11 @@ export const SONGS: Record<Season | 'titel' | 'nacht' | 'fest', Song> = {
     pluck: '0...2...3...2...', bass: '1...............', warm: 2, lead: 'sine',
     tune: 'A4 - - - C5 - E5 - | D5 - - - G4 - - - | A4 - - - F5 - E5 - | C5 - - - - - . . | D5 - - - F5 - A5 - | G5 - F5 - C5 - - - | D5 - - - C5 - - - | B4 - - - - - . .',
     answer: `${REST} | . . . . . E6 G6 - | ${REST} | . . E6 A5 C6 - . . | ${REST} | . . . . . . A5 F6 | ${REST} | . . D6 G6 - B5 - -`,
+  }),
+  stollen: song(76, 'Dm Bb F C Dm Gm A A Dm F C Gm Bb F A Dm', {
+    swing: 0.2, pluck: '0...2.3.1...2...', bass: '1.......1.......', warm: 1.7, lead: 'sine', knock: 'x.......x.......', shaker: '....x.......x...',
+    tune: 'D5 - - F5 A5 - - - | F5 - D5 - Bb4 - - - | C5 - F5 - A5 - G5 - | E5 - - - . . . . | D5 - - F5 A5 - D6 - | Bb5 - G5 - D5 - - - | E5 - C#5 - A4 - C#5 - | E5 - - - - - . . | A5 - - F5 D5 - F5 - | C6 - A5 - F5 - - - | G5 - E5 - C5 - E5 - | D5 - - - Bb4 - - - | D5 - F5 - Bb5 - A5 - | A5 - F5 - C5 - - - | E5 - A4 - C#5 - E5 - | D5 - - - - - - -',
+    answer: `. . . . . . D6 A5 | ${REST} | . . . . . . C6 F6 | . . . . G5 C6 E6 - | ${REST} | . . . . . . G6 D6 | ${REST} | . . C#6 E6 A6 - - - | ${REST} | . . . . . . A5 C6 | ${REST} | . . . . D6 G6 - - | ${REST} | . . . . C6 F6 - - | ${REST} | . . . . A5 D6 A6 -`,
   }),
   fest: song(126, 'G C G D Em C D G C G Am D G C D G', {
     swing: 0.12, pluck: '0.2.1.3.0.2.1.3.', bass: '1...2...1...2...', shaker: 'x.xxx.xxx.xxx.xx', knock: 'x...x...x...x...',
@@ -92,6 +97,19 @@ export const SFX = s({
   lost: { wave: 'triangle', from: 440, time: 0.4, gain: 0.18, arp: [0, -3, -7], echo: 0.3 },
   landed: { wave: 'triangle', from: 587, time: 0.6, gain: 0.24, arp: [0, 4, 7, 12, 16], echo: 0.5 },
   open: { wave: 'triangle', from: 392, time: 0.12, gain: 0.16, arp: [0, 5] },
+  miau: { wave: 'triangle', from: 620, to: 880, time: 0.3, gain: 0.16, vibrato: 0.05, vary: 1, echo: 0.2, soft: 2400 },
+  schnurr: { wave: 'sawtooth', from: 62, to: 70, time: 0.7, gain: 0.16, soft: 420, vibrato: 0.35, attack: 0.08 },
+  hauruck: { wave: 'noise', from: 420, to: 140, time: 0.24, gain: 0.34, and: { wave: 'triangle', from: 120, to: 60, time: 0.22, gain: 0.36 } },
+  leiter: { wave: 'triangle', from: 330, time: 0.4, gain: 0.2, arp: [0, -2, -5, -7], echo: 0.4 },
+  erz: { wave: 'triangle', from: 1175, time: 0.3, gain: 0.16, arp: [0, 5, 12], echo: 0.5, and: { wave: 'noise', from: 900, to: 260, time: 0.18, gain: 0.24 } },
+  fund: { wave: 'triangle', from: 494, time: 0.6, gain: 0.22, arp: [0, 5, 9, 12], echo: 0.6 },
+  kichern: { wave: 'square', from: 1047, time: 0.34, gain: 0.06, arp: [0, 4, 0, 4, 7, 4], soft: 3000, vary: 3, echo: 0.3 },
+  kracks: { wave: 'noise', from: 2200, to: 500, time: 0.12, gain: 0.3, and: { wave: 'square', from: 700, to: 1100, time: 0.12, gain: 0.07, soft: 2400 } },
+  aua: { wave: 'triangle', from: 520, to: 260, time: 0.2, gain: 0.26, and: { wave: 'noise', from: 600, to: 200, time: 0.12, gain: 0.24 } },
+  truhe: { wave: 'triangle', from: 440, time: 0.9, gain: 0.24, arp: [0, 4, 7, 9, 12, 16], echo: 0.6, and: { wave: 'noise', from: 300, to: 900, time: 0.25, gain: 0.14 } },
+  tropf: { wave: 'sine', from: 1500, to: 800, time: 0.09, gain: 0.05, vary: 6, echo: 0.8 },
+  glocke: { wave: 'triangle', from: 880, time: 1.4, gain: 0.2, arp: [0, 7, 0, 7, 12], echo: 0.7 },
+  idee: { wave: 'triangle', from: 784, time: 0.5, gain: 0.18, arp: [0, 7, 12, 16], echo: 0.5 },
   door: { wave: 'triangle', from: 988, time: 0.4, gain: 0.14, arp: [0, -4], echo: 0.5 },
   buy: { wave: 'triangle', from: 659, time: 0.22, gain: 0.2, arp: [0, 5, 9], echo: 0.3 },
   coins: { wave: 'square', from: 1319, time: 0.16, gain: 0.06, arp: [0, 5], echo: 0.3, gap: 0.05 },

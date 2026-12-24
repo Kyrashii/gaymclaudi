@@ -50,6 +50,8 @@ export type Patch =
   /** Speeds the ball up in one direction. */
   | { kind: 'boost'; shape: Shape; dir: number; power?: number }
   /** Conveyor belt, moves whatever lies on it. */
+  /** Piano keys, only for the sound of it. */
+  | { kind: 'keys'; shape: Shape; dir: number; n: number }
   | { kind: 'belt'; shape: Shape; dir: number; speed: number }
   /** Air stream. Works on flying balls too. */
   | { kind: 'wind'; shape: Shape; dir: number; power: number; period?: number; phase?: number };
@@ -70,7 +72,15 @@ export type Thing =
   | { kind: 'portal'; a: P; b: P; out?: number }
   | { kind: 'loop'; at: P; r: number; shift?: number; dir?: number }
   | { kind: 'pipe'; pts: P3[]; push?: number; glass?: boolean }
-  | { kind: 'cannon'; at: P; to: P; peak?: number };
+  | { kind: 'cannon'; at: P; to: P; peak?: number }
+  /** A button on the floor. Rolling over it opens the gates that wait for it. */
+  | { kind: 'switch'; at: P; r?: number }
+  /** Stays shut until every switch in `by` (counted in the order of the list) has been rolled over. */
+  | { kind: 'gate'; at: P; size: P; turn?: number; by: number[] }
+  /** Runs round a closed track. */
+  | { kind: 'train'; pts: P[]; period: number; phase?: number; cars?: number }
+  /** A bat that flicks from `turn` to `turn + swing` (degrees) once per period. */
+  | { kind: 'flipper'; at: P; len: number; turn: number; swing: number; period: number; phase?: number };
 
 export interface HoleDef {
   name: string;
@@ -83,12 +93,16 @@ export interface HoleDef {
   /** Shortcuts the path finder cannot guess, such as a jump over a gap. */
   links?: [P, P][];
   gravity?: number;
+  /** Share of the speed a curb gives back. */
+  bounce?: number;
+  /** Replaces the turf of every lane. */
+  turf?: Floor;
   /** Water beside the lanes. Falling in there makes a splash. */
   ponds?: Shape[];
   /** Extra scenery room, in units, around the lanes. */
   margin?: number;
 }
-export type WorldId = 'wiese' | 'zucker' | 'lagune' | 'spuk' | 'frost' | 'sterne';
+export type WorldId = 'wiese' | 'zucker' | 'lagune' | 'spuk' | 'frost' | 'sterne' | 'spiel';
 
 /* ------------------------------------------------ built hole */
 
@@ -104,6 +118,8 @@ export interface Collider {
   /** Where it is at time t; false while it is out of the way. */
   at(t: number): Spot | null;
   kick: number;
+  /** Gone once all these switches are down. */
+  by?: number;
 }
 export interface Spot { x: number; y: number; turn: number; hx: number; hy: number; r: number; z0: number; z1: number }
 export interface Course { def: HoleDef; decks: Deck[]; colliders: Collider[]; rails: Rail[]; patches: Patch[]; coins: P3[]; box: Box; ground: number; gravity: number; wet(x: number, y: number): boolean; floorAt(x: number, y: number): number; staticTop(x: number, y: number): number }
@@ -117,7 +133,7 @@ export const rad = (deg: number) => (deg * PI) / 180;
 export function build(def: HoleDef, sea = false): Course {
   const decks: Deck[] = def.decks.map((d) => {
     const h = typeof d.h === 'function' ? d.h : flat(d.h ?? 0);
-    return { def: d, shape: d.shape, h, floor: d.floor ?? 'grass', ...trace(d.shape, 0.2), walls: [], grid: new Map() };
+    return { def: d, shape: d.shape, h, floor: d.floor ?? def.turf ?? 'grass', ...trace(d.shape, 0.2), walls: [], grid: new Map() };
   });
   const still = decks.filter((d) => !d.def.move && !d.def.on);
   for (const d of decks) {
@@ -166,6 +182,26 @@ export function rise(t: number, period: number, phase = 0, up = 0.5, edge = 0.18
   const u = (((t / period + phase) % 1) + 1) % 1 * period, on = up * period;
   return u < edge ? soft(u / edge) : u < on ? 1 : u < on + edge ? 1 - soft((u - on) / edge) : 0;
 }
+/** Closed smooth curve through the points, evenly paced: place and heading at 0..1. */
+export function lap(pts: P[]) {
+  const n = pts.length, raw: P[] = [], at = [0];
+  for (let i = 0; i < n; i++) for (let k = 0; k < 16; k++) {
+    const u = k / 16, [a, b, c, d] = [-1, 0, 1, 2].map((j) => pts[(i + j + n) % n]);
+    raw.push([0, 1].map((q) => 0.5 * (2 * b[q] + (c[q] - a[q]) * u + (2 * a[q] - 5 * b[q] + 4 * c[q] - d[q]) * u * u + (3 * b[q] - a[q] - 3 * c[q] + d[q]) * u ** 3)) as P);
+  }
+  raw.push(raw[0]);
+  for (let i = 1; i < raw.length; i++) at.push(at[i - 1] + hypot(raw[i][0] - raw[i - 1][0], raw[i][1] - raw[i - 1][1]));
+  const len = at[at.length - 1];
+  return { len, raw, at(u: number): Pick<Spot, 'x' | 'y' | 'turn'> {
+    const s = (((u % 1) + 1) % 1) * len; let lo = 0, hi = raw.length - 1;
+    while (hi - lo > 1) { const m = (lo + hi) >> 1; if (at[m] <= s) lo = m; else hi = m; }
+    const k = (s - at[lo]) / (at[hi] - at[lo] || 1), [ax, ay] = raw[lo], [bx, by] = raw[hi];
+    return { x: ax + (bx - ax) * k, y: ay + (by - ay) * k, turn: Math.atan2(by - ay, bx - ax) };
+  } };
+}
+export const CAR = 0.92;
+/** How far a flipper has swung out, 0..1: a quick flick, a short hold, a lazy return. */
+export function flick(t: number, period: number, phase = 0) { const u = (((t / period + phase) % 1) + 1) % 1 * period; return u < 0.11 ? soft(u / 0.11) : u < 0.35 ? 1 : u < 0.9 ? 1 - soft((u - 0.35) / 0.55) : 0; }
 export const MILL_BLADES = 4, MILL_LEN = 1.5, MILL_AXIS = 1.62;
 
 function colliders(t: Thing, floor: Height): Collider[] {
@@ -206,6 +242,12 @@ function colliders(t: Thing, floor: Height): Collider[] {
       const z = floor(...t.at), n = t.n ?? 1;
       return Array.from({ length: n }, (_, i) => make((s) => { const a = 2 * PI * (s / t.period + (t.phase ?? 0) + i / n); return { x: t.at[0] + cos(a) * t.radius, y: t.at[1] + sin(a) * t.radius, turn: 0, hx: 0, hy: 0, r: t.r ?? 0.34, z0: z - 0.2, z1: z + 0.8 }; }));
     }
+    case 'gate': { const z = floor(...t.at), s: Spot = { x: t.at[0], y: t.at[1], turn: rad(t.turn ?? 0), hx: t.size[0] / 2 - 0.06, hy: t.size[1] / 2 - 0.06, r: 0.06, z0: z - 0.5, z1: z + 1.5 }; return [{ ...make(() => s), by: t.by.reduce((m, i) => m | (1 << i), 0) }]; }
+    case 'train': {
+      const way = lap(t.pts), n = t.cars ?? 3;
+      return Array.from({ length: n }, (_, i) => make((s) => { const p = way.at(s / t.period + (t.phase ?? 0) - (i * CAR) / way.len), z = floor(p.x, p.y); return { ...p, hx: 0.26, hy: 0.1, r: 0.16, z0: z - 0.3, z1: z + 0.7 }; }));
+    }
+    case 'flipper': { const z = floor(...t.at); return [make((s) => { const a = rad(t.turn + t.swing * flick(s, t.period, t.phase)), m = t.len / 2; return { x: t.at[0] + cos(a) * m, y: t.at[1] + sin(a) * m, turn: a, hx: m, hy: 0, r: 0.15, z0: z - 0.1, z1: z + 0.5 }; })]; }
     case 'well': return t.core ? [fixed(t.at[0], t.at[1], t.core, t.core * 1.6)] : [];
     default: return [];
   }

@@ -40,6 +40,15 @@ export default async ({ page, check, drag }) => {
   await page.waitForTimeout(200);
   check(Math.abs((await world('w.time')) - t) < 2 && (await world('w.towers[0].level')) === 4, 'the game does not resume where it stopped');
 
+  // Pulling a thing off the shelf carries it to its tile.
+  await world('w.coins = 300');
+  const [from, to] = await world('((free) => [free[0], free.at(-1)])([4, 5, 6, 7, 8].flatMap((r) => [2, 3, 4, 5, 6].map((c) => [c, r])).filter(([c, r]) => w.canStand(c, r)))');
+  await tile(...from);
+  const shelf = await page.getByLabel('Toaster', { exact: true }).boundingBox(), size = page.viewportSize(), goal = await page.evaluate(([c, r]) => { const v = __game.debug.view, s = v.screen(c * 24 + 12, r * 24 + 12), k = document.querySelector('canvas').getBoundingClientRect().width / v.r.width; return [s.x * k, s.y * k + 42]; }, to);
+  await drag([[(shelf.x + 20) / size.width, (shelf.y + 30) / size.height], [goal[0] / size.width, goal[1] / size.height]]);
+  await page.waitForTimeout(300);
+  check(await world(`w.towerAt(${to})?.kind === 'toaster'`), 'a toaster pulled off the shelf does not land under the finger');
+
   // With the browser's bars on a small phone the map is taller than the screen and is dragged into view.
   await page.setViewportSize({ width: 320, height: 480 });
   await page.waitForTimeout(400);
@@ -48,7 +57,8 @@ export default async ({ page, check, drag }) => {
   await page.waitForTimeout(500);
   check((await world('d.view.camY')) < y - 4 && (await world('d.look.pick')) === null, 'dragging does not move the map');
   await page.setViewportSize({ width: 844, height: 390 });
-  await page.waitForTimeout(500);
+  // Slow machines need a few frames until the map lies down and the camera rests.
+  await page.waitForFunction(() => { const v = __game.debug.view, was = window.__cam; window.__cam = v.camX + v.camY; return v.flip && Math.abs(window.__cam - was) < 0.01; }, null, { polling: 250, timeout: 8000 });
   await tile(5, 6);
-  check((await world('d.look.pick && d.look.pick.c * 10 + d.look.pick.r')) === 56, 'after turning the phone taps land on the wrong tile');
+  await page.waitForFunction(() => { const p = __game.debug.look.pick; return p?.c === 5 && p.r === 6; }, null, { timeout: 4000 }).catch(() => check(false, 'after turning the phone taps land on the wrong tile'));
 };

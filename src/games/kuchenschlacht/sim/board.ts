@@ -2,7 +2,7 @@ import { hash2 } from '@kit/math';
 import { COLS, ROWS, TILE } from './data';
 import type { MapDef, Route } from './maps';
 
-export type Spot = 'frei' | 'weg' | 'torte' | 'wasser' | 'baum' | 'stein' | 'deckchen';
+export type Spot = 'frei' | 'weg' | 'torte' | 'wasser' | 'baum' | 'stein' | 'deckchen' | 'hebel';
 const CORNER = 9, STEP = 3;
 export const mid = (n: number) => (n + 0.5) * TILE;
 
@@ -13,6 +13,7 @@ export class Way {
   /** Stretches in pixels along the way. */
   tunnel: [number, number] | null = null;
   ice: [number, number][] = [];
+  belt: [number, number][] = [];
 
   constructor(route: Route, air = false) {
     const c = (air && route.sky ? [route.sky, route.at.at(-1)!] : route.at).map(([a, b]) => [mid(a), mid(b)] as const), pts: [number, number][] = [], corners: number[] = [];
@@ -40,7 +41,8 @@ export class Way {
     if (!air) {
       const far = (k: number) => at[corners[k]];
       if (route.tunnel !== undefined) this.tunnel = [far(route.tunnel) + 6, far(route.tunnel + 1) + 2];
-      this.ice = (route.ice ?? []).map((k) => [far(k) + 8, far(k + 1)]);
+      const from = (k: number) => [far(k) + 8, far(k + 1)] as [number, number];
+      this.ice = (route.ice ?? []).map(from); this.belt = (route.belt ?? []).map(from);
     }
   }
   private read(list: number[], d: number) {
@@ -51,6 +53,7 @@ export class Way {
   py(d: number) { return this.read(this.y, d); }
   heading(d: number) { return Math.atan2(this.py(d + 4) - this.py(d - 4), this.px(d + 4) - this.px(d - 4)); }
   hidden(d: number) { return !!this.tunnel && d > this.tunnel[0] && d < this.tunnel[1]; }
+  rolling(d: number) { return this.belt.some(([a, b]) => d > a && d < b); }
   icy(d: number) { return this.ice.some(([a, b]) => d > a && d < b); }
 }
 
@@ -87,6 +90,7 @@ export class Board {
     if (this.at(cc, cr - 1) === 'frei') put(cc, cr - 1, 'torte');
     for (const [c, r] of map.doilies ?? []) put(c, r, 'deckchen');
     for (const [c, r] of map.rocks ?? []) put(c, r, 'stein');
+    if (map.lever) put(...map.lever, 'hebel');
     // Trees only where the road is out of reach for most things anyway.
     for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) {
       if (this.at(c, r) !== 'frei') continue;

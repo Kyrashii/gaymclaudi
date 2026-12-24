@@ -5,6 +5,11 @@ const MAX = 420;
 interface Bit { x: number; y: number; z: number; vx: number; vy: number; vz: number; age: number; life: number; size: number; end: number; r: number; g: number; b: number; fall: number; drag: number; floor: number }
 export interface Burst { n: number; colors: string[]; speed: number; up?: number; life?: number; size?: number; end?: number; fall?: number; drag?: number; spread?: number; floor?: number }
 
+/** Points as crisp squares; `look` is colour and size in art pixels. */
+export const pixelMaterial = () => new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3,
+      vertexShader: 'in vec4 look; out vec3 vC; void main() { vC = look.rgb; gl_PointSize = max(1.0, floor(look.a + 0.5)); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+      fragmentShader: 'precision highp float; in vec3 vC; layout(location = 0) out vec4 a; layout(location = 1) out vec4 b; void main() { a = vec4(vC, 1.0); b = vec4(0.5, 1.0, 0.5, 0.0); }' });
+
 /** Square pixels that fly about. */
 export class Fx {
   readonly points: THREE.Points;
@@ -12,9 +17,7 @@ export class Fx {
   private geo = new THREE.BufferGeometry(); private memo = new Map<string, THREE.Vector3>();
   constructor() {
     this.geo.setAttribute('position', new THREE.BufferAttribute(this.pos, 3).setUsage(THREE.DynamicDrawUsage)); this.geo.setAttribute('look', new THREE.BufferAttribute(this.col, 4).setUsage(THREE.DynamicDrawUsage));
-    this.points = new THREE.Points(this.geo, new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3,
-      vertexShader: 'in vec4 look; out vec3 vC; void main() { vC = look.rgb; gl_PointSize = max(1.0, floor(look.a + 0.5)); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-      fragmentShader: 'precision highp float; in vec3 vC; layout(location = 0) out vec4 a; layout(location = 1) out vec4 b; void main() { a = vec4(vC, 1.0); b = vec4(0.5, 1.0, 0.5, 0.0); }' }));
+    this.points = new THREE.Points(this.geo, pixelMaterial());
     this.points.frustumCulled = false; this.points.userData.noShadow = true; this.points.renderOrder = 5;
   }
   private rgb(c: string) { let v = this.memo.get(c); if (!v) this.memo.set(c, (v = rgb3(c))); return v; }

@@ -1,8 +1,11 @@
 import { Rng, clamp, hash2 } from '@kit/math';
-import { ANIMALS, BUILDS, CROPS, CROP_IDS, DECOR, FEASTS, FEAST_DAY, FISH, FISH_IDS, ITEMS, MACHINES, MEALS, SEASONS, SEASON_DAYS, SKILL_STEPS, TOOLS, WILD, WISHES, WISH_IDS, ALBUM, animal, build, crop, decor, meal, wish, type AnimalId, type BuildId, type CropId, type DecorId, type FishId, type MachineId, type MealId, type Season, type SkillId, type ToolId, type Weather, type WildId, type WishId } from './data';
+import { ANIMALS, BUILDS, CAMP, CROPS, CROP_IDS, DECOR, FEASTS, GEAR, HEART_FLOOR, ORES, ORE_IDS, TREASURES, TREASURE_IDS, FEAST_DAY, FISH, FISH_IDS, FRUITS, GIANTS, ITEMS, MACHINES, MEALS, SEASONS, SEASON_DAYS, SKILL_STEPS, TOOLS, WILD, WISHES, WISH_IDS, ALBUM, TREE_GROWN, animal, build, crop, decor, meal, wish, type AnimalId, type BuildId, type CropId, type DecorId, type FishId, type GearId, type MachineId, type MealId, type Season, type SkillId, type ToolId, type Weather, type WildId, type WishId } from './data';
+import { Cat } from './cat';
+import { Cave, type Critter } from './cave';
 import { Catch } from './fishing';
 import { GOALS } from './goals';
 import { FIELDS, H, PASTURE, SEA_BRIDGE, SITES, SITE_TILES, SPOTS, START, W, at, debris, fence, fieldAt, grove, props, isWater, isYard, nodes, walkable, waterKind, wildSpots, type FieldId, type NodeKind, type Site } from './map';
+import { PARTIES, PARTY_PAY, Party } from './party';
 import { route } from './path';
 import { HEARTS, PEOPLE, PERSON_IDS, person, type PersonId } from './people';
 
@@ -18,8 +21,14 @@ export interface State {
   plots: Record<string, Plot>; debris: Record<string, NodeKind>; gone: Record<string, number>; wild: Record<string, WildId>; decor: Record<string, DecorId>;
   animals: Pet[]; nextPet: number; built: Record<string, 1>; pending: BuildId | null; machines: Record<string, { out: string; n: number; at: number } | null>;
   tools: Record<ToolId, number>; skills: Record<SkillId, number>; people: Record<PersonId, Bond>; requests: Request[]; recipes: MealId[];
-  wishes: Record<string, { given: Record<string, number>; done?: 1 }>; feasts: Record<string, 1 | 2 | 3>; album: Record<string, number>; stats: Record<string, number>; goals: Record<string, 1>;
-  sky: Weather[]; daily: Record<string, 1>; seenEnd?: 1;
+  wishes: Record<string, { given: Record<string, number>; done?: 1 }>; feasts: Record<string, 1 | 2 | 3>; /** Best score of every feast game. */ party: Record<string, number>; album: Record<string, number>; stats: Record<string, number>; goals: Record<string, 1>;
+  sky: Weather[]; daily: Record<string, number>; seenEnd?: 1;
+  /** Fruit trees by tile, and the age of those Pip dug up and carries around. */
+  trees: Record<string, { age: number; n: number }>; potted: Record<string, number[]>;
+  /** Giant plants by their middle tile. */
+  giants: Record<string, CropId>; cat: { love: number; petted?: 1; met?: 1 } | null;
+  /** Deepest floor of the mine, and what Grabo has made for Pip. */
+  deep: number; gear: Partial<Record<GearId, 1>>;
 }
 
 export const HOUR = 60, DAWN = 6 * HOUR, DUSK = 25 * HOUR;
@@ -31,12 +40,16 @@ export type Work = 'hacken' | 'saeen' | 'giessen' | 'ernten' | 'saatwahl';
 export type Target =
   | { kind: 'beet'; tile: number; work: Work; x: number; y: number } | { kind: 'node'; tile: number; node: NodeKind; x: number; y: number } | { kind: 'wild'; tile: number; x: number; y: number }
   | { kind: 'person'; id: PersonId; x: number; y: number } | { kind: 'animal'; id: number; x: number; y: number } | { kind: 'site'; site: Site; x: number; y: number }
+  | { kind: 'riese'; tile: number; x: number; y: number } | { kind: 'baumobst'; tile: number; x: number; y: number } | { kind: 'katze'; x: number; y: number }
+  | { kind: 'stollen'; what: 'fels' | 'pilz' | 'truhe' | 'hoch' | 'runter' | 'feuer'; tile: number; x: number; y: number } | { kind: 'tier'; who: Critter; x: number; y: number }
   | { kind: 'water'; x: number; y: number } | { kind: 'gehen'; x: number; y: number };
 export type Clip = 'hoe' | 'water' | 'sow' | 'chop' | 'pick' | 'cast' | 'pet';
 export type Ev =
   | { t: Work | 'nope' | 'sleepy' | 'goal' | 'cast' | 'bite' | 'reel' | 'lost' | 'landed' | 'splash'; x?: number; y?: number; id?: string }
   | { t: 'gain'; id: string; n: number; x: number; y: number } | { t: 'chop'; node: NodeKind; x: number; y: number; down: boolean } | { t: 'pet'; id: number; x: number; y: number; kind: AnimalId }
-  | { t: 'open'; what: 'site' | 'person' | 'seeds'; id: string } | { t: 'level'; skill: SkillId; n: number } | { t: 'say'; text: string } | { t: 'heart'; id: PersonId; n: number } | { t: 'step' };
+  | { t: 'riese'; x: number; y: number; id: CropId; down: boolean } | { t: 'miau' | 'schnurr'; x: number; y: number } | { t: 'idee'; id: MealId }
+  | { t: 'klopf'; x: number; y: number; id: string; down: boolean } | { t: 'leiter' | 'kitzel' | 'aua' | 'kracks' | 'truhe' | 'feuer'; x: number; y: number } | { t: 'etage' | 'zaehl'; n: number } | { t: 'fang'; x: number; y: number; n: number; chain: number; gold: boolean; game: Season } | { t: 'gerettet' }
+  | { t: 'open'; what: 'site' | 'person' | 'seeds' | 'katze' | 'aufzug' | 'party'; id: string } | { t: 'level'; skill: SkillId; n: number } | { t: 'say'; text: string } | { t: 'heart'; id: PersonId; n: number } | { t: 'step' };
 
 export interface Walker { id: PersonId; x: number; y: number; face: number; moving: boolean; home: boolean; spot: string; way: [number, number][]; t: number }
 export interface Roamer { id: number; x: number; y: number; face: number; moving: boolean; aim: [number, number] | null; wait: number; t: number }
@@ -48,7 +61,8 @@ function fresh(seed: number): State {
     bag: { 'saat-radieschen': 8 }, bin: {}, seed: 'radieschen', plots: {}, debris: Object.fromEntries(debris), gone: {}, wild: {}, decor: {},
     animals: [], nextPet: 1, built: {}, pending: null, machines: {}, tools: { kanne: 0, hacke: 0, axt: 0, angel: 0 }, skills: { garten: 0, tiere: 0, natur: 0, angeln: 0 },
     people: Object.fromEntries(PERSON_IDS.map((p) => [p, { p: 0, seen: 0, last: [] }])) as unknown as State['people'], requests: [], recipes: ['radieschenbrot', 'kartoffelsuppe'],
-    wishes: {}, feasts: {}, album: {}, stats: {}, goals: {}, sky: ['sonne', 'sonne', 'regen', 'sonne', 'sonne', 'wind', 'sonne', 'regen'], daily: {},
+    wishes: {}, feasts: {}, party: {}, album: {}, stats: {}, goals: {}, sky: ['sonne', 'sonne', 'regen', 'sonne', 'sonne', 'wind', 'sonne', 'regen'], daily: {},
+    trees: {}, potted: {}, giants: {}, cat: null, deep: 0, gear: {},
   };
 }
 export const seasonOf = (day: number): Season => SEASONS[Math.floor(day / SEASON_DAYS) % 4];
@@ -56,13 +70,19 @@ export const seasonOf = (day: number): Season => SEASONS[Math.floor(day / SEASON
 export class World {
   readonly s: State; readonly rng: Rng;
   events: Ev[] = [];
-  block = new Uint8Array(W * H);
+  private land = new Uint8Array(W * H);
+  /** What stops Pip right now, in the valley or in the mine. */
+  block = this.land;
+  cave: Cave | null = null;
   /** Changes whenever the painted ground has to be redrawn. */
   groundKey = 0;
   face = Math.PI / 2; moving = false; walked = 0;
   act: { clip: Clip; t: number; time: number; hit: number; did: boolean; run: () => void } | null = null;
   jobs: Target[] = []; way: [number, number][] = [];
   people: Walker[]; herd: Roamer[] = [];
+  cat: Cat | null = null;
+  /** Pip hurries along to a place picked on the map. */
+  hurry = false;
   line: { phase: 'wait' | 'bite' | 'pull'; t: number; x: number; y: number; fish: FishId; pull: Catch | null } | null = null;
   report: Report | null = null;
   private stuck = 0;
@@ -76,8 +96,10 @@ export class World {
     this.settle(); this.gather();
     if (!saved) for (let i = 0; i < 3; i++) this.spawnWild();
     if (this.block[at(this.s.x, this.s.y)]) [this.s.x, this.s.y] = START;
+    if (this.s.cat) this.cat = new Cat(this);
   }
-  snapshot(): State { this.s.rng = this.rng.state; return this.s; }
+  /** The mine is not saved. Whoever comes back stands at its entrance. */
+  snapshot(): State { this.s.rng = this.rng.state; return this.cave ? { ...this.s, x: GATE[0], y: GATE[1] } : this.s; }
 
   /* -------------------------------------------- small questions */
   get season() { return seasonOf(this.s.day); }
@@ -88,7 +110,7 @@ export class World {
   get weather() { return this.s.sky[0]; }
   get feast() { return this.date === FEAST_DAY; }
   get feastOpen() { return this.feast && this.hour >= 10 && this.hour < 21; }
-  get maxEnergy() { return 100 + (this.s.built.haus2 ? 40 : 0) + this.wishes() * 5; }
+  get maxEnergy() { return 100 + (this.s.built.haus2 ? 40 : 0) + (this.s.gear.schal ? 30 : 0) + this.wishes() * 5; }
   has(id: string) { return this.s.bag[id] ?? 0; }
   wished(id: WishId) { return !!this.s.wishes[id]?.done; }
   wishes() { return WISH_IDS.filter((w) => this.wished(w)).length; }
@@ -97,6 +119,9 @@ export class World {
   now() { return this.s.day * 1440 + this.s.minute; }
   siteThere(s: Site) { return (!s.build || !!this.s.built[s.build]) && (!s.wish || this.wished(s.wish)) && (!s.until || !this.wished(s.until)) && (s.id !== 'tafel' || this.feast); }
   fieldOpen(f: FieldId) { const n = FIELDS[f].needs; return !n || !!this.s.built[n]; }
+  seasonCrops() { return CROP_IDS.filter((c) => crop(c).season === this.season); }
+  /** Middle tile of the giant plant that covers this one. */
+  giantAt(t: number) { for (const k in this.s.giants) { const d = t - +k + W + 1, x = d % W; if (d >= 0 && x < 3 && d < 3 * W) return +k; } return null; }
   isField(t: number) { return !!fieldAt[t] && this.fieldOpen(fieldAt[t] as FieldId); }
   node(t: number): NodeKind | null { const d = this.s.debris[t]; if (d) return d; const n = nodes.get(t); return n && !this.s.gone[t] && !this.s.decor[t] ? n : null; }
   inSeason(c: CropId, tile: number) { return fieldAt[tile] === 4 || crop(c).season === this.season; }
@@ -106,7 +131,7 @@ export class World {
   room(home: 'huehnerstall' | 'stall') { return (this.s.built[home] ? 4 : 0) + (this.s.built[`${home}2`] ? 4 : 0) - this.s.animals.filter((a) => animal(a.kind).home === home).length; }
 
   refresh() {
-    const b = this.block, open = this.wished('bruecke');
+    const b = this.land, open = this.wished('bruecke');
     for (let i = 0; i < b.length; i++) b[i] = walkable(i) ? 0 : 1;
     if (open) for (const t of SEA_BRIDGE) b[t] = 0;
     for (const s of SITES) if (this.siteThere(s)) for (const t of SITE_TILES(s)) b[t] = 1;
@@ -115,6 +140,7 @@ export class World {
     for (const [t, k] of Object.entries(this.s.debris)) if (k === 'fels') b[+t] = 1;
     if (this.s.built.huehnerstall) for (const t of fence) b[t] = 1;
     for (const [t, d] of Object.entries(this.s.decor)) if (decor(d).solid) b[+t] = 1;
+    for (const t of Object.keys(this.s.giants)) for (const y of [-W, 0, W]) for (const x of [-1, 0, 1]) b[+t + y + x] = 1;
     for (let x = 0; x < W; x++) b[x] = b[(H - 1) * W + x] = 1;
     for (let y = 0; y < H; y++) b[y * W] = b[y * W + W - 1] = 1;
   }
@@ -126,6 +152,7 @@ export class World {
     this.s.bag[id] = this.has(id) + n;
     if (ALBUM.includes(ITEMS[id].kind)) this.s.album[id] = (this.s.album[id] ?? 0) + n;
     if (id === 'holz') this.count('wood', n);
+    for (const m of IDEAS[id] ?? []) if (!this.s.recipes.includes(m)) { this.s.recipes.push(m); this.emit({ t: 'idee', id: m }); }
     this.emit({ t: 'gain', id, n, x, y });
   }
   take(id: string, n = 1) { const left = this.has(id) - n; if (left < 0) return false; if (left) this.s.bag[id] = left; else delete this.s.bag[id]; return true; }
@@ -156,9 +183,11 @@ export class World {
   /* -------------------------------------------- each step */
   step(dt: number, mx: number, my: number, hold = false) {
     const s = this.s;
+    if (this.party) { this.compete(dt, mx, my); return; }
     s.minute += PACE * dt;
     if (s.minute >= DUSK) { s.minute = DUSK; this.emit({ t: 'sleepy' }); }
-    this.walkPeople(dt); this.roam(dt);
+    if (this.cave) this.delve(dt); else { this.walkPeople(dt); this.roam(dt); }
+    this.cat?.step(dt);
     if (this.line) { this.fishing(dt, hold); return; }
     if (this.act) {
       const a = this.act;
@@ -168,12 +197,14 @@ export class World {
       if (this.act === a) this.act = null;
       if (this.line) return;
     }
-    if (Math.hypot(mx, my) > 0.12) { this.jobs = []; this.way = []; this.walk(mx, my, dt); return; }
+    if (Math.hypot(mx, my) > 0.12) { this.jobs = []; this.way = []; this.hurry = false; this.walk(mx, my, dt); return; }
     this.moving = false;
-    if (this.jobs.length) this.follow(dt);
+    if (this.jobs.length) this.follow(dt); else this.hurry = false;
   }
 
-  get speed() { return (this.wished('laternen') ? 5.4 : 4.7) * (this.s.energy > 0 ? 1 : 0.8); }
+  get speed() { return (this.wished('laternen') ? 5.4 : 4.7) * (this.s.gear.stiefel ? 1.2 : 1) * (this.hurry ? 1.75 : this.s.energy > 0 || this.party ? 1 : 0.8); }
+  /** Runs to a building, picked on the map. */
+  travel(id: string) { this.surface(); const b = SITES.find((q) => q.id === id)!; this.act = null; this.line = null; this.way = []; this.jobs = [{ kind: 'site', site: b, x: b.x, y: b.y }]; this.hurry = true; }
   private walk(mx: number, my: number, dt: number) {
     const s = this.s, v = this.speed * dt, x0 = s.x, y0 = s.y;
     this.face = Math.atan2(my, mx);
@@ -198,6 +229,8 @@ export class World {
   private whereIs(j: Target): [number, number] | null {
     if (j.kind === 'person') { const p = this.people.find((q) => q.id === j.id)!; return p.home ? null : [p.x, p.y]; }
     if (j.kind === 'animal') { const a = this.herd.find((q) => q.id === j.id); return a ? [a.x, a.y] : null; }
+    if (j.kind === 'tier') return [j.who.x, j.who.y];
+    if (j.kind === 'katze') return this.cat ? [this.cat.x, this.cat.y] : null;
     return [j.x, j.y];
   }
   private inReach(j: Target, x: number, y: number) {
@@ -205,12 +238,16 @@ export class World {
     if (!p) return false;
     if (j.kind === 'gehen') return Math.hypot(p[0] - x, p[1] - y) < 0.15;
     if (j.kind === 'site') return y > p[1] - 0.3 && y < p[1] + 1.3 && Math.abs(x - p[0]) < Math.max(0.8, j.site.w / 2 - 0.2);
-    return Math.hypot(p[0] - x, p[1] - y) < (j.kind === 'water' ? 1.7 : j.kind === 'person' ? 1.3 : REACH);
+    return Math.hypot(p[0] - x, p[1] - y) < (j.kind === 'riese' ? 2.55 : j.kind === 'tier' ? 1.5 : j.kind === 'stollen' && j.what === 'hoch' ? 1.12 : j.kind === 'stollen' && j.what === 'runter' ? 0.95 : j.kind === 'water' ? 1.7 : j.kind === 'person' ? 1.3 : REACH);
   }
   private valid(j: Target): Target | null {
     if (j.kind === 'beet') { const w = this.workAt(j.tile); return w && w === j.work ? j : null; }
     if (j.kind === 'node') return this.node(j.tile) ? j : null;
     if (j.kind === 'wild') return this.s.wild[j.tile] ? j : null;
+    if (j.kind === 'stollen') return this.caveTarget(j.tile)?.kind === 'stollen' ? j : null;
+    if (j.kind === 'tier') return this.cave?.critters.includes(j.who) && j.who.mood !== 'froh' ? j : null;
+    if (j.kind === 'riese') return this.s.giants[j.tile] ? j : null;
+    if (j.kind === 'baumobst') return this.s.trees[j.tile]?.n ? j : null;
     return j;
   }
   private follow(dt: number) {
@@ -218,7 +255,9 @@ export class World {
     if (!this.valid(j)) { this.jobs.shift(); this.way = []; return; }
     if (this.inReach(j, s.x, s.y)) { this.way = []; const more = this.perform(j); if (!more) this.jobs.shift(); return; }
     if (!this.way.length) {
-      const w = route(this.block, s.x, s.y, (t) => (j.kind === 'gehen' ? t === at(j.x, j.y) : this.inReach(j, (t % W) + 0.5, Math.floor(t / W) + 0.5)));
+      const there = (t: number) => (j.kind === 'gehen' ? t === at(j.x, j.y) : this.inReach(j, (t % W) + 0.5, Math.floor(t / W) + 0.5)), w = route(this.block, s.x, s.y, there);
+      // Behind rocks: one tap is enough, Pip digs the way there.
+      const rock = !w && this.cave?.breach(s, there); if (rock) { this.jobs.unshift(this.caveTarget(rock)!); return; }
       if (!w) { this.jobs = []; this.emit({ t: 'nope' }); return; }
       if (j.kind === 'gehen') w.push([j.x, j.y]);
       if (!w.length) w.push([Math.floor(s.x) + 0.5, Math.floor(s.y) + 0.5]);
@@ -232,7 +271,7 @@ export class World {
 
   /* -------------------------------------------- what can be done where */
   workAt(t: number): Work | null {
-    if (!this.isField(t) || this.s.decor[t] || this.s.debris[t]) return null;
+    if (!this.isField(t) || this.s.decor[t] || this.s.debris[t] || this.giantAt(t) !== null) return null;
     const p = this.s.plots[t];
     if (!p) return 'hacken';
     if (p.c) return this.ripe(p) ? 'ernten' : p.wet ? null : 'giessen';
@@ -240,14 +279,18 @@ export class World {
     return c && this.has(`saat-${c}`) && this.inSeason(c, t) ? 'saeen' : 'saatwahl';
   }
   private tileTarget(t: number): Target | null {
+    if (this.cave) return this.caveTarget(t);
     const x = (t % W) + 0.5, y = Math.floor(t / W) + 0.5, n = this.node(t), w = this.workAt(t);
     if (n) return { kind: 'node', tile: t, node: n, x, y };
     if (this.s.wild[t]) return { kind: 'wild', tile: t, x, y };
+    if (this.s.trees[t]?.n) return { kind: 'baumobst', tile: t, x, y };
+    const g = this.giantAt(t); if (g !== null) return { kind: 'riese', tile: g, x: (g % W) + 0.5, y: Math.floor(g / W) + 0.5 };
     return w ? { kind: 'beet', tile: t, work: w, x, y } : null;
   }
 
   /** What the big button would do from here. */
   look(): Target | null {
+    if (this.party) return null;
     const s = this.s, fx = Math.cos(this.face), fy = Math.sin(this.face);
     let best: Target | null = null, score = 9;
     const offer = (t: Target | null, extra = 0) => {
@@ -256,14 +299,23 @@ export class World {
       const dx = p[0] - s.x, dy = p[1] - s.y, l = Math.hypot(dx, dy) || 0.01, v = l - ((dx * fx + dy * fy) / l) * 0.55 + extra;
       if (v < score) { score = v; best = t; }
     };
+    if (this.cave) {
+      for (const c of this.cave.critters) if (c.mood !== 'froh' && c.mood !== 'rollt') offer({ kind: 'tier', who: c, x: c.x, y: c.y }, -1.3);
+      if (this.cat && !s.cat!.petted) offer({ kind: 'katze', x: this.cat.x, y: this.cat.y }, 0.9);
+    } else {
     for (const p of this.people) if (!p.home) offer({ kind: 'person', id: p.id, x: p.x, y: p.y }, -0.5);
     for (const a of this.herd) { const pet = this.pet(a.id)!; if (!pet.petted || pet.ready) offer({ kind: 'animal', id: a.id, x: a.x, y: a.y }, -0.4); }
     for (const b of SITES) if (this.siteThere(b)) offer({ kind: 'site', site: b, x: b.x, y: b.y }, b.id === 'kiste' ? -0.2 : 0.1);
+    if (this.cat && (this.cat.mood === 'buddelt' || !s.cat!.petted)) { const job = this.catJob(); offer(job, job.kind === 'stollen' || this.cat.mood === 'buddelt' ? -1.2 : 0.9); }
+    for (const k in s.giants) offer({ kind: 'riese', tile: +k, x: (+k % W) + 0.5, y: Math.floor(+k / W) + 0.5 }, -1.2);
+    }
     const cx = Math.floor(s.x), cy = Math.floor(s.y);
-    for (let y = cy - 1; y <= cy + 1; y++) for (let x = cx - 1; x <= cx + 1; x++) { const t = this.tileTarget(y * W + x); if (t) offer(t, t.kind === 'beet' ? (t.work === 'hacken' || t.work === 'saatwahl' ? 0.35 : 0) : -0.2); }
-    if (!best) { const wx = s.x + fx * 1.25, wy = s.y + fy * 1.25; if (this.fishable(at(wx, wy))) best = { kind: 'water', x: wx, y: wy }; }
+    for (let y = cy - 1; y <= cy + 1; y++) for (let x = cx - 1; x <= cx + 1; x++) { const t = this.tileTarget(y * W + x); if (t) offer(t, t.kind === 'beet' ? (t.work === 'hacken' || t.work === 'saatwahl' ? 0.35 : 0) : t.kind === 'stollen' && t.what === 'hoch' ? 0.8 : -0.2); }
+    if (!best && !this.cave) { const wx = s.x + fx * 1.25, wy = s.y + fy * 1.25; if (this.fishable(at(wx, wy))) best = { kind: 'water', x: wx, y: wy }; }
     return best;
   }
+  /** Whoever touches the cat while she points at a rock means the rock. */
+  private catJob(): Target { const c = this.cat!; return (c.mood === 'buddelt' && this.cave && this.caveTarget(this.cave.ladder.tile)) || { kind: 'katze', x: c.x, y: c.y }; }
   private fishable(t: number) { return isWater(t) && !(SEA_BRIDGE.includes(t) && this.wished('bruecke')); }
 
   /** While the big button stays down: the same work on the nearest bed around, so one thumb can do a whole field. */
@@ -290,22 +342,27 @@ export class World {
 
   /** A tap on the picture: go there and do the obvious thing. */
   tap(x: number, y: number) {
+    this.hurry = false;
     if (this.line) { this.hook(); return null; }
     const t = this.pick(x, y);
     this.way = []; this.jobs = t ? [t] : [];
     return t;
   }
   pick(x: number, y: number): Target | null {
+    if (this.party) return this.block[at(x, y)] ? null : { kind: 'gehen', x, y };
     let best: Target | null = null, d = 1.1;
-    for (const p of this.people) if (!p.home) { const l = Math.hypot(p.x - x, p.y - 0.7 - y); if (l < d) { d = l; best = { kind: 'person', id: p.id, x: p.x, y: p.y }; } }
-    for (const a of this.herd) { const l = Math.hypot(a.x - x, a.y - 0.4 - y); if (l < d) { d = l; best = { kind: 'animal', id: a.id, x: a.x, y: a.y }; } }
+    if (this.cave) for (const c of this.cave.critters) { const l = Math.hypot(c.x - x, c.y - 0.3 - y); if (l < d && c.mood !== 'froh') { d = l; best = { kind: 'tier', who: c, x: c.x, y: c.y }; } }
+    if (!this.cave) for (const p of this.people) if (!p.home) { const l = Math.hypot(p.x - x, p.y - 0.7 - y); if (l < d) { d = l; best = { kind: 'person', id: p.id, x: p.x, y: p.y }; } }
+    if (!this.cave) for (const a of this.herd) { const l = Math.hypot(a.x - x, a.y - 0.4 - y); if (l < d) { d = l; best = { kind: 'animal', id: a.id, x: a.x, y: a.y }; } }
+    if (this.cat && Math.hypot(this.cat.x - x, this.cat.y - 0.4 - y) < Math.min(d, 0.8)) best = this.catJob();
     if (best) return best;
     const t = at(x, y), direct = this.tileTarget(t);
     if (direct) return direct;
     // Buildings are taller than their footprint.
-    for (const b of [...SITES].sort((a, c) => c.y - a.y)) if (this.siteThere(b) && Math.abs(x - b.x) < b.w / 2 + 0.2 && y < b.y + 0.3 && y > b.y - Math.max(1.3, TALL[b.id] ?? b.d * 1.7)) return { kind: 'site', site: b, x: b.x, y: b.y };
+    if (!this.cave) for (const b of [...SITES].sort((a, c) => c.y - a.y)) if (this.siteThere(b) && Math.abs(x - b.x) < b.w / 2 + 0.2 && y < b.y + 0.3 && y > b.y - Math.max(1.3, TALL[b.id] ?? b.d * 1.7)) return { kind: 'site', site: b, x: b.x, y: b.y };
+    if (!this.cave) for (const oy of [1, 2]) if (this.s.trees[t + oy * W]?.n) return this.tileTarget(t + oy * W);
     for (const [ox, oy] of [[0, 1], [0, 0.6], [0.4, 0.2], [-0.4, 0.2]]) { const n = this.tileTarget(at(x + ox, y + oy)); if (n && n.kind !== 'beet') return n; }
-    if (this.fishable(t)) return { kind: 'water', x, y };
+    if (!this.cave && this.fishable(t)) return { kind: 'water', x, y };
     if (!this.block[t]) return { kind: 'gehen', x: clamp(x, Math.floor(x) + 0.3, Math.floor(x) + 0.7), y: clamp(y, Math.floor(y) + 0.3, Math.floor(y) + 0.8) };
     return null;
   }
@@ -328,7 +385,12 @@ export class World {
       case 'site': this.emit({ t: 'open', what: 'site', id: j.site.id }); return false;
       case 'person': { const w = this.people.find((q) => q.id === j.id)!; w.face = Math.atan2(s.y - w.y, s.x - w.x); w.moving = false; this.emit({ t: 'open', what: 'person', id: j.id }); return false; }
       case 'animal': this.do('pet', 0.55, 0.35, () => this.stroke_(j.id)); return false;
-      case 'wild': this.do('pick', 0.32, 0.5, () => { const id = s.wild[j.tile]; if (!id) return; delete s.wild[j.tile]; this.gain(id, this.rng.chance(0.05 + this.level('natur') * 0.06) ? 2 : 1, j.x, j.y - 0.5); this.practise('natur', 6); this.count('foraged'); }); return false;
+      case 'wild': this.do('pick', 0.32, 0.5, () => { const id = s.wild[j.tile]; if (!id) return; delete s.wild[j.tile]; this.gain(id, this.rng.chance(0.05 + this.luck()) ? 2 : 1, j.x, j.y - 0.5); this.practise('natur', 6); this.count('foraged'); }); return false;
+      case 'katze': this.do('pet', 0.55, 0.35, () => this.kruemel()); return false;
+      case 'riese': return this.heave(j.tile);
+      case 'stollen': return this.dig(j.tile, j.what, j.x, j.y);
+      case 'tier': this.do('pet', 0.4, 0.3, () => this.tickle(j.who)); return false;
+      case 'baumobst': this.do('pick', 0.4, 0.5, () => { const t = s.trees[j.tile], n = t?.n; if (!n) return; t.n = 0; this.gain(FRUITS_OF(s.decor[j.tile]), n, j.x, j.y - 1.6); this.practise('garten', 5); this.count('fruit', n); this.emit({ t: 'ernten', x: j.x, y: j.y - 1.2 }); }); return false;
       case 'node': return this.chop(j.tile, j.node, j.x, j.y);
       case 'water': this.cast(j.x, j.y); return false;
       case 'beet': this.till(j.tile, j.work); return false;
@@ -360,6 +422,31 @@ export class World {
     if (c.again) p.g = c.days - c.again; else { delete p.c; delete p.g; delete p.f; }
   }
 
+  /** Nobody pulls out a giant with one paw. */
+  private heave(t: number) {
+    const x = (t % W) + 0.5, y = Math.floor(t / W) + 0.5, id = this.s.giants[t], last = (this.hits.get(t) ?? 0) + 1 >= 3;
+    this.do('chop', 0.5, 0.55, () => {
+      const k = (this.hits.get(t) ?? 0) + 1, down = k >= 3;
+      this.tire(3); this.emit({ t: 'riese', x, y, id, down });
+      if (!down) { this.hits.set(t, k); return; }
+      this.hits.delete(t); delete this.s.giants[t]; this.refresh();
+      this.gain(id, 15 + this.rng.int(0, 4), x, y - 1.2); this.count('giants'); this.practise('garten', 60);
+    });
+    return !last;
+  }
+  /** Nine ripe ones in a square: some nights they simply become one. */
+  private merge() {
+    const s = this.s, done: CropId[] = [];
+    for (const t of Object.keys(s.plots).map(Number)) {
+      const c = s.plots[t]?.c, all = [-W, 0, W].flatMap((y) => [t + y - 1, t + y, t + y + 1]);
+      if (!c || !GIANTS.includes(c) || !all.every((q) => fieldAt[q] === fieldAt[t] && s.plots[q]?.c === c && this.ripe(s.plots[q]))) continue;
+      if (!this.rng.chance(0.13 + this.level('garten') * 0.02 + (s.plots[t].f ? 0.1 : 0))) continue;
+      for (const q of all) s.plots[q] = {};
+      s.giants[t] = c; done.push(c);
+    }
+    return done;
+  }
+
   private hits = new Map<number, number>();
   private chop(t: number, n: NodeKind, x: number, y: number) {
     const lvl = this.s.tools.axt, hard = n === 'baum' || n === 'fels' || n === 'kristall', need = hard ? 3 - lvl : 1, last = (this.hits.get(t) ?? 0) + 1 >= need;
@@ -368,7 +455,7 @@ export class World {
       this.tire(hard ? 2 : 1);
       if (k < need) { this.hits.set(t, k); this.emit({ t: 'chop', node: n, x, y, down: false }); return; }
       this.hits.delete(t);
-      const twice = this.rng.chance(this.level('natur') * 0.05) ? 1 : 0, yard = isYard(t % W, Math.floor(t / W));
+      const twice = this.rng.chance(this.luck()) ? 1 : 0, yard = isYard(t % W, Math.floor(t / W));
       if (this.s.debris[t]) delete this.s.debris[t]; else this.s.gone[t] = yard ? 99999 : this.s.day + (n === 'gras' ? 3 : 4);
       this.block[t] = 0;
       this.emit({ t: 'chop', node: n, x, y, down: true });
@@ -380,6 +467,104 @@ export class World {
       this.practise('natur', hard ? 5 : 2);
     });
     return !last;
+  }
+
+  private luck() { return this.level('natur') * 0.05 + (this.s.gear.amulett ? 0.3 : 0); }
+
+  /* -------------------------------------------- the mine */
+  /** Down to a floor, from the entrance, by lift or by ladder. */
+  descend(floor: number) {
+    const c = (this.cave = new Cave(floor, this.rng.int(1, 1e9)));
+    this.block = c.block; this.s.x = (c.start % W) + 0.5; this.s.y = Math.floor(c.start / W) + 0.7; this.face = Math.PI / 2; this.halt();
+    this.s.deep = Math.max(this.s.deep, floor);
+    if (c.chest && c.camp && (this.s.daily[`truhe${floor}`] || (c.chest.heart && this.s.stats.herz))) { c.chest.open = !!this.s.daily[`truhe${floor}`]; delete c.chest.heart; }
+    c.clue = 9 - (this.s.cat?.love ?? 0) * 0.04;
+    if (this.cat) this.cat = new Cat(this);
+    this.emit({ t: 'etage', n: floor });
+  }
+  /** Back into the daylight. */
+  surface() {
+    if (!this.cave) return;
+    this.cave = null; this.block = this.land; [this.s.x, this.s.y] = GATE; this.face = Math.PI / 2; this.halt();
+    this.settle(); if (this.cat) this.cat = new Cat(this);
+  }
+  private halt() { this.jobs = []; this.way = []; this.act = null; this.line = null; this.hurry = false; this.moving = false; this.hits.clear(); }
+  /** Floors the lift stops at. */
+  lifts() { return Array.from({ length: Math.floor(this.s.deep / CAMP) }, (_, i) => (i + 1) * CAMP); }
+  private caveTarget(t: number): Target | null {
+    const c = this.cave!, x = (t % W) + 0.5, y = Math.floor(t / W) + 0.5, is = (what: Extract<Target, { kind: 'stollen' }>['what']): Target => ({ kind: 'stollen', what, tile: t, x, y });
+    if (c.rocks.has(t)) return is('fels');
+    if (c.shrooms.has(t)) return is('pilz');
+    if (c.chest?.tile === t && !c.chest.open) return is('truhe');
+    if (c.ladder.tile === t && c.ladder.open) return is('runter');
+    if (c.fire === t && !this.s.daily[`feuer${c.floor}`]) return is('feuer');
+    return t === c.start - W ? is('hoch') : null;
+  }
+  private dig(t: number, what: Extract<Target, { kind: 'stollen' }>['what'], x: number, y: number): boolean {
+    const c = this.cave!, s = this.s;
+    if (what === 'hoch') { this.emit({ t: 'open', what: 'aufzug', id: '' }); return false; }
+    if (what === 'runter') { this.emit({ t: 'open', what: 'aufzug', id: 'runter' }); return false; }
+    if (what === 'pilz') { this.do('pick', 0.3, 0.5, () => { if (!c.shrooms.delete(t)) return; this.gain('leuchtpilz', this.rng.chance(this.luck()) ? 2 : 1, x, y - 0.5); this.practise('natur', 4); this.count('foraged'); }); return false; }
+    if (what === 'feuer') { this.do('pick', 0.5, 0.5, () => { s.daily[`feuer${c.floor}`] = 1; s.energy = Math.min(this.maxEnergy, s.energy + 35); this.emit({ t: 'feuer', x, y }); }); return false; }
+    if (what === 'truhe') { this.do('pick', 0.5, 0.5, () => this.unlock(x, y)); return false; }
+    const r = c.rocks.get(t); if (!r) return false;
+    const need = Math.max(1, (r.kind === 'stein' ? 2 : 3) - s.tools.axt), last = r.hits + 1 >= need;
+    this.do('chop', 0.36, 0.5, () => {
+      if (r.crab) { const k = c.reveal(t); this.emit({ t: 'kracks', x: k.x, y: k.y }); return; }
+      r.hits++;
+      if (r.hits < need) { this.emit({ t: 'klopf', x, y, id: r.kind, down: false }); return; }
+      c.rocks.delete(t); c.block[t] = 0; this.tire(r.kind === 'stein' ? 1 : 2); this.count('mined');
+      this.emit({ t: 'klopf', x, y, id: r.kind, down: true });
+      if (r.kind !== 'stein') { this.gain(r.kind, 1 + (this.rng.chance(0.25 + this.luck()) ? 1 : 0), x, y - 0.6); this.practise('natur', 5); }
+      else { this.practise('natur', 1); if (this.rng.chance(0.4)) this.gain('stein', 1, x, y - 0.4); else if (this.rng.chance(0.07 + this.luck() * 0.1)) this.gain(this.ore(), 1, x, y - 0.4); }
+      if (t === c.ladder.tile) { c.ladder.open = true; this.emit({ t: 'leiter', x, y }); }
+    });
+    return !last && !r.crab;
+  }
+  private ore() { const f = this.cave!.floor; return this.rng.weighted(ORE_IDS.filter((o) => ORES[o].from <= f), (o) => ORES[o].often); }
+  private unlock(x: number, y: number) {
+    const c = this.cave!, box = c.chest!, s = this.s, up = y - 1;
+    if (box.open) return;
+    box.open = true; this.count('chests'); this.emit({ t: 'truhe', x, y });
+    if (c.camp) s.daily[`truhe${c.floor}`] = 1;
+    if (box.heart) { s.stats.herz = 1; this.gain('bergherz', 1, x, up); s.money += 1000; return; }
+    // Something new first, as long as this layer still has something.
+    const here = TREASURE_IDS.filter((i) => TREASURES[i].layer <= c.layer), fresh = here.filter((i) => !s.album[i]);
+    if (this.rng.chance(c.camp ? 0.85 : 0.6)) this.gain(this.rng.pick(fresh.length ? fresh : here), 1, x, up);
+    else this.gain(this.ore(), 3 + this.rng.int(0, 2), x, up);
+    if (this.rng.chance(0.35)) this.gain('kristall', 1, x, up);
+    s.money += 20 + c.floor * 6 + this.rng.int(0, 20);
+  }
+  /** Nobody down here is evil. They are only ticklish. */
+  private tickle(k: Critter) {
+    if (k.mood === 'froh') return;
+    const dazed = k.mood === 'benommen' ? 1 : 0;
+    k.mood = 'froh'; k.aim = []; k.wait = 1.2; this.count('tickled'); this.practise('tiere', 4);
+    this.emit({ t: 'kitzel', x: k.x, y: k.y });
+    if (k.kind === 'krebs') this.gain(this.ore(), 3, k.x, k.y - 0.6); else if (k.kind === 'flatterohr') this.gain('leuchtpilz', 1 + dazed, k.x, k.y - 0.6); else this.gain(this.rng.chance(0.25) ? this.ore() : 'stein', 2 + dazed, k.x, k.y - 0.6);
+  }
+  private delve(dt: number) {
+    const c = this.cave!, s = this.s, b = c.step(dt, s, this.rng);
+    if (!b) return;
+    const l = Math.hypot(s.x - b.x, s.y - b.y) || 1, dx = b.mood === 'rollt' ? b.dx : (s.x - b.x) / l, dy = b.mood === 'rollt' ? b.dy : (s.y - b.y) / l;
+    for (let i = 0; i < 5; i++) this.slide(dx * 0.16, dy * 0.16);
+    this.jobs = []; this.way = []; this.act = null;
+    s.energy = Math.max(0, s.energy - (b.kind === 'assel' ? 7 : 5));
+    this.emit({ t: 'aua', x: s.x, y: s.y });
+    if (!s.energy) this.emit({ t: 'gerettet' });
+  }
+  forge(id: GearId) { const g = GEAR[id]; if (this.s.gear[id] || !this.pay(g.needs, g.cost)) return false; this.s.gear[id] = 1; return true; }
+  /** The shepherd's bell: every animal gets its cuddle at once. */
+  ring() { if (!this.s.gear.glocke || this.s.daily.glocke || !this.s.animals.length) return false; this.s.daily.glocke = 1; for (const a of this.s.animals) { const h = this.herd.find((q) => q.id === a.id); this.cuddle(a.id, h?.x, h?.y); } return true; }
+
+  /* -------------------------------------------- the cat */
+  private kruemel() {
+    const c = this.cat, k = this.s.cat;
+    if (!c || !k) return;
+    if (!k.met) { k.met = 1; this.emit({ t: 'open', what: 'katze', id: '' }); }
+    if (c.mood === 'buddelt' && !this.cave) { const [id, n] = c.found(); this.gain(id, n, c.x, c.y - 0.6); k.love = Math.min(100, k.love + 2); this.count('dug'); }
+    if (!k.petted) { k.petted = 1; k.love = Math.min(100, k.love + 5); }
+    this.emit({ t: 'schnurr', x: c.x, y: c.y });
   }
 
   /* -------------------------------------------- animals */
@@ -491,6 +676,7 @@ export class World {
     for (const f of this.biting(null)) if (!FISH_RARE(f)) pool.push([f, this.rng.int(1, 2)]);
     for (const [w, d] of Object.entries(WILD)) if ((d.seasons as readonly Season[]).includes(this.season) && !('rare' in d) && (d.where === 'wald' || this.wished('bruecke'))) pool.push([w, this.rng.int(2, 4)]);
     for (const a of new Set(s.animals.map((p) => animal(p.kind).gives))) pool.push([a, this.rng.int(1, 3)]);
+    for (const [t, q] of Object.entries(s.trees)) if (q.age >= TREE_GROWN && FRUITS[FRUITS_OF(s.decor[t])].season === this.season && left > 1) pool.push([FRUITS_OF(s.decor[t]), this.rng.int(2, 4)]);
     pool.push(['holz', this.rng.int(8, 16)], ['stein', this.rng.int(6, 12)]);
     const [item, n] = this.rng.pick(pool), who = this.rng.pick(free);
     if (this.taste(who, item) === 'hate') return;
@@ -551,8 +737,8 @@ export class World {
     if (y === 28 && x >= 7 && x <= 14) return false;
     return !this.isField(t) || (id === 'regner' && !this.s.plots[t]?.c);
   }
-  place(id: DecorId, t: number) { if (!this.canPlace(id, t) || !this.take(id)) return false; this.s.decor[t] = id; delete this.s.plots[t]; if (nodes.has(t)) this.s.gone[t] = 99999; this.refresh(); return true; }
-  lift(t: number) { const d = this.s.decor[t]; if (!d) return null; delete this.s.decor[t]; this.s.bag[d] = this.has(d) + 1; this.refresh(); return d; }
+  place(id: DecorId, t: number) { if (!this.canPlace(id, t) || !this.take(id)) return false; this.s.decor[t] = id; if (decor(id).fruit) this.s.trees[t] = { age: this.s.potted[id]?.pop() ?? 0, n: 0 }; delete this.s.plots[t]; if (nodes.has(t)) this.s.gone[t] = 99999; this.refresh(); return true; }
+  lift(t: number) { const d = this.s.decor[t]; if (!d) return null; delete this.s.decor[t]; const tree = this.s.trees[t]; if (tree) { if (tree.n) this.gain(FRUITS_OF(d), tree.n); (this.s.potted[d] ??= []).push(tree.age); delete this.s.trees[t]; } this.s.bag[d] = this.has(d) + 1; this.refresh(); return d; }
 
   /* -------------------------------------------- the great tree, well, mill, feast */
   contribute(id: WishId, need: string) {
@@ -590,6 +776,38 @@ export class World {
     return { ...r, gift, money };
   }
 
+  /* -------------------------------------------- feast games */
+  party: Party | null = null;
+  /** How bright it is. The night games are always at night. */
+  get light() { return this.party?.game.night ? 20.6 : this.hour; }
+  /** Feast games that can be played: today's, and for fun every one Pip knows already. */
+  games() { return SEASONS.filter((k) => this.s.party[k] !== undefined || (this.feastOpen && k === this.season)); }
+  startParty(kind: Season) {
+    if (!this.games().includes(kind)) return false;
+    this.surface(); this.halt(); [this.s.x, this.s.y] = SQUARE; this.face = Math.PI / 2;
+    if (this.cat) this.cat = new Cat(this);
+    this.party = new Party(kind, this.block, SQUARE, this.rng, this.feastOpen && kind === this.season);
+    return true;
+  }
+  private compete(dt: number, mx: number, my: number) {
+    const p = this.party!, n = Math.ceil(p.ready); this.moving = false;
+    if (p.ready <= 0) { if (Math.hypot(mx, my) > 0.12) { this.jobs = []; this.way = []; this.walk(mx, my, dt); } else if (this.jobs.length) this.follow(dt); }
+    const sec = Math.ceil(p.left); this.cat?.step(dt);
+    for (const c of p.step(dt, this.s.x, this.s.y)) this.emit({ t: 'fang', ...c, game: p.kind });
+    if (Math.ceil(p.ready) !== n) this.emit({ t: 'zaehl', n: Math.max(0, Math.ceil(p.ready)) }); else if (sec <= 5 && Math.ceil(p.left) !== sec && !p.done) this.emit({ t: 'zaehl', n: 9 });
+    if (p.done) this.emit({ t: 'open', what: 'party', id: p.kind });
+  }
+  /** Ends the round and hands out what it was worth. */
+  prize() {
+    const p = this.party!, s = this.s, rank = p.rank, best = s.party[p.kind] ?? 0, had = s.daily.spiel ?? 0, gift: Record<string, number> = {};
+    // The table and the game are two things: a better round the same day only pays the difference.
+    const money = p.real && rank > had ? PARTY_PAY[rank] - PARTY_PAY[had] : 0, first = rank === 3 && !(best >= PARTIES[p.kind].goals[2]);
+    if (first) { this.count('pokale'); gift.pokal = 1; gift.kristall = 2; }
+    if (p.real) { if (!had) for (const i of PERSON_IDS) this.befriend(i, 8); s.daily.spiel = Math.max(had, rank); }
+    s.party[p.kind] = Math.max(best, p.score); this.count('rounds'); this.give(gift, money); this.halt(); this.party = null;
+    return { kind: p.kind, score: p.score, rank, best, record: p.score > best && best > 0, gift, money, real: p.real };
+  }
+
   goal() { return GOALS.find((g) => !this.s.goals[g.id]) ?? null; }
   /** Books finished goals, in any order. Returns the ones that are new. */
   checkGoals() { const out = GOALS.filter((g) => !this.s.goals[g.id] && g.read(this) >= g.n); for (const g of out) { this.s.goals[g.id] = 1; this.give(g.gift, g.money); } return out; }
@@ -613,10 +831,12 @@ export class World {
 
   /** Night falls: everything grows, sells, rests. Fills `report` and starts the next day at six. */
   sleep(tired = false): Report {
+    this.surface();
     const s = this.s, before = this.season, rep: Report = { day: s.day + 1, sold: [], money: 0, notes: [], tired };
     for (const [id, n] of Object.entries(s.bin)) { const m = this.price(id) * n; rep.sold.push([id, n, m]); rep.money += m; this.count('sold', n); }
     s.bin = {}; this.earn(rep.money);
     for (const p of Object.values(s.plots)) if (p.c && p.wet && !this.ripe(p)) p.g = (p.g ?? 0) + 1;
+    for (const c of this.merge()) rep.notes.push(`Auf dem Feld ist etwas Riesiges gewachsen: ${ITEMS[c].name} in Übergröße!`);
     const outside = before !== 'winter' && this.weather !== 'regen';
     let hungry = 0;
     for (const a of s.animals) {
@@ -630,9 +850,13 @@ export class World {
     s.day++; s.minute = DAWN; s.daily = {};
     s.energy = tired ? Math.round(this.maxEnergy * 0.7) : this.maxEnergy;
     s.sky.shift(); while (s.sky.length < 8) s.sky.push(this.nextWeather(s.day + s.sky.length));
+    for (const [t, q] of Object.entries(s.trees)) { q.age++; if (q.age === TREE_GROWN) rep.notes.push(`Dein ${ITEMS[s.decor[t]].name} ist jetzt groß.`); if (q.age >= TREE_GROWN && FRUITS[decor(s.decor[t]).fruit!].season === this.season) q.n = Math.min(6, q.n + 2); }
+    if (s.cat) delete s.cat.petted;
+    else if (s.day >= 2) { s.cat = { love: 0 }; this.cat = new Cat(this); rep.notes.push('Vor der Tür sitzt eine kleine Katze und tut so, als hätte sie schon immer hier gewohnt.'); }
     if (this.season !== before) {
       rep.season = this.season; let saved = 0;
       for (const [t, p] of Object.entries(s.plots)) if (p.c && !this.inSeason(p.c, +t)) { if (this.ripe(p)) { s.bag[p.c] = this.has(p.c) + 1; s.album[p.c] = (s.album[p.c] ?? 0) + 1; saved++; } delete p.c; delete p.g; delete p.f; }
+      for (const [t, c] of Object.entries(s.giants)) if (!this.inSeason(c, +t)) { delete s.giants[t]; s.bag[c] = this.has(c) + 15; s.album[c] = (s.album[c] ?? 0) + 15; saved += 9; }
       if (saved) rep.notes.push(`Die Nachbarn haben ${saved} reife Pflanzen für dich gerettet.`);
       for (const [t, w] of Object.entries(s.wild)) if (!(WILD[w].seasons as readonly Season[]).includes(this.season)) delete s.wild[t];
       this.groundKey++;
@@ -646,7 +870,7 @@ export class World {
     if (s.day > 1 && this.rng.chance(0.7)) this.newRequest();
     this.refresh(); this.spawnWild();
     [s.x, s.y] = START; this.face = Math.PI / 2; this.jobs = []; this.way = []; this.act = null; this.line = null; this.hits.clear();
-    this.herd = []; this.settle(); this.gather();
+    this.herd = []; this.settle(); this.gather(); this.hurry = false; if (this.cat) this.cat = new Cat(this);
     if (this.date === SEASON_DAYS) rep.notes.push(`Letzter Tag im ${this.seasonWord}. Ernte noch, was reif ist!`);
     if (this.date === FEAST_DAY - 1) rep.notes.push(`Morgen ist ${FEASTS[this.season].name}. Heb drei schöne Sachen auf.`);
     if (this.feast) rep.notes.push(`Heute ist ${FEASTS[this.season].name}! Ab 10 Uhr auf dem Dorfplatz.`);
@@ -657,10 +881,18 @@ export class World {
   takeHoney() { if (!this.s.daily.honig) return false; delete this.s.daily.honig; this.gain('honig', 2); return true; }
 }
 
+/** In front of the mine. */
+const GATE: [number, number] = [58.5, 18.6];
 /** Days until a young animal gives something. */
 export const GROWN = 2;
 const FISH_RARE = (f: FishId) => 'rare' in FISH[f];
 /** How far a building reaches above its front edge, in tiles, for taps. */
-const TALL: Record<string, number> = { haus: 4.4, laden: 4, baeckerei: 4, werkstatt: 3.6, gehege: 4, hoehle: 3, fischerhuette: 3.4, turm: 6, baum: 6.4, muehle: 6, huehnerstall: 3, stall: 3.6 };
+/** Where the feast games begin. */
+const SQUARE: [number, number] = [55, 37.4];
+const TALL: Record<string, number> = { haus: 4.4, laden: 4, baeckerei: 4, werkstatt: 3.6, gehege: 4, hoehle: 3, fischerhuette: 3.4, turm: 6, baum: 6.4, muehle: 6, stollen: 3, huehnerstall: 3, stall: 3.6 };
+/** Which goods give Pip an idea for the kitchen. */
+const IDEAS: Record<string, MealId[]> = {};
+for (const id of Object.keys(MEALS) as MealId[]) { const i = meal(id).idea; if (i) (IDEAS[i] ??= []).push(id); }
+const FRUITS_OF = (d: DecorId) => decor(d).fruit!;
 const FEAST_TALK = ['Ist das schön heute! Hast du schon etwas auf die Tafel gelegt?', 'Ich habe drei Stück Kuchen gegessen. Es ist erst Vormittag.', 'Tanzt du nachher mit? Ich trete dir auch nur ganz leicht auf den Schwanz.', 'So viele Lichter. So viele Leute. So viel Kuchen.', 'Auf dich, Pip! Ohne deinen Hof wäre die Tafel halb so lang.', 'Psst. Die Jury mag es bunt gemischt. Von mir hast du das nicht.', 'Solche Tage müsste man einwecken können.'];
 export { ANIMALS, BUILDS, CROPS, DECOR, MEALS, PEOPLE, WISHES };

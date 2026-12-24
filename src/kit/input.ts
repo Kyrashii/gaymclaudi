@@ -74,7 +74,8 @@ export class Input {
     on(window, 'keyup', (e: KeyboardEvent) => this.keys.delete(e.code));
     on(window, 'blur', () => this.release());
     // Some browsers swallow a pointerup when several fingers are down; no touches left means nobody steers.
-    for (const name of ['touchend', 'touchcancel']) on(window, name, (e: TouchEvent) => { if (!e.touches.length) setTimeout(() => { if (this.touches.size && !this.mouse) this.release(); }); });
+    // The check may run late on a busy phone, so it only lifts fingers from before, never one that landed since.
+    for (const name of ['touchend', 'touchcancel']) on(window, name, (e: TouchEvent) => { if (e.touches.length || this.mouse) return; const old = [...this.touches.values()]; if (old.length) setTimeout(() => old.forEach((t) => this.lift(t))); });
   }
 
   on<K extends keyof Events>(name: K, f: (e: Events[K]) => void) {
@@ -103,9 +104,10 @@ export class Input {
 
   /** Forgets every finger and key, for example when a menu opens. */
   release() {
-    for (const t of [...this.touches.values()]) { this.touches.delete(t.id); this.emit('up', t); }
+    for (const t of [...this.touches.values()]) this.lift(t);
     this.keys.clear();
   }
+  private lift(t: Touch) { if (this.touches.get(t.id) === t) { this.touches.delete(t.id); this.emit('up', t); } }
 
   destroy() { this.stop.abort(); this.touches.clear(); this.handlers = {}; }
 }
