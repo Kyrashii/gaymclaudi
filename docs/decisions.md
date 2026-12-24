@@ -83,3 +83,7 @@
 - Pfiffikus' piping bags fire on their own after half a second. Only the swinging ones wait for a tap, because there the moment is the puzzle.
 - Baronin Baiser can only be hit out of a piping bag, so the boss asks for what her world taught.
 - The boss feast keeps one set of hearts and gives one back per boss. The teas on the shelf count, since the record is only against yourself.
+- Plüschmut: the rules finish every action at once and report events; the screen plays them back. Saves therefore never catch a half-shown fight.
+- Plüschmut: a small card shows only its key number, the full text stands in a strip above the hand. Full card text is unreadable at 84 px.
+- Plüschmut: aimed cards can be dragged onto a foe or tapped and then the foe tapped; both ways do the same on every phone.
+- Plüschmut: balance is held by a bot that looks one card ahead; it should win some runs, but less than half.
