@@ -8,7 +8,7 @@ export const GIFTS: Record<GiftId, { name: string; about: string; icon: string; 
   flicken: { name: 'Flickzeug', about: 'Nach jeder Runde ein Schirm mehr', icon: 'i-herz', max: 2 },
   breit: { name: 'Breite Trommeln', about: 'Trefferfenster 12 % größer', icon: 'i-ente', max: 3 },
   gold: { name: 'Goldregen', about: 'Der Regenbogen füllt sich 40 % schneller', icon: 'i-stern', max: 3 },
-  lang: { name: 'Langer Bogen', about: 'Der Regenbogen hält 3 Sekunden länger', icon: 'i-wunsch', max: 2 },
+  lang: { name: 'Langer Bogen', about: 'Der Regenbogen hält 3 Sekunden länger', icon: 'i-krone', max: 2 },
   ruhe: { name: 'Schneckenpost', about: 'Alle Lieder 6 % langsamer', icon: 'i-schnecke', max: 4 },
   punkte: { name: 'Lauter Applaus', about: '25 % mehr Punkte', icon: 'i-noten', max: 4 },
 };
@@ -17,7 +17,7 @@ export interface Run { seed: number; round: number; lives: number; start: Level;
 
 export const newRun = (seed: number, start: Level): Run => ({ seed, round: 0, lives: 6, start, gifts: [], carry: { score: 0, streak: 0, best: 0, rainbow: 0 }, perfect: 0, rainbows: 0 });
 const count = (r: Run, g: GiftId) => r.gifts.filter((x) => x === g).length;
-export const tempoOf = (r: Run) => Math.min(1.45, 1 + r.round * 0.035) * 0.94 ** count(r, 'ruhe');
+export const tempoOf = (r: Run) => Math.min(1.75, 1 + r.round * 0.035) * 0.94 ** count(r, 'ruhe');
 export const levelOf = (r: Run) => Math.min(3, r.start + Math.floor(r.round / 3)) as Level;
 export const seedOf = (r: Run) => (r.seed * 31 + r.round * 7919) >>> 0;
 export const rainbowTime = (r: Run) => 9 + 3 * count(r, 'lang');

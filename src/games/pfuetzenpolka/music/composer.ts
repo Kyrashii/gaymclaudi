@@ -63,7 +63,7 @@ export function compose(seed: number, wish: Wish = {}): SongSpec {
   };
   const minor = st.minor ?? false, home = minor ? 'Am' : 'C', A = section(pick(minor ? MINOR : MAJOR), home, 2, 6), B = section(pick(minor ? MINOR_B : MAJOR_B), home, 5, 9), first = A.chords.split(' ').slice(0, 2), rest = `.${beats * st.grid}`;
   const bpm = Math.round((st.bpm[0] + rnd() * (st.bpm[1] - st.bpm[0])) * [0.88, 1, 1.14][wish.pace ?? 1]), long = (beats * 60 * 42) / bpm > 105;
-  return { id: `los-${seed}${wish.style === undefined ? '' : `-${wish.style}`}`, title: `${pick(HEAD)}${TAIL[st.groove]}`, bpm, key: Math.floor(rnd() * 8) - 2, groove: st.groove, grid: st.grid, band: pick(st.bands), sections: { I: { chords: first.join(' '), lead: `${rest} | ${rest}` }, A, B }, form: wish.short ? (long ? 'I1 A2 B3' : 'I1 A2 B2 A3') : long ? 'I1 A2 B2* A3' : 'I1 A1 A2 B2* A2* B3 A3' };
+  return { id: `los-${seed}${wish.style === undefined ? '' : `-${wish.style}`}`, title: `${pick(HEAD)}${TAIL[st.groove]}`, bpm, key: Math.floor(rnd() * 8) - 2, groove: st.groove, grid: st.grid, band: pick(st.bands), sections: { I: { chords: first.join(' '), lead: `${rest} | ${rest}` }, A, B }, form: wish.short ? ((beats * 60 * 42) / bpm > 72 ? 'I1 A2 B3' : 'I1 A2 B2 A3') : long ? 'I1 A2 B2* A3' : 'I1 A1 A2 B2* A2* B3 A3' };
 }
 /** The song everybody gets on a given day. */
 export const daySeed = (d: Date) => d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate();

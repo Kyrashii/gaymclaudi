@@ -167,3 +167,6 @@
 - Purzelwerk: puzzles are found backwards by tools/build.mjs from tools/recipes.json: let Purzel run, hang a piece in his way, repeat. Each keeps its known way, the tests replay it and the hint shows it.
 - Purzelwerk: berries add up over several runs, so nobody has to catch all three at once.
 - Purzelwerk: KINDS, the letters in sim/share.ts and days.json only grow at the end. Shared links and the calendar depend on their order.
+- The rain mode of Pfützenpolka records the next song while the current one plays, and saves only between rounds.
+- The easiest level of Pfützenpolka never asks for two thumbs. New moves are explained when a chart first contains them, not at a fixed song.
+- Songs from the workshop of Pfützenpolka are a number, a style and a tempo, so a link is enough to share one.

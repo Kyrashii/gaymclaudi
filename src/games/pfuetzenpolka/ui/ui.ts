@@ -59,7 +59,7 @@ export class Ui {
   private stars(n: number, z = 0.75) { return h('span.pp-stars', { 'aria-label': `${n} von 3 Sternen` }, [0, 1, 2].map((i) => this.pic(i < n ? 'i-stern' : 'i-stern-leer', z))); }
   private pearls(n: number | string, cls = '') { return h(`span.pp-pearls${cls && `.${cls}`}`, null, this.pic('i-perle', 1), h('b', null, typeof n === 'number' ? nr(n) : n)); }
 
-  clear() { this.timers.forEach(clearTimeout); this.timers = []; this.box.replaceChildren(); this.over?.remove(); this.over = null; this.back = null; this.a.layer.dataset.screen = ''; }
+  clear() { this.timers.forEach(clearTimeout); this.timers = []; this.box.replaceChildren(); this.over?.remove(); this.over = null; this.a.layer.querySelector('.pp-toast')?.remove(); this.back = null; this.a.layer.dataset.screen = ''; }
   private show(screen: string, back: (() => void) | null, ...kids: HTMLElement[]) { this.clear(); this.a.layer.dataset.screen = screen; this.box.append(...kids); this.back = back; }
   private lay(...kids: (HTMLElement | null)[]) { this.over?.remove(); const box = h('div.pp-over', null, h('div.pp-card', null, kids)); this.over = box; this.a.layer.append(box); return box; }
   private unlay() { this.over?.remove(); this.over = null; }
