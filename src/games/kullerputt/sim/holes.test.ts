@@ -1,10 +1,13 @@
 import { Rng } from '@kit/math';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { ALL, WORLDS, courseOf, parse } from './holes';
 import solutions from './solutions.json';
 import { putt, settle, type Shot } from './solve';
 import { TRICKS, courseOfTrick, judge } from './tricks';
 import { World } from './world';
+
+// Real physics takes its time when other suites run beside it.
+vi.setConfig({ testTimeout: 60_000 });
 
 const known = solutions as unknown as Record<string, Shot[]>;
 
@@ -28,10 +31,11 @@ describe.each(WORLDS)('%s', (name) => {
         const what = `${id} putt ${i}`, end = putt(w, [rng.int(0, 90), rng.range(0, Math.PI * 2), rng.range(0.3, 1)]), { x, y, h } = w.ball;
         expect(end === 'cup' || w.ready, `${what} does not come to rest`).toBe(true);
         expect([x, y, h].every(Number.isFinite), what).toBe(true);
-        if (end !== 'cup') expect(Math.abs(h - w.c.floorAt(x, y) - 0.2), `${what} rests off the floor`).toBeLessThan(0.25);
+        const deck = w.deckAt(x, y, h, w.time); // A lift may well be up.
+        if (end !== 'cup') expect(deck ? Math.abs(h - w.heightOn(deck, x, y, w.time) - 0.2) : Infinity, `${what} rests off the floor`).toBeLessThan(0.25);
       }
     }
-  }, 60_000);
+  });
 });
 
 it.each(TRICKS.map((t, i) => [t.name, i] as const))('challenge "%s" can be done', (_name, i) => {

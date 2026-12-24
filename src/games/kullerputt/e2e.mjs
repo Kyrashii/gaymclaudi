@@ -41,7 +41,7 @@ export default async ({ page, check, drag }) => {
   // A progress and a half-played hole from the first release, which knew neither challenges nor parties.
   await page.evaluate(() => {
     for (const k of Object.keys(localStorage)) if (k.includes('kullerputt')) {
-      const v = JSON.parse(localStorage[k]), drop = (o) => { if (o && typeof o === 'object') { for (const f of ['tricks', 'present', 'hurried', 'parties', 'flags', 'walls', 'bumps', 'key', 'banks', 'since']) if (f !== 'key' || typeof o[f] === 'number') delete o[f]; Object.values(o).forEach(drop); } };
+      const v = JSON.parse(localStorage[k]), drop = (o) => { if (o && typeof o === 'object') { for (const f of ['tricks', 'present', 'hurried', 'parties', 'flags', 'walls', 'bumps', 'key', 'banks', 'since', 'cups', 'stages', 'built']) if (f !== 'key' || typeof o[f] === 'number') delete o[f]; Object.values(o).forEach(drop); } };
       drop(v); localStorage[k] = JSON.stringify(v);
     }
   });
@@ -66,8 +66,9 @@ export default async ({ page, check, drag }) => {
   await page.getByText('Loslegen').tap();
   await page.getByText('Bereit!').tap();
   await wait('d.mode === "play" && !d.camera.flying');
-  await game('d.putt(d.solve()[0][1], d.solve()[0][2])');
-  for (let i = 1; i < 6 && !(await page.getByText('Bereit!').isVisible()); i++) { await wait('w.ready || d.mode === "done"').catch(() => {}); if ((await game('d.mode')) !== 'play') break; if (await game('w.ready && !!d.solve()[' + i + ']')) await game(`d.putt(d.solve()[${i}][1], d.solve()[${i}][2])`); }
+  // The holes are drawn by lot, so tap it in from right in front of the cup.
+  await wait('w.ready');
+  for (let i = 0; i < 6 && (await game('d.mode')) === 'play' && (await game('s.mode')) !== 'cup'; i++) { await game('(b.x = w.c.def.cup[0], b.y = w.c.def.cup[1] - 0.6, b.h = w.c.floorAt(b.x, b.y) + 0.2, d.putt(Math.PI / 2, 0.12))'); await wait('w.ready || s.mode === "cup" || d.mode !== "play"'); }
   await page.getByText('Bereit!').waitFor({ timeout: 60000 });
   const turn = await game('d.round.party.scores.length');
   await page.reload();
@@ -75,4 +76,42 @@ export default async ({ page, check, drag }) => {
   await page.locator('.kp-foot .key').tap();
   await wait('d.mode === "play"');
   check(turn === 2 && (await game('d.round.party.scores.flat().length')) === 1, 'the party forgot whose turn it is');
+
+  // A cup: a won hole counts, a closed tab keeps the score, and the rival stands where it would be by now.
+  await page.evaluate('(() => { const d = __game.debug; for (let i = 0; i < 9; i++) d.progress.finish("wiese/" + i, 2, 0); d.title(); })()');
+  await page.getByText('Pokale').tap();
+  await page.getByText('Kleewiese').tap();
+  await page.getByText('Antreten').tap();
+  await page.getByText('Los!').tap();
+  await wait('d.mode === "play" && !d.camera.flying');
+  await game('d.putt(d.solve()[0][1], d.solve()[0][2])');
+  await page.getByText('Nächste Bahn').tap({ timeout: 30000 });
+  await wait('d.mode === "play" && !d.camera.flying');
+  await wait('d.foe.world.s.strokes > 0');
+  await page.reload();
+  await page.waitForSelector('[data-ready]');
+  await page.locator('.kp-foot .key').tap();
+  await wait('d.mode === "play"');
+  check((await game('d.round.cup.mine.length')) === 1 && (await game('Math.abs(d.foe.world.s.tick - s.tick)')) <= 1, 'the match does not go on where it stopped');
+
+  // The workshop: draw with a thumb, get round, and open the same hole from a link.
+  await page.evaluate('__game.debug.title()');
+  await page.getByText('Baukasten').tap();
+  await page.getByText('Neue Bahn').tap();
+  const box = await page.locator('.kp-board').boundingBox(), size = page.viewportSize(), at = (c, r) => [(box.x + ((c + 0.5) * box.width) / 5) / size.width, (box.y + ((7 - r + 0.6) * box.height) / 8.1) / size.height];
+  await drag([at(3, 3), at(4, 3), at(4, 4)]);
+  const tiles = await game('d.lots.data.list[0]');
+  check((await page.evaluate((c) => atob(c.split('.')[0].replaceAll('-', '+').replaceAll('_', '/')).slice(3).split('').filter((x) => x.charCodeAt(0)).length, tiles)) === 9, 'drawing with a thumb does not lay the lane');
+  await page.getByText('Probe').tap();
+  await wait('d.mode === "play" && !d.camera.flying');
+  await game('(s.ball.y = w.c.def.cup[1] - 1, d.putt(Math.PI / 2, 0.15))');
+  await page.getByText('Baulotte rollt mit!').waitFor({ timeout: 30000 });
+  await page.getByText('Hallo!').tap();
+  await page.getByText('Deine Bahn steht!').waitFor();
+  const code = await game('d.lots.data.list[0]');
+  await page.evaluate((c) => { location.hash = `bahn=${c}`; }, code);
+  await page.getByText('Für dich gebaut').waitFor();
+  await page.locator('.kp-lotcard .key').tap();
+  await wait('d.mode === "play"');
+  check((await game('d.round.kind + d.round.slot')) === 'own-1', 'a link does not open its hole');
 };

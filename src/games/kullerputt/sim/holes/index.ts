@@ -1,13 +1,14 @@
 import { build, type Course, type HoleDef, type WorldId } from '../course';
 import { frost } from './frost';
 import { lagune } from './lagune';
+import { schloss } from './schloss';
 import { spiel } from './spiel';
 import { spuk } from './spuk';
 import { sterne } from './sterne';
 import { wiese } from './wiese';
 import { zucker } from './zucker';
 
-export const HOLES: Record<WorldId, HoleDef[]> = { wiese, zucker, lagune, spuk, frost, sterne, spiel };
+export const HOLES: Record<WorldId, HoleDef[]> = { wiese, zucker, lagune, spuk, frost, sterne, spiel, schloss };
 export const WORLDS = Object.keys(HOLES) as WorldId[];
 /** 'wiese/0' */
 export type HoleId = `${WorldId}/${number}`;
