@@ -198,6 +198,10 @@ export const FURNITURE = {
   pokal_berg: { name: 'Gipfelpokal', at: 'floor', w: 1, d: 1, cosy: 13, cost: 0, level: 1, gift: true },
   pokal_sterne: { name: 'Sternenpokal', at: 'floor', w: 1, d: 1, cosy: 14, cost: 0, level: 1, gift: true, light: ['#cbbcff', 70, 14] },
   pokal_blueten: { name: 'Blütenpokal', at: 'floor', w: 1, d: 1, cosy: 15, cost: 0, level: 1, gift: true },
+  nachtlaterne: { name: 'Nachtlaterne', at: 'floor', w: 1, d: 1, cosy: 12, style: 'sterne', cost: 0, level: 1, gift: true, light: ['#a9c4ff', 100, 22] },
+  eulenuhr: { name: 'Eulenuhr', at: 'floor', w: 1, d: 1, cosy: 15, cost: 0, level: 1, gift: true },
+  mondsofa: { name: 'Mondsofa', at: 'floor', w: 2, d: 2, cosy: 20, style: 'sterne', cost: 0, level: 1, gift: true, light: ['#ffe9a8', 80, 16], seats: [{ x: 0, y: 0, face: 0, px: 0.75, py: 1 }, { x: 1, y: 0, face: 0, px: 1.25, py: 1 }] },
+  mondzimta: { name: 'Mondzimta', at: 'floor', w: 1, d: 1, cosy: 35, style: 'sterne', cost: 0, level: 1, gift: true, light: ['#cfd8ff', 90, 14] },
   goldzimta: { name: 'Goldene Zimta', at: 'floor', w: 1, d: 1, cosy: 30, cost: 15000, level: 24, place: 'sterne', light: ['#ffd76e', 80, 14] },
   brunnen: { name: 'Kakaobrunnen', at: 'floor', w: 2, d: 2, cosy: 45, cost: 40000, level: 25, place: 'sterne' },
 

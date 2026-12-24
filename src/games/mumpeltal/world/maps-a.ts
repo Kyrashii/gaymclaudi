@@ -1,7 +1,10 @@
 import { Builder, type GameMap } from './builder';
 import { DORF, GILDE, INNEN, STRAND, WALD, WIESE, HANG } from './biomes';
+import type { ItemId } from '../data/items';
 import { STARTERS, type SpeciesId } from '../data/species';
 import type { Story } from './story-api';
+import { WISHES, granted } from './wishes';
+import { BUTTONS } from './buttons';
 
 /** Four walls, a floor and a mat that leads out again. */
 export function room(id: string, name: string, w: number, h: number, back: [string, number, number], biome = INNEN) {
@@ -13,6 +16,29 @@ export function room(id: string, name: string, w: number, h: number, back: [stri
 }
 /** Where one arrives in a room of this size. */
 export const inside = (w: number, h: number): [number, number] => [(w + 2) / 2, h + 2.3];
+
+/** Someone with a wish: asks once, reminds, and says thanks as soon as it can be granted. */
+export const wish = (id: string, who: string, name: string, o: { before?: string[]; ask: string[]; again: string; thanks: string[]; gift: (s: Story) => Promise<void>; later: string[] }) => async (s: Story) => {
+  const w = WISHES.find((x) => x.id === id)!, first = !s.flags[`w:${id}`];
+  if (granted(s.flags, id)) return s.say(who, name, ...o.later);
+  if (w.when && !w.when(s.flags)) return s.say(who, name, ...(o.before ?? ['…']));
+  if (first) { await s.say(who, name, ...o.ask); await s.wish(id, 1); }
+  if (!w.ready(s)) { if (!first) await s.say(who, name, o.again); return; }
+  await s.say(who, name, ...o.thanks); await o.gift(s); await s.wish(id, 9);
+};
+/** Rewards of the button collector: from how many on, and what. */
+const TRAY: [number, ItemId | 'knaeuel', number][] = [[3, 'kranz', 3], [6, 'seidenschleife', 3], [10, 'klee', 1], [15, 'zucker', 4], [20, 'goldschleife', 2], [BUTTONS, 'knaeuel', 1]];
+const collector = async (s: Story) => {
+  const P = (...l: string[]) => s.say('wander', 'Knopfsammlerin Perle', ...l), n = Object.keys(s.flags).filter((k) => k.startsWith('gk:')).length;
+  if (!s.flags.perle) { s.flags.perle = 1; await P('Weißt du, warum es Knöpfingen heißt? Vor hundert Jahren ist hier ein Riese gestolpert. Alle Knöpfe ab!', `Vierundzwanzig goldene liegen noch irgendwo im Tal. Dein Mumpel riecht sie, wenn ihr nah genug seid. Lauf ihm einfach nach!`); }
+  let given = false;
+  for (;;) {
+    const next = TRAY[s.flags.perle - 1]; if (!next || n < next[0]) { if (!next) return P('Alle vierundzwanzig! Jetzt muss ich nur noch den Riesen finden. Und seine Hose.'); if (!given) await P(n ? `${n} hast du schon! Bei ${next[0]} habe ich etwas für dich.` : 'Noch keinen? Geh abseits der Wege. Riesen stolpern selten auf der Straße.'); return; }
+    given = true; await P(`${next[0]} Goldknöpfe! Wie sie blinken! Das hier hast du dir verdient.`);
+    if (next[1] !== 'knaeuel') await s.give(next[1], next[2]); else { if (!(await s.yarn('gold'))) return P('Oh, du hast schon ein Knäuel dabei. Komm wieder, wenn es abgerollt ist. Dieses hier ist etwas Besonderes.'); await P('Goldgarn vom Riesen persönlich. Wer da wohl drin schläft?'); }
+    s.flags.perle++; s.save();
+  }
+};
 
 const healer = async (s: Story) => {
   await s.say('schwester', 'Schwester Minze', 'Willkommen in der Teestube! Setzt euch, ihr seht müde aus.');
@@ -56,7 +82,14 @@ export const mapsA = (): GameMap[] => {
     b.put('ballon', 28, 17, { label: 'Einsteigen', use: (s) => s.travel() });
     b.sign(20, 5, 'Knöpfingen', 'Hier ist die Welt noch zugeknöpft.', 'Norden: Klatschmohnweg und Butterbach').sign(3, 21, 'Mumpelwiese', 'Hier wohnen alle Mumpel, die gerade nicht mit dir unterwegs sind.');
     for (const [x, y] of [[5, 15], [6, 15], [7, 15], [29, 14], [30, 14]] as const) b.put('zaun', x, y);
-    b.npc({ id: 'opa', who: 'opa', name: 'Opa Zwirn', x: 13, y: 20.5, face: 's', talk: async (s) => { await s.say('opa', 'Opa Zwirn', s.flags.walzer ? 'Hör nur! Das Schlaflied ist wieder da. Heute Nacht schlafe ich wie ein Kissen.' : 'Die große Spieluhr oben im Moor ist verstummt. Seit ich denken kann, hat sie jeden Abend gespielt.', s.flags.walzer ? 'Und das verdanken wir dir.' : 'Ohne ihr Lied sind die Mumpel ganz zappelig. Und ich auch.'); } });
+    b.npc({ id: 'opa', who: 'opa', name: 'Opa Zwirn', x: 13, y: 20.5, face: 's', talk: async (s) => {
+      if (s.flags.rivale1 && !granted(s.flags, 'post')) return wish('post', 'opa', 'Opa Zwirn', {
+        ask: ['Du gehst in die Berge? Bis ganz nach oben?', 'Dort wohnt Hilde. Wir haben als Kinder zusammen Schlitten gebaut. Dann zog sie weg, und ich hab mich nie getraut zu schreiben.', 'Jetzt hab ich mich getraut. Nimmst du den Brief mit?'], again: 'Der Brief ist für Hilde in Flockenau. Ich hab sechzig Jahre gewartet. Auf den einen Tag kommt es nicht an.',
+        thanks: ['Sie hat geantwortet?! Lies du vor, meine Brille ist beschlagen.', '„Lieber Zwirn, der Schlitten steht noch hier. Ich bringe ihn mit. Koch schon mal Kakao. Deine Hilde.“', 'Entschuldige. Ich muss … Tassen spülen. Sehr viele Tassen.'], gift: async (q) => { await q.give('gloeckchen'); await q.give('knoepfe', 500); }, later: [] })(s);
+      await s.say('opa', 'Opa Zwirn', s.flags.walzer ? 'Hör nur! Das Schlaflied ist wieder da. Heute Nacht schlafe ich wie ein Kissen.' : 'Die große Spieluhr oben im Moor ist verstummt. Seit ich denken kann, hat sie jeden Abend gespielt.', s.flags.walzer ? 'Und das verdanken wir dir.' : 'Ohne ihr Lied sind die Mumpel ganz zappelig. Und ich auch.');
+    } });
+    b.npc({ id: 'perle', who: 'wander', name: 'Knopfsammlerin Perle', x: 22, y: 27.5, face: 's', talk: collector });
+    b.npc({ id: 'hilde', who: 'oma', name: 'Oma Hilde', x: 11.5, y: 20.5, face: 'o', when: (f) => f['w:post'] === 9 && f['w:hilde'] === 9, talk: ['Der Schlitten steht hinterm Haus. Zwirn sagt, wir sind zu alt dafür.', 'Heute Nacht, wenn alle schlafen, fahren wir trotzdem.'] });
     b.npc({ id: 'lotta', who: 'kind-b', name: 'Lotta', x: 23, y: 21, wander: 2, talk: ['Wenn du kurz vor dem Treffer auf den Ring tippst, landet er im Takt!', 'Dann tut es doppelt so gut. Also, fast doppelt.'] });
     b.npc({ id: 'bauer', who: 'bauer', name: 'Bauer Pflock', x: 10, y: 29, wander: 2, when: (f) => !!f.starter, talk: ['Wilde Mumpel sitzen im hohen Gras. Manche laufen weg, manche laufen auf dich zu.', 'Mach sie erst ein bisschen müde, dann hält die Schleife besser. Eine Waldbeere hilft auch.'] });
     b.exit(16, 0, 4, 0.7, 'mohnweg', 18, 54, 'n', { when: (f) => !!f.rivale1, no: ['Halt, nicht ohne ein Mumpel an deiner Seite!', 'Fenja wartet in ihrem Labor auf dich. Das grüne Dach.'] });
@@ -128,10 +161,7 @@ export const mapsA = (): GameMap[] => {
     const b = room('omas-haus', 'Bei Tante Trude', 8, 6, ['knoepfingen', 27, 26]);
     b.put('kamin', 4, 2, { free: true }).put('regal', 1, 3).put('tisch', 6, 5).put('pflanze', 8, 3).rect(3, 5, 3, 2, 'teppich');
     b.npc({ id: 'trude', who: 'dame', name: 'Tante Trude', x: 3, y: 6, face: 's', talk: async (s) => {
-      const T = (...l: string[]) => s.say('dame', 'Tante Trude', ...l);
-      if (s.flags.trude) return T('Es summt mir jeden Abend etwas vor. Schief, aber von Herzen.');
-      await T('Ich hätte so gern einmal ein Zirpel gesehen. Als Kind hatte ich eins im Garten.');
-      if (s.has('zirpel') || s.has('fidelzirp')) { s.flags.trude = 1; await T('Oh! Da ist ja eins! Hör nur, dieselben drei Töne!', 'Nimm das. Es hat mir immer Glück gebracht.'); await s.give('klee'); }
+      await wish('trude', 'dame', 'Tante Trude', { ask: ['Ich hätte so gern noch einmal ein Zirpel gehört. Als Kind hatte ich eins im Garten. Drei Töne konnte es, alle schief.'], again: 'Zirpel sitzen gern am Klatschmohnweg im hohen Gras.', thanks: ['Oh! Da ist ja eins! Hör nur, dieselben drei Töne!', 'Nimm das. Es hat mir immer Glück gebracht.'], gift: (q) => q.give('klee'), later: ['Es summt mir jeden Abend etwas vor. Schief, aber von Herzen.'] })(s);
     } });
     out.push(b.done());
   }
@@ -139,6 +169,14 @@ export const mapsA = (): GameMap[] => {
     const b = new Builder('mumpelwiese', 'Mumpelwiese', 30, 24, DORF, 'baum', 5);
     b.open(15, 12, 12.5, 9).path([[29, 12], [20, 12]]).water(8, 8, 3.4, 2.2).put('seerose', 7, 8).put('seerose', 9, 7);
     b.put('bank', 20, 9).put('laterne', 23, 9).put('fass', 24, 14).put('baum-rosa', 14, 6).put('baum-rosa', 5, 15);
+    b.map.onEnter = async (s) => { await s.yarn('look'); };
+    b.put('fx-knaeuel', 13, 14, { free: true, when: (f) => !!f.wolleda, label: 'Aufheben', use: async (s) => { await s.yarn('take'); } });
+    b.npc({ id: 'masche', who: 'oma', name: 'Oma Masche', x: 21, y: 14.5, face: 'w', talk: async (s) => {
+      const M = (...l: string[]) => s.say('oma', 'Oma Masche', ...l);
+      if (s.flags.masche) return M('Wenn hier mindestens zwei Mumpel wohnen, kuscheln sie. Und wo gekuschelt wird, bleibt Wolle liegen. Schau öfter mal vorbei!', 'Trag das Knäuel spazieren, bis es abgerollt ist. Was herauskommt, hat das Beste von beiden Eltern.', 'Und wirf ruhig den Ball! Sie lieben das. Wer dich sehr gern hat, hält im Kampf für dich durch.');
+      await M('Weißt du, woher kleine Mumpel kommen? Aus Wolle!', 'Wenn große Mumpel lange kuscheln, verfilzt ihr Fell zu einem Knäuel. Mittendrin schläft jemand.', 'Man muss es nur weit genug rollen. Das hier hat gestern noch gekichert. Nimm es mit!');
+      if (await s.yarn('first')) s.flags.masche = 1;
+    } });
     b.sign(24, 10, 'Mumpelwiese', 'Bitte streicheln!'); b.exit(29.3, 10, 0.7, 4, 'knoepfingen', 1.8, 19, 'o'); b.scatter(DORF.flowers, 60);
     out.push(b.done());
   }
@@ -176,8 +214,12 @@ export const mapsA = (): GameMap[] => {
       await s.say('treter-a', 'Leisetreter', 'Die Direktorin wird davon hören! Also, lesen. Wir schreiben nur Zettel.'); await s.fade(true); s.flags.muehle = 1; s.refresh(); s.sound('muehle'); await s.fade(false);
       await s.say('rosalie', 'Rosalie', 'Sie klappert wieder! Klipp, klapp, das schönste Geräusch von Butterbach.', 'Ruhe & Co. also. Die haben bestimmt auch die Spieluhr auf dem Gewissen.', 'Komm in meine Gilde. Wenn du mich schlägst, vertraue ich dir meinen Ton an. Ohne die vier Töne geht der Turm nicht auf.');
     } } });
-    b.npc({ id: 'muellerin', who: 'dame', name: 'Müllerin Mehlinde', x: 26, y: 24.5, wander: 2, talk: async (s) => { await s.say('dame', 'Müllerin Mehlinde', s.flags.muehle ? 'Klipp, klapp! Frische Muffins gibt es beim Knut.' : 'Wie soll ich backen, wenn die Mühle schweigt? Ich hör ja gar nicht, wann das Mehl fertig ist.'); if (s.flags.muehle && !s.flags.muffin) { s.flags.muffin = 1; await s.give('kuchen', 2); } } });
-    b.npc({ id: 'junge', who: 'kind-a', name: 'Henner', x: 16, y: 33, wander: 2, talk: ['Mumpel an der Spitze deines Teams laufen hinter dir her. Meins ist zu schnell. Ich laufe hinter ihm her.'] });
+    b.npc({ id: 'muellerin', who: 'dame', name: 'Müllerin Mehlinde', x: 26, y: 24.5, wander: 2, talk: async (s) => {
+      if (s.flags.muffin) return wish('beeren', 'dame', 'Müllerin Mehlinde', { ask: ['Jetzt, wo die Mühle klappert, backe ich den großen Beerenkuchen. Nach Uromas Rezept!', 'Nur stehen im Rezept sechs Waldbeeren, und ich habe … null.'], again: 'Sechs Waldbeeren! Die Büsche stehen überall an den Wegen.', thanks: ['Eins, zwei … sechs! Und keine angeknabbert. Fast keine.', 'Ofen auf, Kuchen rein, Kuchen raus. Die Hälfte ist für dich.'], gift: async (q) => { q.take('beere', 6); await q.give('torte', 2); await q.give('kuchen', 3); }, later: ['Klipp, klapp! Das Rezept steht jetzt an der Mühlenwand. Mit Beerenflecken.'] })(s);
+      await s.say('dame', 'Müllerin Mehlinde', s.flags.muehle ? 'Klipp, klapp! Frische Muffins gibt es beim Knut.' : 'Wie soll ich backen, wenn die Mühle schweigt? Ich hör ja gar nicht, wann das Mehl fertig ist.'); if (s.flags.muehle) { s.flags.muffin = 1; await s.give('kuchen', 2); }
+    } });
+    b.put('fx-ding-ruebe', 36, 29, { free: true, when: (f) => !!f['w:schnee'] && !f['ding:ruebe'], label: 'Aufheben', use: (s) => part(s, 'ruebe', 'Eine Rübe', 'Krumm, orange, perfekt für ein Gesicht.') });
+    b.npc({ id: 'junge', who: 'kind-a', name: 'Henner', x: 16, y: 33, wander: 2, talk: wish('teddy', 'kind-a', 'Henner', { before: ['Mumpel an der Spitze deines Teams laufen hinter dir her. Meins ist zu schnell. Ich laufe hinter ihm her.'], ask: ['Ich brauch keinen Teddy mehr. Ich bin schon sieben.', 'Aber Brummi braucht MICH. Und Brummi ist im Raschelwald, bei den Pilzen. Ganz allein. Im Dunkeln.'], again: 'Brummi hat Angst vor Eulen. Und ich, also, ich auch.', thanks: ['BRUMMI! Er sagt, er hatte überhaupt keine Angst. Er hat nur ein bisschen gezittert.', 'Das hier hab ich gefunden. Brummi sagt, du sollst es haben.'], gift: async (s) => { await s.give('feder'); await s.give('zucker', 1); }, later: ['Brummi und ich gehen nie mehr allein in den Wald. Nur noch zu zweit.'] }) });
     b.exit(18, 41.3, 4, 0.7, 'mohnweg', 18, 1.8, 's').exit(18, 0, 4, 0.7, 'raschelwald', 22, 54.6, 'n').exit(41.3, 22, 0.7, 4, 'sonnenhang', 1.8, 18, 'o');
     b.item('tee', 7, 24, 'tee', 2).item('truhe', 6, 8, 'keks', 5, true).berry(35, 31).berry(33, 33); b.scatter(DORF.flowers, 60).scatter(['busch'], 10, true); b.map.town = { x: 33.5, y: 23.5, map: [30, 68] };
     out.push(b.done());
@@ -187,7 +229,7 @@ export const mapsA = (): GameMap[] => {
   {
     const b = room('haus-butter', 'Haus der Bäckerin', 8, 6, ['butterbach', 29, 31]);
     b.put('kamin', 4, 2, { free: true }).put('tisch', 2, 6).put('fass', 8, 3).put('kiste', 1, 3).put('regal', 6, 3);
-    b.npc({ id: 'baeckerin', who: 'kraemer', name: 'Bäcker Krume', x: 6, y: 6, face: 's', talk: async (s) => { const T = (...l: string[]) => s.say('kraemer', 'Bäcker Krume', ...l); if (s.flags.krume) return T('Der Ofen läuft wie geschmiert. Das Glühmster von nebenan guckt manchmal zu.'); await T('Mein Ofen ist aus. Hätte ich doch jemanden mit richtig viel Glut!'); if (['gluehmster', 'schmorster', 'kaminster', 'kohlibri', 'kolibrand'].some((x) => s.has(x as SpeciesId))) { s.flags.krume = 1; await T('Was für ein Feuer! Einmal pusten, und er brennt bis Ostern.'); await s.give('kuchen', 4); } } });
+    b.npc({ id: 'baeckerin', who: 'kraemer', name: 'Bäcker Krume', x: 6, y: 6, face: 's', talk: wish('krume', 'kraemer', 'Bäcker Krume', { ask: ['Mein Ofen ist aus. Hätte ich doch jemanden mit richtig viel Glut!'], again: 'Am Sonnenhang schwirren tagsüber so kleine Glutvögel. Einer davon würde reichen!', thanks: ['Was für ein Feuer! Einmal pusten, und er brennt bis Ostern.'], gift: (s) => s.give('kuchen', 4), later: ['Der Ofen läuft wie geschmiert. Manchmal kommt ein Glutvogel vorbei und guckt, ob alles knusprig ist.'] }) });
     out.push(b.done());
   }
   {
@@ -211,7 +253,11 @@ export const mapsA = (): GameMap[] => {
     b.tall(12, 13, 4, 2.4).tall(20, 6, 4, 2.6).tall(33, 14, 3, 3).tall(20, 29, 4, 2.4).tall(32, 28, 4, 2.4).water(27, 21, 2.4, 1.6);
     b.put('dornen', 34, 9, { when: (f) => !f['dornen-2'], label: 'Schneiden', use: (s) => cut(s, 'dornen-2') }).item('truhe', 35, 9, 'feder', 1, true).rect(33, 8, 1, 4, null, false).rect(34, 8, 3, 1, null, false).rect(34, 10, 3, 1, null, false).rect(33, 9, 1, 1, null);
     b.npc({ id: 'drachen', who: 'kind-a', name: 'Pepe', x: 29, y: 24.5, face: 'w', trainer: { team: [['bastelwurm', 10], ['zwirp', 10]], prize: 110, sight: 4, wit: 0.3, before: ['Vorsicht, Schnur! Mein Drachen ist selbst gebastelt!'], lost: 'Riss im Papier. Kein Problem, hab Kleister.', after: ['Bastelwürmer findest du hier am Hang. Selten, aber bunt.'] } });
-    b.npc({ id: 'hirte', who: 'wander', name: 'Hirtin Heide', x: 17, y: 14, face: 's', trainer: { team: [['mooslamm', 10], ['bimmelzick', 11]], prize: 120, sight: 4, wit: 0.3, before: ['Bimmel, bimmel! Das heißt: Kampf.'], lost: 'Bimmel. Das heißt: Schade.', after: ['Nachts kommen hier die Munkel heraus. Sie wissen, wo ich meinen Schlüssel verloren habe, sagen aber nichts.'] } });
+    b.npc({ id: 'hirte', who: 'wander', name: 'Hirtin Heide', x: 17, y: 14, face: 's', trainer: { team: [['mooslamm', 10], ['bimmelzick', 11]], prize: 120, sight: 4, wit: 0.3, before: ['Bimmel, bimmel! Das heißt: Kampf.'], lost: 'Bimmel. Das heißt: Schade.', after: [], then: wish('schluessel', 'wander', 'Hirtin Heide', { ask: ['Nachts kommen hier die Munkel heraus. Sie wissen genau, wo mein Schlüssel liegt, sagen aber nichts.', 'Mir jedenfalls. Wenn du dich mit einem anfreundest, verrät es dir bestimmt, was es weiß.'], again: 'Unten am Hang, beim einsamen Busch, da tuscheln sie immer.', thanks: ['Mein Schlüssel! Seit drei Wochen steige ich durchs Fenster ein. Die Mooslämmer lachen schon.', 'Den hier habe ich im Heu gefunden. Er glitzert, wenn man ihn poliert.'], gift: (s) => s.give('kiesel'), later: ['Ich hab den Schlüssel jetzt an die größte Glocke gebunden. Den hört man bis Butterbach.'] }) } });
+    b.put('busch', 27, 27, { when: (f) => f['w:schluessel'] === 1, label: 'Suchen', use: async (s) => {
+      if (!s.has('munkel') && !s.has('schattenschnurr')) return s.read('Unter dem Busch tuschelt etwas. Du verstehst kein Wort.', 'Ein Munkel wüsste, was das heißt. Sie kommen nachts heraus.');
+      await s.read('Dein Munkel tuschelt mit den Schatten unter dem Busch. Es wird gekichert.', 'Dann schiebt eine kleine dunkle Pfote etwas ins Licht.'); await s.find('schluessel', 'Heides Schlüssel', 'Warm, als hätte jemand darauf geschlafen.'); await s.wish('schluessel', 2);
+    } });
     b.item('honig', 36, 24, 'honig').item('beeren', 20, 4, 'beere', 5).berry(8, 22).berry(24, 28).sign(4, 16, 'Sonnenhang', 'Hier scheint die Sonne etwas länger, weil es so schön ist.');
     b.wild(['mooslamm', 26, 8, 11], ['bastelwurm', 9, 9, 12], ['tulpino', 4, 9, 11], ['bimmelzick', 18, 9, 12], ['zirpel', 18, 7, 10], ['loewenzahm', 2, 22, 22], ['kohlibri', 8, 9, 11, 'tag'], ['munkel', 30, 9, 12, 'nacht']);
     b.exit(0, 16, 0.7, 4, 'butterbach', 40.2, 24, 'w'); b.scatter(HANG.flowers, 80).scatter(['busch', 'fels'], 12, true); out.push(b.done());
@@ -228,6 +274,7 @@ export const mapsA = (): GameMap[] => {
     b.npc({ id: 'treter2', who: 'treter-b', name: 'Leisetreterin', x: 24, y: 31.5, face: 'w', trainer: { team: [['flauderling', 14], ['munkel', 14]], prize: 150, sight: 4, wit: 0.45, before: ['Dieser Wald raschelt viel zu laut. Wir sammeln gerade die Blätter ein.', 'Alle!'], lost: 'Ich hatte schon vierhundert Stück …', after: ['Fünf. Sechs. Jetzt hab ich mich verzählt.'] } });
     b.npc({ id: 'treter3', who: 'treter-a', name: 'Leisetreter', x: 34, y: 20, face: 's', trainer: { team: [['kuller', 14], ['soeckchen', 15]], prize: 160, sight: 5, wit: 0.45, before: ['Kein Durchgang. Ich flüstere das nur einmal.'], lost: 'Gut, dass es keiner gehört hat.', after: ['Meine Hausschuhe sind nass. Der Wald ist gemein.'] } });
     b.npc({ id: 'kai', who: 'kind-a', name: 'Pfadfinder Kai', x: 18, y: 18.5, face: 'o', trainer: { team: [['zwirp', 14], ['lawinchen', 15]], prize: 130, sight: 4, wit: 0.35, before: ['Allzeit bereit! Bist du auch bereit? Ich hab nicht gefragt!'], lost: 'Allzeit verloren.', after: ['Norden ist da, wo das Moos … nein. Da, wo der Weg ist.'] } });
+    b.put('fx-ding-teddy', 8, 28, { free: true, when: (f) => f['w:teddy'] === 1, label: 'Aufheben', use: async (s) => { await s.find('teddy', 'Brummi', 'Ein bisschen feucht, aber tapfer.'); await s.wish('teddy', 2); } });
     b.item('truhe', 38, 36, 'chili', 1, true).item('schleife', 4, 26, 'samtschleife', 2).item('honig', 8, 46, 'honig').item('keks', 29, 5, 'kuchen', 2).berry(16, 49).berry(31, 32).berry(13, 21).sign(24, 52, 'Raschelwald', 'Wer hier flüstert, wird vom Laub übertönt.');
     b.wild(['raupion', 18, 10, 13], ['kokolux', 9, 11, 14], ['munkel', 12, 11, 14], ['soeckchen', 10, 12, 14], ['flauderling', 14, 11, 13], ['maulwuerfel', 12, 11, 14], ['mooslamm', 12, 10, 13], ['munkel', 26, 12, 15, 'nacht'], ['orkauz', 2, 19, 20, 'nacht']);
     b.exit(20, 55.3, 4, 0.7, 'butterbach', 20, 1.8, 's').exit(20, 0, 4, 0.7, 'kieselkueste', 8, 33.6, 'n'); b.scatter([...WALD.flowers, 'riesenpilz'], 40).scatter(['busch', 'fels'], 16, true); out.push(b.done());
@@ -249,6 +296,8 @@ export const mapsA = (): GameMap[] => {
   return out;
 };
 
+/** One of the three things a snow creature is made of. */
+export async function part(s: Story, id: 'kohle' | 'ruebe' | 'hut', name: string, text: string) { s.flags[`ding:${id}`] = 1; s.refresh(); await s.find(id, name, text); s.save(); }
 export async function cut(s: Story, flag: string) {
   if (!s.count('schere')) return s.read('Dichte Dornenranken. Dafür bräuchte man eine richtig gute Schere.');
   s.flags[flag] = 1; s.sound('schere'); s.refresh();

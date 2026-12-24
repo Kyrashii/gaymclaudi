@@ -1,0 +1,69 @@
+import type { Audio, Sfx, Song, Track } from '@kit/audio';
+import type { ChapterId } from './sim/maps';
+
+const CHORDS: Record<string, [bass: string, tones: string[]]> = {
+  C: ['C2', ['G3', 'C4', 'E4', 'G4']], G: ['G1', ['G3', 'B3', 'D4', 'G4']], Am: ['A1', ['A3', 'C4', 'E4', 'A4']], F: ['F1', ['A3', 'C4', 'F4', 'A4']], Dm: ['D2', ['A3', 'D4', 'F4', 'A4']], Em: ['E2', ['G3', 'B3', 'E4', 'G4']], G7: ['G1', ['F3', 'B3', 'D4', 'F4']], E7: ['E2', ['G#3', 'B3', 'D4', 'G#4']],
+  D: ['D2', ['F#3', 'A3', 'D4', 'F#4']], A7: ['A1', ['G3', 'C#4', 'E4', 'A4']], Bm: ['B1', ['F#3', 'B3', 'D4', 'F#4']], Bb: ['Bb1', ['Bb3', 'D4', 'F4', 'Bb4']], Gm: ['G1', ['G3', 'Bb3', 'D4', 'G4']], Cm: ['C2', ['G3', 'C4', 'Eb4', 'G4']], Fm: ['F1', ['Ab3', 'C4', 'F4', 'Ab4']], Ab: ['Ab1', ['Ab3', 'C4', 'Eb4', 'Ab4']], Eb: ['Eb2', ['G3', 'Bb3', 'Eb4', 'G4']], Fmaj: ['F1', ['A3', 'C4', 'E4', 'A4']], Cmaj: ['C2', ['G3', 'B3', 'E4', 'G4']], A7b: ['A1', ['G3', 'Bb3', 'C#4', 'E4']],
+};
+interface Score { swing?: number; bass: string; box: string; drums: [string, string, string]; march: string; lead?: OscillatorType; soft?: number }
+
+/** A music box over a soft bass. The layer `kampf` brings marching drums and a running line when foes are near. */
+function song(bpm: number, chords: string, tune: string, o: Score): Song {
+  const bars = chords.split(' ').map((c) => CHORDS[c]), up = (n: string, k = 1) => n.replace(/\d$/, (d) => String(Number(d) + k)), rep = (p: string) => p.split('').join(' ');
+  const fill = (p: string, f: (n: number, bar: (typeof bars)[number]) => string) => bars.map((b) => p.split('').map((ch) => (ch === '.' || ch === '-' ? ch : f(Number(ch), b))).join(' ')).join(' ');
+  const tracks: Track[] = [
+    { voice: 'triangle', notes: fill(o.bass, (n, [b, t]) => (n === 5 ? t[0].replace(/\d$/, '2') : n > 1 ? up(b) : b)), gain: 0.34, length: 0.7, soft: 700 },
+    { voice: 'sine', notes: fill(o.box, (n, [, t]) => up(t[n])), gain: 0.085, length: 0.9, echo: 0.4, attack: 0.003 },
+    { voice: o.lead ?? 'triangle', notes: tune, steps: 2, gain: 0.17, length: 0.85, echo: 0.4, attack: 0.008, soft: o.soft ?? 2600 },
+    { voice: 'sine', notes: tune.replace(/([A-G][b#]?)(\d)/g, (_m, n, d) => n + (Number(d) + 1)), steps: 2, gain: 0.04, length: 0.5, echo: 0.5, attack: 0.002 },
+    { voice: 'kick', notes: rep(o.drums[0]), gain: 0.34, layer: 'kampf' }, { voice: 'snare', notes: rep(o.drums[1]), gain: 0.085, layer: 'kampf' }, { voice: 'hat', notes: rep(o.drums[2]), gain: 0.04, layer: 'kampf' },
+    { voice: 'square', notes: fill(o.march, (n, [, t]) => t[n]), gain: 0.032, length: 0.5, soft: 1900, layer: 'kampf' },
+  ];
+  return { bpm, swing: o.swing, tracks };
+}
+const MARCH: Score = { bass: '1...5...1...5...', box: '3.1.2.1.3.1.2.1.', drums: ['x.......x.......', '....x.......x.x.', '..x...x...x...x.'], march: '1.11..1.2.22..2.' };
+
+export const SONGS: Record<ChapterId | 'burg' | 'boss' | 'turm' | 'ende', Song> = {
+  // Lullabies are waltzes: twelve sixteenths to the bar.
+  burg: song(84, 'C Em F C Am Dm G7 C F C Dm G7 Em Am G7 C',
+    'G4 - C5 - E5 - | D5 - B4 - G4 - | A4 - C5 - F5 - | E5 - - - - . | C5 - E5 - A5 - | G5 - F5 - D5 - | B4 - D5 - F5 - | E5 - - - C5 . | A5 - F5 - C5 - | G5 - E5 - C5 - | F5 - E5 - D5 - | G5 - - - - . | G5 - B5 - G5 - | E5 - C5 - A4 - | B4 - D5 - B4 - | C5 - - - - .',
+    { bass: '1...........', box: '1.2.3.2.3.2.', drums: ['x...........', '........x...', '....x...x...'], march: '1...2...2...', lead: 'sine' }),
+  zimmer: song(108, 'C G Am F C G F G C Em F Dm C Am G C',
+    'E5 - G5 E5 C5 - E5 - | D5 - G4 B4 D5 - - . | C5 - E5 C5 A4 - C5 - | A4 C5 F5 E5 F5 - - . | G5 - E5 G5 C6 - G5 - | B5 - G5 D5 B4 - D5 - | A5 G5 F5 E5 F5 - A5 - | G5 - - F5 D5 - B4 . | E5 - G5 E5 C5 - E5 - | G5 - B5 G5 E5 - - . | A5 - F5 A5 C6 - A5 - | F5 - D5 F5 A5 - - . | G5 E5 C5 E5 G5 - C6 - | A5 - E5 C5 A4 - - . | B4 D5 G5 F5 D5 - B4 - | C5 - - - C5 - . .',
+    { ...MARCH, swing: 0.16 }),
+  bett: song(96, 'Am Am Dm Am F C Dm E7 Am Dm Am F Dm Am E7 Am',
+    'A4 - . E5 - . C5 - | B4 C5 B4 A4 E4 - - . | D5 - . A5 - . F5 - | E5 - - C5 A4 - - . | F5 - C5 - A4 - F5 - | E5 - G5 - C5 - - . | D5 E5 F5 D5 A4 - D5 - | G#4 - B4 - E5 - - . | A5 - . E5 - . C5 - | D5 - F5 - A5 - - . | E5 - C5 E5 A5 - E5 - | F5 - - A5 C5 - - . | D5 F5 E5 D5 A4 - F4 - | A4 - C5 - E5 - - . | B4 D5 G#4 B4 E5 - D5 - | A4 - - - - . . .',
+    { ...MARCH, bass: '1.....1.5.......', box: '3..2..1.3..2..1.', march: '1...1.1.2...2.2.', swing: 0.2 }),
+  bad: song(116, 'F Bb C F Dm Gm C F Bb F Gm C Am Dm C F',
+    'C5 F5 A5 F5 C5 - A4 - | D5 F5 Bb5 F5 D5 - - . | E5 G5 C6 G5 E5 - C5 - | A5 - F5 - C5 - - . | F5 A5 D6 A5 F5 - D5 - | G5 - Bb5 G5 D5 - G5 - | E5 G5 E5 C5 Bb4 - C5 - | F5 - - A5 F5 - . . | D5 - F5 - Bb5 - D6 - | C6 - A5 F5 C5 - - . | Bb5 - G5 D5 G5 - Bb5 - | G5 E5 C5 E5 G5 - - . | A5 - E5 - C5 - E5 - | F5 - A5 - D5 - - . | G5 A5 G5 E5 C5 - E5 - | F5 - - - F5 - . .',
+    { ...MARCH, bass: '1..1..5.1..1..5.', drums: ['x..x....x..x....', '....x.......x...', 'x.x.x.x.x.x.x.x.'], box: '1.2.3.2.1.2.3.2.', swing: 0.08 }),
+  tisch: song(122, 'D G D A7 Bm G A7 D G D Em A7 D Bm A7 D',
+    'D5 D5 F#5 D5 A5 - F#5 - | G5 G5 B5 G5 D5 - - . | F#5 F#5 A5 F#5 D6 - A5 - | G5 - E5 - C#5 - A4 . | B4 D5 F#5 B5 - A5 F#5 - | G5 B5 D6 B5 G5 - D5 - | E5 G5 C#5 E5 A5 - G5 - | F#5 - D5 - D5 - . . | B5 - G5 B5 D6 - B5 - | A5 - F#5 A5 D5 - - . | E5 G5 B5 G5 E5 - B4 - | C#5 E5 A5 E5 C#5 - - . | D5 F#5 A5 D6 - A5 F#5 - | B5 - F#5 D5 B4 - - . | E5 - C#5 E5 G5 - E5 - | D5 - - - D5 - . .',
+    { ...MARCH, drums: ['x.......x...x...', '....x..x....x.xx', 'x.x.x.x.x.x.x.x.'], march: '1.111.112.222.22' }),
+  dach: song(100, 'Dm Bb Gm A7 Dm F C A7 Bb F Gm Dm Bb Gm A7 Dm',
+    'D5 - F5 - A5 - F5 - | Bb5 - A5 F5 D5 - - . | G5 - Bb5 G5 D5 - G5 - | E5 - C#5 - A4 - - . | A5 - D6 - A5 - F5 - | C6 - A5 F5 C5 - - . | E5 - G5 E5 C5 - G4 - | C#5 - E5 - A5 - - . | D6 - Bb5 F5 D5 - F5 - | A5 - F5 - C5 - - . | Bb4 D5 G5 Bb5 - A5 G5 - | F5 - A5 - D5 - - . | D5 F5 Bb5 F5 D5 - Bb4 - | G4 Bb4 D5 G5 - F5 D5 - | E5 - A5 G5 E5 - C#5 - | D5 - - - - . . .',
+    { ...MARCH, bass: '1.......5...1...', box: '1.3.2.3.1.3.2.3.', soft: 2000 }),
+  turm: song(92, 'Fmaj Cmaj Dm Am Fmaj Cmaj G Am Fmaj Em Dm Cmaj Bb Am G C',
+    'E5 - - C5 - - A4 - | G5 - - E5 - - B4 - | F5 - - D5 - - A4 - | E5 - - - C5 - - . | A5 - - G5 - - E5 - | G5 - - B5 - - G5 - | D5 - - G5 - - B4 - | C5 - - - A4 - - . | C6 - - A5 - - E5 - | B5 - - G5 - - E5 - | A5 - F5 - D5 - A4 - | G5 - - - E5 - - . | D5 - F5 - Bb5 - F5 - | E5 - C5 - A5 - E5 - | D5 - G5 - B5 - D5 - | C5 - - - - - . .',
+    { ...MARCH, bass: '1.........5.....', box: '1...2...3...2...', lead: 'sine', drums: ['x.........x.....', '........x.......', '..x...x...x...x.'], march: '1..1..1.2..2..2.' }),
+  boss: song(138, 'Cm Cm Ab G Fm Cm G G Cm Eb Ab Fm Cm Ab G Cm',
+    'C5 C5 G5 - Eb5 - C5 - | D5 Eb5 D5 C5 G4 - - . | Ab4 C5 Eb5 - Ab5 - G5 - | F5 - D5 - B4 - G4 - | Ab5 - F5 Ab5 C6 - Ab5 - | G5 - Eb5 - C5 - - . | B4 D5 G5 - F5 - D5 - | G5 - - F5 D5 - B4 - | C6 - G5 - Eb5 - G5 - | Bb5 - G5 - Eb5 - - . | C6 - Ab5 - Eb5 - Ab5 - | Ab5 G5 F5 - C5 - F5 - | G5 G5 Eb5 - C5 - Eb5 - | Ab5 - Eb5 - C5 - - . | D5 F5 G5 - B5 - G5 - | C6 - - - C5 - . .',
+    { bass: '1.1.5.1.1.1.5.1.', box: '3.2.1.2.3.2.1.2.', drums: ['x...x...x...x...', '....x..x....x..x', 'x.xxx.xxx.xxx.xx'], march: '1.1.2.1.3.1.2.1.' }),
+  ende: song(92, 'C F C G Am F Dm G C F C G F G C C',
+    'E5 - G5 - C6 - G5 - | A5 - F5 - C5 - - . | G5 - E5 - C5 - E5 - | D5 - - - - - . . | C5 - E5 - A5 - E5 - | F5 - A5 - C6 - - . | A5 - F5 - D5 - F5 - | G5 - - - - - . . | E5 - G5 - C6 - E6 - | D6 - C6 - A5 - - . | G5 - C6 - E5 - G5 - | B5 - - - G5 - . . | A5 - C6 - F5 - A5 - | G5 - B5 - D5 - G5 - | C5 - E5 - G5 - E5 - | C5 - - - - - . .',
+    { bass: '1.......5.......', box: '1.2.3.2.1.2.3.2.', drums: ['................', '................', '................'], march: '................', lead: 'sine' }),
+};
+
+const s = <T extends Record<string, Sfx>>(x: T) => x;
+export const SFX = s({
+  tap: { wave: 'triangle', from: 600, to: 780, time: 0.06, gain: 0.2 }, zurueck: { wave: 'triangle', from: 560, to: 380, time: 0.09, gain: 0.18 }, nein: { wave: 'square', from: 190, to: 140, time: 0.13, gain: 0.09, soft: 900 }, wahl: { wave: 'sine', from: 440, time: 0.12, gain: 0.2, arp: [0, 7] }, blaettern: { wave: 'noise', from: 2400, to: 900, time: 0.1, gain: 0.08 },
+  schritt: { wave: 'noise', from: 420, to: 220, time: 0.06, gain: 0.14, gap: 0.08, vary: 3 }, 'platsch-klein': { wave: 'noise', from: 1300, to: 500, time: 0.12, gain: 0.14, gap: 0.1, vary: 3 }, tuut: { wave: 'square', from: 523, time: 0.4, gain: 0.06, arp: [0, 0], soft: 1500, echo: 0.3 }, rutsch: { wave: 'noise', from: 900, to: 400, time: 0.18, gain: 0.16, gap: 0.05 }, galopp: { wave: 'square', from: 240, time: 0.24, gain: 0.08, arp: [0, 5, 0, 5], soft: 1200 },
+  wusch: { wave: 'noise', from: 700, to: 2200, time: 0.12, gain: 0.13, vary: 2 }, treffer: { wave: 'sine', from: 210, to: 80, time: 0.14, gain: 0.36, vary: 2, and: { wave: 'noise', from: 1500, to: 400, time: 0.1, gain: 0.2 } }, au: { wave: 'sine', from: 180, to: 70, time: 0.16, gain: 0.36, vary: 1, and: { wave: 'triangle', from: 620, to: 420, time: 0.14, gain: 0.14 } }, bump: { wave: 'sine', from: 130, to: 50, time: 0.2, gain: 0.42, and: { wave: 'square', from: 300, to: 110, time: 0.08, gain: 0.12, soft: 1400 } }, block: { wave: 'triangle', from: 900, to: 500, time: 0.16, gain: 0.16, echo: 0.3 },
+  wumms: { wave: 'sine', from: 140, to: 38, time: 0.34, gain: 0.5, gap: 0.08, and: { wave: 'noise', from: 600, to: 130, time: 0.26, gain: 0.3 } }, erledigt: { wave: 'triangle', from: 740, to: 180, time: 0.24, gain: 0.2, and: { wave: 'noise', from: 1800, to: 300, time: 0.24, gain: 0.22 } }, bossweg: { wave: 'triangle', from: 392, time: 1.1, gain: 0.26, arp: [12, 7, 4, 0, -5, -12], echo: 0.6, and: { wave: 'noise', from: 900, to: 120, time: 1, gain: 0.3 } }, ausruhen: { wave: 'triangle', from: 440, time: 0.6, gain: 0.2, arp: [0, -3, -7, -12], echo: 0.4 },
+  heilen: { wave: 'sine', from: 523, time: 0.34, gain: 0.16, arp: [0, 4, 7, 12], echo: 0.4, gap: 0.1 }, schild: { wave: 'sine', from: 330, to: 660, time: 0.22, gain: 0.18, echo: 0.3 }, freude: { wave: 'triangle', from: 587, time: 0.24, gain: 0.18, arp: [0, 4, 9], echo: 0.3, gap: 0.1 }, stufe: { wave: 'triangle', from: 523, time: 0.7, gain: 0.26, arp: [0, 4, 7, 12, 16], echo: 0.5 }, fund: { wave: 'square', from: 1046, time: 0.16, gain: 0.06, arp: [0, 5], soft: 4500, echo: 0.3 }, befreit: { wave: 'triangle', from: 392, time: 0.6, gain: 0.26, arp: [0, 7, 12, 16, 19], echo: 0.5 },
+  faden: { wave: 'sawtooth', from: 300, to: 900, time: 0.14, gain: 0.05, soft: 2400 }, strom: { wave: 'sawtooth', from: 1400, to: 160, time: 0.26, gain: 0.11, soft: 4200, vibrato: 0.3, and: { wave: 'noise', from: 5000, to: 2000, time: 0.2, gain: 0.1 } }, sterne: { wave: 'triangle', from: 1568, time: 0.5, gain: 0.1, arp: [12, 7, 4, 0, -5], echo: 0.6 }, zauber: { wave: 'sine', from: 988, time: 0.22, gain: 0.12, arp: [0, 7, 12], echo: 0.5 }, schlaf: { wave: 'sine', from: 660, time: 0.6, gain: 0.13, arp: [7, 4, 0, -5], echo: 0.6, gap: 0.2 }, schwarm: { wave: 'noise', from: 1600, to: 4200, time: 0.5, gain: 0.14, and: { wave: 'triangle', from: 880, time: 0.5, gain: 0.07, arp: [0, 5, 2, 7, 4, 9] } }, papier: { wave: 'noise', from: 3000, to: 4800, time: 0.12, gain: 0.1 },
+  welle: { wave: 'noise', from: 400, to: 1800, time: 0.5, gain: 0.26, attack: 0.08 }, spritz: { wave: 'noise', from: 1800, to: 900, time: 0.16, gain: 0.13 }, blase: { wave: 'sine', from: 300, to: 760, time: 0.22, gain: 0.2 }, wurf: { wave: 'sine', from: 760, to: 420, time: 0.12, gain: 0.13, vary: 1 }, puff: { wave: 'noise', from: 700, to: 250, time: 0.22, gain: 0.2, gap: 0.08 }, plopp: { wave: 'sine', from: 320, to: 620, time: 0.09, gain: 0.18, gap: 0.05 }, aufziehen: { wave: 'square', from: 700, time: 0.36, gain: 0.05, arp: [0, 2, 0, 2, 0, 2], soft: 2600 }, gebruell: { wave: 'sawtooth', from: 220, to: 120, time: 0.5, gain: 0.2, soft: 1300, vibrato: 0.15 }, sprung: { wave: 'sine', from: 240, to: 720, time: 0.24, gain: 0.2 },
+  warnung: { wave: 'square', from: 440, time: 0.34, gain: 0.08, arp: [0, 6, 0, 6], soft: 1800, echo: 0.3 }, klingel: { wave: 'square', from: 1318, time: 0.6, gain: 0.09, arp: [0, 4, 0, 4, 0, 4, 0, 4, 0, 4], soft: 5000, echo: 0.3 }, katze: { wave: 'sawtooth', from: 520, to: 760, time: 0.34, gain: 0.08, soft: 1800, vibrato: 0.05 }, sturm: { wave: 'square', from: 150, time: 0.4, gain: 0.12, arp: [0, 0, 0, 0, 0], soft: 900 }, sog: { wave: 'noise', from: 300, to: 1900, time: 0.8, gain: 0.3, attack: 0.2 }, kippen: { wave: 'square', from: 520, to: 200, time: 0.3, gain: 0.07, vibrato: 0.2, soft: 1700 }, fallen: { wave: 'sine', from: 900, to: 140, time: 0.6, gain: 0.18 }, klemmt: { wave: 'square', from: 240, time: 0.3, gain: 0.12, arp: [0, -7], soft: 1200 }, stromweg: { wave: 'sawtooth', from: 520, to: 40, time: 0.9, gain: 0.2, soft: 1600 }, mampf: { wave: 'square', from: 180, time: 0.24, gain: 0.12, arp: [0, 5, 0], soft: 1100 }, diebstahl: { wave: 'square', from: 700, time: 0.26, gain: 0.07, arp: [0, 3, 7], soft: 2600 },
+  runde: { wave: 'triangle', from: 523, time: 0.22, gain: 0.15, arp: [0, 7], echo: 0.4 }, gegner: { wave: 'triangle', from: 220, time: 0.3, gain: 0.18, arp: [0, -5], echo: 0.3 }, sieg: { wave: 'triangle', from: 523, time: 1.2, gain: 0.28, arp: [0, 4, 7, 12, 7, 12, 16, 19], echo: 0.6 }, niederlage: { wave: 'triangle', from: 392, time: 1.1, gain: 0.22, arp: [0, -2, -5, -9, -12], echo: 0.5 }, stern: { wave: 'triangle', from: 784, time: 0.3, gain: 0.22, arp: [0, 4, 12], echo: 0.5 }, naehen: { wave: 'square', from: 330, time: 0.4, gain: 0.06, arp: [0, 3, 0, 3, 0, 3, 12], soft: 2400 }, reden: { wave: 'triangle', from: 420, time: 0.09, gain: 0.1, vary: 4 },
+});
+export const cue = (audio: Audio, name: string) => { const x = (SFX as Record<string, Sfx>)[name]; if (x) audio.sfx(x); };
