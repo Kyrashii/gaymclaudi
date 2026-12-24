@@ -40,7 +40,7 @@ const kiste = sheet({
 });
 
 /** Little things that fly about. Every clip is one thing tumbling. */
-const BITS: Record<string, [string, number, string?]> = { stern: ['star', 4.6], herz: ['heart', 5], herzklein: ['heart', 3.2, '#ff9ab5'], feder: ['plume', 5, '#ffffff'], kitzel: ['plume', 5.5, '#ff8fc0'], knopf: ['button', 4], funkel: ['spark', 3.4], tropfen: ['drop', 3.6], klecks: ['splat', 6], kissen: ['cushion', 6.4], watte: ['cloud', 5.5], zzz: ['zzz', 5.5], note: ['note', 4.6, '#ffd45e'], faden: ['seam', 5, '#ffd0c0'], blitz: ['bolt', 7], blase: ['bubble', 5], flamme: ['flame', 5], bums: ['bang', 13], karte: ['karten', 7], schwung: ['swoosh', 17] };
+const BITS: Record<string, [string, number, string?]> = { stern: ['star', 4.6], herz: ['heart', 5], herzklein: ['heart', 3.2, '#ff9ab5'], feder: ['plume', 5, '#ffffff'], kitzel: ['plume', 5.5, '#ff8fc0'], knopf: ['button', 4], spirale: ['feder', 5], funkel: ['spark', 3.4], tropfen: ['drop', 3.6], klecks: ['splat', 6], kissen: ['cushion', 6.4], watte: ['cloud', 5.5], zzz: ['zzz', 5.5], note: ['note', 4.6, '#ffd45e'], faden: ['seam', 5, '#ffd0c0'], blitz: ['bolt', 7], blase: ['bubble', 5], flamme: ['flame', 5], bums: ['bang', 13], karte: ['karten', 7], schwung: ['swoosh', 17] };
 const kram = sheet({
   name: 'kram', scale: 10, canvas: 48, pitch: 0, centerY: 0, contrast: 0.95, clips: Object.fromEntries(Object.keys(BITS).map((n) => [n, { frames: ['bums', 'schwung'].includes(n) ? 3 : 4, fps: 10 }])),
   build(k) {
@@ -60,6 +60,7 @@ const cover: SheetDef = sheet({
       s.t('blanket', [0, -2.05, 1.4], 2.1, [0, 0, 0.03]);
       for (const [i, x, r, c] of [[0, -0.6, 0.3, '#e0475f'], [1, 0.62, -0.3, '#5d8fe0']] as const) s.t('card', [x, 0.85 + sin(a + i * 2) * 0.06, -1.6], 0.46, [0, 0.2 * sin(a + i), r], c);
       s.hero('okka', 'idle', [-1.15, -0.12, -0.6], 0.78, 0.4, 1, a + 1).hero('wolke', 'idle', [1.15, -0.2, -0.6], 0.8, -0.4, 1, a + 2).hero('bruno', 'idle', [0, 0.02, 0.2], 0.98, 0.05, 1, a);
+      s.hero('pim', 'idle', [0.72, -0.72, 1], 0.55, -0.25, 1, a + 3);
       void frame; void INK;
     } };
   },

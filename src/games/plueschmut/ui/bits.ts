@@ -2,12 +2,14 @@ import alleUrl from '../art/karten-alle.png?url';
 import brunoUrl from '../art/karten-bruno.png?url';
 import okkaUrl from '../art/karten-okka.png?url';
 import wolkeUrl from '../art/karten-wolke.png?url';
+import pimUrl from '../art/karten-pim.png?url';
 import eventUrl from '../art/ereignisse.png?url';
 import heldBruno from '../art/held-bruno.png?url';
 import heldOkka from '../art/held-okka.png?url';
 import heldWolke from '../art/held-wolke.png?url';
+import heldPim from '../art/held-pim.png?url';
 import markUrl from '../art/symbole.png?url';
-import { valsOf, isOnce, pickOf, type Battle } from '../sim/battle';
+import { SHEEP, valsOf, isOnce, pickOf, type Battle } from '../sim/battle';
 import { CARDS } from '../sim/cards';
 import { EFFECTS } from '../sim/effects';
 import { EVENTS } from '../sim/events';
@@ -32,12 +34,12 @@ export function h<K extends keyof HTMLElementTagNameMap>(tag: K | `${K}.${string
 }
 export const button = (label: Kid | Kid[], run: (e: Event) => void, cls = 'key', props: Record<string, unknown> = {}) => { const b = h('button', { type: 'button', onclick: run, ...props }, label); b.className = cls; return b; };
 
-const SIDES: Record<string, string> = { bruno: brunoUrl, okka: okkaUrl, wolke: wolkeUrl, alle: alleUrl, plunder: alleUrl };
-export const PORTRAIT: Record<HeroId, string> = { bruno: heldBruno, okka: heldOkka, wolke: heldWolke };
+const SIDES: Record<string, string> = { bruno: brunoUrl, okka: okkaUrl, wolke: wolkeUrl, pim: pimUrl, alle: alleUrl, plunder: alleUrl };
+export const PORTRAIT: Record<HeroId, string> = { bruno: heldBruno, okka: heldOkka, wolke: heldWolke, pim: heldPim };
 /** Called once: pictures are too big to repeat in every element. */
 export function sheetUrls(root: HTMLElement) {
   root.style.setProperty('--marks', `url("${markUrl}")`); root.style.setProperty('--mark-n', String(MARKS.length));
-  for (const k of ['bruno', 'okka', 'wolke', 'alle']) root.style.setProperty(`--art-${k}`, `url("${SIDES[k]}")`);
+  for (const k of ['bruno', 'okka', 'wolke', 'pim', 'alle']) root.style.setProperty(`--art-${k}`, `url("${SIDES[k]}")`);
   root.style.setProperty('--events', `url("${eventUrl}")`);
 }
 export const preload = () => Promise.all([markUrl, ...Object.values(SIDES), eventUrl, ...Object.values(PORTRAIT)].map((u) => new Promise((done) => { const i = new Image(); i.onload = i.onerror = done; i.src = u; })));
@@ -67,11 +69,12 @@ const WORDS: [RegExp, string, string, string][] = [
   [/Klecks/, 'tintenpatrone', 'Klecks', 'Eine Karte, die nichts kostet und 4 Schaden macht. Einmalig.'],
   [/[Nn]äh[et]|genäht/, 'naehen', 'Nähen', 'Eine genähte Karte ist stärker und trägt ein +.'],
   [/Fussel/, 'plunder', 'Fussel', 'Liegt nur im Weg und verschwindet am Rundenende.'],
-  [/Wollsch|Woll-/, 'schaf', 'Wollschäfchen', 'Jede Runde 3 Kissen. Springt es, gibt es 6.'],
-  [/Bocksch|Bock-/, 'schaf', 'Bockschäfchen', 'Jede Runde 4 Schaden an einem zufälligen Gegner. Springt es, sind es 9.'],
+  [/Wollsch|Woll-/, 'schaf', 'Wollschäfchen', `Jede Runde ${SHEEP.woll[0]} Kissen. Springt es, gibt es ${SHEEP.woll[1]}.`],
+  [/Bocksch|Bock-/, 'schaf', 'Bockschäfchen', `Jede Runde ${SHEEP.bock[0]} Schaden an einem zufälligen Gegner. Springt es, sind es ${SHEEP.bock[1]}.`],
   [/Traumsch/, 'schaf', 'Traumschäfchen', 'Jede Runde 1 Puste mehr. Springt es, gibt es 2.'],
-  [/schwarze/, 'schaf', 'Schwarzes Schaf', 'Sammelt jede Runde 6 Schaden. Springt es, trifft es den schwächsten Gegner mit allem auf einmal.'],
-  [/springt|springen|Weide/, 'gatter', 'Springen', 'Ein Schäfchen verlässt die Weide mit seiner starken Wirkung. Ist die Weide voll, springt das vorderste von allein.'],
+  [/schwarze/, 'schaf', 'Schwarzes Schaf', `Sammelt jede Runde ${SHEEP.schwarz[0]} Schaden. Springt es, trifft es den schwächsten Gegner mit allem auf einmal.`],
+  [/Schwung|Feder/, 'schwung', 'Schwung', EFFECTS.schwung.text],
+  [/Sch[aä]f.*springt|springen|Weide/, 'gatter', 'Springen', 'Ein Schäfchen verlässt die Weide mit seiner starken Wirkung. Ist die Weide voll, springt das vorderste von allein.'],
 ];
 const STATES: [string, RegExp, string][] = [
   ['mumm', /Mumm/, 'Jeder Hieb macht pro Mumm 1 Schaden mehr.'], ['flausch', /Flausch/, 'Karten geben pro Flausch 1 Kissen mehr.'], ['naht', /Offene[rn]? N[aä]h?/, 'Hiebe treffen 50 % härter. Die Zahl sagt, wie viele Runden lang.'], ['muede', /Müde/, 'Hiebe sind 25 % schwächer. Die Zahl sagt, wie viele Runden lang.'],

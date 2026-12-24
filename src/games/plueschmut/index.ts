@@ -2,6 +2,7 @@ import { Atlas, Renderer, pixelFont, type AtlasJson, type CreateGame, type Game 
 import atlasJson from './art/atlas.json';
 import colorUrl from './art/atlas.png?url';
 import normalUrl from './art/atlas.n.png?url';
+import { Coach } from './coach';
 import { FRESH, Progress, seedOf, today } from './progress';
 import { fight } from './sim/bot';
 import { ACTS } from './sim/foes';
@@ -28,17 +29,18 @@ const create: CreateGame = async (ctx) => {
     saved: () => { const s = kept.data.run; return s && { hero: s.hero, act: s.act, level: s.level }; },
     begin(o) {
       const day = o.daily ? today() : null;
-      run = Run.start({ hero: o.hero, level: o.level, locked: day ? [] : progress.locked(), daily: day, seed: day ? seedOf(day) : undefined });
+      run = Run.start({ hero: o.hero, level: o.level, locked: day ? [] : progress.locked(), daily: day, wonder: o.wonder, seed: day ? seedOf(day) : undefined });
       sound('stern'); next();
     },
     resume() { if (!kept.data.run) return; run = new Run(JSON.parse(JSON.stringify(kept.data.run))); sound('tap'); next(); },
     candy: (slot) => fightUi.candy(slot),
   };
-  const ui = new Ui(app);
+  const ui = new Ui(app), coach = new Coach(progress);
   const fightUi = new BattleUi({
     view, stage, layer, sound, haptic, fast: () => progress.data.fast,
     changed() { save(); ui.bar(run); }, hp: (f) => ui.health(f.hp, f.max), relic: (id) => ui.pulse(id),
     detail: (c, b) => { sound('tap'); ui.detail(c, b); }, pile: (t, c, hint) => ui.pile(t, c, hint), pickFrom: (title, cards, label, done) => ui.choose({ title, cards, label, n: 1 }, ([u]) => done(u)), explain: (t, s, l) => ui.explain(t, s, l),
+    tip: (b) => coach.tip(b),
     done() { run!.endFight(); next(); },
   });
 
@@ -51,9 +53,6 @@ const create: CreateGame = async (ctx) => {
       case 'map': stage.clear(); song('karte'); ui.map(run); break;
       case 'battle': {
         stage.go(act.room); fightUi.start(run); song(run.battle!.s.kind === 'boss' ? 'boss' : act.room, run.battle!.s.kind !== 'fight');
-        const told = progress.data.told;
-        fightUi.say(told.includes('karte') ? '' : 'Tippe eine Karte an. Hier steht dann, was sie macht.');
-        if (!told.includes('karte')) { told.push('karte'); progress.write(); }
         break;
       }
       case 'reward': stage.go(act.room); song(act.room); ui.reward(run); break;
