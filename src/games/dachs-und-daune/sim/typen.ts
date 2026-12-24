@@ -33,7 +33,12 @@ export interface Stelle {
 export interface Person { wer: Tier; ort: Ort; x: number; z: number; links?: boolean; gruss: Gespraech; wieder: string; wenn?: string[] }
 export interface Frage { id: string; wer: Tier; frage: string; text: Gespraech; wenn?: string[]; gibt?: string[] }
 export interface Aussage { wer: Tier; text: string }
-export interface Widerspruch { aussage: string; spur: string; text: Gespraech; gibt?: string[] }
+export interface Widerspruch {
+  aussage: string; spur: string;
+  /** Clues that point the right way but prove nothing. They cost no biscuit. */
+  nah?: Record<string, Gespraech>;
+  text: Gespraech; gibt?: string[];
+}
 /** Pick the odd one out among things. */
 export interface Auswahl { id: string; ort: Ort; at: Punkt; mass: [number, number]; wenn?: string[]; frage: string; dinge: [Ding, string][]; loesung: Ding; falsch: string; text: Gespraech; gibt: string[] }
 export type Wortart = 'wer' | 'was' | 'wo' | 'wie' | 'warum' | 'beweis';

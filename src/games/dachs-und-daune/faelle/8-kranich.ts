@@ -1,6 +1,6 @@
 import type { Fall } from '../sim/typen';
 
-export default {
+const fall: Fall = {
   id: 'kranich', titel: 'Der Papierkranich', zeile: 'Wer schreibt der Detektei geheime Botschaften?', zeit: 'abend', orte: ['buero', 'marktplatz'], start: 'buero',
   dachs: { buero: [-3.6, 1.6], marktplatz: [-6.2, 1.4] },
   auftakt: `
@@ -50,8 +50,8 @@ dachs verlegen: Dann wird es höchste Zeit. Unser letzter Fall vor dem Fest, Dau
     's-klein': { wer: 'pips', text: 'Ich bin zu klein, um etwas zu machen, was auffällt.' },
   },
   widersprueche: [
-    { aussage: 's-nie', spur: 'fahrkarte!', text: `daune: Pips. Das hier ist eine Kinderkarte. In dem Zug fuhr nur ein einziges Kind mit. Und du hast mir selbst von deiner Oma erzählt.\npips verlegen: Oh. Stimmt. Das war dumm von mir.\npips: Na gut. Ich war dabei. Immer. Bei allen.`, gibt: ['war-dabei', 'w-dabei'] },
-    { aussage: 's-klein', spur: 'mass', text: `daune: Sieben Kraniche, alle genau auf DEINER Augenhöhe. Und wir haben jeden Tag darüber gerätselt!\ndaune: Du hast die besten Detektive der Stadt an der Nase herumgeführt. Sieben Mal!\npips schreck: Seid ihr böse?\npips traurig: Ich wollte nur … Alle sagen, ich bin zu klein für einen Detektiv.\n- Daune sagt eine Weile nichts. Diesen Satz kennt sie.`, gibt: ['gestanden', 'w-einer'] },
+    { aussage: 's-nie', spur: 'fahrkarte!', nah: { kranich: `dachs: Der Kranich ist aus einer Kinderkarte gefaltet. Gibt es die Karte auch noch einmal im Ganzen?`, fotos: `dachs: Ein Ohr am Bildrand. Hübsch rund. Aber wir brauchen etwas aus dem Zug.` }, text: `daune: Pips. Das hier ist eine Kinderkarte. In dem Zug fuhr nur ein einziges Kind mit. Und du hast mir selbst von deiner Oma erzählt.\npips verlegen: Oh. Stimmt. Das war dumm von mir.\npips: Na gut. Ich war dabei. Immer. Bei allen.`, gibt: ['war-dabei', 'w-dabei'] },
+    { aussage: 's-klein', spur: 'mass', nah: { kranich: `dachs: So fein gefaltet, wirklich erstaunlich. Und wo lagen die Kraniche immer?`, fotos: `dachs: Er war auf jedem Foto, ja. Und in welcher Höhe lagen die Kraniche?` }, text: `daune: Sieben Kraniche, alle genau auf DEINER Augenhöhe. Und wir haben jeden Tag darüber gerätselt!\ndaune: Du hast die besten Detektive der Stadt an der Nase herumgeführt. Sieben Mal!\npips schreck: Seid ihr böse?\npips traurig: Ich wollte nur … Alle sagen, ich bin zu klein für einen Detektiv.\n- Daune sagt eine Weile nichts. Diesen Satz kennt sie.`, gibt: ['gestanden', 'w-einer'] },
   ],
   woerter: {
     'w-gefaltet': { art: 'was', text: 'die Papierkraniche' }, fotos: { art: 'was', text: 'die Fotos' }, fahrkarte: { art: 'was', text: 'die Fahrkarten' },
@@ -95,4 +95,5 @@ daune froh: Dachs, Daune und Pips! Wir müssen das Schild neu malen!
 pips froh: Ich habe schon eins gefaltet!
 - Über Unterlaub steigen die Laternen auf. Und Schorsch singt, ganz langsam und ganz tief, vom Mond.`,
   andenken: { ding: 'kranich', name: 'Sieben Kraniche' },
-} satisfies Fall;
+};
+export default fall;

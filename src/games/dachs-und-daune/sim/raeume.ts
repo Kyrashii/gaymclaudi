@@ -129,3 +129,4 @@ export const RAEUME: Record<Ort, Raum> = {
     ],
   },
 };
+export const IN: Record<Ort, string> = { buero: 'In der Detektei', baeckerei: 'In der Backstube', marktplatz: 'Auf dem Marktplatz', waschsalon: 'Im Waschsalon', garten: 'In Hannos Garten', theater: 'Oben im Theater', unterbuehne: 'Unter der Bühne', speisewagen: 'Im Speisewagen', schlafwagen: 'Im Schlafwagen', hafen: 'Am Hafen', leuchtturm: 'Im Leuchtturm', werkstatt: 'In der Werkstatt', troedel: 'Im Trödelladen', bibliothek: 'In der Bibliothek' };

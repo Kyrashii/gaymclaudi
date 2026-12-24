@@ -1,6 +1,6 @@
 import type { Fall } from '../sim/typen';
 
-export default {
+const fall: Fall = {
   id: 'torte', titel: 'Der angebissene Mond', zeile: 'In der Backstube fehlt ein Stück vom Mond', zeit: 'morgen', orte: ['baeckerei', 'marktplatz'], start: 'baeckerei',
   dachs: { baeckerei: [-5.6, 1.4], marktplatz: [-6.2, 1.4] },
   auftakt: `
@@ -21,10 +21,10 @@ dachs froh: Zum genauen Hinsehen ist niemand zu klein.`,
   stellen: [
     { ort: 'baeckerei', at: [-0.6, 1.36, 2.7], ding: 'torte', spur: 'torte' },
     { ort: 'baeckerei', at: [-7.6, 1.8, -3.7], mass: [2, 3.6], spur: 'riegel' },
-    { ort: 'baeckerei', at: [5.0, 0, 1.7], ding: 'spuren', spur: 'spuren' },
+    { ort: 'baeckerei', at: [3.6, 0.1, 1.6], mass: [2, 1], spur: 'spuren' },
     { ort: 'baeckerei', at: [6.4, 2.2, -0.8], ding: 'muetze', spur: 'muetze', wenn: ['spuren'] },
     { ort: 'baeckerei', at: [1.15, 2.2, -2.9], ding: 'plan', spur: 'plan' },
-    { ort: 'baeckerei', at: [-3.7, 3.6, -3.6], ding: 'netz', spur: 'netz' },
+    { ort: 'baeckerei', at: [-2.75, 5.0, -3.6], ding: 'netz', spur: 'netz' },
   ],
   spuren: {
     torte: { name: 'Mondtorte', ding: 'torte', text: 'Vanille, Marzipan, ein Mond aus Zitronencreme. Und ein Biss, klein und rund. Der Dieb hat keine Gabel benutzt.', dreh: { ding: 'torte', seite: 8, tipp: 'Dreh die Torte. Vielleicht ist hinten auch etwas.', fund: 'In der Sahne klebt ein rosa Wollfaden!', gibt: ['faden'] } },
@@ -51,7 +51,7 @@ dachs froh: Zum genauen Hinsehen ist niemand zu klein.`,
     's-sahne': { wer: 'estella', text: 'Torte interessiert mich nicht.' },
   },
   widersprueche: [
-    { aussage: 's-schlaf', spur: 'muetze!', text: `daune: Moment mal! Wenn Sie durchgeschlafen haben … warum klebt dann Zitronencreme an Ihrer Schlafmütze?\npauline schreck: An meiner … Oh. Oh! Oh nein!\npauline verlegen: Als kleines Igelchen bin ich geschlafwandelt. Meine Mama hat mich einmal im Mehlsack gefunden.\ndachs: Und jetzt haben Sie sieben Nächte gearbeitet und eine Rosine gegessen.\npauline traurig: Dann war ICH das? Ich habe meinen eigenen Mond gegessen?`, gibt: ['gestanden', 'w-schlafwandeln'] },
+    { aussage: 's-schlaf', spur: 'muetze!', nah: { spuren: `dachs: Füße im Mehl, gute Beobachtung! Aber Füße hat hier jeder. Was gehört nur Pauline allein?`, torte: `dachs: Der Wollfaden ist wichtig. Wo gibt es denn noch rosa Wolle?`, plan: `dachs: Sie war müde, das stimmt. Aber es beweist nicht, dass sie wach war.` }, text: `daune: Moment mal! Wenn Sie durchgeschlafen haben … warum klebt dann Zitronencreme an Ihrer Schlafmütze?\npauline schreck: An meiner … Oh. Oh! Oh nein!\npauline verlegen: Als kleines Igelchen bin ich geschlafwandelt. Meine Mama hat mich einmal im Mehlsack gefunden.\ndachs: Und jetzt haben Sie sieben Nächte gearbeitet und eine Rosine gegessen.\npauline traurig: Dann war ICH das? Ich habe meinen eigenen Mond gegessen?`, gibt: ['gestanden', 'w-schlafwandeln'] },
   ],
   woerter: {
     'w-einbruch': { art: 'wie', text: 'bei einem Einbruch' }, 'w-schlafwandeln': { art: 'wie', text: 'beim Schlafwandeln' }, 'w-traum': { art: 'wie', text: 'beim Turnen' },
@@ -87,4 +87,5 @@ pauline froh: Ein Halbmond! Kind, du bist ein Genie! Und ab heute gibt es Abendb
 dachs: Dein erster Fall, Daune. Gelöst mit Augen, Köpfchen und einem Bommel.`,
   andenken: { ding: 'torte', name: 'Ein Stück Halbmond' },
   kranich: { ort: 'baeckerei', at: [7.7, 0.5, -0.95], wort: 'ICH', papier: 'einer Brötchentüte' },
-} satisfies Fall;
+};
+export default fall;

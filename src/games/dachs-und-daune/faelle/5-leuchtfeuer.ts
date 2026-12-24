@@ -1,8 +1,8 @@
 import type { Fall } from '../sim/typen';
 
-export default {
+const fall: Fall = {
   id: 'leuchtfeuer', titel: 'Das dunkle Leuchtfeuer', zeile: 'Der Leuchtturm blieb dunkel, und ein Schiff sitzt fest', zeit: 'morgen', orte: ['hafen', 'leuchtturm'], start: 'hafen',
-  dachs: { hafen: [-5.2, 2.4], leuchtturm: [-3.6, 2.4] },
+  dachs: { hafen: [-7.6, 1.6], leuchtturm: [-8.0, 2.8] },
   auftakt: `
 - Nebelhafen, früh am Morgen. Der Urlaub von Dachs und Daune ist jetzt neun Stunden alt.
 daune schreck: Herr Dachs, das Schiff steht ja mitten im Sand!
@@ -11,11 +11,11 @@ dachs: Ist jemandem etwas passiert?
 wendelin: Nur dem Kapitän sein Frühstück. Trotzdem! Wer macht denn einem Leuchtturm das Licht aus?
 dachs froh: Pack die Sandburg wieder ein, Daune.`,
   personen: [
-    { wer: 'wendelin', ort: 'hafen', x: -3.2, z: 1.2, gruss: `wendelin: Und ausgerechnet heute soll ich meine Rede halten. „Nebelhafen, Hafen des Lichts!“ Na wunderbar.`, wieder: `wendelin: Meine Kette sitzt fest. Und die Dicke Berta leider auch.` },
+    { wer: 'wendelin', ort: 'hafen', x: -4.9, z: 1.2, gruss: `wendelin: Und ausgerechnet heute soll ich meine Rede halten. „Nebelhafen, Hafen des Lichts!“ Na wunderbar.`, wieder: `wendelin: Meine Kette sitzt fest. Und die Dicke Berta leider auch.` },
     { wer: 'kasimir', ort: 'hafen', x: 5.0, z: 0.8, links: true, gruss: `kasimir: Ein Gastspiel im Hafentheater! Und das Publikum hustet Nebel!`, wieder: `kasimir: Seeluft ist Balsam für die Stimme. Und Gift für die Frisur.` },
     { wer: 'pips', ort: 'hafen', x: 1.0, z: 2.8, links: true, gruss: `pips froh: Daune! Meine Oma wohnt gleich da hinten! Komm, ich zeig dir Muscheln!`, wieder: `pips: Hör mal, ganz weit oben. Kiwitt, kiwitt!` },
-    { wer: 'finja', ort: 'leuchtturm', x: 2.4, z: 1.4, links: true, gruss: `finja traurig: Ich sollte eine Woche lang auf den Turm aufpassen. EINE Woche! Und in der ersten Nacht geht alles schief.`, wieder: `finja: Ich repariere sonst alles. Aber was macht man, wenn nichts kaputt ist?` },
-    { wer: 'ottilie', ort: 'leuchtturm', x: -2.6, z: 1.0, gruss: `ottilie: Oh. Schuhu. Ich sehe mir nur die Aussicht an. Sehr viel Nebel. Sehr sehenswert.`, wieder: `ottilie: Hören Sie das? Da oben ziehen sie. Tausende.` },
+    { wer: 'finja', ort: 'leuchtturm', x: 4.0, z: 1.4, links: true, gruss: `finja traurig: Ich sollte eine Woche lang auf den Turm aufpassen. EINE Woche! Und in der ersten Nacht geht alles schief.`, wieder: `finja: Ich repariere sonst alles. Aber was macht man, wenn nichts kaputt ist?` },
+    { wer: 'ottilie', ort: 'leuchtturm', x: -4.7, z: 1.0, gruss: `ottilie: Oh. Schuhu. Ich sehe mir nur die Aussicht an. Sehr viel Nebel. Sehr sehenswert.`, wieder: `ottilie: Hören Sie das? Da oben ziehen sie. Tausende.` },
   ],
   stellen: [
     { ort: 'hafen', at: [-3.4, 2.5, -2.9], ding: 'plakat', spur: 'plakat' },
@@ -51,8 +51,8 @@ dachs froh: Pack die Sandburg wieder ein, Daune.`,
     's-gasthaus': { wer: 'ottilie', text: 'Ich war die ganze Nacht im Gasthaus.' },
   },
   widersprueche: [
-    { aussage: 's-ausfall', spur: 'lampe', text: `daune: Aber der Lampe fehlt gar nichts! Sie ist heil und blitzblank!\nfinja verlegen: … Ich weiß.\nfinja traurig: Ich bin eingeschlafen. Um zehn. Der Sessel ist so weich! Als ich aufgewacht bin, war es stockdunkel, und dann war es auf einmal hell. Ich dachte, ich sage lieber, sie war kaputt.\ndachs: Danke, Finja. Das war schwerer als jede Reparatur.`, gibt: ['schlief', 'w-schlief'] },
-    { aussage: 's-gasthaus', spur: 'tuch!', text: `daune: Moment mal! Hinter der Lampe lag ein Tuch aus der Bibliothek. Aus IHRER Bibliothek!\nottilie schreck: Schu… Oh weh.\nottilie traurig: Es waren so viele! Sie flogen im Kreis um das Licht, immer im Kreis, und konnten nicht mehr. Kleine, müde Vögel, tausend Kilometer von zu Hause.\nottilie: Finja schlief. Also habe ich die Lampe zugedeckt. An das Schiff habe ich nicht gedacht. Das tut mir sehr, sehr leid.`, gibt: ['gestanden', 'w-tuch', 'w-voegel'] },
+    { aussage: 's-ausfall', spur: 'lampe', nah: { schalter: `dachs: Der Schalter war die ganze Zeit an, stimmt! Und wie geht es der Lampe selbst?`, sessel: `dachs: Ein warmer Sessel, hm. Das erklärt Finja. Aber was ist mit der Lampe?`, tuch: `dachs: Das Tuch ist wichtig. Aber frag dich zuerst: War die Lampe wirklich kaputt?` }, text: `daune: Aber der Lampe fehlt gar nichts! Sie ist heil und blitzblank!\nfinja verlegen: … Ich weiß.\nfinja traurig: Ich bin eingeschlafen. Um zehn. Der Sessel ist so weich! Als ich aufgewacht bin, war es stockdunkel, und dann war es auf einmal hell. Ich dachte, ich sage lieber, sie war kaputt.\ndachs: Danke, Finja. Das war schwerer als jede Reparatur.`, gibt: ['schlief', 'w-schlief'] },
+    { aussage: 's-gasthaus', spur: 'tuch!', nah: { feder: `dachs: Die Feder ist weiß und klein. Frau Uhu ist braun und, nun ja, nicht klein.`, buch: `dachs: Ein kluges Buch. Aber hier oben könnte es jeder gelesen haben.` }, text: `daune: Moment mal! Hinter der Lampe lag ein Tuch aus der Bibliothek. Aus IHRER Bibliothek!\nottilie schreck: Schu… Oh weh.\nottilie traurig: Es waren so viele! Sie flogen im Kreis um das Licht, immer im Kreis, und konnten nicht mehr. Kleine, müde Vögel, tausend Kilometer von zu Hause.\nottilie: Finja schlief. Also habe ich die Lampe zugedeckt. An das Schiff habe ich nicht gedacht. Das tut mir sehr, sehr leid.`, gibt: ['gestanden', 'w-tuch', 'w-voegel'] },
   ],
   woerter: {
     'w-tuch': { art: 'wie', text: 'mit einem Tuch zugedeckt' }, 'w-kaputt': { art: 'wie', text: 'kaputt gemacht' }, 'w-schlief': { art: 'wie', text: 'aus Versehen ausgeschaltet' },
@@ -92,4 +92,5 @@ daune: Herr Dachs? Fliegen die alle weg?
 dachs froh: Im Frühling kommen sie wieder. Komm. Es gibt noch Sandburg.`,
   andenken: { ding: 'turm', name: 'Leuchtturm im Kleinen' },
   kranich: { ort: 'hafen', at: [7.0, 2.35, -1.8], wort: 'EINER', papier: 'einer Muschelkarte' },
-} satisfies Fall;
+};
+export default fall;

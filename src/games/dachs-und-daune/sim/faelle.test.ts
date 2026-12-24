@@ -42,12 +42,13 @@ describe.each(FAELLE.map((f) => [f.id, f] as const))('case %s', (_, f) => {
     expect(a.bereit).toBe(false);
   });
   it('mentions only what exists', () => {
-    const texte = [f.auftakt, f.ende, ...f.personen.map((p) => p.gruss), ...f.personen.map((p) => p.wieder), ...f.fragen.map((q) => q.text), ...f.widersprueche.map((w) => w.text), ...f.stellen.flatMap((s) => (s.text ? [s.text] : [])), ...(f.auswahl ? [f.auswahl.text] : [])];
+    const texte = [f.auftakt, f.ende, ...f.personen.map((p) => p.gruss), ...f.personen.map((p) => p.wieder), ...f.fragen.map((q) => q.text), ...f.widersprueche.flatMap((w) => [w.text, ...Object.values(w.nah ?? {})]), ...f.stellen.flatMap((s) => (s.text ? [s.text] : [])), ...(f.auswahl ? [f.auswahl.text] : [])];
     for (const t of texte) for (const s of saetze(t)) expect(LAUNEN).toContain(s.laune);
     const gibt = new Set([...f.stellen.flatMap((s) => [...(s.gibt ?? []), ...(s.spur ? [s.spur] : [])]), ...f.fragen.flatMap((q) => q.gibt ?? []), ...f.widersprueche.flatMap((w) => w.gibt ?? []), ...(f.auswahl?.gibt ?? []), ...Object.entries(f.spuren).flatMap(([k, s]) => (s.dreh ? [`${k}!`, ...(s.dreh.gibt ?? [])] : []))]);
     const braucht = [...Object.keys(f.woerter), ...Object.keys(f.aussagen), ...f.bericht.wenn, ...[...f.stellen, ...f.fragen, ...f.personen].flatMap((x) => x.wenn ?? []), ...f.widersprueche.flatMap((w) => [w.aussage, w.spur])].map((w) => w.replace(/^!/, ''));
     expect(braucht.filter((b) => !gibt.has(b))).toEqual([]);
     for (const s of f.stellen) { if (s.spur) expect(f.spuren[s.spur], s.spur).toBeDefined(); const p = aufBild(...s.at); expect(p.x > 6 && p.x < RAUM.w - 6 && p.y > 6 && p.y < RAUM.h, `${s.spur ?? s.ding} is outside the picture`).toBe(true); expect(f.orte).toContain(s.ort); }
+    for (const w of f.widersprueche) for (const k of Object.keys(w.nah ?? {})) expect(f.spuren[k], k).toBeDefined();
     for (const luecke of f.bericht.text.matchAll(/\{(\w+)\}/g)) expect(f.bericht.luecken[luecke[1]], luecke[1]).toBeDefined();
   });
 });

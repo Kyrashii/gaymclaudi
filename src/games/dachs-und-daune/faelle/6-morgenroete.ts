@@ -1,6 +1,6 @@
 import type { Fall } from '../sim/typen';
 
-export default {
+const fall: Fall = {
   id: 'morgenroete', titel: 'Krach um die Morgenröte 3000', zeile: 'Finjas neue Erfindung steht still, ein Zahnrad fehlt', zeit: 'tag', orte: ['werkstatt', 'theater', 'baeckerei'], start: 'werkstatt',
   dachs: { werkstatt: [-5.4, 2.2], theater: [-6.0, 2.0], baeckerei: [-5.6, 1.4] },
   auftakt: `
@@ -60,8 +60,8 @@ dachs: Hm. Dann haben wir vermutlich eine ganze Straße voller Verdächtiger.`,
   widersprueche: [
     { aussage: 's-nie', spur: 'brief!', text: `daune: Aber dieser Brief über das Pfeifen steht auf einem Spielplan von IHREM Theater!\nkasimir schreck: Oh. Der. Nun ja. Ein Künstler darf seine Meinung haben!\nkasimir: Ja, es pfeift! Es ist grauenhaft! Aber ein Brief ist kein Verbrechen. Ich habe ihn eingeworfen und bin nie wieder hingegangen.`, gibt: ['brief-klar', 'w-schlaf'] },
     { aussage: 's-nie', spur: 'stoepsel', text: `daune: Und wofür sind dann die Ohrstöpsel „Für sechs Uhr“?\nkasimir schreck: Für … für … ach, zum Kuckuck.\nkasimir: Ja, ich höre es! Jeden Morgen! Es geht durch den dicksten Samt! Ich habe ihr einen Brief geschrieben. Das wird man ja wohl noch dürfen!`, gibt: ['brief-klar', 'w-schlaf'] },
-    { aussage: 's-haus', spur: 'pfote', text: `daune: Unter dem Fenster der Werkstatt ist ein Pfotenabdruck. Ganz ohne Krallen!\ndachs: Von einem Tier, das leise geht. Und gern durch Fenster steigt.\nkasimir verlegen: Ein Abendspaziergang. Mehr nicht. Ich habe nichts mitgenommen!\nkasimir: Und falls Sie jetzt da hochgucken: Die Sonne ist ein uraltes Stück aus dem Fundus!\ndaune denkt: Ich habe noch gar nicht hochgeguckt.`, gibt: ['war-da', 's-fundus', 'w-geklettert', 'w-ballett'] },
-    { aussage: 's-fundus', spur: 'sonne!', text: `daune: Uralt? Hinten steht „MR 3000“! Morgenröte 3000! Das ist Finjas Zahnrad!\nkasimir traurig: …\nkasimir: Eine Woche. Eine ganze Woche nicht geschlafen! Gestern bin ich mitten in meinem eigenen Monolog eingenickt!\nkasimir verlegen: Ich wollte es nur bis zum Sonntag behalten. Und dann war es so schön golden. Da habe ich es aufgehängt.`, gibt: ['gestanden'] },
+    { aussage: 's-haus', spur: 'pfote', nah: { brief: `dachs: Der Brief verrät, dass er wütend war. Aber war er auch dort, in der Nacht?`, stoepsel: `dachs: Die Stöpsel lagen im Theater. Wir brauchen eine Spur aus der Werkstatt.` }, text: `daune: Unter dem Fenster der Werkstatt ist ein Pfotenabdruck. Ganz ohne Krallen!\ndachs: Von einem Tier, das leise geht. Und gern durch Fenster steigt.\nkasimir verlegen: Ein Abendspaziergang. Mehr nicht. Ich habe nichts mitgenommen!\nkasimir: Und falls Sie jetzt da hochgucken: Die Sonne ist ein uraltes Stück aus dem Fundus!\ndaune denkt: Ich habe noch gar nicht hochgeguckt.`, gibt: ['war-da', 's-fundus', 'w-geklettert', 'w-ballett'] },
+    { aussage: 's-fundus', spur: 'sonne!', nah: { luecke: `dachs: So groß wie ein Teller, richtig! Jetzt fehlt nur noch der Beweis an der Sonne selbst.` }, text: `daune: Uralt? Hinten steht „MR 3000“! Morgenröte 3000! Das ist Finjas Zahnrad!\nkasimir traurig: …\nkasimir: Eine Woche. Eine ganze Woche nicht geschlafen! Gestern bin ich mitten in meinem eigenen Monolog eingenickt!\nkasimir verlegen: Ich wollte es nur bis zum Sonntag behalten. Und dann war es so schön golden. Da habe ich es aufgehängt.`, gibt: ['gestanden'] },
   ],
   woerter: {
     'w-schlaf': { art: 'warum', text: 'endlich ausschlafen' }, 'w-ruhm': { art: 'warum', text: 'berühmt werden' }, 'w-neid': { art: 'warum', text: 'selbst Kakao kochen' },
@@ -106,4 +106,5 @@ daune: Und die Sonne?
 kasimir verlegen: Hat jemand noch einen goldenen Pappteller?`,
   andenken: { ding: 'sonne', name: 'Die Pappsonne' },
   kranich: { ort: 'theater', at: [7.1, 0, 0.5], wort: 'VON', papier: 'einer Keksverpackung' },
-} satisfies Fall;
+};
+export default fall;

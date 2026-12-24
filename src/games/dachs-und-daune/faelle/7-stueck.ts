@@ -1,8 +1,8 @@
 import type { Fall } from '../sim/typen';
 
-export default {
+const fall: Fall = {
   id: 'stueck', titel: 'Ein Stück zu viel', zeile: 'Im Trödelladen wurde eingebrochen, doch es fehlt nichts', zeit: 'tag', orte: ['troedel', 'bibliothek'], start: 'troedel',
-  dachs: { troedel: [-6.2, 2.0], bibliothek: [-7.4, 2.2] },
+  dachs: { troedel: [-8.3, 1.8], bibliothek: [-7.4, 2.2] },
   auftakt: `
 estella schreck: Einbruch! Bei MIR! Bei einer Elster! Das ist, als würde man dem Feuer eine Kerze klauen!
 dachs: Guten Tag, Frau Glanz. Was fehlt denn?
@@ -12,9 +12,9 @@ estella: Ich weiß es nicht! Aber etwas stimmt nicht. Ich spüre es in den Schwu
   personen: [
     { wer: 'estella', ort: 'troedel', x: 5.2, z: 0.8, links: true, gruss: `estella: Fassen Sie ruhig alles an. Wer es fallen lässt, hat es gekauft.`, wieder: `estella: Jedes Stück hier hat eine Geschichte. Manche sogar eine wahre.` },
     { wer: 'fridolin', ort: 'troedel', x: -3.4, z: 1.9, gruss: `fridolin: Eine Postkarte für Frau Glanz! Vom Meer. Da steht nur: „Nass.“ Ist von mir.`, wieder: `fridolin: Ich habe heute schon elf Türen gesehen. Diese hier klemmt am schönsten.` },
-    { wer: 'ottilie', ort: 'bibliothek', x: 4.2, z: 0.9, links: true, gruss: `ottilie: Schuhu. Leise bitte. Die Bücher schlafen.`, wieder: `ottilie: Kann ich helfen? Ich flüstere auch gern den Weg.` },
+    { wer: 'ottilie', ort: 'bibliothek', x: 4.9, z: 0.9, links: true, gruss: `ottilie: Schuhu. Leise bitte. Die Bücher schlafen.`, wieder: `ottilie: Kann ich helfen? Ich flüstere auch gern den Weg.` },
     { wer: 'wendelin', ort: 'bibliothek', x: -4.0, z: 1.6, gruss: `wendelin schreck: Oh! Die Detektei! Äh! Ich lese nur! Ein Buch! Über … Bücher!`, wieder: `wendelin verlegen: Schönes Wetter hier drin.` },
-    { wer: 'pips', ort: 'bibliothek', x: 1.6, z: 2.4, links: true, gruss: `pips: Pssst! Ich lese „Papierfalten für Fortg…“ Äh. „Papageienhaltung für Fortgeschrittene“!`, wieder: `pips: Bibliotheken sind toll. Da darf man stundenlang da sein und keiner fragt, warum.` },
+    { wer: 'pips', ort: 'bibliothek', x: 3.0, z: 2.8, links: true, gruss: `pips: Pssst! Ich lese „Papierfalten für Fortg…“ Äh. „Papageienhaltung für Fortgeschrittene“!`, wieder: `pips: Bibliotheken sind toll. Da darf man stundenlang da sein und keiner fragt, warum.` },
   ],
   stellen: [
     { ort: 'troedel', at: [-4.7, 1.4, -3.0], ding: 'plan', spur: 'liste' },
@@ -70,8 +70,8 @@ estella: Ich weiß es nicht! Aber etwas stimmt nicht. Ich spüre es in den Schwu
     text: `daune: Vase, Teekanne, Laterne, Wecker, Radio, Pokal, Lok … Es sind alle da!\ndaune schreck: Aber im Regal stehen ACHT Sachen! Es fehlt gar nichts. Da ist etwas ZU VIEL!\nestella schreck: Zu viel? Ein Einbrecher, der etwas BRINGT?\ndachs froh: In vierzig Berufsjahren mein erster.`, gibt: ['zuviel'],
   },
   widersprueche: [
-    { aussage: 's-zeitung', spur: 'leihkarte', text: `daune: „W. W.“, wie Wendelin Walross! Sie haben genau diese Zeitungen ausgeliehen. Und fünfmal verlängert!\nwendelin verlegen: Das war … für eine Rede! Über früher! Mit dieser Spieldose habe ich jedenfalls nichts zu tun. Die sehe ich zum ersten Mal!`, gibt: ['s-erste', 'karte-klar'] },
-    { aussage: 's-erste', spur: 'zeitung', text: `daune: Das kleine Walross auf dem Foto, mit den Händen hinter dem Rücken. Das sind Sie!\nwendelin traurig: …\nwendelin: Ich war acht. Ich habe sie im Gras gefunden, und sie spielte so schön. Als ich gehört habe, dass Estella weint, wollte ich sie zurückbringen. Aber da war es schon einen Tag zu spät. Und dann eine Woche. Und dann war ich Bürgermeister.\ndachs: Es wird jeden Tag ein bisschen schwerer.\nwendelin: Vierzig Jahre lang. Bis heute früh.`, gibt: ['gestanden', 'w-gebracht', 'w-gewissen'] },
+    { aussage: 's-zeitung', spur: 'leihkarte', nah: { zeitung: `dachs: Genau die ist es! Aber woher wissen wir, dass ER sie gelesen hat?` }, text: `daune: „W. W.“, wie Wendelin Walross! Sie haben genau diese Zeitungen ausgeliehen. Und fünfmal verlängert!\nwendelin verlegen: Das war … für eine Rede! Über früher! Mit dieser Spieldose habe ich jedenfalls nichts zu tun. Die sehe ich zum ersten Mal!`, gibt: ['s-erste', 'karte-klar'] },
+    { aussage: 's-erste', spur: 'zeitung', nah: { pfuetze: `dachs: Salzwasser und ein Barthaar. Er war im Laden, das glaube ich auch. Aber kannte er die Dose schon früher?`, leihkarte: `dachs: Er hat etwas in alten Zeitungen gesucht. Was stand denn darin?`, schluessel: `dachs: Der Schlüssel zeigt, wie er hineinkam. Nicht, seit wann er die Dose kennt.`, spieldose: `dachs: Die Gravur spricht von Estella. Gibt es etwas, auf dem auch er zu sehen ist?` }, text: `daune: Das kleine Walross auf dem Foto, mit den Händen hinter dem Rücken. Das sind Sie!\nwendelin traurig: …\nwendelin: Ich war acht. Ich habe sie im Gras gefunden, und sie spielte so schön. Als ich gehört habe, dass Estella weint, wollte ich sie zurückbringen. Aber da war es schon einen Tag zu spät. Und dann eine Woche. Und dann war ich Bürgermeister.\ndachs: Es wird jeden Tag ein bisschen schwerer.\nwendelin: Vierzig Jahre lang. Bis heute früh.`, gibt: ['gestanden', 'w-gebracht', 'w-gewissen'] },
   ],
   woerter: {
     'w-gebracht': { art: 'wie', text: 'zurückgebracht' }, 'w-gestohlen': { art: 'wie', text: 'gestohlen' }, 'w-lesen': { art: 'wie', text: 'ausgeliehen' },
@@ -109,4 +109,5 @@ daune: Herr Dachs, ist er jetzt ein Dieb oder ein Bringer?
 dachs: Beides, Daune. Aber nur eins davon ist von heute.`,
   andenken: { ding: 'spieldose', name: 'Eine Spieldose mit Ente' },
   kranich: { ort: 'bibliothek', at: [8.6, 2.3, -0.7], wort: 'EUCH', papier: 'einer Buchseite' },
-} satisfies Fall;
+};
+export default fall;

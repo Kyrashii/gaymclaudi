@@ -1,6 +1,6 @@
 import type { Fall } from '../sim/typen';
 
-export default {
+const fall: Fall = {
   id: 'socken', titel: 'Die linken Socken', zeile: 'Jeden Montag verschwinden Socken, immer nur einzelne', zeit: 'tag', orte: ['waschsalon', 'garten'], start: 'waschsalon',
   dachs: { waschsalon: [-5.8, 1.9], garten: [-7.6, 2.0] },
   auftakt: `
@@ -52,9 +52,9 @@ rocco: Jeden Montagabend ist die Kiste mit den einzelnen Socken leer. Seit drei 
     's-kompost': { wer: 'hanno', text: 'Unter der Plane ist nur Kompost.' },
   },
   widersprueche: [
-    { aussage: 's-salon', spur: 'waschkarte!', text: `daune: Moment mal! Diese Karte gehört „H. L.“, wie Hanno Löffel. Mit drei frischen Montagsstempeln!\nhanno schreck: Meine Karte! Da ist sie ja!\nhanno verlegen: Na gut. Ich WAR da. Aber nur zum Waschen! Unter der Plane da ist wirklich nur Kompost. Ich schwöre es bei meiner Möhre.`, gibt: ['s-kompost', 'war-da'] },
-    { aussage: 's-kompost', spur: 'faden', text: `daune: Kompost trägt keine Wolle! Hier hängen Fäden. Die riechen nach Roccos Weichspüler!\nhanno traurig: Och Menno. Also gut. Aber leise, sie schlafen.\n- Hanno zieht die Plane vom Beet. Darunter stehen lauter kleine Salatköpfe. Jeder in einer Socke.\ndaune froh: Ooooh!\nhanno verlegen: Der Frost hätte sie geholt! Und die Socken waren doch zu verschenken. Es stand groß auf dem Schild!`, gibt: ['ausgepackt', 'w-kompost', 'w-einzel'] },
-    { aussage: 's-schild', spur: 'schild!', text: `daune: Auf der einen Seite schon. Aber das Schild hat noch eine zweite!\nrocco schreck: Die Geschenkseite! Die ist noch vom Sommerfest. Die hängt doch nach hinten!\ndachs denkt: Außer, es kommt ein kräftiger Wind.\nrocco schreck: Der Ventilator! Montags! Er hat das Schild umgedreht!`, gibt: ['schild-klar', 'w-gedreht'] },
+    { aussage: 's-salon', spur: 'waschkarte!', nah: { erde: `dachs: Gartenerde! Gut kombiniert. Aber Erde trägt keinen Namen. Gibt es etwas, das zu Hanno gehört?`, kalender: `dachs: „Waschen“ steht da. Aber nicht, wo. Such etwas aus dem Waschsalon selbst.` }, text: `daune: Moment mal! Diese Karte gehört „H. L.“, wie Hanno Löffel. Mit drei frischen Montagsstempeln!\nhanno schreck: Meine Karte! Da ist sie ja!\nhanno verlegen: Na gut. Ich WAR da. Aber nur zum Waschen! Unter der Plane da ist wirklich nur Kompost. Ich schwöre es bei meiner Möhre.`, gibt: ['s-kompost', 'war-da'] },
+    { aussage: 's-kompost', spur: 'faden', nah: { kalender: `dachs: „Einpacken“, sehr verdächtig. Hast du auch etwas, das direkt am Beet hing?`, erde: `dachs: Erde und Kompost passen leider gut zusammen.`, frost: `dachs: Der Frost sagt uns, warum. Aber nicht, was unter der Plane ist.` }, text: `daune: Kompost trägt keine Wolle! Hier hängen Fäden. Die riechen nach Roccos Weichspüler!\nhanno traurig: Och Menno. Also gut. Aber leise, sie schlafen.\n- Hanno zieht die Plane vom Beet. Darunter stehen lauter kleine Salatköpfe. Jeder in einer Socke.\ndaune froh: Ooooh!\nhanno verlegen: Der Frost hätte sie geholt! Und die Socken waren doch zu verschenken. Es stand groß auf dem Schild!`, gibt: ['ausgepackt', 'w-kompost', 'w-einzel'] },
+    { aussage: 's-schild', spur: 'schild!', nah: { ventilator: `dachs: Der Ventilator hat damit zu tun, das glaube ich auch. Aber was ist mit dem Schild selbst?` }, text: `daune: Auf der einen Seite schon. Aber das Schild hat noch eine zweite!\nrocco schreck: Die Geschenkseite! Die ist noch vom Sommerfest. Die hängt doch nach hinten!\ndachs denkt: Außer, es kommt ein kräftiger Wind.\nrocco schreck: Der Ventilator! Montags! Er hat das Schild umgedreht!`, gibt: ['schild-klar', 'w-gedreht'] },
   ],
   woerter: {
     'w-einzel': { art: 'was', text: 'die einzelnen Socken' }, 'w-salat': { art: 'was', text: 'seine Salatkinder' }, 'w-kompost': { art: 'was', text: 'den Kompost' },
@@ -91,4 +91,5 @@ daune froh: Und das Schild nageln wir fest!
 dachs: Merk dir das, Daune: Manchmal ist der Dieb nur jemand, der falsch herum gelesen hat.`,
   andenken: { ding: 'socke', name: 'Die dreizehnte Socke' },
   kranich: { ort: 'waschsalon', at: [6.9, 0, -0.75], wort: 'WÄRE', papier: 'einem Waschzettel' },
-} satisfies Fall;
+};
+export default fall;

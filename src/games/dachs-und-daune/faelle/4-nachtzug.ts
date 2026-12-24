@@ -1,8 +1,8 @@
 import type { Fall } from '../sim/typen';
 
-export default {
+const fall: Fall = {
   id: 'nachtzug', titel: 'Mitternacht im Speisewagen', zeile: 'Die goldene Amtskette verschwindet, mitten im Tunnel', zeit: 'nacht', orte: ['speisewagen', 'schlafwagen'], start: 'speisewagen',
-  dachs: { speisewagen: [-6.4, 1.6], schlafwagen: [-7.0, 1.8] },
+  dachs: { speisewagen: [-8.2, 1.6], schlafwagen: [-7.0, 1.8] },
   auftakt: `
 - Der Nachtzug nach Nebelhafen. Dachs und Daune haben Urlaub. Er dauert bisher eine Stunde und zwölf Minuten.
 daune froh: Tomatensuppe! Und draußen Sterne! Das ist der schönste Urlaub der Welt!
@@ -11,7 +11,7 @@ wendelin schreck: MEINE KETTE! Meine goldene Amtskette! WEG!
 dachs denkt: Eine Stunde und dreizehn Minuten. Gar nicht schlecht für uns.
 schorsch: Der Zug hat … nirgends … gehalten. Die Kette ist also noch an Bord.`,
   personen: [
-    { wer: 'wendelin', ort: 'speisewagen', x: -2.4, z: 0.7, gruss: `wendelin schreck: Ohne Kette bin ich kein Bürgermeister! Ohne Kette bin ich nur ein Walross mit Hut!`, wieder: `wendelin traurig: Morgen soll ich in Nebelhafen eine Rede halten. Mit nacktem Hals!` },
+    { wer: 'wendelin', ort: 'speisewagen', x: -4.6, z: 0.8, gruss: `wendelin schreck: Ohne Kette bin ich kein Bürgermeister! Ohne Kette bin ich nur ein Walross mit Hut!`, wieder: `wendelin traurig: Morgen soll ich in Nebelhafen eine Rede halten. Mit nacktem Hals!` },
     { wer: 'estella', ort: 'speisewagen', x: 1.0, z: 1.3, links: true, gruss: `estella denkt: Gold verschwindet, und eine Elster sitzt im Zug. Bitte. Durchsuchen Sie mich. Ich warte.`, wieder: `estella: Ich sammle Glanz. Ich STEHLE ihn nicht. Das ist ein Unterschied von mehreren Jahren.` },
     { wer: 'schorsch', ort: 'speisewagen', x: 6.6, z: 0.5, links: true, gruss: `schorsch: Die Fahrkarten, bitte. Ach, ihr seid's. Schreckliche Sache.`, wieder: `schorsch: Nächster Halt Nebelhafen. In … vielen … Stunden.` },
     { wer: 'pips', ort: 'speisewagen', x: 4.1, z: 2.4, links: true, gruss: `pips froh: Daune! Du auch hier? Ich fahre zu meiner Oma! Ganz alleine! Mit eigener Fahrkarte!`, wieder: `pips: Nachtzug fahren ist das Beste. Fast so gut wie Detektiv sein.` },
@@ -50,8 +50,8 @@ schorsch: Der Zug hat … nirgends … gehalten. Die Kette ist also noch an Bord
     's-marken': { wer: 'ottilie', text: 'In meinem Mantel stecken Briefmarken.' },
   },
   widersprueche: [
-    { aussage: 's-hals', spur: 'serviette!', text: `daune: Moment mal! Wenn die Kette um Ihren Hals hing, warum ist sie dann hier in der Suppe abgedruckt?\nwendelin verlegen: Pssst! Nicht so laut!\nwendelin: Sie … sie ist mir in die Suppe gefallen. Ich habe sie abgewischt und schnell in die Manteltasche gesteckt. Damit es keiner merkt!\ndachs: Und der Mantel?\nwendelin: Hing im Schlafwagen. An Haken drei.`, gibt: ['tasche', 'w-tasche'] },
-    { aussage: 's-tunnel', spur: 'haken', text: `daune: Aber die Garderobenhaken sind ganz krumm! Da ist etwas passiert!\nschorsch schreck: Oh je. Oh je, oh je.\nschorsch verlegen: Im Tunnel hat es geruckelt. Da sind alle Mäntel runtergefallen. Und die Nummern sind abgegangen. Im Dunkeln!\nschorsch: Ich habe sie wieder aufgehängt. Irgendwie. Drei graue Mäntel! Die sehen doch alle gleich aus!`, gibt: ['umgehaengt', 'w-tunnel', 'w-vertauscht'] },
+    { aussage: 's-hals', spur: 'serviette!', nah: { suppe: `dachs: Die Suppe spielt eine Rolle, da bin ich sicher. Hat sie irgendwo Spuren hinterlassen?`, marke: `dachs: Die Marke gehört zu seinem Mantel, nicht zu seinem Hals. Noch nicht ganz.` }, text: `daune: Moment mal! Wenn die Kette um Ihren Hals hing, warum ist sie dann hier in der Suppe abgedruckt?\nwendelin verlegen: Pssst! Nicht so laut!\nwendelin: Sie … sie ist mir in die Suppe gefallen. Ich habe sie abgewischt und schnell in die Manteltasche gesteckt. Damit es keiner merkt!\ndachs: Und der Mantel?\nwendelin: Hing im Schlafwagen. An Haken drei.`, gibt: ['tasche', 'w-tasche'] },
+    { aussage: 's-tunnel', spur: 'haken', nah: { marke: `dachs: Die Marke ist abgerissen, richtig. Aber wovon ist sie heruntergefallen?`, garderobe: `dachs: Im Buch ist alles noch in Ordnung. Und an der Garderobe selbst?` }, text: `daune: Aber die Garderobenhaken sind ganz krumm! Da ist etwas passiert!\nschorsch schreck: Oh je. Oh je, oh je.\nschorsch verlegen: Im Tunnel hat es geruckelt. Da sind alle Mäntel runtergefallen. Und die Nummern sind abgegangen. Im Dunkeln!\nschorsch: Ich habe sie wieder aufgehängt. Irgendwie. Drei graue Mäntel! Die sehen doch alle gleich aus!`, gibt: ['umgehaengt', 'w-tunnel', 'w-vertauscht'] },
   ],
   woerter: {
     'w-tasche': { art: 'wo', text: 'in seine Manteltasche' }, 'w-hals': { art: 'wo', text: 'um seinen Hals' }, 'w-briefe': { art: 'wo', text: 'in den Postsack' },
@@ -95,4 +95,5 @@ estella froh: Na also. Das glänzt.
 schorsch: Meine Damen und Herren … nächster Halt … Nebelhafen.`,
   andenken: { ding: 'lok', name: 'Schorschs Modelllok' },
   kranich: { ort: 'speisewagen', at: [4.7, 0, -0.9], wort: 'GERNE', papier: 'einer Fahrkarte' },
-} satisfies Fall;
+};
+export default fall;

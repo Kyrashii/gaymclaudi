@@ -1,8 +1,8 @@
 import type { Fall } from '../sim/typen';
 
-export default {
+const fall: Fall = {
   id: 'gespenst', titel: 'Das Gespenst singt schief', zeile: 'Im Theater heult es, jeden Abend um acht', zeit: 'abend', orte: ['theater', 'unterbuehne'], start: 'theater',
-  dachs: { theater: [-6.0, 2.0], unterbuehne: [-7.4, 1.2] },
+  dachs: { theater: [-8.0, 1.6], unterbuehne: [-7.4, 1.2] },
   auftakt: `
 kasimir schreck: Endlich! Herr Dachs! In meinem Theater SPUKT es!
 dachs: Guten Abend, Kasimir. Seit wann denn?
@@ -56,8 +56,8 @@ dachs froh: Nur Mut, Daune. Gespenster haben meistens Schuhe an.`,
     's-kanne': { wer: 'schorsch', text: 'Die Kanne habe ich schon letzte Woche verloren.' },
   },
   widersprueche: [
-    { aussage: 's-bett', spur: 'kanne!', text: `daune: Moment mal! Unter der Bühne steht eine Kanne mit „S. P.“! Schorsch Panzer!\nschorsch schreck: Meine … Oh. Die. Ja.\nschorsch verlegen: Die habe ich verloren. Letzte Woche schon. Bestimmt. Hat jemand … da hingestellt.`, gibt: ['s-kanne'] },
-    { aussage: 's-kanne', spur: 'tee', text: `daune: Letzte Woche? Aber der Tee dampft noch!\nschorsch traurig: …\nschorsch verlegen: Na gut, kleine Ente. Du hast mich eingeholt. Das ist bei mir keine Kunst.\nschorsch: Ich übe die Mondarie. Seit drei Tagen. Um 19:40 kommt mein letzter Zug, und um acht singe ich.\nschorsch traurig: Ich wollte ja vorsingen. Aber eine alte Schildkröte als Mond? Die lachen doch.\nkasimir schreck: SIE waren das? Mit diesem Bass?!`, gibt: ['gestanden', 'w-unten'] },
+    { aussage: 's-bett', spur: 'kanne!', nah: { abdruck: `dachs: Langsame Füße, ja. Aber Füße allein haben keinen Namen.`, fahrplan: `dachs: Den Fahrplan hat jemand von der Bahn aufgehängt. Gut! Aber gibt es etwas mit seinem Namen?`, noten: `dachs: Die Noten sind schön. Nur gehören sie Kasimir.`, tee: `dachs: Warmer Tee, sehr gut. Aber wessen Tee?` }, text: `daune: Moment mal! Unter der Bühne steht eine Kanne mit „S. P.“! Schorsch Panzer!\nschorsch schreck: Meine … Oh. Die. Ja.\nschorsch verlegen: Die habe ich verloren. Letzte Woche schon. Bestimmt. Hat jemand … da hingestellt.`, gibt: ['s-kanne'] },
+    { aussage: 's-kanne', spur: 'tee', nah: { abdruck: `dachs: Die Spuren könnten auch eine Woche alt sein. Hast du etwas Frischeres?`, fahrplan: `dachs: Der Fahrplan hängt vielleicht schon lange. Was unten im Keller war denn ganz frisch?` }, text: `daune: Letzte Woche? Aber der Tee dampft noch!\nschorsch traurig: …\nschorsch verlegen: Na gut, kleine Ente. Du hast mich eingeholt. Das ist bei mir keine Kunst.\nschorsch: Ich übe die Mondarie. Seit drei Tagen. Um 19:40 kommt mein letzter Zug, und um acht singe ich.\nschorsch traurig: Ich wollte ja vorsingen. Aber eine alte Schildkröte als Mond? Die lachen doch.\nkasimir schreck: SIE waren das? Mit diesem Bass?!`, gibt: ['gestanden', 'w-unten'] },
   ],
   woerter: {
     'w-arie': { art: 'was', text: 'die Mondarie' }, 'w-ansage': { art: 'was', text: 'die Bahnhofsansage' }, 'w-duett': { art: 'was', text: 'das Flüstern' },
@@ -97,4 +97,5 @@ schorsch froh: Junger Mann. Ich bin die Bahn.
 dachs: Er hat seine Fälle gern langsam. Ich mag ihn.`,
   andenken: { ding: 'noten', name: 'Die signierte Mondarie' },
   kranich: { ort: 'unterbuehne', at: [6.1, 0, -1.2], wort: 'SO', papier: 'einem Theaterprogramm' },
-} satisfies Fall;
+};
+export default fall;

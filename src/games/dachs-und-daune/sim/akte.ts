@@ -40,11 +40,12 @@ export class Akte {
   frage(id: string) { const f = this.fall.fragen.find((x) => x.id === id)!; if (!this.gefragt(id)) this.s.gesagt.push(id); return { frage: f, neu: this.lerne(f.gibt) }; }
 
   /** Holds a clue against a statement. `naeher`: right clue, but its secret side has not been seen. */
-  vorwurf(aussage: string, spur: string): { ok: true; w: Widerspruch } | { ok: false; naeher: boolean } {
+  vorwurf(aussage: string, spur: string): { ok: true; w: Widerspruch } | { ok: false; naeher: boolean; nah?: Gespraech } {
     const w = this.fall.widersprueche.find((x) => x.aussage === aussage && x.spur.replace('!', '') === spur);
     if (w && this.kennt(w.spur)) { if (!this.s.widerlegt.includes(aussage)) this.s.widerlegt.push(aussage); this.lerne(w.gibt); return { ok: true, w }; }
-    if (!w) this.s.fehler++;
-    return { ok: false, naeher: !!w };
+    const nah = this.fall.widersprueche.find((x) => x.aussage === aussage && x.nah?.[spur])?.nah![spur];
+    if (!w && !nah) this.s.fehler++;
+    return { ok: false, naeher: !!w, ...(nah ? { nah } : {}) };
   }
   waehle(ding: Ding) { const a = this.auswahl(); if (!a) return false; if (ding !== a.loesung) { this.s.fehler++; return false; } this.lerne(a.gibt); return true; }
 
