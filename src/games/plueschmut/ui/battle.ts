@@ -166,7 +166,7 @@ export class BattleUi {
       any ||= ok;
       k.el.classList.toggle('off', !ok); k.el.classList.toggle('sel', k.c.u === sel?.u); k.el.classList.toggle('free', b.cost(k.c) >= 0 && k.c.now === 0);
       k.el.toggleAttribute('data-sewn', k.c.up);
-      k.el.querySelector('.pm-cost')!.textContent = costOf(k.c, b); k.el.querySelector('.pm-name')!.textContent = cardName(k.c);
+      k.el.querySelector('.pm-cost')!.textContent = costOf(k.c, b); 
       k.el.querySelector('.pm-chips')!.replaceChildren(...chips(k.c, b, k.c.u === sel?.u ? foe : null));
     }
     this.end.disabled = this.locked || !!pick || b.over; this.end.classList.toggle('ready', !any && !this.locked && !pick && !this.busy);

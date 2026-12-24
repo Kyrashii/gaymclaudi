@@ -85,7 +85,7 @@ export const plain = (c: CardInst) => { const d = CARDS[c.id]; return `${c.up &&
 /** Small card: picture, name, cost and its key numbers. */
 export function mini(c: CardInst, b?: Battle | null, foe?: Foe | null) {
   const d = CARDS[c.id], el = h('div.pm-card', { 'data-type': d.type, 'data-rarity': d.rarity, 'data-sewn': c.up || null, 'data-u': c.u, 'data-long': d.name.length > 13 || null });
-  el.append(art(c.id), h('span.pm-cost', null, costOf(c, b)), h('span.pm-name', null, cardName(c)), h('span.pm-chips', null, ...chips(c, b, foe)));
+  el.append(art(c.id), h('span.pm-cost', null, costOf(c, b)), h('span.pm-name', null, d.name), h('span.pm-chips', null, ...chips(c, b, foe)));
   if (d.cost === -2) el.dataset.stuck = '';
   return el;
 }

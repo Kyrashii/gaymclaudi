@@ -32,7 +32,7 @@ const LABEL: Record<Ask['kind'], [title: string, go: string]> = { naehen: ['Welc
 export class Ui {
   readonly root: HTMLElement;
   private hud = h('header.pm-hud'); private screen: HTMLElement | null = null; private scene: HTMLElement | null = null; private overs: { el: HTMLElement; shut: () => void }[] = [];
-  private hpEl = h('b'); private coinEl = h('b'); private candies = h('div.pm-candies'); private relics = h('div.pm-relics'); private deckN = h('b'); private coins = 0; private watch = new ResizeObserver(() => this.place()); private roof = h('div.pm-roof');
+  private hpEl = h('b'); private coinEl = h('b'); private candies = h('div.pm-candies'); private relics = h('div.pm-relics'); private deckN = h('b'); private coins = 0; private bed = false; private watch = new ResizeObserver(() => this.place()); private roof = h('div.pm-roof');
   private run: Run | null = null;
   constructor(private app: App) {
     this.root = app.layer;
@@ -48,7 +48,7 @@ export class Ui {
     return this.screen;
   }
   /** Takes the current screen and everything on top of it away. */
-  leave() { while (this.overs.length) this.overs[0].shut(); this.screen?.remove(); this.screen = null; this.scene = null; }
+  leave() { while (this.overs.length) this.overs[0].shut(); this.screen?.remove(); this.screen = null; this.scene = null; this.bed = false; }
   /** Tall phones see more wall than the rooms have: the rest sinks into the dark. */
   shade() { const y = Math.max(0, this.app.stage.roof * this.app.view.css); if (this.roof.dataset.y !== String(y)) { this.roof.dataset.y = String(y); this.roof.hidden = y <= 0; this.roof.style.height = `${y + 70}px`; this.roof.style.setProperty('--y', `${y + 2}px`); } }
   /** Puts the stage floor where the open part of the screen is. */
@@ -56,10 +56,11 @@ export class Ui {
     const { view, stage } = this.app, el = this.scene;
     if (!el) return;
     const r = el.getBoundingClientRect(), css = view.css, top = r.top / css, bottom = r.bottom / css, x = (r.left + r.width / 2) / css;
-    Object.assign(stage, { field: { top, bottom, left: r.left / css, right: r.right / css } });
+    const aside = this.bed ? 134 : 0;
+    Object.assign(stage, { field: { top, bottom, left: r.left / css - aside, right: r.right / css - aside } });
     const feet = Math.round(bottom - 11 - Math.max(0, bottom - top - 130) * 0.16);
     stage.floor = Math.round(Math.max(feet - 64, Math.min(feet - 5, 215 + top * 0.5)));
-    stage.actors.forEach((a) => { a.tx = Math.round(x + (Number(a.pop) || 0)); a.ty = feet; a.x = a.tx; a.y = a.ty; });
+    stage.actors.forEach((a) => { a.tx = Math.round(x + (Number(a.pop) || 0)); a.ty = this.bed ? stage.floor - 47 : feet; a.x = a.tx; a.y = a.ty; });
   }
   /** Room and figures behind a menu; `dx` counts from the middle. */
   private people(room: Room, list: [who: string, sheet: string, dx: number, dir?: number][], pop = false) { const { stage } = this.app; stage.clear(); stage.go(room); for (const [who, sheet, dx, dir] of list) { const a = stage.add(who, sheet, 0, 0, pop ? 'pop' : 'none', dir ?? 1); a.pop = dx; } }
@@ -195,7 +196,7 @@ export class Ui {
 
   /* ------------------------------------------------ the map */
   map(run: Run) {
-    const { s } = run, act = ACTS[s.act], open = run.open(), W = 100 / COLS, H = 82, tall = (ROWS + 1) * H + 90, x = (n: { row: number; col: number }) => (n.row === ROWS ? 50 : (n.col + 0.5) * W + (((n.row * 7 + n.col * 13) % 5) - 2) * 1), y = (n: { row: number; col: number }) => tall - 54 - n.row * H - (n.row === ROWS ? 24 : ((n.row * 5 + n.col * 11) % 5) * 3);
+    const { s } = run, act = ACTS[s.act], open = run.open(), W = 100 / COLS, H = 82, tall = (ROWS + 1) * H + 160, x = (n: { row: number; col: number }) => (n.row === ROWS ? 50 : (n.col + 0.5) * W + (((n.row * 7 + n.col * 13) % 5) - 2) * 1), y = (n: { row: number; col: number }) => tall - 54 - n.row * H - (n.row === ROWS ? 24 : ((n.row * 5 + n.col * 11) % 5) * 3);
     const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); svg.setAttribute('viewBox', `0 0 100 ${tall}`); svg.setAttribute('preserveAspectRatio', 'none');
     const seam = (a: number, b: number) => { const p = document.createElementNS('http://www.w3.org/2000/svg', 'path'), m = s.map[a], n = s.map[b], my = (y(m) + y(n)) / 2; p.setAttribute('d', `M${x(m)} ${y(m)} C${x(m)} ${my} ${x(n)} ${my} ${x(n)} ${y(n)}`); p.setAttribute('vector-effect', 'non-scaling-stroke'); const i = s.path.indexOf(a); p.setAttribute('class', i >= 0 && s.path[i + 1] === b ? 'done' : a === s.at ? 'next' : ''); svg.append(p); };
     s.map.forEach((n, a) => n.to.forEach((b) => seam(a, b)));
@@ -300,15 +301,16 @@ export class Ui {
   /* ------------------------------------------------ the end */
   finish(run: Run, r: ReturnType<Progress['finish']>) {
     const { s } = run, won = s.screen.k === 'over' && s.screen.won, t = s.tally, n = h('b', null, String(r.before)), { progress } = this.app;
-    this.people(won ? 'stube' : ACTS[s.act].room, [['hero', s.hero, 0]]); const a = this.app.stage.actor('hero')!; a.clip = won ? 'win' : 'down';
+    this.people(won ? 'stube' : ACTS[s.act].room, [['hero', s.hero, 0]]); const a = this.app.stage.actor('hero')!; a.clip = 'down';
     this.bar(null);
     const next = progress.next, base = [...TIERS].reverse().find((x) => progress.data.stars >= x.at)?.at ?? 0, time = Math.round(t.seconds / 60), fact = (v: string | number, l: string) => h('div', null, h('b', null, String(v)), h('small', null, l));
     const opened = [...r.opened.map((x) => x.name), ...(r.harder ? [`Albtraum ${progress.data.open[s.hero]} für ${HEROES[s.hero].name}`] : [])];
-    this.show('pm-place.pm-end-screen', h('div.pm-scene'), h('div.pm-panel', null, h('h2', null, won ? 'Endlich im Bett!' : 'Ausgeträumt'), h('p.pm-sub', null, won ? `${HEROES[s.hero].name} liegt zugedeckt da und schnarcht schon. Gute Nacht.` : `Bis „${ACTS[s.act].name}“, Schritt ${s.path.length}. Jemand sammelt die Watte ein und näht dich wieder zusammen.`),
+    this.show('pm-place.pm-end-screen', h('div.pm-scene'), h('div.pm-panel', null, h('h2', null, won ? 'Endlich im Bett!' : 'Ausgeträumt'), h('p.pm-sub', null, won ? `${HEROES[s.hero].name} liegt oben auf der Decke und schnarcht schon. Gute Nacht.` : `Bis „${ACTS[s.act].name}“, Schritt ${s.path.length}. Jemand sammelt die Watte ein und näht dich wieder zusammen.`),
       h('div.pm-facts', null, fact(t.fights + t.elites + t.bosses, 'Kämpfe'), fact(t.best, 'bester Schlag'), fact(s.deck.length, 'Karten'), fact(`${time} min`, 'Zeit')),
       h('div.pm-track', null, mark('stern'), h('span', null, n, ` Sterne (+${r.stars})`, next ? `, bei ${next.at}: ${next.name}` : ''), h('i', { '--k': next ? (progress.data.stars - base) / (next.at - base) : 1 })),
       opened.length ? h('div.pm-new', null, mark('kiste', 'big'), h('div', null, h('strong', null, 'Neu freigeschaltet'), h('p', null, opened.join(', ')))) : null,
       h('div.pm-actions', null, button('Noch ein Traum', () => this.app.begin({ hero: s.hero, level: progress.data.level[s.hero] })), button('Dein Deck', () => this.pile('Dein Deck', s.deck), 'key quiet'), button('Zum Anfang', () => this.app.home(), 'key quiet'))));
+    if (won) { this.bed = true; this.place(); const mine = this.screen, snore = () => { if (this.screen !== mine) return; this.app.stage.rise('zzz', a, 2); setTimeout(snore, 1500); }; this.app.stage.rise('stern', a, 12); setTimeout(snore, 900); }
     setTimeout(() => tally(n, r.before, r.before + r.stars, 1100, () => this.app.sound('stern')), 500);
   }
 }
