@@ -9,6 +9,7 @@ export class Bot {
   private mx = 0; private my = 0; private wait = 0;
   constructor(private o: { eyes?: number; pace?: number; every?: number; special?: boolean } = {}) {}
   move(w: World, dt: number): [number, number] {
+    if (w.choice) w.choose(w.choice[0]);
     const v = this.o.pace ?? 150;
     if ((this.wait -= dt) <= 0) { this.wait = this.o.every ?? 0.066; this.think(w, v); }
     return [this.mx * v * dt, this.my * v * dt];
@@ -28,6 +29,7 @@ export class Bot {
       for (let t = 0.05; t <= eyes; t += 0.07) {
         const x = Math.min(W - 8, Math.max(8, w.x + dx * v * Math.min(t, 0.45))), y = Math.min(H - 12, Math.max(24, w.y + dy * v * Math.min(t, 0.45)));
         for (const b of near) { const d = Math.hypot(b.x + Math.cos(b.a) * b.sp * t - x, b.y + Math.sin(b.a) * b.sp * t - y) - RADIUS[b.kind]; if (d < 4) cost += 60 * (1.1 - t); else if (d < 9) cost += 1.2 * (1.1 - t); }
+        for (const p of w.props) if (p.kind === 'schrott' || p.kind === 'eis' || p.kind === 'sog') { const d = Math.hypot(p.x - x, p.y + p.vy * t - y) - p.r; if (d < 3) cost += 50 * (1.1 - t); else if (d < 12) cost += 1.5 * (1.1 - t); }
         for (const f of w.foes) if (Math.hypot(f.x + (f.x - f.px) * 60 * t - x, f.y + (f.y - f.py) * 60 * t - y) < f.r + 5) cost += 50 * (1.1 - t);
       }
       if (cost < best) { best = cost; this.mx = dx; this.my = dy; }

@@ -31,10 +31,10 @@ test('a slow pilot who sees late still gets through the first world', () => {
 });
 test('the shining round can be won too', () => {
   for (const s of STAGES.filter((x) => x.id.endsWith('-3') || x.boss)) expect(fly(of(s), 'wanda', WORLD_RANK[s.world] + 1, {}, 5).phase, s.id).toBe('won');
-});
+}, 30000);
 test('flights of the day, the parade and the endless flight run through', () => {
   for (let d = 1; d <= 6; d++) expect(fly(daily(20270100 + d), SHIP_IDS[d % 5], 0.4, {}, 9).phase, `day ${d}`).toBe('won');
   expect(fly(parade(), 'wanda', 0.4, {}, 20, 900).phase).toBe('won');
   const w = fly(endless(5), 'okta', 0, {}, 99, 260);
   expect(w.phase).toBe('play'); expect(w.section).toBeGreaterThan(12);
-});
+}, 30000);

@@ -9,13 +9,16 @@ import type { Atlas } from '@kit';
 import type { Mode, Outcome, Progress, Trip } from '../progress';
 import { BOSSES, BOSS_IDS } from '../sim/bosses';
 import { FIGURES, FOES, GAUGE, SCENTS, SHELF, SHIPS, SHIP_IDS, WORLDS, WORLD_IDS, type BossId, type FoeId, type ScentId, type ShelfId, type ShipId, type WorldId } from '../sim/data';
+import { PROPS } from '../sim/ground';
 import { medalsOf } from '../sim/medals';
 import { PIECES, STAGES, daySeed, stageOf, type StageDef } from '../sim/stages';
-import type { World } from '../sim/world';
+import { PERKS, type PerkId } from '../sim/perks';
+import type { PropKind, World } from '../sim/world';
 import { ICONS, type Icon } from './icons';
 
 const PORTRAIT: Record<ShipId, string> = { wanda, frieda, igor, okta, fritz };
 const MEDAL = ['', 'bronze', 'silber', 'gold'] as const;
+const FIND: Record<PerkId, Icon> = { schwamm: 'schwamm', heiss: 'flamme', frost: 'flocke', kette: 'politur', seiten: 'dauer', flicken: 'zuber', sauger: 'magnet', mut: 'zitrone', glanz: 'nachglanz', rest: 'schaum', riese: 'blase', anker: 'herz' };
 type Kid = Node | string | null | false | undefined;
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', ...kids: Kid[]): HTMLElementTagNameMap[K] {
   const e = document.createElement(tag);
@@ -38,7 +41,7 @@ export interface Actions {
 export class Ui {
   private screen: HTMLElement | null = null; private hudEl: HTMLElement | null = null;
   private bits: Record<string, HTMLElement> = {}; private shown: Record<string, string> = {};
-  private toastEl = el('p', 'sp-toast'); private toastTimer = 0; private timers: number[] = [];
+  private toastEl = el('p', 'sp-toast'); private toastTimer = 0; private told = 0; private hints: number[] = []; private timers: number[] = [];
 
   constructor(private root: HTMLElement, private atlas: Atlas, private p: Progress, private act: Actions, private haptic: (k: 'tick' | 'bump') => void) {
     root.style.setProperty('--icons', `url(${iconsUrl})`); root.style.setProperty('--icon-count', String(ICONS.length));
@@ -144,7 +147,7 @@ export class Ui {
     };
     this.show(this.panel('Extraflüge', this.home, el('div', 'sp-list',
       row('tag', 'tag', 'Tagesflug', 'Jeden Tag ein neuer Mix mit Boss am Ende. Für alle gleich, ganz ohne Schrank.', p.today ? `Heute ${num(p.today)}` : 'Heute noch nicht geflogen', ''),
-      row('dauer', 'dauer', 'Dauerputz', 'Immer weiter, immer dichter. Alle sieben Abschnitte ein Boss.', d.dauer ? `Bestwert ${num(d.dauer)}, Abschnitt ${d.dauerSection}` : '', 'Putz den Kleckerwal blank'),
+      row('dauer', 'dauer', 'Dauerputz', 'Immer weiter, immer dichter. Alle drei Abschnitte suchst du dir ein Fundstück aus.', d.dauer ? `Bestwert ${num(d.dauer)}, Abschnitt ${d.dauerSection}` : '', 'Putz Mama Wollmaus blank'),
       row('parade', 'parade', 'Bossparade', 'Alle sechs Bosse hintereinander.', d.parade ? `Bestwert ${num(d.parade)}` : '', 'Putz die Dosenkrabbe blank'))));
   }
 
@@ -185,11 +188,13 @@ export class Ui {
       rule('politur', 'Blitzblank', 'Wisch eine ganze Gruppe weg, bevor jemand entkommt.'),
       el('h3', '', 'Bosse'), el('div', 'sp-grid wide', ...BOSS_IDS.map((id: BossId) => cell(id, BOSSES[id].name, `${BOSSES[id].title}. „${BOSSES[id].bye}“`))),
       el('h3', '', 'Dreckspatzen'), el('div', 'sp-grid', ...foes.map((id) => cell(id, FOES[id].name, `${FOES[id].name}: ${num(FOES[id].points)} Punkte, schon ${num(d.met[id] ?? 0)} Mal geputzt.`))),
+      el('h3', '', 'Was so herumtreibt'), ...(Object.keys(PROPS) as PropKind[]).filter((id) => d.seen.includes(id)).map((id) => el('div', 'sp-row', id === 'pfuetze' ? icon('keiner', 1.4) : id === 'sog' ? icon('dauer', 1.4) : this.picture(`g-${id}`, 1.4, 40), el('span', 'sp-text', el('strong', '', PROPS[id].name), el('small', '', PROPS[id].text)))), d.seen.length ? null : el('p', 'sp-line', 'Noch nichts gesehen.'),
       el('h3', '', 'Zahlen'), el('p', 'sp-numbers', `${num(t.flights)} Flüge, ${num(t.time / 60)} Minuten in der Luft, ${num(t.foes)} Gegner geputzt, ${num(t.stars)} Sterne gefangen, ${num(t.graze)} Mal knapp vorbei, größter Schaum: ${num(t.swapped)} Kleckse.`)), note));
   }
 
   /* ------------------------------------------------------------ in flight */
   hud(on: boolean, w?: World) {
+    this.hints.forEach(clearTimeout); this.hints = []; this.told = 0;
     this.hudEl?.remove(); this.hudEl = null; this.shown = {}; this.root.querySelector('.sp-intro')?.remove();
     if (!on || !w) return;
     const b = (this.bits = { score: el('strong', 'sp-score'), shine: el('span', 'sp-shine'), hp: el('span', 'sp-hp'), pieces: el('span', 'sp-found'), bossbar: el('i'), bossname: el('span'), bosstime: el('em'), boss: el('div', 'sp-boss'), special: el('button', 'sp-special'), rest: el('p', 'sp-rest', 'Zeit läuft zäh. Daumen drauf!') });
@@ -219,6 +224,25 @@ export class Ui {
   }
   bye(id: BossId) { this.toast(`„${BOSSES[id].bye}“`, 4); }
   toast(s: string, seconds = 2.2) { this.toastEl.textContent = s; this.toastEl.classList.add('on'); clearTimeout(this.toastTimer); this.toastTimer = window.setTimeout(() => this.toastEl.classList.remove('on'), seconds * 1000); }
+
+  /** Hints wait for each other, so none is wiped away half read. */
+  tell(s: string) {
+    const now = performance.now(), at = Math.max(now, this.told); this.told = at + 3800;
+    this.hints.push(window.setTimeout(() => this.toast(s, 3.6), at - now));
+  }
+
+  /* ------------------------------------------------------------ finds of an endless flight */
+  choose(w: World, pick: (id: PerkId) => void) {
+    const have = Object.entries(w.perks) as [PerkId, number][], list = (w.choice ?? []).map((id) => {
+      const p = PERKS[id], n = w.perk(id);
+      return this.button([icon(FIND[id], 1.7), el('span', 'sp-text', el('strong', '', p.name), el('small', '', p.text), p.most > 1 && el('span', 'sp-pips', ...Array.from({ length: p.most }, (_, i) => el('i', i < n ? 'on' : i === n ? 'next' : ''))))], 'sp-row', () => pick(id), null);
+    });
+    this.hints.forEach(clearTimeout); this.told = 0; this.toastEl.classList.remove('on');
+    // The thumb may just be tapping for foam.
+    list.forEach((b) => (b.disabled = true));
+    this.show(el('section', 'sp-card-wrap sp-choose', el('div', '', el('h2', '', 'Such dir etwas aus'), el('p', 'sp-line', `Abschnitt ${w.section + 2} wartet`), ...list, have.length ? el('p', 'sp-have', ...have.map(([id, n]) => el('span', '', icon(FIND[id], 0.8), n > 1 ? String(n) : ''))) : null)));
+    this.timers.push(window.setTimeout(() => list.forEach((b) => (b.disabled = false)), 450));
+  }
 
   /* ------------------------------------------------------------ after the flight */
   lost(w: World, o: { canRetry: boolean; retry(): void; again(): void; leave(): void }) {
