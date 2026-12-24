@@ -6,6 +6,7 @@ import type { BattleState } from './sim/battle';
 import { alive, heal, type Mon } from './sim/mon';
 import type { Face, Flags } from './world/builder';
 import { maps } from './world/maps';
+import type { Pockets } from './world/wishes';
 
 export interface Data {
   started: boolean;
@@ -36,10 +37,14 @@ export interface Data {
   /** Hits land in time by themselves. */
   help: boolean;
   told: string[];
+  /** The ball of yarn that rolls along: whoever sleeps inside, and how many steps it still takes. */
+  wolle: { id: SpeciesId; lvl: number; gifts: Mon['gifts']; gold: boolean; left: number; all: number; von: string } | null;
+  /** Second of play from which on the next one may lie on the meadow. */
+  wolleAb: number;
 }
 export const FRESH: Data = {
   started: false, player: '', look: 'held-a', team: [], meadow: [], bag: {}, knoepfe: 200, flags: {}, at: { map: 'zuhause', x: 3.5, y: 6.2, face: 's' }, home: { map: 'zuhause', x: 5, y: 7 }, gates: 0, time: 0,
-  seen: [], caught: [], picked: [], berries: {}, fight: null, rng: 1, quick: false, help: false, told: [],
+  seen: [], caught: [], picked: [], berries: {}, fight: null, rng: 1, quick: false, help: false, told: [], wolle: null, wolleAb: 0,
 };
 export const TEAM = 4;
 export const DAY = 24 * 60;
@@ -54,6 +59,7 @@ export class State {
     // Places can change between versions of the game; nobody may wake up inside a wall.
     const { at } = save.data, m = maps()[at.map];
     if (!m || m.solid[Math.floor(at.y) * m.w + Math.floor(at.x)]) save.data.at = { ...save.data.home, face: 's' };
+    for (const id of ['trude', 'krume', 'fee', 'pina', 'hilde']) if (save.data.flags[id]) save.data.flags[`w:${id}`] = 9; // named differently in the first version
     const known = new Set<string>(SPECIES_IDS), ok = (l: Mon[]) => l.filter((x) => known.has(x.id));
     save.data.team = ok(save.data.team); save.data.meadow = ok(save.data.meadow);
   }
@@ -68,6 +74,8 @@ export class State {
   own(id: SpeciesId) { this.see(id); this.d.flags[`hab:${id}`] = 1; if (this.d.caught.includes(id)) return false; this.d.caught.push(id); return true; }
   /** A new friend joins the team, or the meadow when the team is full. */
   join(m: Mon) { this.own(m.id); const room = this.d.team.length < TEAM; (room ? this.d.team : this.d.meadow).push(m); return room; }
+  /** What the people of the valley may look at. */
+  readonly pockets: Pockets = ((s: State) => ({ get flags() { return s.d.flags; }, has: (id: SpeciesId) => s.d.caught.includes(id), count: (id: ItemId) => s.count(id) }))(this);
   healAll() { this.d.team.forEach(heal); this.d.meadow.forEach(heal); }
   get fit() { return this.d.team.some(alive); }
   get lead() { return this.d.team.find(alive) ?? this.d.team[0]; }

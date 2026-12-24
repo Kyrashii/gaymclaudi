@@ -134,3 +134,8 @@
 - Sternputzer: a flight can go on from the last section after the hearts run out, but such a patched flight wins no medal.
 - Sternputzer: medal thresholds come from what a bot scores, and tests hold that every ship can win every stage and every star piece can be won.
 - Sternputzer: the daily flight ignores shelf upgrades, so its scores compare fairly between days.
+- Mumpeltal: fights move the camera by scaling the canvas with CSS, so the renderer needs no zoom and pixels stay cheap on phones.
+- Mumpeltal: wishes of the people are flags (`w:<id>`: 1 heard, 2 ready, 9 granted) described in one list; the diary and the heart bubbles read the same list.
+- Mumpeltal: golden buttons are placed by a rule (quiet, reachable, off the path), not by hand; a test walks to every one of them.
+- Mumpeltal: breeding is a ball of yarn that unrolls by walking. One at a time, and one cannot buy it, so it stays a small gift instead of a grind.
+- Mumpeltal: affection has a use now: from 60 on a friend may hold on with one point of strength, once in a fight.

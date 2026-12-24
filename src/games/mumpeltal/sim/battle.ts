@@ -10,6 +10,8 @@ export type Beat = 0 | 1 | 2;
 export type Who = 'me' | 'foe';
 export const other = (w: Who): Who => (w === 'me' ? 'foe' : 'me');
 export const MAX_BREATH = 5;
+/** From this much affection on a friend may hold on. */
+export const CLOSE = 60;
 
 export interface Side {
   team: Mon[]; at: number;
@@ -31,6 +33,8 @@ export interface BattleState {
   potions: number;
   seed: number;
   fought: number[];
+  /** Who has already held on out of friendship. */
+  held?: number[];
   escapes: number;
   over: null | 'won' | 'lost' | 'fled' | 'caught';
 }
@@ -147,12 +151,16 @@ export class Battle {
         if (y.shield) dmg *= 0.5;
         if (y.fresh && SPECIES[d.id].trait === 'dickfell') dmg *= 0.5;
         y.fresh = false;
-        const real = Math.min(d.hp, Math.max(1, Math.round(dmg)));
+        let real = Math.min(d.hp, Math.max(1, Math.round(dmg)));
+        // A close friend sometimes refuses to go down, once in a fight.
+        const holds = w === 'foe' && real === d.hp && d.hp > 1 && d.heart >= CLOSE && !this.s.held?.includes(d.uid) && this.roll((r) => r.chance(d.heart / 200));
+        if (holds) { real = d.hp - 1; (this.s.held ??= []).push(d.uid); }
         d.hp -= real; total += real;
-        ev.push({ t: 'hit', who: other(w), dmg: real, eff, crit, beat, move: id, last: i === n - 1 || !alive(d) });
+        ev.push({ t: 'hit', who: other(w), dmg: real, eff, crit, beat, move: id, last: i === n - 1 || !alive(d) || holds });
+        if (holds) { ev.push({ t: 'say', text: `${nameOf(d)} hält durch, dir zuliebe!` }); break; }
       }
       if (y.shield) y.shield--;
-      if (eff > 1.05) ev.push({ t: 'say', text: eff > 1.7 ? 'Das sitzt richtig gut!' : 'Das sitzt!' }); else if (eff < 0.95) ev.push({ t: 'say', text: 'Das kitzelt nur ein bisschen.' });
+      if (eff > 1.05) ev.push({ t: 'say', text: eff > 1.7 ? 'Das sitzt richtig gut!' : 'Das sitzt!' }); else if (eff < 0.95 && alive(d)) ev.push({ t: 'say', text: 'Das kitzelt nur ein bisschen.' });
       if (mv.drain) ev.push(...this.mend(w, Math.max(1, Math.round(total * mv.drain))));
       if (mv.recoil) { const r = Math.max(1, Math.round(total * mv.recoil)); a.hp = Math.max(0, a.hp - r); ev.push({ t: 'hurt', who: w, dmg: r, why: 'recoil' }); }
       if (SPECIES[d.id].trait === 'stachelig' && alive(a)) { const r = Math.max(1, Math.round(maxHp(a) / 16)); a.hp = Math.max(0, a.hp - r); ev.push({ t: 'hurt', who: w, dmg: r, why: 'stachel' }); }
