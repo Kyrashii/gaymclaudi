@@ -9,16 +9,22 @@ import { SKINS, STEAMS, type SkinId, type SteamId } from './ui/skins';
 export interface Mark { done: boolean; spoons: number[]; clock: boolean; best: number }
 /** The steam tower: best climb ever, best climb of the day, and one that is still going on. */
 export interface Turm { best: number; day: number; today: number; tries: number; climb: Climb | null }
-export interface ProgressData { sugar: number; levels: Record<string, Mark>; teas: TeaId[]; cup: TeaId[]; skin: SkinId; easy: boolean; at: string; told: string[]; steams: SteamId[]; steam: SteamId; turm: Turm }
-export const FRESH: ProgressData = { sugar: 0, levels: {}, teas: [], cup: [], skin: 'rot', easy: false, at: 'wiese-1', told: [], steams: ['weiss'], steam: 'weiss', turm: { best: 0, day: 0, today: 0, tries: 0, climb: null } };
+/** The feast: all bosses in a row with one set of hearts. `stage` counts the bosses that are done. */
+export interface Feast { stage: number; hp: number; time: number; hits: number }
+export interface Torte { best: number; wins: number; run: Feast | null }
+export interface ProgressData { sugar: number; levels: Record<string, Mark>; teas: TeaId[]; cup: TeaId[]; skin: SkinId; easy: boolean; at: string; told: string[]; steams: SteamId[]; steam: SteamId; turm: Turm; torte: Torte }
+export const FRESH: ProgressData = { sugar: 0, levels: {}, teas: [], cup: [], skin: 'rot', easy: false, at: 'wiese-1', told: [], steams: ['weiss'], steam: 'weiss', turm: { best: 0, day: 0, today: 0, tries: 0, climb: null }, torte: { best: 0, wins: 0, run: null } };
 /** The tower is built anew every day. */
 export const today = (d = new Date()) => d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate();
 
-export const WORLDS: { id: WorldId; name: string }[] = [{ id: 'wiese', name: 'Krümelwiese' }, { id: 'honig', name: 'Honigwald' }, { id: 'eis', name: 'Zuckergletscher' }, { id: 'kakao', name: 'Kakaovulkan' }];
+export const WORLDS: { id: WorldId; name: string }[] = [{ id: 'wiese', name: 'Krümelwiese' }, { id: 'honig', name: 'Honigwald' }, { id: 'eis', name: 'Zuckergletscher' }, { id: 'kakao', name: 'Kakaovulkan' }, { id: 'sahne', name: 'Sahnewolken' }];
 /** Spoons of a world that open its bonus level. */
 export const BONUS_AT = 10;
 /** What the three spoons of a boss stand for. */
 export const BOSS_GOALS = ['Gewonnen', 'Ohne Treffer', 'Unter der Zeit'];
+
+/** The levels of the feast, in order. */
+export const FEAST = WORLDS.map((w) => `${w.id}-5`);
 
 export interface Result { spoons: number[]; fresh: number[]; clock: boolean; freshClock: boolean; record: boolean; sugar: number; news: string[]; first: boolean }
 
@@ -47,7 +53,7 @@ export class Progress {
 
   spoon(id: string, i: number) { const m = this.edit(id); if (!m.spoons.includes(i)) { m.spoons.push(i); this.write(); } }
   /** How much of what a kettle needs is there. */
-  toward(id: SkinId) { const s = SKINS.find((x) => x.id === id)!; return { have: { loeffel: this.spoons(), uhr: this.clocks(), turm: this.data.turm.best }[s.need as 'loeffel' | 'uhr' | 'turm'], need: s.much }; }
+  toward(id: SkinId) { const s = SKINS.find((x) => x.id === id)!; return { have: { loeffel: this.spoons(), uhr: this.clocks(), turm: this.data.turm.best, torte: this.data.torte.wins }[s.need as 'loeffel' | 'uhr' | 'turm' | 'torte'], need: s.much }; }
   skinOpen(id: SkinId) { const t = this.toward(id); return t.have >= t.need; }
   /** Kettles that opened since the last look, once each. */
   private freshSkins() {
@@ -62,6 +68,16 @@ export class Progress {
     if (!own) { if (d.sugar < STEAMS[id].price) return 'arm'; d.sugar -= STEAMS[id].price; d.steams.push(id); }
     d.steam = id; this.write();
     return own ? 'drin' : 'gekauft';
+  }
+
+  feastOpen() { return FEAST.every((id) => this.mark(id).done); }
+  /** Books a won feast. */
+  feasted(time: number): { record: boolean; news: string[] } {
+    const t = this.data.torte, record = !t.best || time < t.best;
+    if (record) t.best = time;
+    t.wins++; t.run = null;
+    const news = this.freshSkins(); this.write();
+    return { record, news };
   }
 
   turmOpen() { return this.mark('wiese-5').done; }
@@ -109,6 +125,7 @@ export class Progress {
     const bonus = `${world}-6`;
     if (!d.told.includes(bonus) && this.shut(bonus) === null) { d.told.push(bonus); if (id !== bonus) news.push(`Bonuslevel offen: ${BY_ID[bonus].name}`); }
     if (first && id === 'wiese-5') news.push('Neu auf der Karte: der Dampfturm');
+    if (first && boss && this.feastOpen()) news.push('Neu beim Turm: das Boss-Büfett');
     news.push(...this.freshSkins());
     this.write();
     return { spoons: [...m.spoons], fresh: m.spoons.filter((s) => !had.includes(s)), clock: m.clock, freshClock, record, sugar, news, first };

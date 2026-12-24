@@ -69,4 +69,17 @@ export default async ({ page, check, drag }) => {
   await world('Object.assign(w, { hp: 1, shield: 0, safe: 0 }) && w.hurt(0) && 0');
   await page.waitForSelector('.pf-over .pf-tally');
   check(await page.evaluate(() => { const t = __game.debug.progress.data.turm; return t.best > 30 && t.best === t.today && t.climb === null; }), 'the climb is not booked');
+
+  // The boss feast: hearts and time go along from one boss to the next, and a fall ends it.
+  await page.evaluate(() => { const d = __game.debug; for (const w of ['wiese', 'honig', 'eis', 'kakao', 'sahne']) d.progress.data.levels[`${w}-5`] = { done: true, spoons: [0], clock: false, best: 60 }; d.map(); });
+  await page.locator('.pf-nav button', { hasText: 'Turm' }).tap();
+  await page.locator('.pf-keys button', { hasText: 'Boss-Büfett' }).tap();
+  await page.locator('.pf-keys button', { hasText: 'Guten Appetit' }).tap();
+  await page.waitForFunction(() => __game.debug.feast && __game.debug.mode === 'level');
+  await world('Object.assign(w, { hp: 1, time: 30 }) && w.win()');
+  await page.waitForFunction(() => __game.debug.world.def.id === 'honig-5');
+  check(await world('w.hp === 2 && w.time >= 30'), 'hearts or time do not go along to the next boss');
+  await world('Object.assign(w, { hp: 1, safe: 0 }) && w.hurt(0) && 0');
+  await page.waitForSelector('.pf-over .pf-tally');
+  check(await page.evaluate(() => { const d = __game.debug; return d.feast === null && d.progress.data.torte.run === null && d.progress.data.torte.wins === 0; }), 'the lost feast is still open');
 };
