@@ -18,13 +18,14 @@ const create: CreateGame = async (ctx) => {
   const { audio, haptic, input } = ctx, sound = (n: Sound, pitch = 0) => play(audio, n, pitch);
   const [atlas, font, demo] = await Promise.all([Atlas.load(atlasJson as AtlasJson, colorUrl, normalUrl), pixelFont('Jersey', 14.5), import('./sim/demo.json')]);
   const view = new View(new Renderer(ctx.canvas, atlas, font));
-  const book = ctx.save('buch', { stars: {} as Record<string, number>, saved: [] as string[], slots: [null, null, null] as (Slot | null)[], last: null as string | null, seen: [] as string[], short: 216, tips: [] as string[] });
+  const book = ctx.save('buch', { stars: {} as Record<string, number>, saved: [] as string[], slots: [null, null, null] as (Slot | null)[], last: null as string | null, seen: [] as string[], short: 0, tips: [] as string[] });
   const files = new Map<string, ReturnType<typeof ctx.save<{ state: State | null }>>>(), file = (id: string) => { let f = files.get(id); if (!f) files.set(id, (f = ctx.save(`dorf-${id}`, { state: null as State | null }))); return f; };
   const demoScene = SCENES.find((s) => s.id === 'hummel')!;
 
-  let mode: 'title' | 'play' = 'title', world = new World(demoScene, demo.default as unknown as State), slot = '', stopped = false, speed = 1, short = clamp(book.data.short, NEAR, FAR), saveIn = 12, clock = 0;
+  let mode: 'title' | 'play' = 'title', world = new World(demoScene, demo.default as unknown as State), slot = '', stopped = false, speed = 1, short = clamp(book.data.short || (Math.min(innerWidth, innerHeight) > 700 ? 300 : 216), NEAR, FAR), saveIn = 12, clock = 0;
   let sel: House | null = null, who: Wusel | null = null, ghost: { p: BauId; x: number; y: number; ok: boolean; id: number } | null = null, brush: WayId | 'radierer' | null = null;
   const seen = new Set<string>(book.data.seen);
+  ctx.view.configure({ short });
 
   const ui: Ui = new Ui(ctx.ui, {
     world: () => world, sound, haptic, seen, build, brush: paintWith, confirm: put, cancel, select, goTo: (x, y) => view.goTo(x, y), follow,
@@ -44,11 +45,11 @@ const create: CreateGame = async (ctx) => {
     drop(i) { book.data.slots[i] = null; if (book.data.last === `frei${i}`) book.data.last = null; book.write(); const f = file(`frei${i}`); f.data.state = null; f.write(); },
   };
   function title() {
-    if (mode === 'play') store(); mode = 'title'; clear(); ui.close(); ui.hush(); ui.hud.remove(); ctx.pausable(false); slot = ''; stopped = false; speed = 1;
+    if (mode === 'play') store(); mode = 'title'; clear(); later = null; ui.close(); ui.hush(); ui.hud.remove(); ctx.pausable(false); slot = ''; stopped = false; speed = 1;
     world = new World(demoScene, demo.default as unknown as State); view.open(world); view.y += 1; ui.title(menu); audio.play(SONGS.titel);
   }
   function start(id: string, scene: Scene, state: State | null) {
-    clear(); slot = id; world = new World(scene, state); mode = 'play'; stopped = false; speed = 1; view.open(world); ui.show(null); ctx.ui.prepend(ui.hud); ctx.pausable(true); ui.idle(); ui.tick(9, null);
+    clear(); later = null; slot = id; world = new World(scene, state); mode = 'play'; stopped = false; speed = 1; view.open(world); ui.show(null); ctx.ui.prepend(ui.hud); ctx.pausable(true); ui.idle(); ui.tick(9, null);
     book.data.last = id; store(); tune(); if (!state || (!world.s.won && world.s.step === 0 && world.s.t < 20)) chapter();
   }
   function store() {
