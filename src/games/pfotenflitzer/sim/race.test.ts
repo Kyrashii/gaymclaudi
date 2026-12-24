@@ -49,3 +49,17 @@ test('strong items are for those who are behind', () => {
   const count = (id: number) => { const r = new Race(setup()); go(r, 12, steer(r)); const k = id ? r.order.at(-1)! : r.order[0]; let strong = 0; for (let i = 0; i < 600; i++) { r.give(k); if (['stern', 'karotte', 'wolke', 'biene'].includes(k.item!)) strong++; } return strong / 600; };
   expect(count(0)).toBe(0); expect(count(1)).toBeGreaterThan(0.25);
 });
+
+test('in the knockout the last one flies again and again until one is left', () => {
+  const r = new Race(setup({ mode: 'knock' })), out: number[] = []; let last = -1, end = 0;
+  while (r.left > 1 && r.time < 200) {
+    last = r.order[r.left - 1].id; steer(r)(); r.step(1 / 60);
+    for (const e of r.events) { if (e.t === 'out') { expect(e.k).toBe(last); out.push(e.k); } if (e.t === 'finish') end = e.place; }
+    r.events.length = 0;
+  }
+  expect(new Set(out).size).toBe(7); expect(r.time).toBeLessThan(110);
+  // Whoever flew last comes second, and the player hears about their own place.
+  expect(r.results().map((x) => x.k.id)).toEqual([r.order[0].id, ...out.reverse()]);
+  expect(end).toBe(r.results().findIndex((x) => x.k.id === 0) + 1);
+  const b = new Race(r.setup, JSON.parse(JSON.stringify(r.snapshot()))); go(b, 5); expect(b.left).toBe(1);
+});

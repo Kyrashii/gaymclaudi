@@ -35,6 +35,8 @@ export const SONGS: Record<WorldId | 'menu', Song> = {
     { swing: 0.08, bass: '1...2...1...2...', chop: '..0.....0.0.....', arp: '0123210301232103', drums: ['x.......x.......', '....x.......x...', 'xxx.xxx.xxx.xxx.'], lead: 'sine' }),
   sterne: song(116, 'Am F C G Am F Dm E', 'E5 - - A5 - - G5 - | F5 - - C5 - - A4 - | G5 - - E5 - - C5 - | D5 - - B4 - - G4 - | C5 - E5 - A5 - C5 - | A4 - F5 - E5 - C5 - | D5 - F5 - A5 - F5 - | E5 - G#5 - B5 - - -',
     { bass: '1.1.2.1.1.1.2.1.', chop: '......0.......0.', arp: '0231023102310231', drums: ['x...x...x...x...', '....x.......x...', '..x...x...x...x.'], lead: 'sine' }),
+  spiel: song(120, 'G Em C D G Bm C D', 'D5 G5 - B4 D5 - G4 - | B4 E5 - G4 B4 - E4 - | C5 E5 G5 - E5 - C5 - | D5 - F#5 - A5 - - - | G5 - F#5 G5 D5 - B4 - | F#5 - D5 - B4 - - - | E5 G5 - E5 C5 - A4 - | F#5 E5 D5 - G5 - - -',
+    { swing: 0.16, bass: '1...3...1...3.3.', chop: '..0...0...0...0.', arp: '0.2.1.3.0.2.1.3.', drums: ['x.....x.x.......', '....x.......x...', 'x.xxx.x.x.xxx.xx'], lead: 'sine', soft: 2600 }),
 };
 
 const s = <T extends Record<string, Sfx>>(x: T) => x;
@@ -61,6 +63,11 @@ export const SFX = s({
   splash: { wave: 'noise', from: 1500, to: 380, time: 0.5, gain: 0.34, and: { wave: 'sine', from: 520, to: 120, time: 0.3, gain: 0.22 } },
   fall: { wave: 'sine', from: 760, to: 160, time: 0.5, gain: 0.2, vibrato: 0.04 },
   back2: { wave: 'triangle', from: 440, time: 0.2, gain: 0.14, arp: [0, 7] },
+  note: { wave: 'triangle', from: 392, to: 392, time: 0.5, gain: 0.26, echo: 0.4, and: { wave: 'sine', from: 784, to: 784, time: 0.3, gain: 0.1 } },
+  click: { wave: 'square', from: 300, to: 620, time: 0.09, gain: 0.12, soft: 2000 },
+  gate: { wave: 'triangle', from: 392, time: 0.5, gain: 0.24, arp: [0, 4, 7, 12], echo: 0.4, and: { wave: 'noise', from: 900, to: 300, time: 0.35, gain: 0.2 } },
+  toot: { wave: 'square', from: 622, time: 0.32, gain: 0.07, soft: 1800, arp: [0, 0, 0] },
+  slow: { wave: 'sine', from: 330, to: 196, time: 0.5, gain: 0.16, echo: 0.4 },
   star: { wave: 'triangle', from: 660, time: 0.3, gain: 0.24, arp: [0, 7, 12], echo: 0.5 },
   good: { wave: 'triangle', from: 523, time: 0.7, gain: 0.24, arp: [0, 4, 7, 12], echo: 0.5 },
   ace: { wave: 'triangle', from: 523, time: 1.3, gain: 0.28, arp: [0, 4, 7, 12, 7, 12, 16, 19, 24], echo: 0.7, and: { wave: 'square', from: 262, time: 1.1, gain: 0.05, arp: [0, 0, 7, 7, 12, 12], soft: 1800 } },

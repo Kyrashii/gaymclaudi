@@ -6,7 +6,7 @@ function mirle(portrait = false): SheetDef {
   return sheet({
     ...(portrait
       ? { name: 'held', scale: 26, canvas: 72, pitch: 12, centerY: 1.12, clips: { idle: { frames: 6, fps: 7 } }, standalone: true }
-      : { name: 'mirle', scale: 12.6, canvas: 72, pitch: 28, centerY: 0.95, dirs: DIRS, contrast: 0.92, clips: { idle: { frames: 6, fps: 7 }, run: { frames: 8, fps: 14 }, slash: { frames: 5, fps: 21, loop: false }, use: { frames: 2, fps: 10, loop: false }, push: { frames: 6, fps: 8 }, hold: { frames: 2, fps: 3 }, sleep: { frames: 2, fps: 2 } } }),
+      : { name: 'mirle', scale: 12.6, canvas: 72, pitch: 28, centerY: 0.95, dirs: DIRS, contrast: 0.92, clips: { idle: { frames: 6, fps: 7 }, run: { frames: 8, fps: 14 }, slash: { frames: 5, fps: 21, loop: false }, use: { frames: 2, fps: 10, loop: false }, push: { frames: 6, fps: 8 }, rolle: { frames: 6, fps: 20 }, hold: { frames: 2, fps: 3 }, sleep: { frames: 2, fps: 2 } } }),
     build(k) {
       const fur = k.mat('#eba052'), belly = k.mat('#fff1da'), dark = k.mat('#a5603a'), pink = k.mat('#f59a9a', { weight: 1.4 }), leaf = k.mat('#4fa35b'), vein = k.mat('#9ad66b', { weight: 1.4 }), cap = k.mat('#8a5638'), cap2 = k.mat('#a97048'), stem = k.mat('#5f3a2c');
 
@@ -63,6 +63,14 @@ function mirle(portrait = false): SheetDef {
             arms[1].rotation.set(-1.45, 0, 0); arms[1].rotation.order = 'YXZ'; arms[1].rotation.y = y * 0.55; blade.rotation.set(0.1, 0, 0); blade.rotation.x = PI - 0.05;
             arms[0].rotation.set(0.6, 0, -0.5); feet[1].position.z = 0.2; feet[0].position.z = -0.16;
           } else { arms[1].rotation.order = 'XYZ'; }
+          tail.position.set(0, -0.2, -0.26); tail.scale.setScalar(1);
+          if (clip === 'rolle') {
+            // Curled up into a ball that turns around its own middle.
+            const u = t * PI * 2, mid = 0.62;
+            root.rotation.set(u, 0, 0); root.position.set(0, 0.6 - cos(u) * mid, -sin(u) * mid);
+            head.position.y = 0.86; head.rotation.x = 0.75; body.scale.set(1.06, 0.86, 1.06); cape.rotation.x = 0.1; tail.rotation.set(0.9, 0, 0); tail.position.set(0, -0.1, -0.2); tail.scale.setScalar(0.85);
+            feet.forEach((f) => { f.position.set(f.position.x, 0.32, 0.3); f.rotation.x = -1; }); for (const m of arms) m.rotation.set(-1.7, 0, 0);
+          }
           if (clip === 'sleep') { root.rotation.set(-1.2, 0, 0); root.position.set(0, 0.3, 0.4); head.position.y = 1.05 + frame * 0.02; }
         },
       };

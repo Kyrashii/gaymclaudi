@@ -1,8 +1,9 @@
 import { Renderer, TAU, clamp, damp, ease, hash2, lerp, rgb, type Rgb } from '@kit';
+import type { CakeId } from '../orden';
 import { inside, mid } from '../sim/board';
 import { COLS, GUESTS, ROWS, SPELLS, TILE, type GuestId, type TowerId } from '../sim/data';
 import type { WorldId } from '../sim/maps';
-import type { Guest, Shot, SimEvent, Tower, World } from '../sim/world';
+import { BELT, DUCKS, LEVER, REVERSE, type Guest, type Shot, type SimEvent, type Tower, type World } from '../sim/world';
 import { HIGH, WIDE, makeGround } from './ground';
 
 interface Bit { x: number; y: number; z: number; vx: number; vy: number; vz: number; g: number; age: number; life: number; size: number; color: Rgb; heart?: boolean }
@@ -14,6 +15,7 @@ const MOOD: Record<WorldId, { ambient: Rgb; haze: Rgb; vignette: number; night: 
   wiese: { ambient: [1, 1, 0.97], haze: [0.02, 0.015, 0], vignette: 0.1, night: false },
   strand: { ambient: [1.02, 1, 0.95], haze: [0.02, 0.015, 0], vignette: 0.1, night: false },
   fest: { ambient: [0.66, 0.62, 0.92], haze: [0.06, 0.035, 0.01], vignette: 0.3, night: true },
+  stube: { ambient: [0.9, 0.8, 0.86], haze: [0.05, 0.025, 0.01], vignette: 0.24, night: true },
   winter: { ambient: [0.92, 0.94, 1.02], haze: [0.02, 0.015, 0.01], vignette: 0.14, night: false },
 };
 const C = {
@@ -25,6 +27,7 @@ const PROPS: Record<WorldId, { tall: string[]; low: string[]; rock: string; edge
   strand: { tall: ['palme', 'palme', 'sonnenschirm'], low: ['sandburg'], rock: 'strandeimer', edge: ['palme', 'sonnenschirm'] },
   fest: { tall: ['laternenbaum', 'lampion', 'laternenbaum'], low: ['kuerbis'], rock: 'maulwurfshuegel', edge: ['laternenbaum', 'lampion'] },
   winter: { tall: ['zuckertanne', 'lolli-a', 'lolli-b'], low: ['lebkuchenhaus'], rock: 'schneehaufen', edge: ['zuckertanne', 'zuckertanne', 'lolli-a'] },
+  stube: { tall: ['ofen', 'milchflasche', 'keksstapel'], low: ['mehlsack', 'teigschuessel'], rock: 'mehlhaufen', edge: ['ofen', 'mehlsack', 'milchflasche', 'teigschuessel', 'keksstapel'] },
 };
 const TALL = new Set(['apfelbaum', 'birke', 'fliederbaum', 'palme', 'sonnenschirm', 'laternenbaum', 'lampion', 'zuckertanne', 'lolli-a', 'lolli-b']);
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
@@ -42,6 +45,8 @@ export interface Look {
   inset: { top: number; right: number; bottom: number; left: number };
   hint: { c: number; r: number } | null;
   hud: boolean;
+  /** The ghost hangs on a finger; `bad` when it can not go where it is. */
+  drag: boolean; bad: boolean;
 }
 
 /** Draws a World and turns its events into crumbs and hearts. Holds nothing the rules depend on. */
@@ -53,14 +58,16 @@ export class View {
   /** Where the player dragged the picture to. */
   pan = { x: 0, y: 0 };
   flip = false;
+  cake: CakeId = 'klassisch';
   private map = ''; private painted = false; private props: { x: number; y: number; sheet: string; flip: boolean; rock: number }[] = [];
   private puddles = new Map<string, { x: number; y: number; r: number }[]>();
-  private cakePop = 0; private snap = true; private born = new Map<number, number>();
+  private cakePop = 0; private snap = true; private born = new Map<number, number>(); private beat = 0; private roll = 0; private rolled = 0;
+  private ahead = { wave: -1, air: false };
 
   constructor(readonly r: Renderer) {}
 
   reset(w: World) {
-    this.bits = []; this.labels = []; this.waves = []; this.leaving = []; this.shake = this.freeze = 0; this.pan = { x: 0, y: 0 }; this.snap = true; this.born.clear(); this.puddles.clear();
+    this.bits = []; this.labels = []; this.waves = []; this.leaving = []; this.shake = this.freeze = 0; this.pan = { x: 0, y: 0 }; this.snap = true; this.born.clear(); this.puddles.clear(); this.ahead.wave = -1; this.rolled = w.time; this.beat = 0;
     this.paint(w, true);
   }
   /** Lays the map down on wide screens. */
@@ -105,6 +112,12 @@ export class View {
     switch (e.t) {
       case 'hit':
         if (e.loved && Math.random() < 0.5) this.burst(p.x, p.y, e.up + 4, 1, C.pink, 16, 1, 0.6, -30, true);
+        if (e.combo) {
+          // Two things that work together: a burst in both colours, and now and then the word for it.
+          const [a, b] = e.taste === 'scharf' ? [C.chili, C.honey] : [C.sky, C.white];
+          this.burst(p.x, p.y, e.up, 3, a, 58, 2, 0.4); this.burst(p.x, p.y, e.up, 3, b, 58, 2, 0.4);
+          if (this.time - this.beat > 0.7) { this.beat = this.time; this.ring(p.x, p.y - e.up, 15, b, 0.3); this.say(p.x, p.y, e.up + 12, 'Kombi!', a, 0.9); }
+        }
         if (e.crit || e.dmg >= 90) this.say(p.x + (Math.random() - 0.5) * 8, p.y, e.up + 8, String(e.dmg), e.crit ? C.gold : C.cream);
         if (Math.random() < 0.6) this.burst(p.x, p.y, e.up, 2, e.taste === 'scharf' ? C.chili : e.taste === 'suess' ? C.pink : C.crumb, 34, 1, 0.35);
         break;
@@ -136,6 +149,13 @@ export class View {
       case 'cleared': this.burst(p.x, p.y, 4, 16, w.map.world === 'winter' ? C.white : C.dirt, 60, 2, 0.5); this.say(p.x, p.y, 14, `+${e.coins}`, C.gold); break;
       case 'income': this.burst(p.x, p.y, 26, 6, C.gold, 34, 2, 0.6); this.say(p.x, p.y, 34, `+${e.coins}`, C.gold, 1.1); break;
       case 'spell': if (e.id === 'kaffee') for (const t of w.towers) { const q = of(t); this.burst(q.x, q.y, 20, 5, C.coffee, 26, 2, 0.7, -20); } if (e.id === 'glocke') { const q = this.at(w.board.cake.x, w.board.cake.y); this.ring(q.x, q.y, 40, C.glass, 0.5, 0.3); } break;
+      case 'boing': { const t = of(e.tower); this.ring(t.x, t.y, 26, C.sky, 0.35, 0.3); this.burst(t.x, t.y, 8, 12, C.sky, 80, 2, 0.5); this.say(t.x, t.y, 30, 'Boing!', C.white, 0.8); break; }
+      case 'gone': { const t = of(e.tower); this.burst(t.x, t.y, 6, 14, C.pink, 50, 2, 0.5); break; }
+      case 'set': { const t = of(e.tower); this.born.set(e.tower.id, this.time); this.burst(t.x, t.y, 6, 10, C.white, 40, 1, 0.5, 10); break; }
+      case 'show': { const t = of(e.tower); this.ring(t.x, t.y, e.r, C.gold, 0.6, 0.25); this.burst(t.x, t.y, 20, 26, C.cream, e.r * 2, 2, 0.8, 60); this.say(t.x, t.y, 44, 'Film ab!', C.gold, 1.1); break; }
+      case 'lever': if (w.map.lever) { const q = this.at(mid(w.map.lever[0]), mid(w.map.lever[1])); this.burst(q.x, q.y, 14, 14, C.gold, 60, 2, 0.5); this.ring(q.x, q.y, 24, C.gold, 0.4); this.shake = 3; } break;
+      case 'rally': this.ring(p.x, p.y, e.r, C.lilac, 0.5, 0.2); this.say(p.x, p.y, 46, 'Wachen!', C.lilac, 1); break;
+      case 'fade': this.burst(p.x, p.y, 10, 7, C.lilac, 30, 2, 0.5, -10); break;
       case 'unplug': { const t = of(e.tower); this.burst(t.x, t.y, 12, 6, C.gold, 50, 1, 0.3); break; }
       case 'dig': this.burst(p.x, p.y, 2, 22, C.dirt, 70, 2, 0.6); this.ring(p.x, p.y, 22, C.dirt, 0.35); this.shake = 3; break;
       case 'roar': this.shake = 9; for (const r of [40, 66, 92]) this.ring(p.x, p.y, r, C.cream, 0.3 + r / 200); break;
@@ -174,7 +194,7 @@ export class View {
     const sx = Math.max(0, (W - fw) / 2), sy = Math.max(0, (H - fh) / 2 + 4);
     this.pan.x = clamp(this.pan.x, -sx, sx); this.pan.y = clamp(this.pan.y, -sy, sy);
     let cx = W / 2 + this.pan.x, cy = H / 2 + this.pan.y;
-    if (look.pick) { const p = this.at(mid(look.pick.c), mid(look.pick.r)); cx = clamp(cx, p.x - fw / 2 + 34, p.x + fw / 2 - 34); cy = clamp(cy, p.y - fh / 2 + 34, p.y + fh / 2 - 46); }
+    if (look.pick && !look.drag) { const p = this.at(mid(look.pick.c), mid(look.pick.r)); cx = clamp(cx, p.x - fw / 2 + 34, p.x + fw / 2 - 34); cy = clamp(cy, p.y - fh / 2 + 34, p.y + fh / 2 - 46); }
     cx += (inset.right - inset.left) / 2; cy += (inset.bottom - inset.top) / 2;
     if (this.snap) { this.camX = cx; this.camY = cy; this.snap = false; } else { this.camX = damp(this.camX, cx, 11, dt); this.camY = damp(this.camY, cy, 11, dt); }
     void w;
@@ -192,7 +212,7 @@ export class View {
     const { cake } = w.board, cp = this.at(cake.x, cake.y);
 
     /* on the ground */
-    this.water(w, t);
+    this.water(w, t); this.belts(w);
     for (const o of w.towers) if (o.kind === 'honig') {
       const p = this.puddle(w, o), off = o.off > 0 ? 0.4 : 1, [c1, c2] = o.path === 0 ? [C.caramel, C.caramel2] : o.path === 1 ? [C.floss, C.floss2] : [C.honey, C.honey2];
       for (const q of p) r.disc(q.x, q.y + 1, q.r + 1, q.r + 0.5, C.shade, 0.1);
@@ -209,15 +229,22 @@ export class View {
       shadow(p.x + 1, p.y, tall ? 10 : 9, 0.2);
       put(p.y, () => r.sprite(at.look(p.sheet, 'idle', 0).frame, p.x, p.y, { flip: p.flip && p.sheet !== 'lampion', rot: sway }));
       if (p.sheet === 'lampion') r.light(p.x + 7, p.y - 15, mood.night ? 74 : 24, rgb('#ffb066'), mood.night ? 1.05 + Math.sin(t * 3 + p.x) * 0.06 : 0.1, 0.6);
+      else if (p.sheet === 'ofen') r.light(p.x, p.y - 2, 46, rgb('#ffa04d'), 0.9 + Math.sin(t * 5 + p.x) * 0.1, 0.7);
       else if (p.sheet === 'lebkuchenhaus') r.light(p.x, p.y - 4, 24, C.gold, 0.25);
       if (p.rock >= 0 && look.hud && !w.wave && Math.sin(t * 3) > 0) r.onTop(() => r.rect(p.x + 7, p.y - 11, 2, 2, C.gold, 0.9));
     }
 
     /* the cake */
-    const size = w.cakeSize, gone = clamp(size - w.slices, 0, size), pop = 1 + Math.sin(this.cakePop * Math.PI) * 0.1;
+    if (w.map.lever) {
+      const p = this.at(mid(w.map.lever[0]), mid(w.map.lever[1])), ready = w.lever <= 0;
+      shadow(p.x, p.y + 6, 11); put(p.y + 6, () => r.sprite(at.look('hebel', w.backwards > 0 ? 'zurueck' : 'vor', 0).frame, p.x, p.y + 6, { flash: ready && look.hud ? 0.12 + Math.sin(t * 4) * 0.12 : 0 }));
+      if (!ready) r.onTop(() => { r.rect(p.x, p.y + 11, 20, 4, C.ink, 0.9); r.rect(p.x - 9 * (w.lever / LEVER.wait), p.y + 11, 18 * (1 - w.lever / LEVER.wait), 2, C.gold, 1); });
+      r.light(p.x, p.y, 34, ready ? C.gold : C.lilac, 0.5);
+    }
+    const size = w.cakeSize, gone = clamp(size - w.slices, 0, size), pop = 1 + Math.sin(this.cakePop * Math.PI) * 0.1, of = this.cake === 'klassisch' && size <= 10 ? 10 : 12, cut = gone < size ? Math.min(of - 1, Math.round((gone * of) / size)) : of;
     shadow(cp.x, cp.y + 3, 21, 0.25);
     put(cp.y + 6, () => {
-      r.sprite(at.look(`torte-${size > 10 ? 12 : 10}`, 'idle', gone).frame, cp.x, cp.y + 6, { sx: pop, sy: 2 - pop });
+      r.sprite(at.look(this.cake === 'klassisch' ? `torte-${of}` : `torte-12-${this.cake}`, 'idle', cut).frame, cp.x, cp.y + 6, { sx: pop, sy: 2 - pop });
       if (w.dome > 0) { const k = clamp(w.dome * 2) * clamp((SPELLS.glocke.time - w.dome) * 5); r.disc(cp.x, cp.y - 9, 23, 22, C.glass, 0.3 * k); r.sprite(at.look('haube', 'idle', 0).frame, cp.x, cp.y + 6, { alpha: w.dome < 2 && Math.sin(t * 16) > 0.2 ? 0.45 : k }); }
     });
     if (mood.night) r.light(cp.x, cp.y - 14, 70, C.gold, 0.85 + Math.sin(t * 8) * 0.04, 0.6);
@@ -255,6 +282,8 @@ export class View {
     const frame = serving ? at.look(sheet, 'serve', o.kind === 'tee' ? (t * (1 + o.heat)) % at.duration(sheet, 'serve') : o.since).frame : at.look(sheet, 'idle', o.off > 0 ? 0 : t * (fast ? 2 : 1) + o.id * 0.37).frame;
     let sx = 1, sy = 1, lift = 0;
     if (since < 0.45) { const k = since / 0.45, b = ease.back(clamp(k)); sy = 0.4 + 0.6 * b; sx = 2 - sy; lift = (1 - k) ** 2 * 26; }
+    if (w.phase === 'won') lift += Math.abs(Math.sin(t * 7 + o.id)) * 7;
+    if (o.kind === 'pudding') { this.pudding(w, o, t, p, put, shadow, sy, lift, chosen); if (night) r.light(p.x, p.y - 6, 26, C.pink, 0.4); return; }
     if (o.level === 5) { r.disc(p.x, p.y + 5, 14, 8, C.gold, 0.25 + Math.sin(t * 3) * 0.06); if (Math.random() < 0.02) this.bits.push({ x: p.x + (Math.random() - 0.5) * 20, y: p.y + 4, z: Math.random() * 18, vx: 0, vy: 0, vz: 12, g: 0, age: 0, life: 0.6, size: 1, color: C.gold }); }
     shadow(p.x + 1, p.y + 7, 12, 0.24);
     put(p.y + 6, () => r.sprite(frame, p.x, p.y + 6 - lift, { sx, sy, flip: o.face < 0 && o.kind !== 'nuss' && o.kind !== 'dose', tint: o.off > 0 ? C.smoke : C.white, flash: o.off > 0 ? 0.45 : chosen ? 0.12 + Math.sin(t * 6) * 0.08 : 0 }));
@@ -263,16 +292,33 @@ export class View {
     else if (o.kind === 'honig' && o.path === 0) r.light(p.x, p.y - 8, 26, C.honey, 0.2);
   }
 
+  /** Shrinks with every bite. An empty plate waits until the next one has set. */
+  private pudding(w: World, o: Tower, t: number, p: { x: number; y: number }, put: (y: number, d: () => void) => void, shadow: (x: number, y: number, s: number, k?: number) => void, grow: number, lift: number, chosen: boolean) {
+    const { r } = this, at = r.atlas, l = w.level(o), full = (o.bites ?? 0) / l.bites!, sheet = `pudding-${o.level <= 3 ? o.level - 1 : 3 + o.path!}`, eaten = o.heat > 0 && full > 0;
+    shadow(p.x + 1, p.y + 6, 11, 0.24);
+    if (!o.bites) {
+      const k = clamp(1 - o.cool / l.again!);
+      put(p.y + 5, () => { r.sprite(at.look('puddingteller', 'idle', 0).frame, p.x, p.y + 6); if (k > 0.05) r.sprite(at.look(sheet, 'idle', 0).frame, p.x, p.y + 6, { sx: 0.3 + k * 0.5, sy: 0.2 + k * 0.5, alpha: 0.35 + k * 0.3 }); });
+      return;
+    }
+    const s = 0.62 + full * 0.38;
+    put(p.y + 6, () => r.sprite(at.look(sheet, eaten ? 'serve' : 'idle', eaten ? t % at.duration(sheet, 'serve') : t + o.id).frame, p.x, p.y + 6 - lift, { sx: s * (2 - grow), sy: s * grow, flash: chosen ? 0.12 + Math.sin(t * 6) * 0.08 : 0 }));
+    if (full < 0.98) r.onTop(() => { r.rect(p.x, p.y + 11, 18, 4, C.ink, 0.85); r.rect(p.x - 8 * (1 - full), p.y + 11, 16 * full, 2, C.pink, 1); });
+    if (eaten && Math.random() < 0.25) this.burst(p.x, p.y, 10, 1, C.pink, 40, 2, 0.4);
+  }
+
   private guest(w: World, g: Guest, a: number, t: number, put: (y: number, d: () => void) => void, shadow: (x: number, y: number, s: number, k?: number) => void, night: boolean) {
     const { r } = this, at = r.atlas, def = GUESTS[g.kind], p = this.at(lerp(g.px, g.x, a), lerp(g.py, g.y, a)), stuck = g.frozen > 0 || g.held > 0;
     if (g.kind === 'dachs' && g.mode === 1) { if (Math.random() < 0.4) this.burst(p.x, p.y, 0, 1, C.dirt, 40, 2, 0.4); r.disc(p.x, p.y, 13, 8, C.dirt, 0.9); r.disc(p.x, p.y - 2, 9, 5, C.crumb, 0.5); return; }
     if (g.hidden) return;
-    const slow = (1 - g.slow) * (1 - g.chill), clip = g.kind === 'igel' && g.mode === 2 ? 'kugel' : g.kind === 'pinguin' && g.pace > 1.5 ? 'rutsch' : g.kind === 'krebsbaron' && g.mode === 2 ? 'schild' : g.kind === 'brummbaer' && g.held > 0 && g.mode > 0 ? 'bruell' : 'lauf';
+    const slow = (1 - g.slow) * (1 - g.chill), clip = g.kind === 'igel' && g.mode === 2 ? 'kugel' : g.kind === 'pinguin' && g.pace > 1.5 ? 'rutsch' : g.kind === 'krebsbaron' && g.mode === 2 ? 'schild' : g.kind === 'brummbaer' && g.held > 0 && g.mode > 0 ? 'bruell' : g.kind === 'koenigin' && g.timer > 5.7 ? 'ruf' : 'lauf', faint = g.ghost ? 0.3 : 1;
     const look = at.look(g.kind, clip, stuck && clip !== 'bruell' ? 0 : g.kind === 'frosch' ? g.age : g.age * lerp(0.55, 1, slow) * Math.min(1.5, g.pace), this.head(g.heading));
     const flash = g.hurt > 0 ? (def.boss ? 0.12 : 0.35) : g.frozen > 0 ? 0.4 : g.chillFor > 0 ? 0.28 : g.creamFor > 0 ? 0.3 : 0, tint = g.hurt > 0 ? C.white : g.frozen > 0 || g.chillFor > 0 ? C.sky : C.cream;
-    shadow(p.x, p.y + 1, def.r * (def.air ? 0.8 : 1), def.air ? 0.16 : 0.24);
+    shadow(p.x, p.y + 1, def.r * (def.air ? 0.8 : 1), (def.air ? 0.16 : 0.24) * faint);
+    if (g.kind === 'ente') { r.disc(p.x, p.y, DUCKS, DUCKS, C.cream, 0.08); r.ring(p.x, p.y, DUCKS, DUCKS, C.cream, 0.3, 1); }
+    if (g.rush && g.rush > 0 && Math.random() < 0.2) this.bits.push({ x: p.x, y: p.y, z: 2, vx: 0, vy: 0, vz: 10, g: 0, age: 0, life: 0.35, size: 2, color: C.cream });
     put(p.y + (def.air ? 6 : 1), () => {
-      r.sprite(look.frame, p.x, p.y - g.z, { flip: look.flip, tint: flash ? tint : C.white, flash });
+      r.sprite(look.frame, p.x, p.y - g.z, { flip: look.flip, tint: flash ? tint : C.white, flash, alpha: faint });
       const top = p.y - g.z - def.h - (def.air ? 4 : 0);
       if (g.frozen > 0) r.sprite(at.look('eisblock', 'idle', 0).frame, p.x, p.y - g.z - (def.air ? 12 : 0) + 1, { alpha: 0.7, sx: def.r / 9, sy: def.r / 9 });
       else if (g.held > 0 && clip !== 'bruell') r.sprite(at.look('wattehuelle', 'idle', 0).frame, p.x, p.y - g.z - (def.air ? 12 : 0) + 1, { sx: def.r / 9, sy: def.r / 9, alpha: 0.92 });
@@ -288,15 +334,16 @@ export class View {
 
   private shot(s: Shot, a: number, t: number, put: (y: number, d: () => void) => void, shadow: (x: number, y: number, s: number, k?: number) => void) {
     const { r } = this, at = r.atlas, p = this.at(lerp(s.px, s.x, a), lerp(s.py, s.y, a)), z = lerp(s.pz, s.z, a), y = p.y - z;
-    const sheet = { toast: 'toast', waffel: 'waffel', muffin: 'muffinschuss', kirsche: 'kirsche', eis: 'eiskugel', zapfen: 'zapfen', nuss: 'nuss', watte: 'watte' }[s.kind], q = this.at(s.tx - s.sx, s.ty - s.sy);
+    const sheet = { toast: 'toast', waffel: 'waffel', muffin: 'muffinschuss', kirsche: 'kirsche', eis: 'eiskugel', zapfen: 'zapfen', nuss: 'nuss', watte: 'watte', popcorn: 'popcorn' }[s.kind], q = this.at(s.tx - s.sx, s.ty - s.sy);
     const look = at.look(sheet, 'idle', t + s.id * 0.1, s.kind === 'zapfen' ? Math.atan2(q.y - (s.tz - s.sz), q.x) : undefined), big = s.kind === 'muffin' && s.path !== null ? 1.35 : s.crit ? 1.6 : 1;
     if (s.kind === 'muffin' || s.kind === 'kirsche') shadow(p.x, p.y, 6, 0.2);
-    put(p.y + 8, () => r.sprite(look.frame, p.x, y, { flip: look.flip, sx: big, sy: big, tint: s.kind === 'muffin' && s.path === 1 ? C.cream : s.crit ? C.gold : C.white, flash: s.kind === 'muffin' && s.path === 1 ? 0.55 : s.crit ? 0.4 : 0 }));
+    put(p.y + 8, () => r.sprite(look.frame, p.x, y, { flip: look.flip, sx: big, sy: big, tint: s.kind === 'muffin' && s.path === 1 ? C.cream : s.crit ? C.gold : s.level.glue ? C.caramel2 : C.white, flash: s.kind === 'muffin' && s.path === 1 ? 0.55 : s.crit ? 0.4 : s.level.glue ? 0.45 : 0 }));
     if (s.kind === 'nuss' || s.kind === 'waffel' || s.kind === 'zapfen') this.bits.push({ x: p.x, y: p.y, z, vx: 0, vy: 0, vz: 0, g: 0, age: 0, life: 0.2, size: 2, color: s.kind === 'zapfen' ? C.sky : s.crit ? C.gold : C.crumb });
   }
 
   private stream(w: World, o: Tower, a: number, t: number) {
     const g = w.guests.find((x) => x.id === o.target); if (!g || o.off > 0) return;
+    if (g.sticky && Math.random() < 0.25) { const p = this.at(g.x, g.y); this.burst(p.x, p.y, g.z + 8, 2, Math.random() < 0.5 ? C.chili : C.honey, 58, 2, 0.4); }
     const { r } = this, l = w.level(o), from = this.at(o.x, o.y), [c1, c2] = o.path === 1 ? [C.cocoa, C.cocoa2] : [C.tea, C.tea2], wide = 2 + Math.round(o.heat * (o.path === 0 ? 5 : 2.5));
     const put = (x0: number, y0: number, x1: number, y1: number, bow: number, width: number) => {
       const n = Math.max(3, Math.round(Math.hypot(x1 - x0, y1 - y0) / 7)); let px = x0, py = y0;
@@ -316,12 +363,33 @@ export class View {
       const { c, r: row } = look.pick, p = this.at(mid(c), mid(row)), o = w.towerAt(c, row);
       r.onTop(() => {
         if (o) { const l = w.level(o); if (look.next && look.next > l.range + 1) r.ring(p.x, p.y, look.next, look.next, C.leaf, 0.9, 1); reach(p.x, p.y, l.range, o.kind === 'dose' ? C.pink : C.gold, 0.8); }
-        else if (look.ghost) { const l = w.figures(look.ghost, 1, null, c, row); reach(p.x, p.y, l.range, C.gold); r.sprite(at.look(`${look.ghost}-0`, 'idle', t).frame, p.x, p.y + 6 - Math.abs(Math.sin(t * 4)) * 2, { alpha: 0.85 }); }
+        else if (look.ghost) { const l = w.figures(look.ghost, 1, null, c, row); reach(p.x, p.y, l.range, look.bad ? C.red : C.gold); r.sprite(at.look(`${look.ghost}-0`, 'idle', t).frame, p.x, p.y + 6 - (look.drag ? 5 : Math.abs(Math.sin(t * 4)) * 2), { alpha: look.bad ? 0.5 : 0.85, tint: look.bad ? C.red : C.white, flash: look.bad ? 0.4 : 0 }); }
         if (!o) { const s = 11 + Math.sin(t * 6) * 0.8; for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { r.rect(p.x + a * s - a * 2.5, p.y + b * s, 6, 2, C.white, 1); r.rect(p.x + a * s, p.y + b * s - b * 2.5, 2, 6, C.white, 1); } }
       });
     }
+    // Where a pudding could stand.
+    if (look.ghost === 'pudding') r.onTop(() => { for (let r0 = 0; r0 < ROWS; r0++) for (let c = 0; c < COLS; c++) if (w.canStand(c, r0, 'pudding')) { const p = this.at(mid(c), mid(r0)); r.disc(p.x, p.y, 4 + Math.sin(t * 5 + c + r0), 4 + Math.sin(t * 5 + c + r0), C.pink, 0.75); } });
+    this.paths(w, look, t);
     if (look.hint && !look.pick) { const p = this.at(mid(look.hint.c), mid(look.hint.r)), k = (t * 0.9) % 1; r.onTop(() => { r.ring(p.x, p.y, 10 + k * 12, 10 + k * 12, C.white, 1 - k, 2); r.ring(p.x, p.y, 12, 12, C.gold, 1, 2); }); }
     if (look.aiming) r.onTop(() => { for (const way of w.board.ways) for (let d = (t * 20) % 16; d < way.length; d += 16) if (!way.hidden(d)) { const p = this.at(way.px(d), way.py(d)); r.disc(p.x, p.y, 2, 2, C.white, 0.85); } });
+  }
+
+  /** While nobody is on the road yet: where they will come from, and which way the next fliers take. */
+  private paths(w: World, look: Look, t: number) {
+    if (this.ahead.wave !== w.wave) this.ahead = { wave: w.wave, air: w.wave < w.waves && w.plan(w.wave).some((g) => GUESTS[g.kind].air) };
+    if (!w.canCall || look.aiming || look.drag || (w.wave > 0 && (!this.ahead.air || w.guests.length))) return;
+    const { r } = this, run = (list: World['board']['ways'], c: Rgb, s: number) => { for (const way of list) for (let i = 0, d = (t * 46) % 60; d < way.length; d += 60, i++) for (let k = 0; k < 4; k++) { const q = d - k * 5; if (q < 0 || way.hidden(q)) continue; const p = this.at(way.px(q), way.py(q)); r.disc(p.x, p.y, s - k * 0.5, s - k * 0.5, c, 0.8 - k * 0.18); } };
+    r.onTop(() => { if (!w.wave) run(w.board.ways, C.cream, 2.6); if (this.ahead.air) run(w.board.air, C.sky, 2.6); });
+  }
+
+  /** Arrows that run along the belts, backwards while the lever is pulled. */
+  private belts(w: World) {
+    const { r } = this, back = w.backwards > 0, speed = back ? -REVERSE : BELT;
+    this.roll = (this.roll + (w.time - this.rolled) * speed + 1200) % 12; this.rolled = w.time;
+    for (const way of w.board.ways) for (const [a, b] of way.belt) for (let d = a + 4 + this.roll; d < b - 3; d += 12) {
+      const p = this.at(way.px(d), way.py(d)), h = this.head(way.heading(d)) + (back ? Math.PI : 0), x = Math.cos(h), y = Math.sin(h), c = back ? C.leaf : C.honey;
+      for (const s of [-1, 1]) r.rect(p.x - x * 1.6 - y * s * 2.6, p.y - y * 1.6 + x * s * 2.6, 7, 2, c, back ? 0.95 : 0.7, h - s * 0.75);
+    }
   }
 
   private water(w: World, t: number) {
@@ -350,6 +418,7 @@ export class View {
     const { r } = this, W = r.width + 40, H = r.height + 40, wrap = (v: number, m: number) => ((v % m) + m) % m;
     if (still) return;
     if (kind === 'winter') r.onTop(() => { for (let i = 0; i < 38; i++) { const z = 0.7 + (i % 5) * 0.12; r.rectAt(Math.round(wrap(i * 53 + Math.sin(t * 0.8 + i) * 12 + t * 6 - r.camX * z, W) - 20), Math.round(wrap(i * 89 + t * (14 + (i % 4) * 7) - r.camY * z, H) - 20), i % 4 === 3 ? 2 : 1, i % 4 === 3 ? 2 : 1, C.white, 0.9); } });
+    else if (kind === 'stube') r.onTop(() => { for (let i = 0; i < 22; i++) { const x = wrap(i * 67 + Math.sin(t * 0.5 + i) * 18 - r.camX, W) - 20, y = wrap(i * 101 - t * (3 + (i % 3) * 2) - r.camY, H) - 20; r.rectAt(Math.round(x), Math.round(y), 1, 1, C.cream, 0.35 + 0.3 * Math.sin(t + i * 2)); } });
     else if (kind === 'fest') for (let i = 0; i < 9; i++) { const x = wrap(i * 97 + Math.sin(t * 0.4 + i) * 40 - r.camX, W) - 20 + r.camX, y = wrap(i * 151 + Math.cos(t * 0.33 + i * 2) * 40 - r.camY, H) - 20 + r.camY, k = Math.max(0, Math.sin(t * 1.6 + i * 1.7)); if (k > 0.05) { r.onTop(() => r.rect(x, y, 2, 2, C.gold, k)); r.light(x, y, 16, C.gold, 0.35 * k); } }
     else {
       // Shadows of slow clouds, and petals on the wind.

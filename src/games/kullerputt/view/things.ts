@@ -1,11 +1,11 @@
 import * as THREE from 'three';
-import { BALL, MILL_AXIS, MILL_BLADES, MILL_LEN, rad, rise, sway, type Course, type Rail, type Thing, type WorldId } from '../sim/course';
+import { BALL, flick, lap, CAR, MILL_AXIS, MILL_BLADES, MILL_LEN, rad, rise, sway, type Course, type Rail, type Thing, type WorldId } from '../sim/course';
 import { Brush, mix, star, type V3 } from './brush';
 import { K, type Stage } from './gl';
 import type { Theme } from './theme';
 
 const { PI, sin, cos, abs, max, min } = Math;
-export interface Model { root: THREE.Object3D; update?(t: number, dt: number): void; /** Something touched it. */ poke?(): void }
+export interface Model { root: THREE.Object3D; update?(t: number, dt: number, flags: number): void; /** Something touched it. */ poke?(): void }
 export interface Kit { stage: Stage; course: Course; world: WorldId; theme: Theme }
 
 const eyes = (b: Brush, x: number, y: number, z: number, r = 0.04, c = '#33213f') => { for (const s of [-1, 1]) { b.ball(r, c, { at: [x * s, y, z], size: [0.85, 1.3, 0.5], glow: 0.9 }, 8); if (r > 0.03) b.ball(r * 0.36, '#ffffff', { at: [x * s - r * 0.2, y + r * 0.6, z + r * 0.42], glow: 1 }, 6); } };
@@ -23,6 +23,7 @@ export function thing(t: Thing, i: number, k: Kit): Model | null {
       const r = t.r ?? 0.42;
       const m = mesh((b) => {
         if (world === 'zucker') { b.lathe([[r, 0], [r * 0.98, 0.1], [r * 0.82, 0.42], [r * 0.6, 0.56], [0.01, 0.6]], (_x, y) => (y > 0.5 ? mix(tone, '#ffffff', 0.4) : tone), { kind: K.shiny }, 18); eyes(b, 0.12, 0.3, r * 0.86, 0.045); cheeks(b, 0.23, 0.22, r * 0.84, mix(tone, '#ff4f7f', 0.45)); b.ball(0.09, '#ffffff', { at: [0, 0.6, 0], size: [1.3, 0.8, 1.3] }); b.ball(0.07, '#e53f55', { at: [0, 0.7, 0], kind: K.shiny }, 9); }
+        else if (world === 'spiel') { b.tube(r, r, 0.42, (x, _y, z) => (sin(Math.atan2(z, x) * 7) > 0 ? tone : mix(tone, '#ffffff', 0.35)), {}, 28); for (const y of [0.05, 0.42]) b.torus(r, 0.045, '#ffcf4a', { at: [0, y, 0], turn: [PI / 2, 0, 0] }, 24); b.tube(r * 0.93, r * 0.93, 0.02, '#fff6e4', { at: [0, 0.42, 0] }, 24); eyes(b, 0.12, 0.25, r * 0.98, 0.045); cheeks(b, 0.23, 0.17, r * 0.92, '#ff8f7a', 0.04); }
         else if (world === 'spuk') { for (let j = 0; j < 8; j++) { const a = (j / 8) * 2 * PI; b.ball(r * 0.56, j % 2 ? '#ff9440' : '#f27f2e', { at: [cos(a) * r * 0.5, 0.26, sin(a) * r * 0.5], size: [0.9, 1.1, 0.9] }, 9); } b.tube(0.06, 0.04, 0.2, '#6c8f45', { at: [0, 0.48, 0], turn: [0, 0, -0.3] }, 7); eyes(b, 0.13, 0.32, r * 0.98, 0.055, '#ffe27a'); for (const x of [-0.1, 0, 0.1]) b.box(0.07, 0.05, 0.04, '#ffe27a', { at: [x, 0.17 + abs(x) * 0.3, r * 1.0], glow: 1 }); }
         else {
           const petal = world === 'sterne' ? '#8fb4ff' : tone, mid = petal === '#ffd34f' ? '#c87f3f' : '#ffcf4a';
@@ -38,6 +39,7 @@ export function thing(t: Thing, i: number, k: Kit): Model | null {
       const r = t.r ?? 0.35;
       return { root: at(mesh((b) => {
         if (world === 'zucker') { ['#ffc3d8', '#c9f0dc', '#ffe3a0'].forEach((col, j) => { b.ball(r, col, { at: [0, 0.12 + j * 0.27, 0], size: [1, 0.42, 1] }); b.tube(r * 0.9, r * 0.9, 0.07, '#fff8ee', { at: [0, 0.2 + j * 0.27, 0] }, 16); }); eyes(b, 0.09, 0.42, r * 0.98, 0.032); cheeks(b, 0.17, 0.36, r * 0.92, '#ff8f9f', 0.028); }
+        else if (world === 'spiel') { b.pad(r * 1.7, r * 1.7, r * 1.7, 0.07, '#ffcf4a', { at: [0, r * 0.8, 0], turn: [0, 0.25, 0] }); b.within({ turn: [0, 0.25, 0] }, () => { b.pad(r * 1.3, r * 1.3, 0.03, 0.01, '#fff6e4', { at: [0, r * 0.8, r * 0.85] }); eyes(b, 0.1, r * 0.95, r * 0.88, 0.036); cheeks(b, 0.18, r * 0.65, r * 0.88, '#ff9d8a', 0.03); b.pad(r * 1.3, 0.03, r * 1.3, 0.01, '#fff6e4', { at: [0, r * 1.65, 0] }); b.cookie(star(5, r * 0.42, r * 0.2), 0.02, '#ff7f8f', { at: [0, r * 1.68, 0], turn: [-PI / 2, 0, 0] }, 0); }); }
         else if (world === 'frost') { b.ball(r * 1.02, '#ffffff', { at: [0, 0.22, 0], size: [1, 0.9, 1] }); b.ball(r * 0.74, '#ffffff', { at: [0, 0.62, 0] }); b.tube(0.035, 0.004, 0.18, '#ff9440', { at: [0, 0.61, r * 0.7], turn: [PI / 2, 0, 0] }, 7); eyes(b, 0.08, 0.69, r * 0.66, 0.028); b.tube(r * 0.62, r * 0.55, 0.17, tone, { at: [0, 0.78, 0] }, 12); b.ball(0.07, '#ffffff', { at: [0, 1, 0] }, 8); }
         else if (world === 'spuk') { b.pad(r * 1.7, 0.95, r * 1.2, 0.08, '#9298bd', { at: [0, 0.36, 0] }); b.ball(0.05, '#666a92', { at: [0, 0.6, r * 0.6], size: [1, 1, 0.4] }, 8); eyes(b, 0.11, 0.5, r * 0.62, 0.035, '#4a4470'); b.box(0.16, 0.03, 0.03, '#4a4470', { at: [0, 0.36, r * 0.62] }); }
         else if (world === 'sterne') { b.tube(r, r * 0.8, 0.22, '#8a94c4', {}, 12); b.tube(r * 0.62, r * 0.62, 0.5, '#eef1ff', { at: [0, 0.2, 0], kind: K.metal }, 12); b.ball(r * 0.66, '#7fe8ff', { at: [0, 0.74, 0], glow: 0.7 }, 12); }
@@ -49,6 +51,7 @@ export function thing(t: Thing, i: number, k: Kit): Model | null {
       const [w, d] = t.size, h = t.tall ?? 0.6, m = mesh((b) => {
         if (world === 'zucker') { b.pad(w, h, d, 0.05, (x, y) => (Math.floor(x * 5) % 2 === 0 || Math.floor(y * 6) % 2 === 0 ? '#e0a468' : '#c98350'), { at: [0, h / 2 - 0.05, 0] }); b.pad(w * 1.02, 0.12, d * 1.06, 0.05, '#ff9fc0', { at: [0, h - 0.04, 0] }); for (let j = 0; j < w * 3; j++) b.ball(0.055, '#ff9fc0', { at: [-w / 2 + 0.16 + j * 0.33, h - 0.12, d / 2 - 0.01], size: [1, 1.2 + (j % 3) * 0.5, 0.6] }, 7); }
         else if (world === 'spuk') { for (let r = 0; r < 2; r++) for (let j = 0; j <= Math.round(w / 0.4); j++) { const x = -w / 2 + (j + (r ? 0 : 0.5)) * 0.4; if (x > w / 2) continue; b.pad(0.38, h / 2 - 0.02, d, 0.05, (j + r) % 2 ? '#8388b0' : '#767ba5', { at: [min(w / 2 - 0.12, max(-w / 2 + 0.12, x)), h * (0.25 + r * 0.5) - 0.02, 0] }); } }
+        else if (world === 'spiel') { const n = Math.max(1, Math.round(w / 0.42)); for (let j = 0; j < n; j++) { const x = -w / 2 + ((j + 0.5) * w) / n, c = bits[(i + j) % bits.length]; b.pad(w / n - 0.02, h, d, 0.04, c, { at: [x, h / 2 - 0.05, 0] }); b.tube(0.11, 0.11, 0.09, mix(c, '#ffffff', 0.18), { at: [x, h - 0.06, 0] }, 12); } }
         else if (world === 'frost') b.pad(w, h, d, 0.08, (_x, y) => (y > h * 0.3 ? '#e6fbff' : '#a9dcf5'), { at: [0, h / 2 - 0.05, 0], kind: K.shiny });
         else { b.pad(w, h, d, 0.1, '#5da552', { at: [0, h / 2 - 0.05, 0] }); for (let j = 0; j < w * 4; j++) b.ball(0.12, j % 2 ? '#7cc45d' : '#6ab556', { at: [-w / 2 + 0.12 + j * 0.25, h - 0.06, (j % 3 - 1) * d * 0.22], size: [1.2, 0.7, 1] }, 8); }
       });
@@ -129,6 +132,11 @@ export function thing(t: Thing, i: number, k: Kit): Model | null {
         let hit = 0; const g = group(whale, jet);
         return { root: at(g, ...t.at), poke() { hit = 1; }, update(s, dt) { hit = max(0, hit - dt * 1.4); jet.scale.set(1 + hit, (0.35 + 0.12 * sin(s * 5)) * (1 + hit * 4), 1 + hit); whale.scale.y = 1 + 0.12 * sin(s * 2.5) + hit * 0.8; } };
       }
+      if (world === 'spiel') {
+        const cloth = mesh((b) => { b.tube(r, r, 0.03, '#ff8fa3', {}, 24); b.cookie(star(5, r * 0.6, r * 0.28), 0.015, '#fff6e4', { at: [0, 0.036, 0], turn: [-PI / 2, 0, 0] }, 0); }), frame = mesh((b) => { b.torus(r + 0.05, 0.075, '#ffcf4a', { at: [0, 0.06, 0], turn: [PI / 2, 0, 0] }, 28); for (let j = 0; j < 8; j++) { const a = (j / 8) * 2 * PI; b.ball(0.085, '#ef6a5a', { at: [cos(a) * (r + 0.05), 0.07, sin(a) * (r + 0.05)] }, 8); } });
+        let hit = 0; const g = group(cloth, frame);
+        return { root: at(g, ...t.at), poke() { hit = 1; }, update(_s, dt) { hit = max(0, hit - dt * 1.8); cloth.position.y = 0.06 + sin(hit * 18) * hit * 0.16; } };
+      }
       const pad = mesh((b) => { b.tube(r + 0.08, r, 0.07, '#e8ecff', { kind: K.metal }, 20); b.tube(r * 0.8, r * 0.75, 0.05, '#ff8f5c', { at: [0, 0.05, 0], glow: 0.6 }, 20); b.cookie(star(3, r * 0.55, r * 0.28), 0.02, '#fff3c4', { at: [0, 0.115, 0.02], turn: [-PI / 2, 0, 0], glow: 1 }, 0); });
       let hit = 0;
       return { root: at(pad, ...t.at), poke() { hit = 1; }, update(s, dt) { hit = max(0, hit - dt * 2); pad.position.y = floor(...t.at) + hit * 0.25; pad.scale.y = 1 + 0.25 * sin(s * 6) + hit * 2; } };
@@ -162,6 +170,32 @@ export function thing(t: Thing, i: number, k: Kit): Model | null {
       barrel.position.y = 0.42; barrel.rotation.order = 'YXZ'; barrel.rotation.y = dir + PI / 2; const g = group(base, barrel); let hit = 0;
       return { root: at(g, ...t.at), poke() { hit = 1; }, update(s, dt) { hit = max(0, hit - dt * 1.7); barrel.rotation.x = 0.62; const q = hit > 0 ? sin(hit * 20) * hit * 0.3 : 0.02 * sin(s * 3); barrel.scale.set(1 + q, 1 - q, 1 + q); } };
     }
+    case 'switch': {
+      const r = t.r ?? 0.42, bit = 1 << (c.def.things ?? []).filter((q) => q.kind === 'switch').indexOf(t), col = bits[(bit === 1 ? 0 : 1) % bits.length], knob = mesh((b) => { b.tube(r * 0.78, r * 0.7, 0.13, col, { kind: K.shiny }, 24); b.cookie(star(5, r * 0.42, r * 0.2), 0.015, '#ffffff', { at: [0, 0.137, 0], turn: [-PI / 2, 0, 0], glow: 0.4 }, 0); }), rim = mesh((b) => { b.tube(r + 0.06, r + 0.02, 0.05, '#fff1d6', {}, 24); b.torus(r, 0.03, '#ffcf4a', { at: [0, 0.05, 0], turn: [PI / 2, 0, 0] }, 24); });
+      const lit = mesh((b) => b.torus(r + 0.12, 0.03, '#a8f5c0', { at: [0, 0.03, 0], turn: [PI / 2, 0, 0], glow: 1 }, 28)); lit.userData.noShadow = true;
+      return { root: at(group(knob, rim, lit), ...t.at), update(s, dt, flags) { const down = !!(flags & bit); knob.position.y += ((down ? -0.1 : 0.02 + 0.015 * sin(s * 4)) - knob.position.y) * min(1, dt * 16); lit.visible = down; } };
+    }
+    case 'gate': {
+      const [w] = t.size, need = t.by.reduce((m, j) => m | (1 << j), 0), posts = mesh((b) => { for (const s of [-1, 1]) { b.tube(0.16, 0.14, 1.15, '#fff1d6', { at: [s * (w / 2 + 0.1), -0.1, 0] }, 12); b.ball(0.17, bits[(need & 1 ? 0 : 1) % bits.length], { at: [s * (w / 2 + 0.1), 1.12, 0], glow: 0.35 }, 12); } }), door = mesh((b) => { const n = Math.round(w / 0.3); for (let j = 0; j < n; j++) { const x = -w / 2 + ((j + 0.5) * w) / n; b.pad(w / n - 0.04, 0.72 + (j % 2) * 0.1, 0.13, 0.04, j % 2 ? bits[(need & 1 ? 0 : 1) % bits.length] : '#fff1d6', { at: [x, 0.36, 0] }); } b.pad(w, 0.1, 0.2, 0.03, '#d6a06a', { at: [0, 0.3, 0.02] }); eyes(b, 0.17, 0.56, 0.09, 0.05); cheeks(b, 0.32, 0.45, 0.09, '#ff8f7a', 0.045); });
+      const g = group(posts, door); g.rotation.y = rad(t.turn ?? 0); let k = 0;
+      return { root: at(g, ...t.at), update(_s, dt, flags) { const open = (flags & need) === need ? 1 : 0; k += (open - k) * min(1, dt * 5); door.position.y = -1.05 * k; door.visible = k < 0.97; } };
+    }
+    case 'train': {
+      const way = lap(t.pts), n = t.cars ?? 3, cars = Array.from({ length: n }, (_, j) => mesh((b) => {
+        const col = bits[(j + 1) % bits.length];
+        for (const x of [-0.24, 0.24]) for (const s of [-1, 1]) b.tube(0.1, 0.1, 0.06, '#5a4668', { at: [x, 0.1, s * 0.2 - 0.03], turn: [PI / 2, 0, 0] }, 12);
+        b.pad(0.8, 0.12, 0.42, 0.04, '#d6a06a', { at: [0, 0.16, 0] });
+        if (!j) { b.tube(0.17, 0.17, 0.46, '#ef6a5a', { at: [0.36, 0.38, 0], turn: [0, 0, PI / 2], kind: K.shiny }, 16); b.pad(0.34, 0.46, 0.4, 0.05, '#ef6a5a', { at: [-0.2, 0.44, 0] }); b.pad(0.42, 0.08, 0.5, 0.03, '#ffcf4a', { at: [-0.2, 0.7, 0] }); b.tube(0.06, 0.1, 0.24, '#5a4668', { at: [0.22, 0.5, 0] }, 10); b.ball(0.06, '#fff3a8', { at: [0.38, 0.4, 0], glow: 1 }, 8); for (const s of [-1, 1]) b.ball(0.035, '#33213f', { at: [0.37, 0.46, s * 0.09], glow: 0.9 }, 7); }
+        else { b.pad(0.7, 0.3, 0.42, 0.05, col, { at: [0, 0.36, 0] }); if (j % 2) { for (let q = 0; q < 5; q++) b.ball(0.12, ['#8fd0ff', '#ffcf4a', '#ff9fb8'][q % 3], { at: [-0.22 + q * 0.11, 0.54 + (q % 2) * 0.05, (q % 2 ? -1 : 1) * 0.06] }, 9); } else { b.ball(0.15, '#b5794f', { at: [0, 0.62, 0] }, 12); for (const s of [-1, 1]) b.ball(0.055, '#b5794f', { at: [0, 0.75, s * 0.11] }, 8); } }
+      }));
+      const track = mesh((b) => { const many = Math.round(way.len / 0.28), p = Array.from({ length: many }, (_, j) => way.at(j / many)); for (const q of p) b.box(0.09, 0.012, 0.44, '#d6a06a', { at: [q.x, floor(q.x, q.y) + 0.012, -q.y], turn: [0, q.turn, 0] }); for (const s of [-1, 1]) b.hose(p.filter((_, j) => j % 2 === 0).map((q): V3 => { const x = q.x - sin(q.turn) * s * 0.15, y = q.y + cos(q.turn) * s * 0.15; return [x, floor(x, y) + 0.02, -y]; }), 0.022, '#a77a8c', {}, 72, true); });
+      track.userData.noShadow = true;
+      return { root: group(track, ...cars), update(s) { cars.forEach((m, j) => { const p = way.at(s / t.period + (t.phase ?? 0) - (j * CAR) / way.len); m.position.set(p.x, floor(p.x, p.y) + 0.015 * sin(s * 22 + j * 2), -p.y); m.rotation.y = p.turn; }); } };
+    }
+    case 'flipper': {
+      const bat = mesh((b) => { b.tube(0.2, 0.2, 0.3, '#ef6a5a', { kind: K.shiny }, 16); b.pad(t.len + 0.1, 0.24, 0.26, 0.1, '#fff1d6', { at: [t.len / 2, 0.16, 0] }); b.pad(t.len * 0.7, 0.05, 0.14, 0.02, '#ff7f8f', { at: [t.len / 2, 0.29, 0] }); b.tube(0.15, 0.15, 0.26, '#fff1d6', { at: [t.len, 0.03, 0] }, 14); b.cookie(star(5, 0.13, 0.06), 0.03, '#ffcf4a', { at: [0, 0.32, 0], turn: [-PI / 2, 0, 0] }, 0); });
+      return { root: at(bat, ...t.at), update(s) { bat.rotation.y = rad(t.turn + t.swing * flick(s, t.period, t.phase)); } };
+    }
     case 'loop': case 'pipe': return rail(c.rails.find((r) => r.thing === t)!, k);
   }
 }
@@ -175,6 +209,7 @@ function slider(t: Extract<Thing, { kind: 'slider' }>, i: number, k: Kit, mesh: 
     if (world === 'frost') return;
     if (world === 'zucker') { b.tube(r * 0.68, r * 0.95, 0.4, (x, _y, z) => (sin(Math.atan2(z, x) * 11) > 0 ? '#7fd8c4' : '#5fc0ac'), {}, 22); b.ball(r * 1.05, '#fff1f4', { at: [0, 0.45, 0], size: [1, 0.55, 1] }); b.ball(r * 0.7, '#ffd9e4', { at: [0, 0.64, 0], size: [1, 0.65, 1] }); b.ball(0.09, '#e53f55', { at: [0, 0.86, 0], kind: K.shiny }, 8); eyes(b, 0.11, 0.24, r * 0.88, 0.036); cheeks(b, 0.19, 0.17, r * 0.8); }
     else if (world === 'lagune') { b.ball(r, (_x, y) => (y < -0.35 ? '#ffd9b8' : '#ff7a5c'), { at: [0, 0.26, 0], size: [1.05, 0.62, 0.85] }, 16); for (const s of [-1, 1]) { b.tube(0.022, 0.022, 0.2, '#ff7a5c', { at: [s * 0.1, 0.42, 0.1] }, 6); b.ball(0.068, '#ffffff', { at: [s * 0.1, 0.62, 0.11] }, 9); b.ball(0.036, '#33213f', { at: [s * 0.1, 0.63, 0.165], glow: 0.9 }, 7); b.ball(0.14, '#ff8f6b', { at: [s * (r + 0.1), 0.4, 0.14], size: [0.8, 1.1, 0.7] }, 10); b.ball(0.07, '#ffb79c', { at: [s * (r + 0.12), 0.52, 0.16] }, 7); for (let j = 0; j < 3; j++) b.tube(0.03, 0.02, 0.26, '#e8644a', { at: [s * r * 0.75, 0.2, -0.14 + j * 0.13], turn: [0, 0, -s * 2.1] }, 5); } cheeks(b, 0.18, 0.24, r * 0.78, '#ff4f4f'); }
+    else if (world === 'spiel') { b.ball(r * 1.05, '#b9b4d0', { at: [0, 0.22, 0], size: [1.15, 0.8, 0.95] }, 16); for (const s of [-1, 1]) { b.ball(0.13, '#b9b4d0', { at: [0.2, 0.52, s * 0.17], size: [0.5, 1, 1] }, 10); b.ball(0.085, '#ffb3c4', { at: [0.25, 0.52, s * 0.17], size: [0.4, 1, 1] }, 9); b.tube(0.1, 0.1, 0.06, '#ef6a5a', { at: [-0.15, 0.08, s * 0.32], turn: [PI / 2, 0, 0] }, 12); b.ball(0.035, '#33213f', { at: [0.36, 0.34, s * 0.12], glow: 0.9 }, 8); } b.ball(0.045, '#ff7f8f', { at: [0.46, 0.22, 0] }, 8); b.hose([[-0.4, 0.2, 0], [-0.6, 0.25, 0.08], [-0.72, 0.4, 0]], 0.03, '#ffb3c4', {}, 8); b.tube(0.025, 0.025, 0.2, '#ffcf4a', { at: [-0.05, 0.48, 0] }, 6); for (const s of [-1, 1]) b.torus(0.06, 0.025, '#ffcf4a', { at: [-0.05 + s * 0.07, 0.72, 0] }, 12); }
     else if (world === 'spuk') { b.ball(r, '#f1edff', { at: [0, 0.52, 0], size: [1, 1.15, 1], glow: 0.35 }, 16); b.tube(r * 1.08, r * 0.98, 0.36, '#e4dcff', { at: [0, 0.16, 0], glow: 0.35 }, 14); for (let j = 0; j < 7; j++) b.ball(0.11, '#e4dcff', { at: [cos(j * 0.9) * r * 0.86, 0.15, sin(j * 0.9) * r * 0.86], glow: 0.35 }, 7); eyes(b, 0.12, 0.6, r * 0.94, 0.055, '#4a3b6b'); b.ball(0.05, '#4a3b6b', { at: [0, 0.44, r * 0.98], size: [0.9, 1.2, 0.5] }, 8); cheeks(b, 0.22, 0.48, r * 0.86, '#d3a8ff', 0.045); }
     else if (world === 'sterne') { b.ball(r, '#c3cbed', { at: [0, 0.3, 0], size: [1.25, 0.34, 1.25], kind: K.metal }, 18); b.ball(r * 0.62, '#a8f4ff', { at: [0, 0.42, 0], kind: K.shiny }, 14); for (let j = 0; j < 6; j++) b.ball(0.05, '#ffcf5c', { at: [cos(j * 1.047) * r * 1.12, 0.27, sin(j * 1.047) * r * 1.12], glow: 1 }, 7); b.ball(0.12, '#8ef0b0', { at: [0, 0.46, 0.05] }, 9); eyes(b, 0.05, 0.48, 0.2, 0.024); }
     else { for (let j = 0; j < 7; j++) b.ball(0.13 - j * 0.004, '#f4c98f', { at: [-0.34 + j * 0.12, 0.09, 0], size: [1, 0.7, 1.1] }, 8); b.ball(0.13, '#ffd9a5', { at: [0.42, 0.22, 0] }, 10); for (const s of [-1, 1]) { b.tube(0.02, 0.018, 0.22, '#f4c98f', { at: [0.46, 0.28, s * 0.06], turn: [s * 0.25, 0, -0.2] }, 6); b.ball(0.05, '#ffffff', { at: [0.51, 0.52, s * 0.12] }, 8); b.ball(0.028, '#33213f', { at: [0.55, 0.52, s * 0.12 + 0.015], glow: 0.9 }, 7); } b.ball(0.035, '#ff9d8a', { at: [0.47, 0.18, 0.11] }, 7); const shell = theme.bits[i % 4 === 2 ? 3 : i % 2]; b.tube(0.3, 0.3, 0.26, (x, _y, z) => (sin(Math.atan2(z, x) + Math.hypot(x, z) * 26) > 0 ? shell : mix(shell, '#5a3f6a', 0.3)), { at: [-0.05, 0.38, -0.13], turn: [PI / 2, 0, 0] }, 20); b.ball(0.29, shell, { at: [-0.05, 0.38, 0], size: [1, 1, 0.55] }, 14); }
@@ -186,7 +221,7 @@ function slider(t: Extract<Thing, { kind: 'slider' }>, i: number, k: Kit, mesh: 
     const q = sway(s, t.period, t.phase), x = t.a[0] + dx * q, y = t.a[1] + dy * q, v = sin(2 * PI * (s / t.period + (t.phase ?? 0)));
     root.position.set(x, course.floorAt(x, y) + (world === 'spuk' || world === 'sterne' ? 0.08 + 0.05 * sin(s * 3 + i) : 0), -y);
     if (spin) { const d = Math.hypot(x - last, y - lastY); spin.rotateOnWorldAxis(new THREE.Vector3(-(y - lastY), 0, -(x - last)).normalize(), d < 1 ? d / r : 0); }
-    else if (world === 'wiese') { const want = (v * dx > 0 ? 0 : PI) * (abs(dx) > abs(dy) ? 1 : 0); root.rotation.y += (want - root.rotation.y) * min(1, dt * 7); root.scale.set(1 + 0.06 * sin(s * 7), 1, 1); }
+    else if (world === 'wiese' || world === 'spiel') { const want = (v * dx > 0 ? 0 : PI) * (abs(dx) > abs(dy) ? 1 : 0); root.rotation.y += (want - root.rotation.y) * min(1, dt * 7); if (world === 'wiese') root.scale.set(1 + 0.06 * sin(s * 7), 1, 1); else root.rotation.z = 0.05 * sin(s * 20) * abs(v); }
     else if (world === 'lagune') { root.rotation.z = 0.09 * sin(s * 18) * abs(v); root.position.y += abs(sin(s * 18)) * 0.04 * abs(v); }
     else root.rotation.z = -v * 0.14 * (dx / len);
     last = x; lastY = y;

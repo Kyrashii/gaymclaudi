@@ -4,12 +4,13 @@ import { Cell, T } from '../sim/level';
 import { spikeSide } from '../sim/hero';
 import { BOSS_NAMES } from '../sim/bosses';
 import { type Ev, type Foe, type World } from '../sim/world';
-import type { SkinId } from '../ui/skins';
+import { STEAMS, type SkinId, type SteamId } from '../ui/skins';
+import type { Shade } from '../geist';
 import { C, LOOKS, type Look } from './look';
 import { CHUNK, PAD, Painter, paintCloth, paintSky } from './paint';
 import type { Controls } from './controls';
 
-interface Bit { x: number; y: number; vx: number; vy: number; g: number; age: number; life: number; size: number; color: Rgb; kind: 'bit' | 'puff' | 'star'; drag: number }
+interface Bit { x: number; y: number; vx: number; vy: number; g: number; age: number; life: number; size: number; color: Rgb; kind: 'bit' | 'puff' | 'star' | 'heart'; drag: number }
 interface Ring { x: number; y: number; r: number; age: number; life: number; color: Rgb }
 interface Deco { sheet: string; x: number; y: number; flip: boolean; front: boolean; sway: number; light: boolean }
 interface Ghost { x: number; y: number; frame: number; flip: boolean; age: number }
@@ -17,11 +18,13 @@ const calm = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
 const { sin, cos, abs, floor, round, max, min, hypot } = Math;
 const mod = (v: number, n: number) => ((v % n) + n) % n;
 
-export interface Frame { hud: boolean; controls: Controls | null; skin: SkinId; alpha: number; /** Extra text over the picture. */ hint?: string; /** Game pixels at the bottom that a menu covers. */ panel?: number; /** Map screens: what every tea light stands for. */ nodes?: MapNode[] }
+export interface Frame { hud: boolean; controls: Controls | null; skin: SkinId; alpha: number; /** Extra text over the picture. */ hint?: string; /** Game pixels at the bottom that a menu covers. */ panel?: number; /** Map screens: what every tea light stands for. */ nodes?: MapNode[]; steam?: SteamId; /** An earlier visit that runs along. */ shade?: Shade | null; /** Steam tower: height now, and the best climb. */ tower?: { metres: number; best: number; base: number } | null }
 export interface MapNode { state: 'zu' | 'offen' | 'fertig'; here: boolean }
 
 /** Draws a World and turns its events into sparkle. The rules never look in here. */
 export class View {
+  notes: { text: string; x: number; y: number; age: number; color: Rgb }[] = [];
+  private steamId: SteamId = 'weiss';
   bits: Bit[] = []; rings: Ring[] = []; ghosts: Ghost[] = []; decor: Deco[][] = [];
   camX = 0; camY = 0; time = 0; shake = 0; freeze = 0; flash = 0; iris = 1;
   private lookX = 0; private lookY = 0;
@@ -43,7 +46,7 @@ export class View {
     for (const k of this.painted.keys()) this.r.dropImage(k);
     this.painted.clear();
     this.world = w; this.look = LOOKS[w.def.world]; this.painter = new Painter(w.level); this.r.setImage('deep', this.painter.deep);
-    this.bits = []; this.rings = []; this.ghosts = []; this.shake = this.freeze = this.flash = 0; this.iris = 0; this.bossShown = 0; this.fakeAlpha = 1;
+    this.bits = []; this.notes = []; this.rings = []; this.ghosts = []; this.shake = this.freeze = this.flash = 0; this.iris = 0; this.bossShown = 0; this.fakeAlpha = 1;
     this.plant(); this.snap(w);
     for (let i = floor(this.camX / 256) - 1; i <= floor((this.camX + 520) / 256); i++) this.paint(i);
   }
@@ -81,7 +84,9 @@ export class View {
   /* ------------------------------------------------------------ little things that fly */
   private add(b: Partial<Bit> & { x: number; y: number }) { if (this.bits.length < 420) this.bits.push({ vx: 0, vy: 0, g: 0, age: 0, life: 0.5, size: 2, color: C.white, kind: 'bit', drag: 3, ...b }); }
   burst(x: number, y: number, n: number, color: Rgb, speed = 70, o: Partial<Bit> = {}) { for (let i = 0; i < n; i++) { const a = Math.random() * TAU, v = speed * (0.3 + Math.random() * 0.8); this.add({ x, y, vx: cos(a) * v, vy: sin(a) * v, color, size: Math.random() < 0.4 ? 3 : 2, ...o, life: (o.life ?? 0.5) * (0.6 + Math.random() * 0.6) }); } }
-  puff(x: number, y: number, n: number, vx = 0, vy = 0, size = 5, spread = 20) { const c = rgb(this.look.steam); for (let i = 0; i < n; i++) this.add({ x: x + (Math.random() - 0.5) * 6, y: y + (Math.random() - 0.5) * 5, vx: vx * (0.4 + Math.random() * 0.8) + (Math.random() - 0.5) * spread, vy: vy * (0.4 + Math.random() * 0.8) + (Math.random() - 0.5) * spread, g: -14, size: size * (0.6 + Math.random() * 0.7), life: 0.35 + Math.random() * 0.3, color: c, kind: 'puff', drag: 5 }); }
+  puff(x: number, y: number, n: number, vx = 0, vy = 0, size = 5, spread = 20) { const { colors, shape } = STEAMS[this.steamId]; for (let i = 0; i < n; i++) { const c = rgb(colors.length ? colors[floor(Math.random() * colors.length)] : this.look.steam); if (shape !== 'puff' && i % 2 === 0) { this.add({ x: x + (Math.random() - 0.5) * 8, y: y + (Math.random() - 0.5) * 8, vx: vx * 0.5 + (Math.random() - 0.5) * spread, vy: vy * 0.5 + (Math.random() - 0.5) * spread, g: -20, size: 3, life: 0.5 + Math.random() * 0.4, color: c, kind: shape, drag: 4 }); continue; } this.add({ x: x + (Math.random() - 0.5) * 6, y: y + (Math.random() - 0.5) * 5, vx: vx * (0.4 + Math.random() * 0.8) + (Math.random() - 0.5) * spread, vy: vy * (0.4 + Math.random() * 0.8) + (Math.random() - 0.5) * spread, g: -14, size: size * (0.6 + Math.random() * 0.7), life: 0.35 + Math.random() * 0.3, color: c, kind: 'puff', drag: 5 }); } }
+  /** Words that float up for a moment. */
+  note(text: string, x: number, y: number, color: Rgb = C.cream) { this.notes.push({ text, x, y, age: 0, color }); }
   private kick(v: number) { this.squashV = v; }
   private rumble(v: number) { this.shake = max(this.shake, v); }
 
@@ -128,7 +133,7 @@ export class View {
     // The picture only moves up when the kettle lands somewhere or leaves the middle.
     const top = this.lookY - H * 0.24, low = this.lookY + H * 0.1;
     if (h.ground || h.fan) this.lookY = now ? this.hy : damp(this.lookY, this.hy, 6, dt); else if (this.hy < top) this.lookY += this.hy - top; else if (this.hy > low) this.lookY += this.hy - low;
-    let x = this.hx + this.lookX - W / 2, y = this.lookY - H * 0.6;
+    let x = this.hx + this.lookX - W / 2, y = this.lookY - H * (w.def.tower ? 0.66 : 0.6);
     if (boss) { const a = boss.arena, mid = (a.x0 + a.x1) / 2, room = max(0, (a.x1 - a.x0 + 24 - W) / 2); x = clamp(this.hx * 0.6 + boss.x * 0.4 - W / 2, mid - room - W / 2, mid + room - W / 2); }
     const lw = l.w * T; x = lw < W ? (lw - W) / 2 : clamp(x, 0, lw - W);
     y = min(y, l.h * T + 26 - H);
@@ -142,7 +147,7 @@ export class View {
     const VW = r.gl.canvas.width, VH = r.gl.canvas.height;
     this.viewH = VH - (f.controls?.panel ?? f.panel ?? 0);
     const a = f.alpha; this.hx = this.px + (h.x - this.px) * a; this.hy = this.py + (h.y - this.py) * a; if (hypot(h.x - this.px, h.y - this.py) > 24) { this.hx = h.x; this.hy = h.y; }
-    this.aim(w, dt);
+    this.aim(w, dt); this.steamId = f.steam ?? 'weiss';
     this.shake = max(0, this.shake - dt * 18); this.flash = max(0, this.flash - dt); this.iris = min(1, this.iris + dt * 2.2);
     for (const k of ['lampPop', 'sugarPop', 'heartPop'] as const) this[k] = max(0, this[k] - dt * 3.5);
     this.spoonPop = this.spoonPop.map((v) => max(0, v - dt * 1.4));
@@ -180,6 +185,8 @@ export class View {
     for (const e of w.foes) if (!e.gone && e.x > cx - 40 && e.x < cx + VW + 40) this.foe(e, w, t);
     for (const j of w.jets) this.jet(j, w, t);
     for (const p of w.puddles) { const k = min(1, p.life * 2); r.disc(p.x, p.y, p.w * k, 3, rgb('#c97a1c')); r.disc(p.x, p.y - 1, (p.w - 2) * k, 2, rgb('#ffc94f')); }
+    if (f.shade) { const g = f.shade; r.sprite(at.look(`held-${f.skin}`, g.pose, t).frame, g.x, g.y + 0.5, { flip: g.flip, tint: C.blue, flash: 0.5, alpha: 0.52 }); }
+    if (f.tower) this.record(w, f.tower);
     this.hero(w, t, dt, f.skin);
     for (const s of w.shots) this.shot(s, w, t);
     this.liquids(w, t, x0, x1, y0, y1);
@@ -236,7 +243,8 @@ export class View {
     const solid = (c: Cell) => c === Cell.Solid || c === Cell.Ice || c === Cell.Honey;
     for (let x = x0; x <= x1; x++) {
       const c = clamp(x, 0, l.w - 1), px = x * T, u = mod(px, 256);
-      if (x < 0 || x >= l.w) continue;
+      // The walls of the tower are as thick as the screen is wide.
+      if (x < 0 || x >= l.w) { if (w.def.tower) for (let y = floor(cy / T) * T; y < end; y += T) r.image('deep', u, mod(y, 256), T, T, px, y); continue; }
       if (solid(l.at(c, l.h))) for (let y = bottom; y < end; y += T) r.image('deep', u, mod(y, 256), T, T, px, y);
       if (solid(l.at(c, -1))) for (let y = -T; y > cy - T; y -= T) r.image('deep', u, mod(y, 256), T, T, px, y);
     }
@@ -279,10 +287,21 @@ export class View {
     }
     // Liquid below the map.
     for (let x = max(0, x0); x <= min(l.w - 1, x1); x++) if (l.at(x, l.h) === Cell.Liquid && y1 >= l.h) r.rect(x * T + 8, l.h * T + 100, T, 200, a, 0.94);
-    if (w.terrain.flood < Infinity && w.boss) { const y = w.terrain.flood, A = w.boss.arena; for (let X = A.x0 - 8; X < A.x1 + 8; X += 2) { const h = y + sin(X * 0.08 + t * 3) * 2; r.rect(X + 1, h + 40, 2, 80, b, 0.9); r.rect(X + 1, h, 2, 2, c, 1); } for (let i = 0; i < 6; i++) r.light(A.x0 + ((i + 0.5) * (A.x1 - A.x0)) / 6, y, 70, c, 0.7); }
+    if (w.terrain.flood < Infinity && w.def.tower) {
+      const y = w.terrain.flood, W = l.w * T, end = r.camY + this.viewH + 20;
+      // It comes through the floor, between the walls.
+      if (y < end + 10 && y < (l.h - 2) * T + 3) {
+        for (let X = T; X < W - T; X += 2) { const h = round(y + sin(X * 0.07 + t * 3) * 2.4 + sin(X * 0.19 - t * 2.1) * 1.4), tall = end - h; if (tall <= 0) continue; r.rect(X + 1, h + tall / 2, 2, tall, b, 0.93); r.rect(X + 1, h + 0.5, 2, 2, c, 1); }
+        r.rect(W / 2, y + 34 + 200, W - 2 * T, 400, a, 0.45);
+        for (let i = 0; i < 5; i++) r.light(((i + 0.5) * W) / 5, y, 64, c, glow > 0.15 ? 0.7 : 0.35, 0.6);
+        // It boils: bubbles that pop at the top, and steam.
+        for (let i = 0; i < 12; i++) { const k = mod(t * (0.35 + (i % 4) * 0.1) + i * 0.37, 1), x = mod(i * 47 + floor(t * (0.35 + (i % 4) * 0.1) + i * 0.37) * 31, W - 3 * T) + 1.5 * T, q = 2 + (i % 3); r.disc(x, y + 34 - k * 34, q, q, c, 0.55); }
+        if (Math.random() < 0.25) this.add({ x: T + Math.random() * (W - 2 * T), y: y - 2, vy: -34, size: 6, life: 0.9, kind: 'puff', color: c, drag: 0.8 });
+      }
+    } else if (w.terrain.flood < Infinity && w.boss) { const y = w.terrain.flood, A = w.boss.arena; for (let X = A.x0 - 8; X < A.x1 + 8; X += 2) { const h = y + sin(X * 0.08 + t * 3) * 2; r.rect(X + 1, h + 40, 2, 80, b, 0.9); r.rect(X + 1, h, 2, 2, c, 1); } for (let i = 0; i < 6; i++) r.light(A.x0 + ((i + 0.5) * (A.x1 - A.x0)) / 6, y, 70, c, 0.7); }
   }
 
-  private pose(w: World): string {
+  pose(w: World): string {
     const h = w.hero;
     if (w.phase === 'won') return 'cheer';
     if (w.safe > 1.1 && w.hits && h.lock > 0) return 'ouch';
@@ -308,7 +327,7 @@ export class View {
     if (p === 'run' && Math.random() < dt * 7) this.puff(x - h.face * 5, y - 1, 1, -h.face * 20, -4, 3, 6);
     if (this.world?.skills.glide && !h.ground && h.jumpWas && h.vy > 40 && h.vy < 75 && Math.random() < dt * 24) this.puff(x, y, 1, 0, 60, 4, 14);
     // An idle kettle steams from its spout; without steam left it does not.
-    if (h.dashes > 0 && Math.random() < dt * (h.ground ? 2.6 : 1)) this.add({ x: x + h.face * 12, y: y - 15, vx: h.face * 5, vy: -14, size: 3, life: 0.7, kind: 'puff', color: steam, drag: 0.6 });
+    if (h.dashes > 0 && Math.random() < dt * (h.ground ? 2.6 : 1)) { const { colors, shape } = STEAMS[this.steamId]; this.add({ x: x + h.face * 12, y: y - 15, vx: h.face * 5, vy: -14, size: 3, life: shape === 'puff' ? 0.7 : 1, kind: shape, color: colors.length ? rgb(colors[floor(Math.random() * colors.length)]) : steam, drag: 0.6 }); }
     r.sprite(f, x, y + 0.5, { flip: h.face < 0, sx: s * (2 - this.squash), sy: s * this.squash, rot, alpha: blink ? 0.45 : 1, tint: h.dashes > 0 ? C.white : [0.78, 0.8, 0.95] });
     this.flame = damp(this.flame, h.dashes > 0 ? 1 : 0.45, 8, dt);
     r.light(x, y - 6, (w.def.dark ? 104 : 46) + sin(t * 9) * 2 + this.flame * 10, C.ember, (w.def.dark ? 1.15 : 0.32) * (0.6 + this.flame * 0.4), 0.55);
@@ -377,12 +396,15 @@ export class View {
       b.age += dt; const d = Math.exp(-b.drag * dt); b.vx *= d; b.vy = b.vy * d + b.g * dt; b.x += b.vx * dt; b.y += b.vy * dt;
       const k = 1 - b.age / b.life;
       if (k <= 0) continue;
-      if (b.kind === 'puff') { const s = b.size * (0.55 + 0.75 * ease.out(1 - k)); r.disc(b.x, b.y, s, s, b.color, min(0.75, k * 1.3)); }
+      if (b.kind === 'heart') { const q = max(1, round(b.size * 0.5 * min(1, k * 2))); r.onTop(() => { r.rect(b.x - q, b.y - q * 0.5, q * 1.6, q * 1.6, b.color, min(1, k * 2)); r.rect(b.x + q, b.y - q * 0.5, q * 1.6, q * 1.6, b.color, min(1, k * 2)); r.rect(b.x, b.y + q * 0.4, q * 2.4, q * 1.6, b.color, min(1, k * 2)); r.rect(b.x, b.y + q * 1.6, q, q, b.color, min(1, k * 2)); }); }
+      else if (b.kind === 'puff') { const s = b.size * (0.55 + 0.75 * ease.out(1 - k)); r.disc(b.x, b.y, s, s, b.color, min(0.75, k * 1.3)); }
       else r.onTop(() => { if (b.kind === 'star') this.star(b.x, b.y, max(0, round(b.size * k)), b.color, min(1, k * 2)); else { const s = max(1, round(b.size * k)); r.rect(b.x, b.y, s, s, b.color, min(1, k * 2)); } });
     }
     this.bits = this.bits.filter((b) => b.age < b.life);
     for (const g of this.rings) { g.age += dt; const k = clamp(g.age / g.life); r.onTop(() => r.ring(g.x, g.y, g.r * ease.out(k), g.r * ease.out(k), g.color, 1 - k, 3 * (1 - k) + 1)); r.light(g.x, g.y, g.r * 1.6, g.color, 0.7 * (1 - k)); }
     this.rings = this.rings.filter((g) => g.age < g.life);
+    for (const n of this.notes) { n.age += dt; r.onTop(() => r.text(n.text, n.x, n.y - 14 * ease.out(clamp(n.age / 0.5)), { color: n.color, alpha: clamp((1.5 - n.age) * 3) })); }
+    this.notes = this.notes.filter((n) => n.age < 1.5);
   }
 
   private weather(t: number, VW: number) {
@@ -408,6 +430,8 @@ export class View {
     for (let i = 0; i < w.maxHp; i++) { const full = i < w.hp, pop = this.heartPop * (i === w.hp || (full && this.lampPop > 0) ? 1 : 0); spr(full ? 'h-herz' : 'h-herz-leer', this.safeLeft + 14 + i * 15, top + (w.hp === 1 && full ? sin(t * 8) * 1.2 : 0), 1 + pop * 0.5); }
     const y = top + 19;
     r.spriteAt(at.look('zucker', 'idle', 0).frame, this.safeLeft + 14, y + 6, { sx: 1 + this.sugarPop * 0.35, sy: 1 + this.sugarPop * 0.35 }); r.text(String(w.gotSugar.size), this.safeLeft + 24, y + 1, { align: 0, screen: true });
+    if (w.shield > 0) for (let i = 0; i < w.shield; i++) spr('h-lappen', this.safeLeft + 14 + (w.maxHp + i) * 15, top);
+    if (f.tower) this.towerHud(w, t, VW, f.tower, top);
     const n = w.level.spoons.length; for (let i = 0; i < n; i++) spr(w.gotSpoons.has(i) ? 'h-loeffel' : 'h-loeffel-leer', this.safeLeft + 56 + i * 15, y, 1 + sin(this.spoonPop[i] * 6) * this.spoonPop[i] * 0.8);
     const b = w.boss;
     if (b?.awake && b.dying === 0) {
@@ -417,6 +441,19 @@ export class View {
       r.rectAt(X - W / 2 - 2, Y + 9, W + 4, 9, C.ink); for (let i = 0; i < b.maxHp; i++) r.rectAt(round(X - W / 2 + (i * W) / b.maxHp) + 1, Y + 11, floor(W / b.maxHp) - 2, 5, i < b.hp ? C.red : rgb('#5a4a72')); for (let i = 0; i < b.hp; i++) r.rectAt(round(X - W / 2 + (i * W) / b.maxHp) + 1, Y + 11, floor(W / b.maxHp) - 2, 2, C.pink);
     }
     if (f.hint) r.text(f.hint, VW / 2, this.viewH * 0.28, { screen: true });
+  }
+  private towerHud(w: World, t: number, VW: number, q: NonNullable<Frame['tower']>, top: number) {
+    const { r } = this, gold = q.metres > q.best && q.best > 0;
+    r.text(`${q.metres} m`, VW / 2, top + 5, { screen: true, scale: 2, color: gold ? C.gold : C.cream });
+    // Where the flood is while it is out of sight.
+    const away = w.terrain.flood - (r.camY + this.viewH);
+    if (away > 0 && w.time > 2.5) { const y = this.viewH - 16, c = away < 60 ? C.red : C.cream; r.text(`${Math.ceil((w.terrain.flood - w.hero.y) / T)} m`, VW / 2, y - 3, { screen: true, color: c }); for (let i = 0; i < 4; i++) r.rectAt(VW / 2 - i, round(y + 3 + i + sin(t * 6) * 1.5), i * 2 + 1, 1, c); }
+  }
+  /** The best climb so far, as a line across the tower. */
+  private record(w: World, q: NonNullable<Frame['tower']>) {
+    const { r } = this, y = (w.level.h - 2 - (q.best - q.base)) * T;
+    if (q.best <= q.base || y < r.camY + 44 || y > r.camY + this.viewH) return;
+    r.onTop(() => { for (let x = T; x < (w.level.w - 1) * T; x += 8) r.rect(x + 2, y, 4, 1, C.gold, 0.8); r.text(`Rekord ${q.best} m`, w.level.w * T - 58, y - 6, { color: C.gold }); });
   }
   safeTop = 0; safeLeft = 0;
 

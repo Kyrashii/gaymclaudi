@@ -1,4 +1,4 @@
-import { S, type Kit, type Pose, type Rig } from '@sprites';
+import { S, type Kit, type Pose, type Rig, type THREE } from '@sprites';
 
 const { sin, cos, abs, PI, max } = Math;
 /** Outline of a crescent of radius `r` that opens to the right. */
@@ -12,7 +12,7 @@ export const CALF_CLIPS = {
 };
 
 /** The moon calf: cream coat with night-blue patches, two golden crescent horns, a star on its forehead. */
-export function calf(k: Kit): Rig {
+export function calf(k: Kit): Rig & { head: THREE.Object3D } {
   const fur = k.mat(['#7f7fb8', '#b3b4dc', '#e9e6f7', '#f8f4ff', '#ffffff']), spot = k.mat('#5b63b8'), pink = k.mat('#f7a9bb', { weight: 1.3 }), blush = k.mat('#ff9db4', { weight: 1.2, soft: true });
   const eye = k.mat('#2a1f4a', { flat: true, weight: 3.4, soft: true }), shine = k.mat('#ffffff', { flat: true, weight: 8, glow: 0.4, soft: true });
   const gold = k.mat(['#d98a2b', '#f3b23f', '#ffd566', '#ffeaa0', '#ffffff'], { glow: 0.55, weight: 1.6 }), hoof = k.mat('#6a4f7d'), scarf = k.mat('#ffb43f', { weight: 1.5 }), closed = k.mat('#2a1f4a', { flat: true, weight: 3.2, soft: true });
@@ -39,7 +39,7 @@ export function calf(k: Kit): Rig {
   const legs = [[-0.14, 0.14], [0.14, 0.14], [-0.14, -0.2], [0.14, -0.2]].map(([x, z]) => k.group([x, 0.2, z], k.tube(0.075, 0.08, 0.2, (_x, y) => (y < 0.07 ? hoof : fur), [0, -0.2, 0], 12)));
   const inner = k.group([0, 0, 0], body, head, ...legs), root = k.group([0, 0, 0], inner);
   return {
-    root,
+    root, head,
     pose({ clip, a, t, frame }: Pose) {
       inner.position.set(0, 0, 0); inner.rotation.set(0, 0, 0); inner.scale.set(1, 1, 1);
       head.position.set(0, 0.72, 0.1); head.rotation.set(-0.12, 0, 0); head.scale.setScalar(1); body.scale.set(1, 1, 1); body.position.y = 0.36;

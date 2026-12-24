@@ -5,7 +5,7 @@ import { drive, ground, lap, toMain, turbo, type Bump, type Drive, type Kart } f
 import { buildTrack, GAP, OPEN, wrap, type Track } from './track';
 import { TRACKS } from './tracks';
 
-export interface Setup { track: string; cls: ClassId; racer: RacerId; body: BodyId; mode: 'race' | 'time'; seed?: number; assist?: boolean; /** Rivals of a running cup, so they stay the same. */ rivals?: { racer: RacerId; body: BodyId; skill: number }[]; /** Starting places by kart id. */ grid?: number[] }
+export interface Setup { track: string; cls: ClassId; racer: RacerId; body: BodyId; mode: 'race' | 'time' | 'knock'; seed?: number; assist?: boolean; /** Rivals of a running cup, so they stay the same. */ rivals?: { racer: RacerId; body: BodyId; skill: number }[]; /** Starting places by kart id. */ grid?: number[] }
 export interface Ent { id: number; kind: 'knaeuel' | 'biene' | 'marmelade'; x: number; y: number; z: number; a: number; v: number; vy: number; path: number; s: number; lat: number; own: number; age: number; hits: number; target: number }
 export type RaceEvent =
   | { t: Bump; k: number; n?: number }
@@ -14,13 +14,15 @@ export type RaceEvent =
   | { t: 'use'; k: number; item: ItemId; x: number; y: number; z: number }
   | { t: 'hit'; k: number; by: number; what: string } | { t: 'pop'; k: number } | { t: 'knock'; k: number; o: number; n: number }
   | { t: 'poof'; x: number; y: number; z: number; what: string } | { t: 'draft'; k: number } | { t: 'pad'; k: number }
-  | { t: 'lap'; k: number; n: number; time: number } | { t: 'finish'; k: number; place: number };
+  | { t: 'lap'; k: number; n: number; time: number } | { t: 'finish'; k: number; place: number } | { t: 'out'; k: number; left: number };
 
 export const COUNTDOWN = 3.6, BOX_BACK = 4, COIN_BACK = 14, MAX_COINS = 10;
+/** Knockout: seconds until the first one flies, and between two flights after that. */
+export const FUSE_FIRST = 26, FUSE = 13;
 const IDLE: Drive = { steer: 0, drift: false, use: false, back: false, brake: false };
 const near = { s: 0, lat: 0 };
 
-export interface Snapshot { setup: Setup; time: number; rng: number; karts: Kart[]; ents: Ent[]; boxes: number[]; coins: number[]; critters: number[]; next: number; started: boolean }
+export interface Snapshot { setup: Setup; time: number; rng: number; karts: Kart[]; ents: Ent[]; boxes: number[]; coins: number[]; critters: number[]; next: number; started: boolean; fuse?: number }
 
 export class Race {
   readonly track: Track;
@@ -41,6 +43,8 @@ export class Race {
   input: Drive = { ...IDLE };
   /** The player holds the road from the start, for the flying start. */
   held = false;
+  /** Knockout: seconds until the last one is taken away. */
+  fuse = FUSE_FIRST;
   private heldAt = -9;
   private started = false;
   private next = 1;
@@ -48,13 +52,13 @@ export class Race {
   constructor(readonly setup: Setup, from?: Snapshot) {
     const cls = CLASSES[setup.cls];
     this.track = buildTrack(TRACKS.find((t) => t.id === setup.track)!, !!cls.mirror);
-    this.laps = this.track.def.laps ?? 3;
+    this.laps = setup.mode === 'knock' ? 99 : this.track.def.laps ?? 3;
     this.base = cls.speed;
     this.rng = new Rng(setup.seed);
     this.boxes = this.track.boxes.map(() => 0); this.coins = this.track.coins.map(() => 0); this.critters = this.track.critters.map(() => 0);
     if (from) {
       const f = structuredClone(from);
-      this.time = f.time; this.rng.state = f.rng; this.karts = f.karts; this.ents = f.ents; this.next = f.next; this.started = f.started;
+      this.time = f.time; this.rng.state = f.rng; this.karts = f.karts; this.ents = f.ents; this.next = f.next; this.started = f.started; this.fuse = f.fuse ?? FUSE_FIRST;
       if (f.boxes.length === this.boxes.length) this.boxes = f.boxes; if (f.coins.length === this.coins.length) this.coins = f.coins; if (f.critters.length === this.critters.length) this.critters = f.critters;
     } else {
       const crew = setup.mode === 'time' ? [] : (setup.rivals ?? rivals(setup.racer, setup.cls, this.rng));
@@ -66,6 +70,9 @@ export class Race {
   }
 
   get me() { return this.karts[0]; }
+  get knock() { return this.setup.mode === 'knock'; }
+  /** How many are still driving. */
+  get left() { return this.karts.filter((k) => !k.gone).length; }
   get solo() { return this.setup.mode === 'time'; }
 
   private place(id: number, c: { racer: RacerId; body: BodyId; skill: number }, slot: number): Kart {
@@ -78,7 +85,7 @@ export class Race {
   }
 
   /** A race can only be stored while it still matters. */
-  snapshot(): Snapshot { return structuredClone({ setup: this.setup, time: this.time, rng: this.rng.state, karts: this.karts, ents: this.ents, boxes: this.boxes, coins: this.coins, critters: this.critters, next: this.next, started: this.started }); }
+  snapshot(): Snapshot { return structuredClone({ setup: this.setup, time: this.time, rng: this.rng.state, karts: this.karts, ents: this.ents, boxes: this.boxes, coins: this.coins, critters: this.critters, next: this.next, started: this.started, fuse: this.fuse }); }
 
   step(dt: number) {
     const before = this.time;
@@ -93,6 +100,7 @@ export class Race {
       for (const k of this.karts) if (k.human ? this.heldAt > -1.15 : this.rng.chance(k.skill * 0.45)) { k.v = this.base * 0.5; turbo(k, k.human ? 1.1 : 0.7, 1.28); if (k.human) this.events.push({ t: 'rocketstart', k: k.id }); }
     }
     for (const k of this.karts) {
+      if (k.gone) { k.gone += dt; if (k.gone < 4) k.y += (1.5 + k.gone * 2.2) * dt; continue; }
       const auto = !k.human || k.finish > 0 || k.rocket > 0, d = auto ? think(this, k, dt) : this.input;
       if (k.finish > 0) d.use = false;
       const say = (t: Bump, n?: number) => this.events.push({ t, k: k.id, n });
@@ -105,13 +113,23 @@ export class Race {
     this.walkers(dt);
     for (const list of [this.boxes, this.coins, this.critters]) for (let i = 0; i < list.length; i++) if (list[i] > 0) list[i] = Math.max(0, list[i] - dt);
     this.rank();
+    if (this.knock && this.left > 1 && (this.fuse -= dt) <= 0) { this.fuse = FUSE; this.takeOff(); }
+  }
+
+  /** A balloon fetches whoever is last. The one who is left has won. */
+  private takeOff() {
+    const left = this.left, k = this.order[left - 1], end = (o: Kart, place: number) => { o.finish = this.time; if (o.id === 0) this.events.push({ t: 'finish', k: o.id, place }); };
+    Object.assign(k, { gone: 0.001, rescue: 1.2, back: k.s, v: 0, spin: 0, boost: 0, star: 0, shield: 0, rocket: 0, drift: 0, charge: 0, item: null, count: 0, roll: 0 });
+    this.events.push({ t: 'out', k: k.id, left: left - 1 }); end(k, left);
+    if (left === 2) end(this.order[0], 1);
+    this.rank();
   }
 
   /** Rivals drive at their own level and quietly wait for the field to stay together. */
   private pace(k: Kart) {
     if (k.human) return this.base;
     const gap = k.prog - this.me.prog, own = lerp(0.885, 1.005, k.skill);
-    return this.base * own * (this.me.finish > 0 ? 1 : gap > 0 ? 1 - clamp((gap - 25) / 160) * 0.075 : 1 + clamp((-gap - 30) / 160) * 0.06);
+    return this.base * own * (this.me.finish > 0 ? 1 : gap > 0 ? 1 - clamp((gap - 25) / 160) * CLASSES[this.setup.cls].wait : 1 + clamp((-gap - 30) / 160) * 0.06);
   }
 
   private count(k: Kart) {
@@ -128,12 +146,13 @@ export class Race {
   }
 
   private rank() {
-    this.order = [...this.karts].sort((a, b) => (a.finish || b.finish ? (a.finish || 1e9) - (b.finish || 1e9) : b.prog - a.prog));
+    this.order = [...this.karts].sort((a, b) => (this.knock ? Number(!!a.gone) - Number(!!b.gone) || (a.gone ? b.finish - a.finish : b.prog - a.prog) : a.finish || b.finish ? (a.finish || 1e9) - (b.finish || 1e9) : b.prog - a.prog));
     this.order.forEach((k, i) => { k.place = i + 1; });
   }
 
   /** Final order and times. Whoever is still on the road gets an honest estimate. */
   results() {
+    if (this.knock) return this.order.map((k) => ({ k, time: k.finish }));
     const total = this.laps * this.track.main.len;
     return [...this.karts].map((k) => ({ k, time: k.finish || this.time + Math.max(0.1, (total - k.prog) / (this.base * 0.93)) })).sort((a, b) => a.time - b.time);
   }

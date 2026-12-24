@@ -63,6 +63,25 @@ const crab = (color: string, light: string, baron = false): Make => (k) => {
   } };
 };
 
+const duck = (color: string, light: string, mother: boolean): Make => (k) => {
+  const m = k.mat(color), l = k.mat(light), beak = k.mat('#ff9f3d'), g = k.group(), inner = k.group(); g.add(inner);
+  const body = k.group([0, 0.42, -0.06], k.sdf(S.melt(0.12, S.egg(0, 0, 0, 0.42, 0.34, 0.5), S.limb([0, 0.08, -0.4], [0, 0.32, -0.62], 0.16, 0.05)), (_x, y, z) => (y < -0.02 && z > 0 ? l : m), [[-0.6, -0.5, -0.85], [0.6, 0.6, 0.7]])); inner.add(body);
+  const s = mother ? 1 : 1.2, head = k.group([0, mother ? 0.98 : 0.86, 0.2], k.ball(0.36 * s, m)); inner.add(head);
+  head.add(k.sdf(S.melt(0.05, S.egg(0, -0.06, 0.38 * s, 0.17, 0.055, 0.15), S.egg(0, -0.11, 0.35 * s, 0.13, 0.04, 0.12)), beak, [[-0.3, -0.3, 0.1], [0.3, 0.15, 0.8]], 0.035));
+  const f = face(k, { x: 0.18 * s, y: 0.08, z: 0.29 * s, r: 0.09 }); head.add(f.root);
+  if (mother) {
+    const cloth = k.mat('#6fa8e8'), dot = k.mat('#ffffff', { weight: 1.4 });
+    head.add(k.sdf(S.cut(S.egg(0, 0.06, -0.06, 0.42, 0.4, 0.4), S.box(0, -0.1, 0.42, 0.6, 0.5, 0.36, 0.05), 0.03), (x, y, z) => (sin(x * 15) * sin(y * 15 + 1) * cos(z * 13) > 0.4 ? dot : cloth), cube(0.6), 0.04), k.ball(0.09, cloth, [0.1, -0.32, 0.22], [1.4, 0.8, 0.8]), k.ball(0.09, cloth, [-0.1, -0.32, 0.22], [1.4, 0.8, 0.8]));
+    inner.add(bib(k, '#ef6f86', 0.24, [0, 0.52, 0.36]));
+  } else head.add(limb(k, [0, 0.38, 0], [0.06, 0.56, -0.05], 0.04, 0.03, m));
+  const wings = [-1, 1].map((q) => { const w = k.group([0.4 * q, 0.5, -0.04], k.ball(0.24, m, [0, -0.04, -0.08], [0.35, 0.8, 1.25])); inner.add(w); return w; });
+  const feet = [-1, 1].map((q) => k.group([0.17 * q, 0.06, 0.06], k.ball(0.13, beak, [0, 0, 0.06], [1, 0.4, 1.3]))); g.add(...feet);
+  return { root: g, face: f, pose({ a, clip }) {
+    const full = clip === 'satt'; inner.rotation.z = full ? 0 : sin(a) * 0.14; inner.position.y = full ? 0 : abs(cos(a)) * 0.05; body.scale.setScalar(full ? 1.16 : 1);
+    wings.forEach((w, i) => (w.rotation.z = (i ? 1 : -1) * (full ? 0.15 : 0.2 + max(0, sin(a * 2)) * (mother ? 0.25 : 0.8)))); walker(feet, full ? 0 : a, full ? 0 : 0.15, full ? 0 : 0.12, 0.06, 0.06);
+  } };
+};
+
 const makers: Record<GuestId, Make> = {
   ameise(k) {
     const skin = k.mat('#b5593f'), dark = k.mat('#7a3436'), g = k.group();
@@ -191,12 +210,41 @@ const makers: Record<GuestId, Make> = {
     const mouth = k.ball(0.15, k.mat('#a8324a', { flat: true, weight: 2 }), [0, -0.2, 0.52], [1.1, 0.01, 0.6]); head.add(mouth);
     return (p) => { const roar = p.clip === 'bruell'; mouth.scale.y = roar ? 0.17 : 0.001; mouth.visible = roar; if (roar) { head.rotation.x = -0.25 + sin(p.a * 2) * 0.05; arms.forEach((a, i) => a.position.set(0.62 * (i ? 1 : -1), 0.95, 0.1)); } };
   } }),
+  hamster: animal({ fur: '#f0a860', belly: '#fff4e2', paws: '#ffb3a8', bib: '#6fb8dc', fat: 1.12, snout: 0.12, nose: '#e8607c', ears: ears(0.17, 0.38, 0.38), mask: (x, y, z, m) => (y < 0.02 && z > 0.05 ? m.belly : abs(x) < 0.09 && z > 0.1 ? m.belly : m.fur), extra: (k, { head }) => {
+    const c = k.mat('#fff4e2'), tooth = k.mat('#ffffff', { flat: true, weight: 2 }), cheeks = [-1, 1].map((s) => { const b = k.ball(0.25, c, [0.36 * s, -0.16, 0.2]); head.add(b); return b; }); head.add(k.box(0.13, 0.11, 0.05, tooth, [0, -0.22, 0.44]));
+    return (p) => cheeks.forEach((b, i) => b.scale.setScalar(0.25 + sin(p.a * 2 + i * 2) * 0.03));
+  }, tail: (k, m) => k.group([0, -0.2, -0.36], k.ball(0.1, m.belly)) }),
+  ente: duck('#fbf6ec', '#ffffff', true),
+  kueken: duck('#ffd34a', '#ffe88f', false),
+  gespenst(k) {
+    // A tablecloth with somebody hungry below.
+    const w = k.mat(['#9a8fc8', '#cfc6ec', '#f2ecff', '#ffffff', '#ffffff'], { glow: 0.18 }), r = k.mat('#ff8fa8'), g = k.group([0, 0.1, 0]);
+    const cloth = k.sdf((x, y, z) => { const a = Math.atan2(z, x), q = Math.hypot(x, z), hem = max(0, 0.75 - y), R = 0.42 + hem * 0.16 + cos(a * 7) * 0.07 * hem, top = Math.hypot(x, (y - 0.72) * 0.95, z) - 0.44, side = max(q - R, 0.1 + 0.05 * cos(a * 7) - y, y - 0.72); return Math.min(top, side) * 0.75; }, (x, y, z) => { const a = Math.atan2(z, x); return y < 0.42 && (y < 0.18 || (Math.floor((a / PI) * 9 + 18) + Math.floor(y * 11)) % 2) ? r : w; }, [[-0.75, -0.05, -0.75], [0.75, 1.25, 0.75]], 0.05); g.add(cloth);
+    const f = face(k, { x: 0.17, y: 0.78, z: 0.39, r: 0.12, shine: true }); g.add(f.root, k.ball(0.09, k.mat('#3b2233', { flat: true, weight: 3 }), [0, 0.57, 0.44], [1, 1.2, 0.5]));
+    const fork = k.group([0.56, 0.5, 0.2], k.tube(0.035, 0.035, 0.5, k.mat('#e9eef7'), [0, -0.1, 0], 8), k.box(0.2, 0.05, 0.05, k.mats[2], [0, 0.42, 0])); for (const x of [-0.08, 0, 0.08]) fork.add(k.tube(0.026, 0.02, 0.18, k.mats[2], [x, 0.43, 0], 6)); g.add(fork, k.ball(0.13, w, [0.5, 0.42, 0.18]), k.ball(0.13, w, [-0.5, 0.42, 0.2]));
+    return { root: k.group([0, 0, 0], g), face: f, pose({ a, clip }) { const n = clip === 'satt' ? 0 : 1; g.position.y = 0.1 + n * (0.08 + sin(a) * 0.07); g.rotation.z = n * sin(a) * 0.08; cloth.scale.set(n ? 1 + sin(a) * 0.03 : 1.18, n ? 1 - sin(a) * 0.03 : 1, n ? 1 : 1.18); fork.rotation.z = n * sin(a + 1) * 0.2; } };
+  },
+  koenigin(k) {
+    const skin = k.mat('#e8907c', { weight: 1.2 }), dark = k.mat('#8a3f58'), pale = k.mat('#ffc4a8'), gold = k.mat('#ffc94f'), gem = k.mat('#6fd0f0', { weight: 1.6 }), cape = k.mat('#7a4fc0'), fur = k.mat('#fff8f0'), spot = k.mat('#4a3348', { weight: 1.6 }), g = k.group();
+    const back = k.group([0, 0.46, -0.5], k.sdf(S.egg(0, 0, 0, 0.44, 0.42, 0.58), (_x, _y, z) => (abs((((z + 5) * 3.4) % 1) - 0.5) > 0.32 ? pale : skin), cube(0.72))); g.add(back);
+    const body = k.group([0, 0.62, 0.08], k.sdf(S.egg(0, 0, 0, 0.32, 0.4, 0.3), skin, cube(0.55)), bib(k, '#ffc94f', 0.2, [0, 0.02, 0.27])); g.add(body);
+    const mantle = k.sdf(S.cut(S.egg(0, 0.62, -0.18, 0.56, 0.56, 0.62), S.box(0, 0.6, 0.62, 0.8, 0.9, 0.5, 0.05), 0.04), (x, y, z) => (y < 0.24 || z > 0.02 ? (sin(x * 17) * sin(y * 17 + z * 9) > 0.62 ? spot : fur) : cape), [[-0.75, -0.05, -0.95], [0.75, 1.3, 0.6]], 0.05); g.add(mantle);
+    const head = k.group([0, 1.2, 0.18], k.ball(0.46, skin, [0, 0, 0], [1.08, 0.94, 0.94])); g.add(head);
+    const f = face(k, { x: 0.2, y: 0, z: 0.41, r: 0.105, mouth: true, blush: '#ff7f9c' }); head.add(f.root);
+    for (const s of [-1, 1]) for (const q of [0, 1]) head.add(limb(k, [0.26 * s, 0.12 + q * 0.03, 0.4], [(0.34 + q * 0.05) * s, 0.2 - q * 0.1, 0.36], 0.022, 0.015, k.mat('#3b2233', { flat: true, weight: 2 })));
+    const feel = [-1, 1].map((s) => { const q = k.group([0.26 * s, 0.32, 0], limb(k, [0, 0, 0], [0.2 * s, 0.32, 0.04], 0.04, 0.035, dark), k.ball(0.085, gold, [0.21 * s, 0.36, 0.04])); head.add(q); return q; });
+    const crown = k.group([0, 0.38, -0.02], k.lathe([[0.27, 0], [0.31, 0.14], [0.26, 0.14]], gold)); for (let i = 0; i < 7; i++) { const a = (i / 7) * PI * 2 + PI / 2, x = cos(a) * 0.3, z = sin(a) * 0.3; crown.add(k.tube(0.07, 0.015, 0.2, gold, [x, 0.12, z], 7), k.ball(0.045, i % 2 ? gem : pale, [x, 0.34, z])); } head.add(crown);
+    const legs = bugLegs(k, dark, [0.22, 0, -0.3], 0.3); g.add(...legs);
+    const arms = [-1, 1].map((s) => { const q = k.group([0.34 * s, 0.7, 0.2], limb(k, [0, 0, 0], [0.14 * s, -0.14, 0.18], 0.06, 0.06, dark)); g.add(q); return q; });
+    arms[1].add(k.tube(0.03, 0.03, 0.72, gold, [0.15, -0.4, 0.2], 8), k.ball(0.1, gem, [0.15, 0.38, 0.2]));
+    return { root: g, face: f, pose({ a, clip }) { const full = clip === 'satt', call = clip === 'ruf'; bugWalk(legs, full || call ? 0 : a); back.scale.setScalar(full ? 1.2 : 1 + sin(a) * 0.03); head.position.y = 1.2 + (full ? 0 : abs(sin(a)) * 0.04); head.rotation.z = full ? 0 : sin(a) * 0.05; head.rotation.x = call ? -0.2 : 0; arms.forEach((q, i) => (q.rotation.x = call ? -1.1 - sin(a * 2) * 0.2 : i ? -0.2 : sin(a) * 0.15)); feel.forEach((q, i) => (q.rotation.z = sin(a + i) * 0.14)); } };
+  },
 };
 
 const FLY = new Set<GuestId>(['wespe', 'falter', 'moewe', 'fledermaus']);
-const SIZE: Partial<Record<GuestId, number>> = { ameise: 12.5, kaefer: 12.5, schnecke: 14, maus: 12, raupe: 12, wespe: 12.5, falter: 13, krebs: 13, moewe: 14, frosch: 13.5, igel: 13, waschbaer: 14.5, fledermaus: 13.5, pinguin: 13, elch: 19, dachs: 21, krebsbaron: 23, langfinger: 21, brummbaer: 25 };
-const FPS: Partial<Record<GuestId, number>> = { ameise: 12, maus: 15, wespe: 20, fledermaus: 14, falter: 11, schnecke: 5, raupe: 7, frosch: 8 / 1.1, elch: 7, brummbaer: 6, dachs: 7, moewe: 9 };
-const extra: Partial<Record<GuestId, Record<string, Clip>>> = { igel: { kugel: { frames: 6, fps: 14 } }, pinguin: { rutsch: { frames: 4, fps: 10 } }, krebsbaron: { schild: { frames: 2, fps: 3 } }, brummbaer: { bruell: { frames: 4, fps: 12 } } };
+const SIZE: Partial<Record<GuestId, number>> = { ameise: 12.5, kaefer: 12.5, schnecke: 14, maus: 12, raupe: 12, wespe: 12.5, falter: 13, krebs: 13, moewe: 14, frosch: 13.5, igel: 13, waschbaer: 14.5, fledermaus: 13.5, pinguin: 13, elch: 19, dachs: 21, krebsbaron: 23, langfinger: 21, brummbaer: 25, hamster: 13.5, ente: 15, kueken: 9.5, gespenst: 14.5, koenigin: 25 };
+const FPS: Partial<Record<GuestId, number>> = { ameise: 12, maus: 15, wespe: 20, fledermaus: 14, falter: 11, schnecke: 5, raupe: 7, frosch: 8 / 1.1, elch: 7, brummbaer: 6, dachs: 7, moewe: 9, ente: 8, kueken: 14, gespenst: 6, koenigin: 7 };
+const extra: Partial<Record<GuestId, Record<string, Clip>>> = { igel: { kugel: { frames: 6, fps: 14 } }, pinguin: { rutsch: { frames: 4, fps: 10 } }, krebsbaron: { schild: { frames: 2, fps: 3 } }, brummbaer: { bruell: { frames: 4, fps: 12 } }, koenigin: { ruf: { frames: 4, fps: 10 } } };
 const IDS = Object.keys(makers) as GuestId[];
 const pose = (m: Model, p: Pose) => { m.face.happy(p.clip === 'satt'); m.pose(p); };
 
@@ -215,7 +263,7 @@ const guest = (id: GuestId): SheetDef => {
 const book = sheet({
   name: 'gaeste', standalone: true, scale: 17, canvas: 40, pitch: 14, centerY: 0.85, clips: { idle: { frames: IDS.length, fps: 1 } },
   build(k) {
-    const all = IDS.map((id) => { const m = makers[id](k), g = k.group([0, 0, 0], m.root), s = id === 'elch' || id === 'dachs' || id === 'langfinger' || id === 'brummbaer' ? 0.86 : id === 'krebsbaron' ? 0.95 : FLY.has(id) ? 1.05 : 1.12; pose(m, { clip: 'lauf', t: 0.1, a: 0.6, frame: 0, yaw: 0 }); g.scale.setScalar(s); g.rotation.y = 0.35; if (FLY.has(id)) g.position.y = -0.15; return g; });
+    const all = IDS.map((id) => { const m = makers[id](k), g = k.group([0, 0, 0], m.root), s = id === 'elch' || id === 'dachs' || id === 'langfinger' || id === 'brummbaer' ? 0.86 : id === 'krebsbaron' ? 0.95 : id === 'koenigin' ? 0.82 : id === 'gespenst' || id === 'ente' ? 1 : FLY.has(id) ? 1.05 : 1.12; pose(m, { clip: 'lauf', t: 0.1, a: 0.6, frame: 0, yaw: 0 }); g.scale.setScalar(s); g.rotation.y = 0.35; if (FLY.has(id)) g.position.y = -0.15; return g; });
     return { root: k.group([0, 0, 0], ...all), pose: ({ frame }) => all.forEach((o, i) => (o.visible = i === frame)) };
   },
 });

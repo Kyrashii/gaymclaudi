@@ -1,14 +1,15 @@
 import type { FoeId } from './foes';
+import type { PinId } from './pins';
 
 /** Side of a tile in game pixels. */
 export const T = 16;
 /** Size of one dungeon cell in tiles; rooms are one or more cells. */
 export const CW = 13, CH = 15;
 
-export type Theme = 'welt' | 'wurzel' | 'muehle' | 'frost' | 'dorn' | 'haus' | 'hoehle';
+export type Theme = 'welt' | 'wurzel' | 'muehle' | 'frost' | 'dorn' | 'haus' | 'hoehle' | 'traum';
 export type ItemId = 'nadel' | 'ahorn' | 'nuss' | 'ranke' | 'glut';
 /** What a chest or a person can hand over. */
-export type Gift = ItemId | 'key' | 'big' | 'map' | 'herzblatt' | 'herz' | 'honig' | 'kreisel' | 'hut' | `taler:${number}`;
+export type Gift = ItemId | 'key' | 'big' | 'map' | 'herzblatt' | 'herz' | 'honig' | 'kreisel' | 'hut' | `taler:${number}` | `pin:${PinId}`;
 
 export type Spec =
   | { k: 'tree'; look: string } | { k: 'deco'; look: string; solid?: boolean } | { k: 'house'; look: string; w: number; h: number }

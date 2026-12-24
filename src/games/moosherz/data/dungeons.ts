@@ -309,7 +309,7 @@ const d2: AreaDef = {
       #....,,,....#
       #m.........$#
       #T.........T#
-      #############`, { chests: ['taler:30'] }),
+      #############`, { chests: ['pin:tatze'] }),
     E: room(`
       #############
       #T.........T#
@@ -493,7 +493,7 @@ const d3: AreaDef = {
       #OOOOOOOOOOO#
       #..OOO......#
       #h.OOO....h.#
-      ######.######`, { chests: ['taler:30'] }),
+      ######.######`, { chests: ['pin:muschel'] }),
     B: room(`
       ######.######
       #T.........T#
@@ -709,7 +709,7 @@ const d4: AreaDef = {
       #..pp...pp..#
       #..pm...pp..#
       #T.........T#
-      #############`, { chests: ['taler:100'] }),
+      #############`, { chests: ['pin:zwilling'] }),
     G: room(`
       ######.######
       #T...,.,...T#

@@ -5,11 +5,21 @@ import { RACERS } from '../sim/data';
 const { sin, cos, PI, hypot } = Math;
 const INK = '#33203a', WHITE = '#fffaf0', BLUSH = '#ff9aa2';
 
+export type Mood = 'calm' | 'blink' | 'glad' | 'ouch';
+export const MOODS: Mood[] = ['calm', 'blink', 'glad', 'ouch'];
+/** What the head being built looks like, and whether it leaves out its own hat. */
+let mood: Mood = 'calm', bare = false;
+/** Shut eyes, drawn from strokes `w` wide. */
+function strokes(c: Clay, s: number, w: number, col: string) {
+  const t = w * 0.2, arc = (up: number) => c.pipe(Array.from({ length: 7 }, (_, i) => { const u = (i / 3 - 1); return [u * w, up * (1 - u * u) * w * 0.75 - up * w * 0.3, 0] as V3; }), t, col, 7);
+  if (mood === 'blink') arc(-0.7); else if (mood === 'glad') arc(1.25); else c.pipe([[w * 0.7 * s, w * 0.8, 0], [-w * 0.6 * s, 0, 0.01], [w * 0.7 * s, -w * 0.8, 0]], t, col, 7);
+}
 /** Shiny button eyes. `x` apart, on a head of radius r. */
-function eyes(c: Clay, r: number, x: number, y: number, size = 0.115, tall = 1.25) {
+function eyes(c: Clay, r: number, x: number, y: number, size = 0.115, tall = 1.25, line = INK) {
   c.both((s) => {
     const z = Math.sqrt(Math.max(0.05, r * r - x * x - y * y)) * 0.985;
     c.at([x * s, y, z], () => {
+      if (mood !== 'calm') return strokes(c, s, size * 1.15, line);
       c.ball([size, size * tall, size * 0.5], INK);
       c.glow = 1; c.ball([size * 0.36, size * 0.42, size * 0.2], '#ffffff', [size * 0.3, size * 0.45, size * 0.4]); c.ball(size * 0.17, '#e8e0ff', [-size * 0.35, -size * 0.4, size * 0.42]); c.glow = 0;
     }, [-(y / r) * 0.9, Math.atan2(x * s, z) * 0.9, 0]);
@@ -136,7 +146,7 @@ const FIGURES: Record<RacerId, Build> = {
         eyes(c, 0.575, 0.21, 0.03, 0.1, 1.2); blush(c, r, 0.34, -0.13, '#ffb0a0');
         c.lathe([[0.12, 0], [0.08, 0.09], [0, 0.2]], '#ffab3d', [0, -0.07, 0.48], [PI / 2 + 0.12, 0, 0]);
         // A top hat, slightly crooked.
-        c.at([0.13, 0.43, -0.03], () => { c.lathe([[0, 0], [0.3, 0], [0.31, 0.02], [0.3, 0.05], [0.2, 0.05], [0.185, 0.34], [0.17, 0.36], [0, 0.36]], '#2b2a4a'); c.tube(0.203, 0.2, 0.09, '#d8434e', [0, 0.055, 0]); }, [-0.12, 0, -0.3]);
+        if (!bare) c.at([0.13, 0.43, -0.03], () => { c.lathe([[0, 0], [0.3, 0], [0.31, 0.02], [0.3, 0.05], [0.2, 0.05], [0.185, 0.34], [0.17, 0.36], [0, 0.36]], '#2b2a4a'); c.tube(0.203, 0.2, 0.09, '#d8434e', [0, 0.055, 0]); }, [-0.12, 0, -0.3]);
       });
     },
   },
@@ -153,7 +163,7 @@ const FIGURES: Record<RacerId, Build> = {
         c.ball([0.6, 0.51, 0.53], g, [0, 0, 0], undefined, 1.8); c.ball([0.5, 0.42, 0.44], l, [0, -0.03, 0.115], undefined, 1.8);
         c.both((s) => c.ball([0.27, 0.155, 0.2], d, [0.27 * s, 0.0, 0.375], [0, 0.5 * s, -0.42 * s], 1.8)); c.ball([0.07, 0.24, 0.1], g, [0, 0.25, 0.455], [-0.45, 0, 0]);
         c.both((s) => { c.ball([0.17, 0.19, 0.09], g, [0.4 * s, 0.4, 0], [0, 0, -0.35 * s]); c.ball([0.1, 0.12, 0.05], l, [0.4 * s, 0.39, 0.065], [0, 0, -0.35 * s]); });
-        eyes(c, 0.61, 0.225, 0.0, 0.09, 1.1);
+        eyes(c, 0.61, 0.225, 0.0, 0.09, 1.1, '#fff7ee');
         c.ball([0.16, 0.11, 0.16], l, [0, -0.14, 0.48]); c.ball([0.065, 0.048, 0.05], INK, [0, -0.07, 0.625]); mouth(c, -0.14, 0.625, 0.05);
       });
     },
@@ -173,7 +183,7 @@ const FIGURES: Record<RacerId, Build> = {
         for (let i = 0; i < 24; i++) { const y = 1 - (i + 0.5) / 16, a = i * 2.4, q = Math.sqrt(Math.max(0, 1 - y * y)), z = sin(a) * q; if (z > 0.35 && y < 0.62) continue; c.ball(0.18, i % 3 ? w : '#f4e8e4', [cos(a) * q * 0.45, 0.1 + y * 0.42, z * 0.44 - 0.08], undefined, 0.8); }
         c.both((s) => { c.sway = 0.2; c.ball([0.22, 0.09, 0.12], f, [0.58 * s, 0.03, 0.02], [0, 0, -0.35 * s]); c.sway = 0; });
         // Light eyes on a dark face.
-        c.both((s) => c.at([0.19 * s, 0.03, 0.42], () => { c.ball([0.115, 0.13, 0.05], '#fff7ee'); c.ball([0.075, 0.092, 0.05], INK, [-0.01 * s, -0.01, 0.025]); c.glow = 1; c.ball(0.03, '#ffffff', [0.02, 0.035, 0.07]); c.glow = 0; }, [0, 0.36 * s, 0]));
+        c.both((s) => c.at([0.19 * s, 0.03, 0.42], () => { if (mood !== 'calm') return strokes(c, s, 0.12, '#fff7ee'); c.ball([0.115, 0.13, 0.05], '#fff7ee'); c.ball([0.075, 0.092, 0.05], INK, [-0.01 * s, -0.01, 0.025]); c.glow = 1; c.ball(0.03, '#ffffff', [0.02, 0.035, 0.07]); c.glow = 0; }, [0, 0.36 * s, 0]));
         blush(c, r, 0.31, -0.12, '#c9788a', 0.08); c.ball([0.05, 0.032, 0.03], '#f0a0ae', [0, -0.1, 0.46]); mouth(c, -0.14, 0.455, 0.045, '#33203a');
       });
     },
@@ -294,7 +304,7 @@ export const CHASSIS: Record<BodyId, Chassis> = {
 function mix(col: string) { const n = parseInt(col.slice(1), 16), f = (v: number) => Math.round(v * 0.82); return '#' + [n >> 16, (n >> 8) & 255, n & 255].map((v) => f(v).toString(16).padStart(2, '0')).join(''); }
 
 export function buildBody(id: RacerId, detail = 1) { const c = new Clay(); c.detail = detail; FIGURES[id].body(c); return c.ground(0, 0.6, 0.35).build(); }
-export function buildHead(id: RacerId, detail = 1) { const c = new Clay(); c.detail = detail; FIGURES[id].head(c); return c.ground(-0.15, 0.5, 0.18).build(); }
+export function buildHead(id: RacerId, detail = 1, look: Mood = 'calm', noHat = false) { const c = new Clay(); c.detail = detail; mood = look; bare = noHat; FIGURES[id].head(c); mood = 'calm'; bare = false; return c.ground(-0.15, 0.5, 0.18).build(); }
 export function buildChassis(id: BodyId, racer: RacerId, detail = 1) { const c = new Clay(); c.detail = detail; CHASSIS[id].build(c, RACERS[racer].color); return c.ground(0.15, 0.8, 0.38).build(); }
 /** Radius 1, lies on the x axis; scaled per axle. */
 export function buildWheel(id: BodyId) {

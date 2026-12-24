@@ -26,8 +26,9 @@ void main() {
 const SHADE = `
 uniform sampler2D relief; uniform vec2 origin, grid, sun; uniform float reach;
 vec2 cellAt(vec2 pix) { return (pix - origin) / vec2(${CW}.0, ${CH}.0); }
-vec2 lookAt(vec2 c) { return texture(relief, (c + ${PAD}.0) / (grid + ${PAD * 2}.0)).rg; }
+vec3 lookAt(vec2 c) { return texture(relief, (c + ${PAD}.0) / (grid + ${PAD * 2}.0)).rgb; }
 bool dark(vec2 c, float z, float from) {
+  if (z < 1.1 && c.x > 0.0 && c.y > 0.0 && c.x < grid.x && c.y < grid.y && lookAt(c).b > 0.5) return false;
   if (c.x > -0.5 && c.y > -0.5 && c.x < grid.x + 0.5 && c.y < grid.y + 0.5 && lookAt(c).g > 0.5 && z < 2.6) return true;
   for (int i = 0; i < 50; i++) {
     float s = from + float(i) * 0.125; if (s > 3.2 * reach) break;
@@ -166,13 +167,13 @@ export class Stage {
     if (!this.g) return;
     this.gl.deleteTexture(this.g.board); this.g.board = this.texture(this.gl.NEAREST, image);
   }
-  /** Two bytes per texel: height * 64, and cloud cover. */
+  /** Three bytes per texel: height * 64, cloud cover, and the beams of crystals. */
   setRelief(w: number, h: number, data: Uint8Array<ArrayBuffer>) { this.relief = { w, h, data }; this.sendRelief(); }
   private sendRelief() {
     if (!this.g) return;
     const { gl } = this, { w, h, data } = this.relief;
     gl.bindTexture(gl.TEXTURE_2D, this.g.relief); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RG8, w, h, 0, gl.RG, gl.UNSIGNED_BYTE, data.length >= w * h * 2 ? data : null);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB8, w, h, 0, gl.RGB, gl.UNSIGNED_BYTE, data.length >= w * h * 3 ? data : null);
     gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4);
   }
 

@@ -3,13 +3,13 @@
  *
  * The board is a grid. The sun stands on one of four sides and every thing casts a shadow
  * exactly as many cells long as it is high (twice that when the sun is low). The calf may
- * only stand in the shade. Moving the sun lets time pass: clouds drift, beans grow, cats stroll.
+ * only stand in the shade. Crystals throw beams that light what they cross. Moving the sun lets time pass: clouds drift, beans grow, cats stroll.
  */
 export const DX = [0, 1, 0, -1], DY = [-1, 0, 1, 0];
 /** Sides of the board; for the sun this is where it stands. */
 export type Dir = 0 | 1 | 2 | 3;
 
-export const enum T { Void, Ground, Water, Gate, Goal, MoonRune, SunRune }
+export const enum T { Void, Ground, Water, Gate, Goal, MoonRune, SunRune, Hole }
 
 export interface Level {
   w: number; h: number;
@@ -22,6 +22,10 @@ export interface Level {
   /** Cell of the star clover, or -1. */
   star: number;
   runes: number[];
+  /** Crystals that turn a sunbeam by a quarter: 1 leans like `/`, 2 like `\`. */
+  mirror: Uint8Array;
+  /** The other end of a moon hole, or -1. */
+  twin: Int16Array;
   /** The player can also lower the sun. */
   dusk: boolean;
   start: State;
@@ -50,9 +54,14 @@ export interface Field {
   /** Cells nobody can enter. Crates count, because entering one means pushing it. */
   block: Uint8Array;
   open: boolean;
+  /** Cells crossed by a beam that a crystal throws: 1 sideways, 2 up or down, 3 both. They are lit whatever else shades them. */
+  beam: Uint8Array;
 }
 
 export const CAT = 1, FLOWER = 2, BEAN_MAX = 3;
+
+/** Where a beam travelling towards `d` goes after a crystal. */
+export const bounce = (kind: number, d: number) => (kind === 1 ? [1, 0, 3, 2] : [3, 2, 1, 0])[d];
 
 /** Neighbour of a cell, or -1 beyond the board. */
 export function next(l: Level, c: number, d: number) {
@@ -78,12 +87,26 @@ export function look(l: Level, s: State): Field {
       reach = Math.max(reach, high[c] * k);
     }
   }
+  const beam = new Uint8Array(n);
+  l.mirror.forEach((kind, from) => {
+    if (!kind || shade[from]) return;
+    // Beams run until something stands in the way. The step limit ends beams that go in circles.
+    let d = bounce(kind, (s.sun + 2) % 4), c = next(l, from, d);
+    for (let i = 0; c >= 0 && i < n * 2; i++, c = next(l, c, d)) { if (l.mirror[c]) d = bounce(l.mirror[c], d); else if (high[c]) break; else beam[c] |= d % 2 ? 1 : 2; }
+  });
+  for (let c = 0; c < n; c++) if (beam[c]) shade[c] = 0;
   const open = l.runes.every((c) => (l.terrain[c] === T.MoonRune) === (shade[c] === 1));
   for (let c = 0; c < n; c++) {
     const t = l.terrain[c];
     block[c] = high[c] > 0 || t === T.Void || (t === T.Water && !afloat(s, c)) || (t === T.Gate && !open) ? 1 : 0;
   }
-  return { shade, high, block, open };
+  return { shade, high, block, open, beam };
+}
+
+/** Where a step from `c` ends: moon holes lead to their twin. -1 when the calf cannot go there on foot. */
+export function land(l: Level, f: Field, c: number, d: number) {
+  const n = next(l, c, d), to = n >= 0 && l.twin[n] >= 0 ? l.twin[n] : n;
+  return to >= 0 && f.shade[n] && f.shade[to] && !f.block[n] && !f.block[to] ? to : -1;
 }
 
 /** Cats that lie in the shade stroll towards the sun until it shines on them or something is in the way. */
@@ -131,8 +154,8 @@ export function move(l: Level, s: State, m: Move, f = look(l, s)): State | Refus
   const i = s.crates.findIndex((c) => c >> 2 === to);
   if (i < 0) {
     if (f.block[to]) return 'blocked';
-    if (!f.shade[to]) return 'bright';
-    return { ...s, hero: to, star: s.star || to === l.star };
+    const end = land(l, f, s.hero, m.dir);
+    return end < 0 ? 'bright' : { ...s, hero: end, star: s.star || end === l.star };
   }
   const goes = next(l, to, m.dir);
   if (goes < 0 || !crateFits(l, s, f, goes)) return 'heavy';
@@ -157,7 +180,7 @@ export function path(l: Level, s: State, to: number, f = look(l, s)): Dir[] | nu
   const from = new Map<number, [number, Dir] | null>([[s.hero, null]]), queue = [s.hero];
   for (const c of queue) {
     if (c === to) { const out: Dir[] = []; for (let p = from.get(c); p; p = from.get(p[0])) out.unshift(p[1]); return out; }
-    for (const d of [0, 1, 2, 3] as Dir[]) { const n = next(l, c, d); if (n >= 0 && !from.has(n) && f.shade[n] && !f.block[n]) { from.set(n, [c, d]); queue.push(n); } }
+    for (const d of [0, 1, 2, 3] as Dir[]) { const n = land(l, f, c, d); if (n >= 0 && !from.has(n)) { from.set(n, [c, d]); queue.push(n); } }
   }
   return null;
 }

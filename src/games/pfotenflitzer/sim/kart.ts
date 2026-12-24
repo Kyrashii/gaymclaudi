@@ -34,6 +34,8 @@ export interface Kart {
   spin: number; safe: number; small: number; star: number; shield: number; rocket: number;
   /** Counts down while Krümel's balloon brings the kart back. */
   rescue: number; back: number;
+  /** Seconds since a balloon carried this kart off, in the knockout. */
+  gone?: number;
   item: ItemId | null; count: number; roll: number;
   coins: number;
   /** Seconds in the wrong direction. */
@@ -123,6 +125,11 @@ export function drive(k: Kart, d: Drive, t: Track, base: number, assist: boolean
   const grip = 0.92 + st.lenk * 0.03, slow = clamp(k.v / 9), off = wrap(k.a - path.heading(k.s));
   let steer = clamp(d.steer, -1, 1);
   if (k.human && assist && !spinning && k.rocket <= 0) {
+    // Whoever is about to run out of road gets turned along with it, so a late or timid thumb still makes the bend. Good lines are left alone.
+    const bend = path.sample(path.curve, path.closed ? path.wrapS(k.s + k.v * 0.18) : Math.min(path.len, k.s + k.v * 0.18)) * k.v, own = 1 - Math.abs(steer);
+    const now = k.drift ? k.drift * (DRIFT_BASE + DRIFT_SPAN * steer * k.drift) : steer * TURN, there = k.lat - Math.sin(off) * k.v * 0.6 + 0.18 * k.v * (now - bend), need = clamp((Math.abs(there) / path.sample(path.half, k.s) - 0.55) / 0.5);
+    if (k.drift) steer = lerp(steer, k.drift * clamp((bend * k.drift - DRIFT_BASE) / DRIFT_SPAN, -1, 1), 0.5 * need);
+    else if (Math.abs(off) < 1.2) steer = clamp(steer + (clamp((bend / TURN) * 0.62, -0.7, 0.7) + clamp(off * 0.7, -0.35, 0.35)) * own * need, -1, 1);
     // Looks half a second ahead and leans away from the edge, more so where there is no wall.
     const open = (flags & OPEN) !== 0, room = path.sample(path.half, k.s) - (open ? 1.8 : 0.6), ahead = k.lat - Math.sin(off) * k.v * 0.45, too = Math.abs(ahead) - room;
     if (too > 0) steer = clamp(steer - Math.sign(ahead) * clamp(too * 0.22, 0, open ? 0.9 : 0.55), -1, 1);
