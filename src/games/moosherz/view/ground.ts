@@ -6,7 +6,7 @@ import { regionAt } from '../data/valley';
 /** Paints terrain pixel by pixel in chunks, only where the camera looks. Tiles in, soft edges out. */
 const SIDE = 128, UP = 16, DOWN = 34, WIDE = 16, W = SIDE + WIDE * 2, H = SIDE + UP + DOWN;
 const enum C { Void, Wall, Woods, Grass, Path, Sand, Snow, Forest, Water, Shallow, Pit, Bridge, Ice, Belt, Rug }
-const CODE: Record<string, C> = { ' ': C.Void, '#': C.Wall, W: C.Woods, '.': C.Grass, ':': C.Path, s: C.Sand, _: C.Snow, f: C.Forest, '~': C.Water, w: C.Shallow, O: C.Pit, '=': C.Bridge, e: C.Ice, '^': C.Belt, v: C.Belt, '<': C.Belt, '>': C.Belt };
+const CODE: Record<string, C> = { ' ': C.Void, '#': C.Wall, W: C.Woods, '.': C.Grass, ':': C.Path, s: C.Sand, _: C.Snow, f: C.Forest, '~': C.Water, w: C.Shallow, O: C.Pit, '=': C.Bridge, e: C.Ice, '^': C.Belt, v: C.Belt, '<': C.Belt, '>': C.Belt, '{': C.Pit, '}': C.Pit, A: C.Pit, V: C.Pit };
 /** What lies above what: a higher neighbour throws a small shadow. */
 const RANK = [9, 9, 6, 5, 3, 4, 5, 5, 0, 2, 0, 7, 3, 3, 3];
 const FACE = 15;
@@ -55,6 +55,7 @@ const ROOMS: Record<Exclude<Theme, 'welt'>, Room> = {
   dorn: { floor: hex('5d4668 6b5277 7a5f86 8b6f96'), alt: hex('8a4560 a0526c'), wall: hex('3b2350 532f66 6f3f78 92548a'), top: hex('2c1c40 3a254f'), void: 0x160e24, kind: 'flags', face: 'brick', water: hex('5a3a90 6b48a4 8059b8 a981d4 e4ccf5'), pit: hex('241536 170c24') },
   haus: { floor: hex('b5794a c58856 d29864 dfaa76'), alt: hex('a56b42 b5794a'), wall: hex('b99a7c e3cba6 f0dfbf faf0d8'), top: hex('6b4438 7d5242'), void: 0x241a2c, kind: 'planks', face: 'plaster', water: hex('3f7fc4 4b92d2 5ca8df 86cbee d4f3fb'), pit: hex('2a1c26 1c1320') },
   traum: { floor: hex('54509c 625eae 726cc0 8a82d2'), alt: hex('8a82d2 a79ae0'), wall: hex('a77cc8 cf9ade efbfe8 ffe6f6'), top: hex('f3cdee fbe0f5'), void: 0x1b1842, kind: 'earth', face: 'rock', water: hex('5a3a90 6b48a4 8059b8 a981d4 e4ccf5'), pit: hex('2a2560 1b1842') },
+  wolke: { floor: hex('b9b8ea cccdf4 dadffa eaf0ff'), alt: hex('e8bfe2 f4d2ea'), wall: hex('8088d4 a6b0ec d2dcfd ffffff'), top: hex('f1f4ff ffffff'), void: 0x7fc4ee, kind: 'earth', face: 'rock', water: hex('5aa8e0 6fb8ea 8ccbf2 b8e2fa ffffff'), pit: hex('6cb8ea 8fcdf4') },
   hoehle: { floor: hex('6c6070 7a6d7a 887a84 988a90'), alt: hex('7f7078 8d7d82'), wall: hex('3a3448 504860 6a6076 8a7f90'), top: hex('302a3e 3c354a'), void: 0x17131f, kind: 'earth', face: 'rock', water: hex('35709a 4286ac 529dbe 82c4d6 d4f2f5'), pit: hex('231d2e 17121f') },
 };
 const RUG = hex('a83c52 c94f60 e0697a f3c46a'), PLANK = hex('7a4f38 96653f b17f4f c99862'), ICE = hex('a9d3ee bfe2f5 d5effa f4fcff'), BELT = hex('4a4658 5b566a 6e687e');
@@ -81,6 +82,10 @@ const STAMPS: Record<string, { ink: Record<string, number>; floor: string[]; edg
     floor: ['.ooo./ogwgo/offfo/.ooo.', 'g..g/.g../...g', 'e.e/.../e..'],
     edge: ['...oooo.../..obbabo../.obcaaabo./.oaaacaao./..ooddoo../...oddo.oo/...oddooba/..ooooooda', '....o..../.o.obo.../obooabo../obaoabooo/oaaoacoao/.oooooooo', '..ooo..../.ogwgoo../oggggfgo./offgffffo/.ooooooo.'],
     face: ['...o./..obo/.obao/.oaao/..oo.', 'e.e.e./.ede.e/..e.e./....e.'] },
+  wolke: { ink: { a: 0xffd76e, b: 0xfff3b8, c: 0xffffff, d: 0xaab8ec, e: 0xc6d2f8, p: 0xffb4d4, r: 0xff8fa8, o: 0xffb45c, g: 0x9be08a, u: 0x7cc4f4 },
+    floor: ['..a../.aba./..a..', '.ee.../eeeee./.eeeeee', '.pp./pppp/.pp.', 'd.d./.d.d'],
+    edge: ['..rrrrr../.rooooor./roogggoor/rogguuggo/oguucuugo/ccc...ccc/cccc.cccc', '...cc..../.cccccc../ccccccccc/deeddeeed/.ddd.ddd.', '.....c./...ccd/..ccd./.ccd../.cd.../d.....', '..a..../.aba.../aabaa../.aaa.a./.a.a.../....a..'],
+    face: ['.pp.pp./ppppppp/.ppppp./..ppp../...p...', '..a../.aba./aabaa/.a.a.', '.dd../ddddd'] },
   traum: { ink: { a: 0xffe27a, b: 0xfff6c8, c: 0xffffff, e: 0xf3b8e4, g: 0x9c94e4, w: 0xffffff },
     floor: ['...a.../...b.../..aba../abbcbba/..aba../...b.../...a...', '..a../.aba./..a..', '..gg.g.../.gggggg../ggggggggg', 'b'],
     edge: ['..aaa./.aba../aba.../aba.../abba.a/.abba./..aa..', '...ee..../..eccee../.ecceeee./eeeeeeeee/.gggggggg'],
@@ -243,6 +248,9 @@ export class Ground {
       } else if (c === C.Pit) {
         let drop = 99; for (let k = 1; k <= 14; k++) if (up(k) !== C.Pit) { drop = k; break; }
         const wall = out ? land.rock : room.wall, pit = out ? [0x3c3f66, 0x262748] : room.pit;
+        // Above the clouds a pit is the open sky, with thin haze far below.
+        if (theme === 'wolke') col = drop <= 3 ? wall[3] : drop <= 7 ? wall[fine > 0.55 ? 2 : 1] : drop <= 9 && (X + Y) % 2 ? wall[1] : big * 0.6 + mid * 0.4 > 0.62 ? 0xb4e0f8 : big * 0.6 + mid * 0.4 > 0.54 ? 0xa0d6f5 : pit[v > 0.44 ? 1 : 0];
+        else
         col = drop <= 2 ? wall[2] : drop <= 6 ? wall[fine > 0.6 ? 1 : 0] : drop <= 11 ? pit[(X + Y) % 2 && drop > 9 ? 1 : 0] : pit[1];
       } else if (c === C.Bridge) {
         const along = this.raw(X, Y - T) === C.Bridge || this.raw(X, Y + T) === C.Bridge, side = this.raw(X - T, Y) === C.Bridge || this.raw(X + T, Y) === C.Bridge, up2 = along && !side || (along && side && this.raw(X, Y - 2 * T) === C.Bridge);
@@ -250,7 +258,7 @@ export class Ground {
         const p = up2 ? X & 15 : Y & 15, open = up2 ? (p < 2 ? this.raw(X - T, Y) : p > 13 ? this.raw(X + T, Y) : C.Bridge) : p < 2 ? this.raw(X, Y - T) : p > 13 ? this.raw(X, Y + T) : C.Bridge;
         if (open !== C.Bridge) col = PLANK[p < 2 || p > 14 ? 0 : 3]; else if (q % 5 === 1) col = PLANK[3];
       } else if (c === C.Ice) { const q = (X + Y * 0.8 + mid * 14) % 41; col = ICE[q < 1.6 || (q > 4 && q < 5) ? 3 : v > 0.5 ? 1 : 0]; if (rise(1)) col = ICE[3]; }
-      else if (c === C.Belt) { const g = area.g(tx, ty), flat = g === '<' || g === '>', p = flat ? Y & 15 : X & 15; col = p < 2 || p > 13 ? BELT[2] : BELT[0]; if (p === 2 || p === 13) col = 0x322e40; }
+      else if (c === C.Belt) { const g = area.g(tx, ty), flat = g === '<' || g === '>', p = flat ? Y & 15 : X & 15; const sky = theme === 'wolke'; col = p < 2 || p > 13 ? sky ? 0xffc46a : BELT[2] : sky ? 0x8f9ae0 : BELT[0]; if (p === 2 || p === 13) col = sky ? 0x6f78c8 : 0x322e40; }
       else if (c === C.Rug) { const e = (dx: number, dy: number) => this.raw(X + dx, Y + dy) !== C.Rug; col = e(-2, 0) || e(2, 0) || e(0, -2) || e(0, 2) ? RUG[0] : e(-4, 0) || e(4, 0) || e(0, -4) || e(0, 4) ? RUG[3] : ((X >> 2) + (Y >> 2)) % 4 === 0 ? RUG[2] : RUG[1]; }
       else if (!out) {
         const f = c === C.Grass ? room.floor : c === C.Path ? room.alt : c === C.Sand ? MEADOW.sand : room.floor;

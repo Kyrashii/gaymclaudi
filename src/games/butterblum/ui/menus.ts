@@ -4,6 +4,7 @@ import { H, SITES, W, type FieldId } from '../sim/map';
 import { HEARTS, PERSON_IDS, person, type PersonId } from '../sim/people';
 import { PARTIES } from '../sim/party';
 import { GROWN, HOUR, type Report, type World } from '../sim/world';
+import { COZY, COZY_NAME, FLOORS, FURNITURE_IDS, PAPERS, cozyLevel, furniture, furnitureOf, goodOf, type FloorId, type FurnitureId, type PaperId } from '../sim/home';
 import type { Sound } from '../sound';
 import { bar, counted, el, face, gifts, hearts, icon, nameOf, nice, thing, type Kid } from './dom';
 
@@ -15,7 +16,13 @@ export interface Host {
   opened(): void;
   closed(): void;
   sleep(): void;
-  place(id: DecorId | null): void;
+  place(id: string | null): void;
+  /** Through the front door. */
+  enter(): void;
+  /** A sprite of the game as a picture for a list. */
+  picture(sheet: string): HTMLCanvasElement;
+  sample(kind: 'paper' | 'floor', id: string): HTMLCanvasElement;
+  restyle(): void;
   travel(id: string): void;
   /** Into the mine, or out of it with 0. */
   /** Starts a feast game. */
@@ -27,7 +34,7 @@ export interface Host {
   voice(kind: AnimalId, young: boolean): void;
 }
 const SKY_NAME = { sonne: 'Sonne', regen: 'Regen', wind: 'Wind', schnee: 'Schnee' };
-const BAG_ORDER: Kind[] = ['ernte', 'obst', 'hof', 'glas', 'gericht', 'fisch', 'wild', 'berg', 'schatz', 'saat', 'stoff', 'deko'];
+const BAG_ORDER: Kind[] = ['ernte', 'obst', 'hof', 'glas', 'gericht', 'fisch', 'wild', 'berg', 'schatz', 'saat', 'stoff', 'moebel', 'deko'];
 type Draw = () => HTMLElement;
 type BookTab = 'ziele' | 'freunde' | 'album' | 'koennen' | 'karte';
 
@@ -77,6 +84,7 @@ export class Menus {
     return v;
   }
   private card(cls: string, ...kids: Kid[]) { return el('div', 'bb-veil bb-card-veil', el('section', `bb-card ${cls}`, ...kids)); }
+  private shot(sheet: string) { const c = this.host.picture(sheet); return el('div', 'bb-shot', c); }
   /** Big buttons on cards wait a moment, because the thumb is often still busy. */
   private go(label: string, run: () => void, cls = 'key') { const born = performance.now(); return this.btn(label, cls, () => { if (performance.now() - born > 450) run(); }); }
   private row(pic: Kid, title: string, sub: Kid | Kid[], right: Kid, cls = '') { const list = Array.isArray(sub) ? sub : [sub]; return el('div', `bb-row ${cls}`, pic, el('div', 'bb-text', el('strong', '', title), ...list.map((s) => (typeof s === 'string' ? s && el('small', '', s) : s))), right); }
@@ -129,11 +137,12 @@ export class Menus {
       const it = pick ? ITEMS[pick] : null, p = pick!;
       return this.sheet('Rucksack', { money: true, foot: it ? [el('div', '', el('div', 'bb-item', el('div', '', thing(p, 2), el('div', 'bb-text', el('strong', '', it.name), el('small', '', this.about(p)))), el('div', 'bb-btns',
         it.energy ? this.btn([icon('puste', 0.9), w.s.energy >= w.maxEnergy ? 'Puste ist voll' : 'Essen'], 'bb-btn leaf', () => { if (!w.eat(p)) return false; this.redraw(); }, 'eat', w.s.energy >= w.maxEnergy) : null,
-        it.kind === 'deko' ? this.btn('Aufstellen', 'bb-btn', () => { this.close(true); this.host.place(p as DecorId); }) : null,
+        it.kind === 'deko' && !w.stube ? this.btn('Aufstellen', 'bb-btn', () => { this.close(true); this.host.place(p); }) : null,
+        it.kind === 'moebel' || (w.stube && furnitureOf(p)) ? this.btn(w.stube ? 'Hier aufstellen' : 'Gehört ins Haus', 'bb-btn', () => { this.close(true); this.host.place(p); }, 'tap', !w.stube) : null,
         it.kind === 'saat' ? this.btn(s.seed === p.slice(5) ? 'Wird gesät' : 'Als Nächstes säen', 'bb-btn', () => { s.seed = p.slice(5) as CropId; this.redraw(); }, 'tap', s.seed === p.slice(5)) : null)))] : undefined },
         ids.length ? null : el('p', 'bb-note', 'Noch ganz leer. Im Wald, am Wasser und auf dem Feld gibt es genug zu finden.'),
         ...this.groups(s.bag, BAG_ORDER, (id, n) => this.tile(id, n, () => { pick = pick === id ? null : id; this.redraw(); }, { on: pick === id })),
-        Object.keys(s.decor).length > 0 && this.btn('Aufgestelltes umräumen', 'bb-btn plain', () => { this.close(true); this.host.place(null); }));
+        !w.stube && Object.keys(s.decor).length > 0 && this.btn('Aufgestelltes umräumen', 'bb-btn plain', () => { this.close(true); this.host.place(null); }));
     };
     this.open(d);
   }
@@ -228,7 +237,7 @@ export class Menus {
     };
     this.open(d);
   }
-  private presents() { return Object.keys(this.w.s.bag).filter((i) => !['saat', 'deko'].includes(ITEMS[i].kind) && i !== 'mehl' && i !== 'zucker' && i !== 'kompost'); }
+  private presents() { return Object.keys(this.w.s.bag).filter((i) => !['saat', 'deko', 'moebel'].includes(ITEMS[i].kind) && i !== 'mehl' && i !== 'zucker' && i !== 'kompost'); }
   private present(id: PersonId) {
     this.open(() => {
       const w = this.w, bag = Object.fromEntries(this.presents().map((i) => [i, w.s.bag[i]]));
@@ -260,11 +269,20 @@ export class Menus {
       return this.sheet('Ottilies Fischkiste', { money: true }, el('p', 'bb-note', ids.length ? 'Ottilie zahlt sofort und ein Fünftel mehr als die Kiste am Hof.' : 'Du hast gerade keine Fische dabei. Stell dich ans Wasser und tipp hinein.'), ...ids.map((i) => this.row(thing(i, 1.4), ITEMS[i].name, `${w.has(i)} Stück`, el('div', 'bb-btns', ...(w.has(i) > 1 ? [sell(i, 1), sell(i, w.has(i))] : [sell(i, 1)])))));
     });
   }
-  private builder() {
-    this.open(() => {
+  private builder(tab: 'hof' | 'boden' | 'teppich' | 'wand' = 'hof') {
+    const names = { hof: 'Hof', boden: 'Möbel', teppich: 'Teppiche', wand: 'Wand' } as const;
+    const LOOK: Partial<Record<BuildId, string>> = { haus2: 'hof-2', feld2: 'acker', feld3: 'acker', glasgarten: 'glasbogen', huehnerstall2: 'huehnerstall', stall2: 'stall' };
+    const d = (): HTMLElement => {
       const w = this.w, s = w.s, ids = (Object.keys(BUILDS) as BuildId[]).filter((b) => !s.built[b]);
-      return this.sheet('Balduin baut', { money: true }, s.pending && this.row(icon('hammer', 1.5), build(s.pending).name, 'Wird heute Nacht gebaut.', null, 'hot'), ...ids.filter((b) => b !== s.pending).map((b) => { const x = build(b), shut = x.after && !s.built[x.after]; return this.row(icon(shut ? 'schloss' : 'hammer', 1.4), x.name, [x.text, shut ? `Erst nach: ${build(x.after as BuildId).name}` : this.needs(x.needs)], this.btn([icon('taler', 0.7), nice(x.cost)], 'bb-btn', () => { if (!w.order(b)) return false; this.host.haptic('bump'); this.redraw(); }, 'built', !!s.pending || !!shut || !w.canPay(x.needs, x.cost)), shut ? 'done' : ''); }), !ids.length && el('p', 'bb-note', 'Alles gebaut. Balduin poliert jetzt nur noch Türklinken.'));
-    });
+      const yard = () => [s.pending && this.row(this.shot(LOOK[s.pending] ?? s.pending), build(s.pending).name, 'Wird heute Nacht gebaut.', null, 'hot'), ...ids.filter((b) => b !== s.pending).map((b) => { const x = build(b), shut = x.after && !s.built[x.after]; return this.row(this.shot(LOOK[b] ?? b), x.name, [x.text, shut ? `Erst nach: ${build(x.after as BuildId).name}` : this.needs(x.needs)], this.btn(shut ? icon('schloss', 0.8) : [icon('taler', 0.7), nice(x.cost)], 'bb-btn', () => { if (!w.order(b)) return false; this.host.haptic('bump'); this.redraw(); }, 'built', !!s.pending || !!shut || !w.canPay(x.needs, x.cost)), shut ? 'done' : ''); }), !ids.length && el('p', 'bb-note', 'Alles gebaut. Balduin poliert jetzt nur noch Türklinken.')];
+      const pieces = (on: string) => [...FURNITURE_IDS.filter((f) => furniture(f).on === on && furniture(f).cost).sort((a, b) => furniture(a).cost! - furniture(b).cost!).map((f) => this.piece(f))];
+      return this.sheet('Balduin baut', { money: true, tabs: el('nav', 'bb-tabs', ...(Object.keys(names) as (keyof typeof names)[]).map((t) => this.btn(names[t], t === tab ? 'on' : '', () => { tab = t; this.open(d); this.el!.classList.add('bb-still'); }, 'page'))) }, ...(tab === 'hof' ? yard() : pieces(tab)));
+    };
+    this.open(d);
+  }
+  private piece(f: FurnitureId) {
+    const w = this.w, x = furniture(f), have = w.has(goodOf(f)) + w.s.home.put.filter((p) => p[0] === f).length;
+    return this.row(this.shot(`moebel-${f}`), x.name, [x.text, el('div', 'bb-needs', el('span', '', icon('herz', 0.7), have ? 'schon da' : `+${x.cozy}`), ...Object.entries(x.needs ?? {}).map(([k, n]) => el('span', w.stock(k) >= n ? '' : 'miss', thing(k, 0.8), `${Math.min(n, w.stock(k))}/${n}`)))], this.btn([icon('taler', 0.7), nice(x.cost!)], `bb-btn${have ? ' plain' : ''}`, () => { if (!w.buyFurniture(f)) return false; this.host.haptic('bump'); this.host.toast(`${x.name}: liegt im Rucksack.`, goodOf(f)); this.redraw(); }, 'built', !w.canPay(x.needs ?? {}, x.cost!)));
   }
   private smith() {
     this.open(() => {
@@ -297,7 +315,7 @@ export class Menus {
       return;
     }
     switch (id) {
-      case 'haus': this.home(); break; case 'kiste': this.box(); break; case 'baum': this.tree(); break; case 'brett': this.board(); break; case 'tafel': this.feast(); break;
+      case 'haus': host.sound('door'); host.enter(); break; case 'kiste': this.box(); break; case 'baum': this.tree(); break; case 'brett': this.board(); break; case 'tafel': this.feast(); break;
       case 'huehnerstall': case 'stall': this.barn(id); break;
       case 'einmachkueche': case 'kaeserei': case 'webstuhl': this.machine(id); break;
       case 'bienenstock': if (w.takeHoney()) host.sound('ernten'); else host.toast(w.season === 'winter' ? 'Die Bienen kuscheln bis zum Frühling.' : 'Summ. Alle zwei Tage gibt es neuen Honig.', 'honig'); break;
@@ -324,19 +342,34 @@ export class Menus {
     if (!w.wished('sterne')) { this.host.toast('Eulalia sucht noch Teile für ihr Fernrohr. Frag den großen Baum.', 'buch'); return; }
     this.open(() => this.sheet('Durchs Fernrohr', {}, el('p', 'bb-note', 'Eulalia sieht das Wetter der ganzen Woche.'), ...w.s.sky.slice(1, 8).map((x, i) => this.row(icon(x, 1.4), i ? `In ${i + 1} Tagen` : 'Morgen', SKY_NAME[x], null))));
   }
-  private home() {
-    this.open(() => {
-      const w = this.w, ready = w.s.recipes.filter((m) => w.canPay(meal(m).needs)).length;
-      return this.sheet('Dein Haus', { foot: [this.btn(w.hour < 18 ? 'Schon ins Bett' : 'Ins Bett kuscheln', 'key', () => { this.close(true); this.host.sleep(); }, null)] },
-        this.row(icon('topf', 1.5), 'Kochen', ready ? `Du hast Zutaten für ${ready} ${ready === 1 ? 'Gericht' : 'Gerichte'}.` : `${w.s.recipes.length} Rezepte kennst du schon.`, this.btn('An den Herd', 'bb-btn', () => this.kitchen()), ready ? 'hot' : ''),
-        el('p', 'bb-note', w.hour < 18 ? `Es ist erst ${Math.floor(w.hour)} Uhr und du hast noch ${Math.round(w.s.energy)} Puste.` : 'Über Nacht wächst alles, was gegossen ist, und die Kiste wird abgeholt.'), Object.keys(w.s.plots).some((t) => w.s.plots[t].c && !w.s.plots[t].wet && !w.ripe(w.s.plots[t])) && el('p', 'bb-note', 'Draußen haben noch ein paar Pflanzen Durst.'));
-    });
+  bed() {
+    const w = this.w, dry = Object.keys(w.s.plots).some((t) => w.s.plots[t].c && !w.s.plots[t].wet && !w.ripe(w.s.plots[t]));
+    this.open(() => this.card('', el('div', 'bb-stars', icon('nacht', 3)), el('h2', '', w.hour < 18 ? 'Schon ins Bett?' : 'Gute Nacht?'),
+      el('p', '', w.hour < 18 ? `Es ist erst ${Math.floor(w.hour)} Uhr und du hast noch ${Math.round(w.s.energy)} Puste.` : 'Über Nacht wächst alles, was gegossen ist, und die Kiste wird abgeholt.'), dry && el('p', 'bb-note', 'Draußen haben noch ein paar Pflanzen Durst.'),
+      this.go('Unter die Decke', () => { this.close(true); this.host.sleep(); }), this.go('Noch nicht', () => this.close(true), 'key quiet')));
   }
-  private kitchen() {
+  /** Who swims in the tank at home. */
+  tank() {
+    this.open(() => { const w = this.w, all = Object.keys(FISH) as FishId[], own = all.filter((f) => w.s.album[f]); return this.sheet('Aquarium', {}, el('p', 'bb-note', own.length ? `${own.length} von ${all.length} Fischen kennst du schon. Jeder neue zieht hier ein.` : 'Noch schwimmt hier nur Wasser. Fang einen Fisch, dann zieht einer ein.'), el('div', 'bb-grid', ...own.map((f) => this.tile(f, null, () => this.host.sound('splash'))))); });
+  }
+  /** Furniture in the bag, wallpaper and floors. */
+  decorate(tab: 'moebel' | 'paper' | 'floor' = 'moebel') {
+    const names = { moebel: 'Möbel', paper: 'Tapete', floor: 'Boden' } as const;
+    const d = (): HTMLElement => {
+      const w = this.w, h = w.s.home, n = w.cozy, l = cozyLevel(n), own = FURNITURE_IDS.filter((f) => w.has(goodOf(f)));
+      const style = (kind: 'paper' | 'floor') => Object.entries(kind === 'paper' ? PAPERS : FLOORS).map(([id, x]) => { const mine = h.own.includes(id), on = h[kind] === id; return this.row(el('div', 'bb-shot full', this.host.sample(kind, id)), x.name, on ? 'So sieht es gerade aus.' : mine ? 'Gehört dir schon.' : '', this.btn(on ? 'Schön' : mine ? 'Nehmen' : [icon('taler', 0.7), nice(x.cost)], `bb-btn${on ? ' plain' : ''}`, () => { if (!w.redecorate(kind, id as PaperId | FloorId)) return false; this.host.haptic('bump'); this.host.restyle(); this.redraw(); }, 'place', on || (!mine && w.s.money < x.cost)), on ? 'hot' : ''); });
+      return this.sheet('Einrichten', { money: tab !== 'moebel', tabs: el('nav', 'bb-tabs', ...(Object.keys(names) as (keyof typeof names)[]).map((t) => this.btn(names[t], t === tab ? 'on' : '', () => { tab = t; this.open(d); this.el!.classList.add('bb-still'); }, 'page'))), foot: tab === 'moebel' ? [this.btn('Umstellen und wegräumen', 'key', () => { this.close(true); this.host.place(null); })] : undefined },
+        ...(tab === 'moebel' ? [this.row(icon('herz', 1.5), COZY_NAME[l], [bar(COZY[l] ? n / COZY[l] : 1), COZY[l] ? `${n} von ${COZY[l]}. Die nächste Stufe gibt 6 Puste am Tag dazu.` : `${n}. Gemütlicher geht es nicht.`], null, 'hot'),
+          own.length ? el('div', 'bb-grid', ...own.map((f) => this.tile(goodOf(f), w.has(goodOf(f)), () => { this.close(true); this.host.place(goodOf(f)); }))) : el('p', 'bb-note', 'Im Rucksack ist gerade kein Möbelstück. Balduin im Dorf baut dir welche.'),
+          own.length > 0 && el('p', 'bb-note', 'Tipp etwas an, um es aufzustellen.')] : style(tab)));
+    };
+    this.open(d);
+  }
+  kitchen() {
     this.open(() => {
       const w = this.w, left = Object.keys(MEALS).length - w.s.recipes.length, ok = (m: MealId) => w.canPay(meal(m).needs);
-      return this.sheet('Am Herd', { back: () => this.home() }, ...[...w.s.recipes].sort((a, b) => Number(ok(b)) - Number(ok(a))).map((m) => this.row(thing(m, 1.5), meal(m).name, [`${meal(m).energy} Puste, bringt ${nice(w.price(m))} Taler`, this.needs(meal(m).needs)], this.btn('Kochen', 'bb-btn', () => { if (!w.cook(m)) return false; this.host.haptic('bump'); this.host.toast(`${meal(m).name} ist fertig`, m); this.redraw(); }, 'cook', !ok(m)), ok(m) ? 'hot' : '')), left > 0 && el('p', 'bb-note', `${left} Rezepte fehlen noch. Manche verraten dir Freunde, auf andere bringt dich eine neue Zutat.`));
-    }, () => this.home());
+      return this.sheet('Am Herd', {}, ...[...w.s.recipes].sort((a, b) => Number(ok(b)) - Number(ok(a))).map((m) => this.row(thing(m, 1.5), meal(m).name, [`${meal(m).energy} Puste, bringt ${nice(w.price(m))} Taler`, this.needs(meal(m).needs)], this.btn('Kochen', 'bb-btn', () => { if (!w.cook(m)) return false; this.host.haptic('bump'); this.host.toast(`${meal(m).name} ist fertig`, m); this.redraw(); }, 'cook', !ok(m)), ok(m) ? 'hot' : '')), left > 0 && el('p', 'bb-note', `${left} Rezepte fehlen noch. Manche verraten dir Freunde, auf andere bringt dich eine neue Zutat.`));
+    });
   }
   private box() {
     let pick: string | null = null;

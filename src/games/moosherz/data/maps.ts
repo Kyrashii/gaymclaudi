@@ -7,4 +7,4 @@ import { valley } from './valley';
 export function makeArea(id: string): Area {
   return id === 'welt' ? valley() : Area.fromDef(id === 'innen' ? inside : id === 'traum' ? traum : DUNGEONS[id as keyof typeof DUNGEONS]);
 }
-export const AREAS = ['welt', 'd1', 'd2', 'd3', 'd4', 'innen'];
+export const AREAS = ['welt', 'd1', 'd2', 'd3', 'd4', 'd5', 'innen'];

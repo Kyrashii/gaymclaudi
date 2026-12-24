@@ -38,6 +38,8 @@ export class Actor {
   /** For pictures: only the figure itself. */
   bare() { this.ghost.visible = false; return this.root; }
   bump(k: number) { this.squashV -= k; }
+  /** See-through, 0..1. */
+  fade(alpha: number) { this.mat.uniforms.uAlpha.value = alpha; }
   shine() { this.flash = 1; }
   /** Puts the ball somewhere without rolling there. */
   place(x: number, y: number, h: number) { this.last.set(x, h, -y); this.root.position.copy(this.last); this.spin.quaternion.identity(); this.root.scale.setScalar(1); this.root.visible = true; }

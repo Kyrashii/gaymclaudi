@@ -3,7 +3,7 @@
 export type HeroId = 'fox' | 'rabbit' | 'hedgehog' | 'frog' | 'cat' | 'owl';
 export type WeaponId = 'funke' | 'ruebe' | 'stachel' | 'blase' | 'gluehwurm' | 'stern' | 'schein' | 'pilz' | 'wolke' | 'wind' | 'wolle' | 'melodie' | 'flieger';
 export type PassiveId = 'kakao' | 'socken' | 'magnet' | 'brille' | 'zucker' | 'klee' | 'schal' | 'honig' | 'kristall' | 'muschel' | 'keks' | 'glocke' | 'feder';
-export type StageId = 'garten' | 'moor' | 'gipfel' | 'strand';
+export type StageId = 'garten' | 'moor' | 'gipfel' | 'strand' | 'wolken';
 export type StatKey = 'might' | 'area' | 'haste' | 'speed' | 'armor' | 'regen' | 'magnet' | 'luck' | 'lasting' | 'maxHp' | 'xp' | 'nova' | 'dodge';
 
 export const NIGHT = 7 * 60;
@@ -19,6 +19,16 @@ export const HEROES: Record<HeroId, HeroDef> = {
   frog: { name: 'Quentin', line: 'Pustet Seifenblasen gegen Lampenfieber.', weapon: 'blase', bonus: { area: 0.15 }, bonusText: 'Alles leuchtet 15 % weiter' },
   cat: { name: 'Krümel', line: 'Ausnahmsweise wach. Wegen der Wolle.', weapon: 'wolle', bonus: { luck: 0.12, dodge: 0.08 }, bonusText: 'Mehr Glück und schlüpft oft davon' },
   owl: { name: 'Olga', line: 'Kennt jedes Schlaflied auswendig.', weapon: 'melodie', bonus: { nova: 0.3, xp: 0.08 }, bonusText: 'Lädt den Funkelstoß 30 % schneller' },
+};
+
+/** Every hero has a light burst of their own. All of them also push back whatever stands close. */
+export const NOVAS: Record<HeroId, { name: string; text: string }> = {
+  fox: { name: 'Feuerschweif', text: 'Fips saust los und zieht eine glühende Spur.' },
+  rabbit: { name: 'Rübenregen', text: 'Riesenrüben fliegen in alle Richtungen und kommen zurück.' },
+  hedgehog: { name: 'Stachelkugel', text: 'Igor rollt sich ein und walzt unverwundbar durch alles durch.' },
+  frog: { name: 'Riesenblase', text: 'Alle ringsum schweben in einer Blase, bis sie platzt.' },
+  cat: { name: 'Knäueljagd', text: 'Drei Riesenknäuel springen von Rand zu Rand.' },
+  owl: { name: 'Schlafenszeit', text: 'Alles nickt ein, und im Schlaf wirkt dein Licht stärker.' },
 };
 
 export interface WeaponStats {
@@ -109,7 +119,52 @@ export const PASSIVES: Record<PassiveId, PassiveDef> = {
 };
 export const PASSIVE_TOP = 5;
 
-export type Brain = 'walk' | 'flutter' | 'charge' | 'shoot' | 'ghost' | 'dig' | 'hop' | 'roll' | 'crab' | 'puff' | 'thief' | 'boss';
+export type DreamId = 'echo' | 'kissen' | 'glutpfoten' | 'ruhe' | 'rausch' | 'wunsch' | 'seifenhaut' | 'snack' | 'riese' | 'nachhall' | 'augen' | 'glaeser' | 'gaehnen' | 'hand' | 'trotz' | 'kerze' | 'freund' | 'volltreffer';
+/** Dreams bend a rule instead of raising a number. Every second lantern brings one; `icon` borrows the picture of a gift. */
+export const DREAMS: Record<DreamId, { name: string; text: string; icon: string }> = {
+  echo: { name: 'Echo', text: 'Jede dritte Gabe leuchtet gleich noch einmal.', icon: 'glocke' },
+  kissen: { name: 'Kissenschlacht', text: 'Wer einschläft, stößt oft auch seine Nachbarn um.', icon: 'feder' },
+  glutpfoten: { name: 'Heiße Pfoten', text: 'Wo du läufst, glüht der Boden nach.', icon: 'funke' },
+  ruhe: { name: 'Stiller Moment', text: 'Stehst du still, tust du 70 % mehr Schaden.', icon: 'mond' },
+  rausch: { name: 'Laufrausch', text: 'Je länger du läufst, desto schneller leuchtet alles.', icon: 'socken' },
+  wunsch: { name: 'Wunschfunkel', text: 'Alle 15 Funkel fallen drei Sterne vom Himmel.', icon: 'stern' },
+  seifenhaut: { name: 'Seifenhaut', text: 'Eine Blase fängt alle 12 Sekunden einen Stupser ab.', icon: 'blase' },
+  snack: { name: 'Mitternachtssnack', text: 'Alle 40 Schläfer heilen dich um 8.', icon: 'keks' },
+  riese: { name: 'Große Träume', text: 'Alles leuchtet 40 % weiter, aber du läufst 8 % langsamer.', icon: 'brille' },
+  nachhall: { name: 'Nachhall', text: 'Nach dem Funkelstoß ist er gleich wieder halb voll.', icon: 'schein' },
+  augen: { name: 'Müde Augen', text: 'Wer fast eingeschlafen ist, nickt sofort ein.', icon: 'buch' },
+  glaeser: { name: 'Gläserne Nacht', text: 'Dreimal so viele Gläser stehen herum.', icon: 'honig' },
+  gaehnen: { name: 'Gähnen steckt an', text: 'Jeder zehnte Treffer macht für einen Moment schläfrig.', icon: 'melodie' },
+  hand: { name: 'Glückshand', text: 'Viermal neu würfeln, und in Truhen liegt mehr.', icon: 'wuerfel' },
+  trotz: { name: 'Trotzkopf', text: 'Wirst du gestupst, wirfst du alle ringsum zurück.', icon: 'stachel' },
+  kerze: { name: 'Kerze an zwei Enden', text: '60 % mehr Schaden, aber nur noch halb so viel Herzkraft.', icon: 'schal' },
+  freund: { name: 'Beste Freunde', text: 'Dein Freund hilft doppelt so oft und doppelt so stark.', icon: 'herz' },
+  volltreffer: { name: 'Volltreffer', text: 'Glückstreffer kommen öfter und zählen vierfach.', icon: 'klee' },
+};
+
+/** Grummel who have been put to bed often enough come along as a friend. */
+export type PalWork = 'bump' | 'fetch' | 'doze' | 'dig' | 'scare' | 'stomp' | 'throw' | 'heal' | 'steal' | 'zap';
+export const FRIENDS: Partial<Record<FoeId, { name: string; text: string; need: number; work: PalWork; every: number }>> = {
+  grummel: { name: 'Knuff', text: 'Rempelt den nächsten Grummel an.', need: 300, work: 'bump', every: 1.7 },
+  motte: { name: 'Flora', text: 'Holt Funkel, die weit weg liegen.', need: 250, work: 'fetch', every: 0.35 },
+  schnarchpilz: { name: 'Schnorch', text: 'Schnarcht so ansteckend, dass alle ringsum einnicken.', need: 120, work: 'doze', every: 5.5 },
+  maulwurf: { name: 'Buddel', text: 'Gräbt immer wieder etwas Schönes aus.', need: 80, work: 'dig', every: 16 },
+  geist: { name: 'Huhu', text: 'Erschreckt alle, die dir zu nahe kommen.', need: 300, work: 'scare', every: 4.5 },
+  unke: { name: 'Platsch', text: 'Hüpft mitten ins Getümmel.', need: 150, work: 'stomp', every: 3 },
+  schneeling: { name: 'Flocke', text: 'Wirft Schneebälle.', need: 250, work: 'throw', every: 1.3 },
+  qualle: { name: 'Glibber', text: 'Leuchtet dich alle paar Sekunden ein bisschen gesund.', need: 200, work: 'heal', every: 7 },
+  stibitz: { name: 'Mops', text: 'Findet überall Sternenstaub. Frag nicht, wo.', need: 5, work: 'steal', every: 12 },
+  schaefchen: { name: 'Bommel', text: 'Hüpft herum. Wer mitzählt, schläft ein.', need: 250, work: 'doze', every: 4.5 },
+  blitzling: { name: 'Zapp', text: 'Hat Schluckauf, und der blitzt.', need: 100, work: 'zap', every: 2.6 },
+};
+
+/** What a leader can do besides being big. */
+export type TrickId = 'ruf' | 'blase' | 'stampf' | 'sturm';
+export const TRICKS: Record<TrickId, { name: string; color: string }> = {
+  ruf: { name: 'Er ruft seine Freunde!', color: '#ffc14f' }, blase: { name: 'Er steckt in einer Blase!', color: '#86d0ff' }, stampf: { name: 'Er stampft gern!', color: '#ff7f7a' }, sturm: { name: 'Er nimmt Anlauf!', color: '#92f59b' },
+};
+
+export type Brain = 'walk' | 'flutter' | 'charge' | 'shoot' | 'ghost' | 'dig' | 'hop' | 'roll' | 'crab' | 'puff' | 'thief' | 'zap' | 'boss';
 export interface FoeDef {
   sheet: string; hp: number; speed: number; dmg: number; r: number; brain: Brain;
   /** 1 = pushed normally, 0 = does not budge. */
@@ -118,7 +173,7 @@ export interface FoeDef {
   /** Sprite height above ground for flyers. */
   splits?: FoeId; spores?: boolean;
 }
-export type FoeId = 'grummel' | 'motte' | 'schnarchpilz' | 'kastanie' | 'geist' | 'schnecke' | 'irrlicht' | 'kraehe' | 'schneeling' | 'schneechen' | 'pinguin' | 'zapfen' | 'yeti' | 'mottenkoenigin' | 'moorkoenig' | 'nachtbaer' | 'maulwurf' | 'unke' | 'lawinchen' | 'stibitz' | 'krabbe' | 'qualle' | 'seestern' | 'kugelfisch' | 'flutkrake';
+export type FoeId = 'grummel' | 'motte' | 'schnarchpilz' | 'kastanie' | 'geist' | 'schnecke' | 'irrlicht' | 'kraehe' | 'schneeling' | 'schneechen' | 'pinguin' | 'zapfen' | 'yeti' | 'mottenkoenigin' | 'moorkoenig' | 'nachtbaer' | 'maulwurf' | 'unke' | 'lawinchen' | 'stibitz' | 'krabbe' | 'qualle' | 'seestern' | 'kugelfisch' | 'flutkrake' | 'schaefchen' | 'drachling' | 'blitzling' | 'wolkenwal' | 'wolkendrache';
 export const FOES: Record<FoeId, FoeDef> = {
   grummel: { sheet: 'grummel', hp: 14, speed: 27, dmg: 7, r: 8, brain: 'walk', push: 1, xp: 1 },
   motte: { sheet: 'motte', hp: 9, speed: 43, dmg: 5, r: 7, brain: 'flutter', push: 1.3, xp: 1 },
@@ -141,12 +196,17 @@ export const FOES: Record<FoeId, FoeDef> = {
   qualle: { sheet: 'qualle', hp: 20, speed: 33, dmg: 9, r: 8, brain: 'flutter', push: 1.2, xp: 1 },
   seestern: { sheet: 'seestern', hp: 44, speed: 28, dmg: 12, r: 8, brain: 'roll', push: 0.6, xp: 2 },
   kugelfisch: { sheet: 'kugelfisch', hp: 60, speed: 24, dmg: 11, r: 9, brain: 'puff', push: 0.5, xp: 2 },
+  schaefchen: { sheet: 'schaefchen', hp: 34, speed: 31, dmg: 11, r: 9, brain: 'walk', push: 0.9, xp: 1 },
+  drachling: { sheet: 'drachling', hp: 28, speed: 40, dmg: 12, r: 8, brain: 'charge', push: 1.2, xp: 1 },
+  blitzling: { sheet: 'blitzling', hp: 36, speed: 30, dmg: 13, r: 9, brain: 'zap', push: 0.9, xp: 2 },
+  wolkenwal: { sheet: 'wolkenwal', hp: 150, speed: 20, dmg: 15, r: 14, brain: 'puff', push: 0.12, xp: 3 },
+  wolkendrache: { sheet: 'wolkendrache', hp: 25000, speed: 28, dmg: 24, r: 24, brain: 'boss', push: 0, xp: 3 },
   flutkrake: { sheet: 'flutkrake', hp: 17500, speed: 26, dmg: 23, r: 24, brain: 'boss', push: 0, xp: 3 },
-  mottenkoenigin: { sheet: 'mottenkoenigin', hp: 11000, speed: 34, dmg: 16, r: 20, brain: 'boss', push: 0, xp: 3 },
-  moorkoenig: { sheet: 'moorkoenig', hp: 13500, speed: 24, dmg: 19, r: 24, brain: 'boss', push: 0, xp: 3 },
-  nachtbaer: { sheet: 'nachtbaer', hp: 19000, speed: 30, dmg: 22, r: 22, brain: 'boss', push: 0, xp: 3 },
+  mottenkoenigin: { sheet: 'mottenkoenigin', hp: 12500, speed: 34, dmg: 16, r: 20, brain: 'boss', push: 0, xp: 3 },
+  moorkoenig: { sheet: 'moorkoenig', hp: 15500, speed: 24, dmg: 19, r: 24, brain: 'boss', push: 0, xp: 3 },
+  nachtbaer: { sheet: 'nachtbaer', hp: 22000, speed: 30, dmg: 22, r: 22, brain: 'boss', push: 0, xp: 3 },
 };
-export const BOSS_NAMES: Partial<Record<FoeId, string>> = { mottenkoenigin: 'Mottenkönigin', moorkoenig: 'Der Moorkönig', nachtbaer: 'Der Nachtbär', flutkrake: 'Käpt’n Flutkrake' };
+export const BOSS_NAMES: Partial<Record<FoeId, string>> = { mottenkoenigin: 'Mottenkönigin', moorkoenig: 'Der Moorkönig', nachtbaer: 'Der Nachtbär', flutkrake: 'Käpt’n Flutkrake', wolkendrache: 'Drache Schnauf' };
 /** What the dream book says about them. */
 export const LORE: Record<FoeId, [name: string, text: string]> = {
   grummel: ['Grummel', 'Wollte nur kurz raus und fand das Bett nicht mehr.'],
@@ -170,10 +230,15 @@ export const LORE: Record<FoeId, [name: string, text: string]> = {
   seestern: ['Radstern', 'Schlägt Räder bis zum Umfallen.'],
   kugelfisch: ['Pusteblase', 'Bläst sich auf und meint es nicht so.'],
   stibitz: ['Stibitz', 'Leiht sich Sternenstaub. Auf unbestimmte Zeit.'],
+  schaefchen: ['Schäfchenwolke', 'Zählt abends Menschen, um einzuschlafen.'],
+  drachling: ['Papierdrachen', 'Hat seine Schnur verloren und sucht sie überall.'],
+  blitzling: ['Hickser', 'Einmal kalten Tee getrunken, seitdem blitzt es.'],
+  wolkenwal: ['Wolkenwal', 'Für einen Wal ist er wirklich winzig.'],
   mottenkoenigin: ['Mottenkönigin', 'Regiert von Sonnenuntergang bis Sonnenaufgang.'],
   moorkoenig: ['Der Moorkönig', 'Seine Krone fand er in einer Pfütze.'],
   nachtbaer: ['Der Nachtbär', 'Sucht seit dem Winter sein Kopfkissen.'],
   flutkrake: ['Käpt’n Flutkrake', 'Acht Arme, und keiner findet den Wecker.'],
+  wolkendrache: ['Drache Schnauf', 'Hütet einen Schatz aus Kissen.'],
 };
 
 export interface StageDef {
@@ -184,6 +249,8 @@ export interface StageDef {
   elites: { at: number; foe: FoeId }[];
   /** Extra beats: a ring closing in, or a flock crossing the screen. */
   beats: { at: number; kind: 'ring' | 'flock'; foe: FoeId; n: number }[];
+  /** Wind that carries everyone along for a few seconds. */
+  gusts?: boolean;
 }
 const END = 99999;
 export const STAGES: Record<StageId, StageDef> = {
@@ -200,7 +267,7 @@ export const STAGES: Record<StageId, StageDef> = {
     beats: [{ at: 70, kind: 'ring', foe: 'geist', n: 18 }, { at: 140, kind: 'flock', foe: 'kraehe', n: 14 }, { at: 230, kind: 'ring', foe: 'schnecke', n: 18 }, { at: 290, kind: 'flock', foe: 'kraehe', n: 24 }, { at: 365, kind: 'ring', foe: 'geist', n: 36 }],
   },
   gipfel: {
-    name: 'Frostgipfel', line: 'So still, dass man die Sterne knistern hört.', boss: 'nachtbaer', hard: 1.62,
+    name: 'Frostgipfel', line: 'So still, dass man die Sterne knistern hört.', boss: 'nachtbaer', hard: 1.5,
     waves: [{ from: 0, to: END, foe: 'schneeling', weight: 8 }, { from: 40, to: END, foe: 'pinguin', weight: 5 }, { from: 110, to: END, foe: 'zapfen', weight: 2.5 }, { from: 180, to: END, foe: 'yeti', weight: 2.5 }, { from: 240, to: END, foe: 'schneechen', weight: 5 }, { from: 75, to: END, foe: 'lawinchen', weight: 2.5 }],
     elites: [{ at: 90, foe: 'schneeling' }, { at: 200, foe: 'pinguin' }, { at: 320, foe: 'yeti' }],
     beats: [{ at: 65, kind: 'flock', foe: 'pinguin', n: 10 }, { at: 140, kind: 'ring', foe: 'schneechen', n: 28 }, { at: 225, kind: 'flock', foe: 'pinguin', n: 20 }, { at: 290, kind: 'ring', foe: 'schneeling', n: 24 }, { at: 365, kind: 'ring', foe: 'yeti', n: 14 }],
@@ -211,8 +278,14 @@ export const STAGES: Record<StageId, StageDef> = {
     elites: [{ at: 80, foe: 'krabbe' }, { at: 190, foe: 'qualle' }, { at: 310, foe: 'kugelfisch' }],
     beats: [{ at: 65, kind: 'flock', foe: 'qualle', n: 14 }, { at: 140, kind: 'ring', foe: 'krabbe', n: 26 }, { at: 225, kind: 'flock', foe: 'seestern', n: 16 }, { at: 290, kind: 'ring', foe: 'qualle', n: 30 }, { at: 365, kind: 'ring', foe: 'kugelfisch', n: 18 }],
   },
+  wolken: {
+    name: 'Wolkenreich', line: 'Hier oben ist der Boden weich und der Wind frech.', boss: 'wolkendrache', hard: 2.05, gusts: true,
+    waves: [{ from: 0, to: END, foe: 'schaefchen', weight: 9 }, { from: 35, to: END, foe: 'drachling', weight: 5 }, { from: 100, to: END, foe: 'blitzling', weight: 2.2 }, { from: 180, to: END, foe: 'wolkenwal', weight: 1.3 }],
+    elites: [{ at: 80, foe: 'schaefchen' }, { at: 190, foe: 'drachling' }, { at: 310, foe: 'wolkenwal' }],
+    beats: [{ at: 65, kind: 'flock', foe: 'schaefchen', n: 14 }, { at: 140, kind: 'ring', foe: 'schaefchen', n: 26 }, { at: 225, kind: 'flock', foe: 'drachling', n: 20 }, { at: 290, kind: 'ring', foe: 'schaefchen', n: 34 }, { at: 365, kind: 'ring', foe: 'wolkenwal', n: 12 }],
+  },
 };
-export const STAGE_ORDER: StageId[] = ['garten', 'moor', 'gipfel', 'strand'];
+export const STAGE_ORDER: StageId[] = ['garten', 'moor', 'gipfel', 'strand', 'wolken'];
 
 /** Every lantern gives something else, so the way through the night is a choice. */
 export type LightId = 'gold' | 'rot' | 'blau' | 'lila' | 'gruen' | 'rosa';
@@ -255,9 +328,9 @@ export const PERMS: Record<PermId, PermDef> = {
   nochmal: { name: 'Zweites Streichholz', text: 'Einmal pro Nacht wieder aufstehen', icon: 'funke', costs: [500] },
 };
 
-export interface Totals { sleep: number; lanterns: number; dust: number; bosses: number; nights: number; chests: number; guests: number; thieves: number }
+export interface Totals { sleep: number; lanterns: number; dust: number; bosses: number; nights: number; chests: number; guests: number; thieves: number; dailies: number }
 export interface QuestDef { text: string; goal: number; dust: number; hero?: HeroId; read(t: Totals, best: Best): number }
-export interface Best { minutes: number; level: number; sleep: number; lanterns: number; evos: number; won: StageId[]; endless: number; moon: number; met: number }
+export interface Best { minutes: number; level: number; sleep: number; lanterns: number; evos: number; won: StageId[]; endless: number; moon: number; met: number; friends: number; dreams: number }
 export const QUESTS: Record<string, QuestDef> = {
   laterne: { text: 'Zünde 3 Laternen an', goal: 3, dust: 30, hero: 'rabbit', read: (t) => t.lanterns },
   schlaf300: { text: 'Bring 500 Grummel ins Bett', goal: 500, dust: 40, hero: 'hedgehog', read: (t) => t.sleep },
@@ -273,6 +346,11 @@ export const QUESTS: Record<string, QuestDef> = {
   drei: { text: 'Drei erstrahlte Gaben in einer Nacht', goal: 3, dust: 150, read: (_t, b) => b.evos },
   gipfel: { text: 'Beruhige den Nachtbären', goal: 1, dust: 250, read: (_t, b) => Number(b.won.includes('gipfel')) },
   strand: { text: 'Beruhige Käpt’n Flutkrake', goal: 1, dust: 350, read: (_t, b) => Number(b.won.includes('strand')) },
+  wolken: { text: 'Beruhige Drache Schnauf', goal: 1, dust: 450, read: (_t, b) => Number(b.won.includes('wolken')) },
+  freund: { text: 'Freunde dich mit einem Grummel an', goal: 1, dust: 60, read: (_t, b) => b.friends },
+  freunde: { text: 'Finde 8 Freunde', goal: 8, dust: 250, read: (_t, b) => b.friends },
+  traeume: { text: 'Träum 3 Träume in einer Nacht', goal: 3, dust: 60, read: (_t, b) => b.dreams },
+  tage: { text: 'Spiel an 5 Tagen die Nacht des Tages', goal: 5, dust: 200, read: (t) => t.dailies },
   stibitz: { text: 'Erwische Stibitz fünfmal', goal: 5, dust: 120, read: (t) => t.thieves },
   buch: { text: 'Triff 20 verschiedene Grummel', goal: 20, dust: 150, read: (_t, b) => b.met },
   halbmond: { text: 'Gewinne eine Nacht bei Halbmond', goal: 2, dust: 200, read: (_t, b) => b.moon },

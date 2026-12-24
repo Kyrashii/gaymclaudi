@@ -72,4 +72,26 @@ const dornling = boss('dornling', (k) => {
     nutshell.rotation.z = sin(a) * 0.12; squash(g, clip === 'offen' ? 1 + sin(a) * 0.05 : 1); g.rotation.z = clip === 'offen' ? sin(a) * 0.1 : 0; crown.rotation.z = cos(a) * 0.1; g.position.y = max(0, clip === 'flug' ? 0.05 : 0); } };
 }, { dorn: { frames: 6, fps: 8 }, flug: { frames: 6, fps: 14 }, nuss: { frames: 6, fps: 10 }, offen: { frames: 6, fps: 8 } }, { centerY: 0.9 });
 
-export default [knurz, klapp, widder(true), widder(false), dornling];
+/** A goose with a storm for a coat. */
+export function goose(k: Kit) {
+  const down = k.mat(['#a4acdc', '#cbd2f2', '#eef0ff', '#ffffff', '#ffffff']), grey = k.mat('#8d92cc'), beak = k.mat('#ff9d3f', { weight: 1.3 }), g = k.group([0, 0, 0]);
+  const fluff = Array.from({ length: 18 }, (_, i) => { const y = 1 - ((i + 0.5) / 18) * 2, q = Math.sqrt(1 - y * y), a = i * 2.4; return S.ball(cos(a) * q * 0.72, 0.78 + y * 0.46, sin(a) * q * 0.66 - 0.05, 0.36); });
+  const body = k.sdf(S.melt(0.07, S.egg(0, 0.78, -0.05, 0.86, 0.66, 0.8), ...fluff), down, [[-1.35, -0.1, -1.3], [1.35, 1.75, 1.2]], 0.07); g.add(body);
+  const neck = k.group([0, 1.15, 0.42]); neck.add(k.sdf(S.melt(0.14, S.limb([0, 0, 0], [0, 0.72, 0.18], 0.3, 0.2), S.egg(0, 0.92, 0.22, 0.34, 0.31, 0.34)), down, [[-0.55, -0.4, -0.45], [0.55, 1.4, 0.75]], 0.05));
+  neck.add(k.sdf(S.melt(0.05, S.egg(0, 0.82, 0.62, 0.17, 0.08, 0.24)), beak, [[-0.3, 0.65, 0.3], [0.3, 1, 0.95]], 0.035));
+  for (let i = 0; i < 3; i++) { const t = k.tube(0.07, 0.02, 0.34 - i * 0.05, grey, [(i - 1) * 0.1, 1.18, 0.12], 9); t.rotation.z = -(i - 1) * 0.5; neck.add(t); }
+  const awake = eyes(k, { x: 0.17, y: 0.98, z: 0.51, r: 0.085, lid: down, tilt: 0.4 }), sleepy = k.group([0, 0, 0], ...[-1, 1].map((s) => stroke(k, k.mat('#4a3566', { flat: true, weight: 3 }), [[0.1 * s, 0.97, 0.52], [0.18 * s, 0.93, 0.52], [0.26 * s, 0.97, 0.48]], 0.03))); neck.add(awake, sleepy);
+  for (const s of [-1, 1]) neck.add(k.ball(0.07, k.mat('#ffa5bd', { weight: 1.5 }), [0.27 * s, 0.85, 0.45], [1, 0.7, 0.5])); g.add(neck);
+  const wings = [-1, 1].map((s) => { const w = k.group([0.78 * s, 1.05, 0]), m = k.sdf(S.melt(0.07, S.egg(0.5 * s, 0, 0, 0.62, 0.3, 0.16), ...[0, 1, 2, 3].map((i) => S.limb([(0.5 + i * 0.16) * s, -0.05, 0], [(0.62 + i * 0.24) * s, -0.52 + i * 0.12, 0], 0.17, 0.1))), (x, y) => (y < -0.25 || abs(x) > 1.18 ? grey : down), [[-1.7, -0.8, -0.35], [1.7, 0.5, 0.35]], 0.06); w.add(m); g.add(w); return w; });
+  const feet = [-1, 1].map((s) => { const f = k.ball(0.18, beak, [0.3 * s, 0.05, 0.4], [1, 0.4, 1.4]); g.add(f); return f; });
+  return { g, body, neck, wings, feet, awake, sleepy };
+}
+const gans = boss('gans', (k) => {
+  const { g, neck, wings, feet, awake, sleepy } = goose(k);
+  return { root: k.group([0, 0, 0], g), pose: ({ clip, a }) => {
+    const sit = clip === 'sitz', storm = clip === 'sturm', dive = clip === 'fall';
+    wings.forEach((w, i) => { const s = i ? 1 : -1; w.rotation.set(0, sit ? s * 0.9 : storm ? -s * (0.5 + sin(a) * 0.5) : 0, s * (sit ? -0.75 + sin(a) * 0.05 : dive ? 1.05 + sin(a * 2) * 0.05 : storm ? 0.25 + sin(a) * 0.3 : 0.15 + sin(a) * 0.65)); w.scale.setScalar(sit ? 0.72 : 1); });
+    neck.rotation.set(sit ? 0.35 + sin(a) * 0.12 : dive ? 0.7 : storm ? 0.35 : 0, 0, sit ? sin(a) * 0.1 : 0); awake.visible = !sit; sleepy.visible = sit; feet.forEach((f) => (f.visible = !sit)); squash(g, dive ? 0.92 : 1 + sin(a) * (sit ? 0.05 : 0.02)); g.position.y = sit || dive ? 0 : -sin(a) * 0.07; } };
+}, { flug: { frames: 6, fps: 9 }, sturm: { frames: 6, fps: 16 }, fall: { frames: 2, fps: 14 }, sitz: { frames: 6, fps: 6 } }, { canvas: 130, scale: 13, centerY: 1.1 });
+
+export default [gans, knurz, klapp, widder(true), widder(false), dornling];

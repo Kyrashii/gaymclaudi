@@ -18,7 +18,7 @@ export interface Scene {
 }
 
 export const NAMES: Record<string, string> = {
-  oma: 'Oma Hasel', stups: 'Stups', igelin: 'Frau Stachelbeer', meister: 'Meister Borstel', buddel: 'Buddel', uhu: 'Professor Uhlenspiegel', frosch: 'Quentin', moosmutter: 'Moosmutter', biene: 'Summ', schneck: 'Fräulein Schneck', linde: 'Die Alte Linde', dornling: 'Dornling', dornkind: 'Dornling', schild: 'Auf dem Schild',
+  oma: 'Oma Hasel', stups: 'Stups', igelin: 'Frau Stachelbeer', meister: 'Meister Borstel', buddel: 'Buddel', uhu: 'Professor Uhlenspiegel', frosch: 'Quentin', moosmutter: 'Moosmutter', biene: 'Summ', schneck: 'Fräulein Schneck', linde: 'Die Alte Linde', dornling: 'Dornling', dornkind: 'Dornling', gans: 'Plustra', gossel: 'Flaum', schild: 'Auf dem Schild',
 };
 
 const has = (s: State, n: string) => flag(s, n) > 0;
@@ -52,7 +52,8 @@ export function news(who: string, s: State): boolean {
     case 'frosch': return !has(s, 'frosch') || (has(s, 'hut') && !has(s, 'hutzurueck'));
     case 'moosmutter': return !has(s, 'moosmutter') || !!prize(s);
     case 'meister': return (has(s, 'boss:d1') && !s.spin) || (has(s, 'boss:d2') && s.needle < 2 && s.coins >= 80) || (has(s, 'boss:d3') && s.needle === 2 && s.coins >= 150);
-    case 'dornkind': return !has(s, 'dornkind');
+    case 'dornkind': return !has(s, 'ranke') || (has(s, 'boss:d5') && !has(s, 'regendank'));
+    case 'gossel': return !has(s, 'gossel');
     case 'uhu': return !has(s, 'uhu') || (bookFull(s) && !has(s, 'haken')) || (has(s, 'boss:d1') && !has(s, 'traumzeit'));
     default: return false;
   }
@@ -74,7 +75,12 @@ export const WAKE: Scene = { who: 'oma', say: ['Mirle! Raus aus den Federn. Drau
 export const AFTER: Record<string, Scene> = {
   d1: { who: 'linde', say: ['Mirle? So heißt du doch. Ich spüre den ersten Splitter.', 'Der Flüsterwald und die Hügel bekommen wieder Farbe. Sieh selbst.', 'Der Maulwurf im Südwesten sprengt gern Löcher. Der bringt dich über die Felsen im Osten.'] },
   d2: { who: 'linde', say: ['Der zweite Splitter. Ich höre den See wieder plätschern.', 'Weißt du, wer mein Herz genommen hat? Ein ganz junger Dornbusch. Er stand immer in meinem Schatten.', 'Mit deiner Ranke kommst du über die Schlucht im Norden.'] },
+  d5: { who: 'linde', say: ['Da kommt er. Hörst du? Plitsch. Platsch. Regen!', 'Der kleine Dornling tanzt gerade in einer Pfütze. Und hinter dir läuft etwas Gelbes her.', 'Jetzt ist das Tal wirklich wieder ganz.'] },
   d3: { who: 'linde', say: ['Der dritte. Mir ist zum ersten Mal wieder warm.', 'Der Dornenbusch sitzt unter meinen Wurzeln und lässt keinen herein. Er heißt Dornling.', 'Verbrenn die Hecke, aber sei gut zu ihm. Er ist noch klein.'] },
+};
+export const GANS_END: Scene = {
+  who: 'gans',
+  say: ['Halt! Stopp! Nicht so laut! Es schläft doch!', 'Ich weiß, ich weiß. Man nimmt nicht einfach alle Wolken mit. Aber hier oben zieht es, und das Ei war so kalt …', 'Knacks.', ['gossel', 'Piep.'], 'Oh.', ['gossel', 'Piep? Mama?'], 'Es schaut dich an, Mausekind. Ich glaube, da hast du jetzt was am Hals.', 'Nimm die Wolken ruhig wieder mit. Wir brauchen sie nicht mehr. Uns ist warm.'],
 };
 export const DORNLING_END: Scene = {
   who: 'dornling',
@@ -128,7 +134,11 @@ export function talk(who: string, s: State): Scene {
       if (postDone(s)) return { who, say: ['Alle … Briefe … schon … da? Ich … hatte … mit … nächstem … Jahr … gerechnet.', 'Diese … Feder … war … mir … immer … zu … schnell.'], give: 'pin:feder', then: set('postfertig') };
       if (has(s, 'boss:d1') && !has(s, 'post')) return { who, say: ['Ich … bin … auch … die … Post. Vier … Briefe … liegen … hier … seit … dem … Frühling.', 'Du … hast … so … flinke … Füße …'], ask: [{ label: 'Ich trage sie aus', scene: { who, say: ['Für … Borstel, … Buddel, … Quentin … und … den … Professor. Danke!'], then: set('post') } }, { label: 'Nur einkaufen', scene: { who, shop: true, say: ['Sehr … wohl.'] } }] };
       return { who, shop: true, say: [has(s, 'schneck') ? 'Schön … dass … du … wieder … da … bist.' : 'Willkommen … im … schnellsten … Laden … im … Tal.'], then: set('schneck') };
-    case 'dornkind': return { who, then: set('dornkind'), say: has(s, 'dornkind') ? ['Riechst du das? Ich hab eine Blüte. Eine! Ich!'] : ['Hallo. Ich … ich steh jetzt hier. In der Sonne. Das ist erlaubt, hat Oma Hasel gesagt.', 'Stups kommt jeden Tag und erzählt mir von seinem Kreisel. Sehr lang.', 'Danke, dass du nicht weggelaufen bist.'] };
+    case 'gossel': return { who, then: set('gossel'), say: ['Piep!', 'Das Gänseküken Flaum ist dir bis ins Dorf nachgelaufen. Mama Plustra schaut jeden Abend vorbei.', 'Piep piep piep!', 'Es will mit. Ab jetzt watschelt Flaum dir im ganzen Tal hinterher.'] };
+    case 'dornkind':
+      if (has(s, 'boss:d5')) return { who, then: set('regendank'), say: has(s, 'regendank') ? ['Heute war ich dreimal nass. Dreimal!'] : ['ES REGNET! Schau, meine Blüte steht wieder!', 'Oma Hasel sagt, ich darf in jede Pfütze springen, die ich finde. Ich hab schon elf gefunden.'] };
+      if (has(s, 'dornkind') && has(s, 'ranke')) return { who, say: ['Oben an der Ranke wird es windig. Halt dich fest!', 'Wenn eine Wolke unter dir bröselt, dann lauf. Ich hab es von hier unten gesehen.'] };
+      return { who, then: (x) => { x.flags.dornkind = 1; x.flags.ranke = 1; }, say: [has(s, 'dornkind') ? 'Mirle! Ich hab eine Blüte. Eine! Ich! Aber sie lässt den Kopf hängen.' : 'Hallo. Ich steh jetzt hier. In der Sonne. Danke, dass du nicht weggelaufen bist. Aber schau, meine Blüte lässt den Kopf hängen.', 'Es regnet nicht mehr. Alle Wolken sind da oben hingeflogen, zu einem riesigen Nest. Und keine kommt zurück.', 'Ich kann nicht weg, ich bin angewachsen. Aber ich kann was anderes. Pass auf. Hnnnnng …'] };
   }
   return { who, say: ['…'] };
 }

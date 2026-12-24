@@ -176,7 +176,7 @@ export class Deep {
       if (Math.abs(hook.x - f.x) > half * 0.6) f.dir = hook.x > f.x ? 1 : -1;
       const tx = hook.x - f.dir * half * 0.85 - f.x, l = Math.hypot(tx, dy) || 1;
       vx = (tx / l) * Math.min(want, l * 6); vy = (dy / l) * Math.min(want * 0.9, l * 6) * (f.c.ground ? 0.15 : 1); rate = 4;
-      if (!live || d > 120 || f.t > (giant ? 18 : 9)) { f.mood = 'swim'; f.cool = 1.5; f.t = 0; }
+      if (!live || d > (giant ? 220 : 120) || f.t > (giant ? 18 : 9)) { f.mood = 'swim'; f.cool = 1.5; f.t = 0; }
       else if (f.c.temper === 'scheu' && this.speed > 58) { f.mood = 'flee'; f.t = 0; }
       else if (d < (f.c.ground ? 15 : 8) && !this.fish.some((o) => o !== f && o.mood === 'nibble')) { f.mood = 'nibble'; f.t = 0; }
     } else if (f.mood === 'nibble') {

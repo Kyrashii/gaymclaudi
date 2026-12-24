@@ -81,7 +81,8 @@ export async function boot(stage: HTMLElement, slug: string, meta: GameMeta) {
   window.addEventListener('pageshow', () => { last = 0; });
   // The system back gesture is easy to trigger with a thumb: the first one pauses, the second leaves.
   history.pushState({ guard: true }, '');
-  window.addEventListener('popstate', () => { if (allowed && !paused) { setPaused(true); history.pushState({ guard: true }, ''); } else history.back(); });
+  // A link with a hash that is followed in this tab fires the same event. That one belongs to the game.
+  window.addEventListener('popstate', () => { if (location.hash.length > 1) return; if (allowed && !paused) { setPaused(true); history.pushState({ guard: true }, ''); } else history.back(); });
 
   try {
     const load = games[`/src/games/${slug}/index.ts`];

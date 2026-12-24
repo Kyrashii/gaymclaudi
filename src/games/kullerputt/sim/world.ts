@@ -1,4 +1,4 @@
-import { BALL, CUP, CURB, gridKey, lob, rad, sway, type Course, type Deck, type Floor, type P3, type Rail, type Spot, type Thing } from './course';
+import { BALL, CUP, CURB, gridKey, knobs, lob, rad, sway, type Course, type Deck, type Floor, type P3, type Rail, type Spot, type Thing } from './course';
 import type { P } from './shape';
 
 const { hypot, abs, min, max, sqrt, cos, sin } = Math;
@@ -111,10 +111,18 @@ export class World {
     const e = 0.01, [u, v] = this.local(d, x, y, t), m = d.def.move(t + e), a = m.turn ?? 0, [px, py] = d.def.pivot ?? [0, 0], c = cos(a), n = sin(a);
     return [(px + (u - px) * c - (v - py) * n + (m.x ?? 0) - x) / e, (py + (u - px) * n + (v - py) * c + (m.y ?? 0) - y) / e, ((m.h ?? 0) - (d.def.move(t).h ?? 0)) / e];
   }
+  /** Is this a drawbridge that nobody has let down yet? */
+  private up(d: Deck) { return ((this.s.flags ?? 0) & d.by) !== d.by; }
+  /** Marks a switch or bell as touched. */
+  private press(thing: Thing, i: number) {
+    const { s, c } = this, was = s.flags ?? 0, now = was | (1 << i), opens = (by: number) => (now & by) === by && (was & by) !== by;
+    if (now === was) return;
+    s.flags = now; this.emit({ t: 'switch', thing, open: c.colliders.some((k) => k.by && opens(k.by)) || c.decks.some((d) => d.by && opens(d.by)) });
+  }
   deckAt(x: number, y: number, h: number, t: number): Deck | null {
     let best = -Infinity, deck: Deck | null = null;
     for (const d of this.c.decks) {
-      if (d.def.on && !d.def.on(t)) continue;
+      if ((d.def.on && !d.def.on(t)) || this.up(d)) continue;
       const g = this.heightOn(d, x, y, t);
       if (g > best && g < h - BALL + 0.16) { best = g; deck = d; }
     }
@@ -159,9 +167,9 @@ export class World {
       }
     }
     // Walls of every deck, then everything that moves.
-    for (const d of c.decks) if (!d.def.on || d.def.on(t)) this.walls(d, t);
+    for (const d of c.decks) if ((!d.def.on || d.def.on(t)) && !this.up(d)) this.walls(d, t);
     if (this.live) for (const k of c.colliders) { if (k.by && ((s.flags ?? 0) & k.by) === k.by) continue; const at = k.at(t + DT); if (at) this.bodies(at, k.at(t), k.thing, k.kick); }
-    else for (const k of c.colliders) if (k.thing.kind === 'post' || k.thing.kind === 'block' || k.thing.kind === 'bumper' || k.thing.kind === 'well' || k.thing.kind === 'windmill' || k.thing.kind === 'gate') { const at = k.at(0); if (at && k.at(0.37)?.x === at.x && !(k.by && ((s.flags ?? 0) & k.by) === k.by)) this.bodies(at, at, k.thing, k.kick); }
+    else for (const k of c.colliders) if (k.thing.kind === 'post' || k.thing.kind === 'block' || k.thing.kind === 'bumper' || k.thing.kind === 'well' || k.thing.kind === 'windmill' || k.thing.kind === 'bell' || k.thing.kind === 'gate') { const at = k.at(0); if (at && k.at(0.37)?.x === at.x && !(k.by && ((s.flags ?? 0) & k.by) === k.by)) this.bodies(at, at, k.thing, k.kick); }
 
     if (cd < CUP && b.ground) {
       const v = hypot(b.vx, b.vy), most = 4.6 * (1 - 0.55 * (cd / CUP) ** 2);
@@ -243,6 +251,7 @@ export class World {
     if (was && was !== a) { const q = a.turn - was.turn, w = abs(q) > 1 ? 0 : q / DT, rx = pu * c - pv * n, ry = pu * n + pv * c; wx = (a.x - was.x) / DT - w * ry; wy = (a.y - was.y) / DT + w * rx; }
     b.x += nx * push; b.y += ny * push;
     const hit = this.bounce(nx, ny, wx, wy, 0.62, kick);
+    if (thing.kind === 'bell') { if (hit > 0) { this.emit({ t: 'hit', thing, speed: hit }); this.press(thing, knobs(this.c.def.things).indexOf(thing)); } return; }
     if (kick && hit > 0) this.s.bumps = (this.s.bumps ?? 0) + 1;
     if (kick && hit > 0) this.emit({ t: 'bump', thing, x: a.x, y: a.y, h: b.h });
     else if (hit > 0.4) this.emit({ t: 'hit', thing, speed: hit });
@@ -252,7 +261,7 @@ export class World {
 
   private gadgets() {
     const { s, c } = this, b = s.ball;
-    if (b.ground) { let i = -1; for (const w of c.def.things ?? []) if (w.kind === 'switch') { i++; if (!((s.flags ?? 0) & (1 << i)) && hypot(b.x - w.at[0], b.y - w.at[1]) < (w.r ?? 0.42)) { const was = s.flags ?? 0; s.flags = was | (1 << i); const now = s.flags; this.emit({ t: 'switch', thing: w, open: c.colliders.some((k) => k.by && (now & k.by) === k.by && (was & k.by) !== k.by) }); } } }
+    if (b.ground) knobs(c.def.things).forEach((w, i) => { if (w.kind === 'switch' && hypot(b.x - w.at[0], b.y - w.at[1]) < (w.r ?? 0.42)) this.press(w, i); });
     if (s.busy > 0) return;
     for (const w of c.def.things ?? []) {
       if (w.kind === 'jump' && b.ground && hypot(b.x - w.at[0], b.y - w.at[1]) < (w.r ?? 0.4)) { b.vh = w.up; if (w.push) { b.vx += w.push[0]; b.vy += w.push[1]; } b.ground = false; b.h += 0.02; s.busy = 60; this.emit({ t: 'jump', thing: w }); return; }

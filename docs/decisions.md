@@ -26,6 +26,9 @@
 - Kullerputt's cover comes from the game's own renderer (`tools/cover.mjs`), so it is not part of `npm run sprites`.
 - Kullerputt counts a stroke the moment it is played, and a closed tab puts the ball back where it lay.
 - Butterblum has no indoor maps. A door opens a window, which saves walking and works better with a thumb.
+- Butterblum's house is a real room now. It borrows a corner of the valley's grid like the mine, so walking, tapping and path finding stay the same code.
+- Furniture may stand anywhere as long as the door and every usable piece can still be reached; the game checks this instead of the player finding out later.
+- Cosiness counts each kind of piece once, so variety pays and ten chairs do not. It gives a little breath per level and lets neighbours visit in the afternoon.
 - Butterblum picks the tool itself. One button and a tap always do the obvious thing, holding does a whole row.
 - Butterblum stops the clock in every window and never punishes: tired mice get carried home, animals only get shy.
 - Butterblum keeps the bag without a limit, because sorting is no fun on a small screen.
@@ -34,6 +37,8 @@
 - The pudding in Kuchenschlacht is the only device that stands on the road, and only three fit: more would close the road for good.
 - The dish of the day in Kuchenschlacht comes from the date alone, so it needs no server. It is stored once seen, so winning a map does not change it.
 - In Kuchenschlacht a device goes back for its full price for six seconds, or until the first wave. That replaces a confirmation when building with a thumb.
+- Cooks in Kuchenschlacht are sent with two taps, face then place, instead of being dragged: a drag already moves the map on small phones.
+- Pushing and freezing the same guest works a little less each time in Kuchenschlacht. Otherwise a full kitchen keeps endless mode going for ever.
 - Its maps are 9 by 13 tiles and lie down on wide screens, so tiles stay thumb-sized in both directions.
 - Stars buy recipes and can be handed back at any time, so no choice in the recipe book is ever wrong.
 - Café Zimtschnecke saves the whole day as plain data every few seconds, so a killed tab resumes mid-order.
@@ -48,6 +53,9 @@
 - Moosherz has a roll that goes where the thumb points, never at the foe Mirle just hit. The test bot does not roll, so its boss wins are a lower bound.
 - Badges in Moosherz replace the chests that only held money. Saves that opened those chests already get the badge when they load.
 - Boss rematches and endless waves in Moosherz happen in dreams: they cost no hearts, no honey and change nothing in the valley.
+- The fifth dungeon of Moosherz opens after the ending, so old saves that are finished have a reason to come back.
+- Gliding in Moosherz sits on the roll button: roll over an edge and the dandelion opens. A press up to 0.18 seconds late still counts.
+- The sky foes of Moosherz have pages in the beetle book but do not count for the professor's reward, so a finished book stays finished.
 - Pfotenflitzer is live 3D with three.js. Every model is built in code from painted clay shapes, so there are no model files to load.
 - Pfotenflitzer accelerates by itself. One thumb steers, pulls far out to drift and taps for items; buttons for a second thumb are optional.
 - Pfotenflitzer lowers its resolution by itself when frames get slow, before anything stutters.
@@ -71,6 +79,9 @@
 - Funkelwacht's trails, ponds and groves come from the seed, and the view paints them in small tiles ahead of the camera. Nothing about the land is stored.
 - Every lantern in Funkelwacht has its own colour and blessing, so the order of lighting them is a choice. Nights stored before that get colours in a fixed order.
 - Something visits a Funkelwacht night every minute (star, lost lights, moon circle, thief), because the lanterns are usually all lit by minute three.
+- Every second lantern in Funkelwacht brings a dream, which bends a rule. Gifts stay about numbers, so the two choices feel different.
+- Friends in Funkelwacht come from the counts the dream book already kept, so long-time players have some at once.
+- The night of the day uses fixed upgrades and lends a hero, so it is fair and lets people try heroes they lack. It has no server and compares only with your own best.
 - Winning a Funkelwacht place opens moon phases that stack one harder rule each, instead of a difficulty menu.
 - Hits on the same Grummel add up to one number, otherwise late nights cannot be read on a phone.
 - Pfotenflitzer's steering help only acts when a kart is about to leave the road, so good lines and drifts stay as fast as without it.
@@ -100,3 +111,31 @@
 - Otterglück: every lost guardian fight makes the rod a little stronger for the next try against that guardian, so nobody gets stuck. It is not announced.
 - Otterglück: small fish leave the bait alone while a guardian is around, otherwise they snatch it away every time.
 - Otterglück: a bot plays the whole story on paper (real fishing, sailing as distance over speed). It sets prices and strength and catches dead ends.
+- Kullerputt: cup rivals replay rounds recorded offline (`tools/rivals.mjs`) on a course of their own, tick by tick with the player. No thinking on the phone, and a test proves that every round still ends in the cup.
+- Kullerputt: a lost match only repeats that match, not the whole cup.
+- Kullerputt: own holes are a 5 by 8 board with one byte per tile, so a whole hole fits into the hash of a link. No server, nothing to moderate; names are cut to 20 characters and shown as plain text. Append to `PIECES`, never reorder.
+- Kullerputt: an own hole can be sent only after its builder has holed it, so every shared hole is possible. Any change to it clears the record.
+- The page ignores `popstate` while the address has a hash, because following a link inside the open tab fires it too and looked like the back gesture.
+- Pfützenpolka renders each song sample by sample in a worker into two recordings, band and tune. A miss lowers only the tune, and nothing depends on timers while a song plays.
+- Pfützenpolka judges the time stamp of the touch against the audio clock, minus the output delay the browser reports and a personal offset. The picture runs ahead by its own offset.
+- Until somebody calibrates in Pfützenpolka, every hit pulls the offset a little towards the player, so nobody has to open a settings screen first.
+- After a pause Pfützenpolka starts three beats earlier and counts in; drops before the pause are not judged twice. A song in progress is not saved, it lasts two minutes at most.
+- Failing a song in Pfützenpolka is impossible without a charm; one star (55 %) opens the next song on any level.
+- Mumpeltal: wild creatures walk about in the open and one bumps into them. There are no random fights, so on a phone every fight is a choice.
+- Mumpeltal: a team has four creatures and everyone learns from every fight. Six would not fit on a phone and would need grinding.
+- Mumpeltal: a ring closes on every hit; tapping on the beat strengthens one's own hits and softens the others'. "Takt-Hilfe" in the menu does it alone.
+- Mumpeltal: a story scene is saved as a whole and a fight after every turn. A fight won in a scene that was cut off is not fought again.
+- Mumpeltal: a test plays the scripts and maps from the first bed to the last star, and a bot of modest skill holds the balance along the way.
+- Mumpeltal: small rooms use a closer camera, everything else keeps 216 game pixels.
+- Knopfhausen: Wusel find their own work and walk every good by hand. The player only builds, so a thumb is enough and the village is worth watching.
+- Knopfhausen: paths appear where many walk and make walking a little faster; paved ways are a choice, never a duty.
+- Knopfhausen: a plan starts as a ghost on a good free spot nearby. Most buildings then need a single tap on the check mark.
+- Knopfhausen: nobody dies. Unhappy Wusel move away, but the first six always stay, so no village is ever lost.
+- Knopfhausen: a building bot plays all ten chapters in the tests; numbers may change as long as it still wins each of them.
+- Knopfhausen: demo.json, the village behind the title, is a save of that bot. Make a new one if the shape of a save changes.
+- Sternputzer: the field is a fixed 212 by 372 px on every screen, so patterns, scores and medals mean the same on every phone.
+- Sternputzer: lifting the thumb slows time to a tenth and drains the shine multiplier. It is a rest for the hand, not a way to score.
+- Sternputzer: the ship fires by itself and follows the thumb relatively; the special sits on the left, away from the steering thumb, and also on double tap.
+- Sternputzer: a flight can go on from the last section after the hearts run out, but such a patched flight wins no medal.
+- Sternputzer: medal thresholds come from what a bot scores, and tests hold that every ship can win every stage and every star piece can be won.
+- Sternputzer: the daily flight ignores shelf upgrades, so its scores compare fairly between days.

@@ -44,6 +44,8 @@ export interface DeckDef {
   pivot?: P;
   /** Solid only while this is true. */
   on?: (t: number) => boolean;
+  /** A drawbridge: only down once these switches have been touched. Needs `on` as well, so that nothing builds on it. */
+  by?: number[];
 }
 export type Patch =
   | { kind: 'sand' | 'ice' | 'cream' | 'water'; shape: Shape }
@@ -75,7 +77,9 @@ export type Thing =
   | { kind: 'cannon'; at: P; to: P; peak?: number }
   /** A button on the floor. Rolling over it opens the gates that wait for it. */
   | { kind: 'switch'; at: P; r?: number }
-  /** Stays shut until every switch in `by` (counted in the order of the list) has been rolled over. */
+  /** Works like a switch, but stands in the way and wants to be hit. */
+  | { kind: 'bell'; at: P; r?: number }
+  /** Stays shut until every switch or bell in `by` (counted in the order of the list) has been rolled over. */
   | { kind: 'gate'; at: P; size: P; turn?: number; by: number[] }
   /** Runs round a closed track. */
   | { kind: 'train'; pts: P[]; period: number; phase?: number; cars?: number }
@@ -102,7 +106,7 @@ export interface HoleDef {
   /** Extra scenery room, in units, around the lanes. */
   margin?: number;
 }
-export type WorldId = 'wiese' | 'zucker' | 'lagune' | 'spuk' | 'frost' | 'sterne' | 'spiel';
+export type WorldId = 'wiese' | 'zucker' | 'lagune' | 'spuk' | 'frost' | 'sterne' | 'spiel' | 'schloss';
 
 /* ------------------------------------------------ built hole */
 
@@ -111,6 +115,8 @@ export interface Deck {
   def: DeckDef; shape: Shape; h: Height; floor: Floor;
   loops: Loop[]; cells: P[][]; walls: Wall[];
   grid: Map<number, Wall[]>;
+  /** Mask of the switches this one waits for. */
+  by: number;
 }
 export interface Rail { kind: 'loop' | 'pipe'; pts: Float64Array; len: number; n: number; step: number; push: number; entry: P3; exit: P3; dir: P; out: P; thing: Thing }
 export interface Collider {
@@ -130,10 +136,14 @@ export const CUP = 0.31;
 export const gridKey = (x: number, y: number) => (Math.floor(x) + 512) * 1024 + Math.floor(y) + 512;
 export const rad = (deg: number) => (deg * PI) / 180;
 
+/** Things that remember being touched, in the order that `by` counts them. */
+export const knobs = (list: Thing[] = []) => list.filter((t): t is Extract<Thing, { kind: 'switch' | 'bell' }> => t.kind === 'switch' || t.kind === 'bell');
+const mask = (by: number[] = []) => by.reduce((m, i) => m | (1 << i), 0);
+
 export function build(def: HoleDef, sea = false): Course {
   const decks: Deck[] = def.decks.map((d) => {
     const h = typeof d.h === 'function' ? d.h : flat(d.h ?? 0);
-    return { def: d, shape: d.shape, h, floor: d.floor ?? def.turf ?? 'grass', ...trace(d.shape, 0.2), walls: [], grid: new Map() };
+    return { def: d, shape: d.shape, h, floor: d.floor ?? def.turf ?? 'grass', ...trace(d.shape, 0.2), walls: [], grid: new Map(), by: mask(d.by) };
   });
   const still = decks.filter((d) => !d.def.move && !d.def.on);
   for (const d of decks) {
@@ -209,6 +219,7 @@ function colliders(t: Thing, floor: Height): Collider[] {
   const fixed = (x: number, y: number, r: number, tall: number, kick = 0) => { const z = floor(x, y), s: Spot = { x, y, turn: 0, hx: 0, hy: 0, r, z0: z - 0.5, z1: z + tall }; return make(() => s, kick); };
   switch (t.kind) {
     case 'bumper': return [fixed(t.at[0], t.at[1], t.r ?? 0.42, 0.7, 5.2)];
+    case 'bell': return [fixed(t.at[0], t.at[1], t.r ?? 0.34, 1.2, 1.6)];
     case 'post': return [fixed(t.at[0], t.at[1], t.r ?? 0.35, 0.9)];
     case 'block': { const z = floor(...t.at), s: Spot = { x: t.at[0], y: t.at[1], turn: rad(t.turn ?? 0), hx: t.size[0] / 2 - 0.06, hy: t.size[1] / 2 - 0.06, r: 0.06, z0: z - 0.5, z1: z + (t.tall ?? 0.6) }; return [make(() => s)]; }
     case 'slider': {
@@ -242,7 +253,7 @@ function colliders(t: Thing, floor: Height): Collider[] {
       const z = floor(...t.at), n = t.n ?? 1;
       return Array.from({ length: n }, (_, i) => make((s) => { const a = 2 * PI * (s / t.period + (t.phase ?? 0) + i / n); return { x: t.at[0] + cos(a) * t.radius, y: t.at[1] + sin(a) * t.radius, turn: 0, hx: 0, hy: 0, r: t.r ?? 0.34, z0: z - 0.2, z1: z + 0.8 }; }));
     }
-    case 'gate': { const z = floor(...t.at), s: Spot = { x: t.at[0], y: t.at[1], turn: rad(t.turn ?? 0), hx: t.size[0] / 2 - 0.06, hy: t.size[1] / 2 - 0.06, r: 0.06, z0: z - 0.5, z1: z + 1.5 }; return [{ ...make(() => s), by: t.by.reduce((m, i) => m | (1 << i), 0) }]; }
+    case 'gate': { const z = floor(...t.at), s: Spot = { x: t.at[0], y: t.at[1], turn: rad(t.turn ?? 0), hx: t.size[0] / 2 - 0.06, hy: t.size[1] / 2 - 0.06, r: 0.06, z0: z - 0.5, z1: z + 1.5 }; return [{ ...make(() => s), by: mask(t.by) }]; }
     case 'train': {
       const way = lap(t.pts), n = t.cars ?? 3;
       return Array.from({ length: n }, (_, i) => make((s) => { const p = way.at(s / t.period + (t.phase ?? 0) - (i * CAR) / way.len), z = floor(p.x, p.y); return { ...p, hx: 0.26, hy: 0.1, r: 0.16, z0: z - 0.3, z1: z + 0.7 }; }));
