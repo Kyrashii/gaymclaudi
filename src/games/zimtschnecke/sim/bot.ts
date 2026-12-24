@@ -34,12 +34,14 @@ export class Bot {
     const { s } = day, late = () => (this.rnd() < this.skill.slip ? 2.5 : 0.1);
     if (s.flow >= 1 && s.guests.length > 1) return day.castMagic();
     for (const [i, g] of day.assignment()) { const p = s.tray[i]!; if (p.tops.length === g.tops.length) return day.serve(i); const t = g.tops.find((x) => !p.tops.includes(x)); if (t) return day.top(t); }
+    if (s.parcel) for (let i = 0; i < s.tray.length; i++) if (day.packs(i) >= 0 && !day.assignment().has(i)) return day.serve(i);
     if (s.tray.includes(null)) {
       const o = s.oven.findIndex((x) => x && x.t > dish(x.dish).time + late()); if (o >= 0) { day.tapOven(o); return true; }
     }
     const f = s.iron.findIndex((x) => x && x.t > dish(x.dish).time + late() * 0.8 && (!x.side || s.tray.includes(null))); if (f >= 0) { day.tapIron(f); return true; }
     const c = s.coins.findIndex((n) => n > 0); if (c >= 0) return day.collect(c);
     for (const g of day.waiting()) if (day.missing(g.dish) && this.start(day, g.dish)) return true;
+    for (const x of s.parcel?.items ?? []) if (!x.q && day.missing(x.dish) && this.start(day, x.dish)) return true;
     if (!s.tray.includes(null) && !day.assignment().size) { day.toss(0); return true; }
     // Nothing to do: put something in the oven ahead of time.
     const ahead = stationDishes(day.setup.menu, 'ofen')[0];
