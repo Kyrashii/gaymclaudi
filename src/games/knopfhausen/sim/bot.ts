@@ -81,7 +81,7 @@ export class Bot {
       if (g.read(w) >= g.n || !g.plan || g.plan === 'haus' || (g.plan === 'feuer' && have('feuer'))) continue;
       if (isWay(g.plan)) { for (let y = 1; y < w.size - 1; y++) for (let x = 1; x < w.size - 1; x++) if (g.read(w) < g.n && Math.hypot(x - w.boot.x, y - w.boot.y) < 14) w.paint(g.plan, x, y); continue; }
       if (s.houses.some((h) => h.k === g.plan && !h.ok)) continue;
-      const b = bau(g.plan); if (b.kind === 'wunder' ? !w.missing(b.cost).some((x) => w.stock(x) < b.cost[x]! * 0.6) && this.build(g.plan) : this.build(g.plan)) return;
+      if (this.build(g.plan)) return;
     }
     if (food < n * 0.7 && this.old('beerler', 70) && (want('beerler', per(12)) || want('angler', per(14)))) return;
     if (w.stock('tau') < n * 0.4 && this.old('brunnen', 60) && want('brunnen', per(8))) return;
@@ -97,7 +97,7 @@ export class Bot {
     const chain: [number, BauId[]][] = [[10, ['hafer', 'muehle', 'toaster', 'spieluhr']], [16, ['feuer']], [18, ['puster', 'spule', 'strick', 'post']], [24, ['minze', 'teestube', 'badetasse', 'gaertner']], [30, ['hummeln', 'glas', 'kerzler', 'papierer', 'tinte', 'buecherei']]];
     for (const [m, list] of chain) if (n > m) for (const k of list) if (want(k, 1)) return;
     if (s.houses.some((h) => h.lack === 'leer') && this.old('gaertner', 120) && want('gaertner', 3)) return;
-    if (s.knopf > 60 && n > 12 && !saving) for (const k of ['blumen', 'domino', 'laterne', 'zwerg', 'kreisel', 'murmeln'] as const) if (want(k, k === 'murmeln' ? 1 : per(9))) return;
+    if (s.knopf > 60 && n > 12 && !saving) for (const k of ['blumen', 'domino', 'laterne', 'zwerg', 'kreisel', 'murmeln'] as const) if (want(k, k === 'murmeln' ? 1 : Math.min(10, per(9)))) return;
   }
   /** At least `t` seconds since the last one of these was started. */
   private old(k: BauId, t: number) { return this.w.s.t - (this.begun.get(k) ?? -1e9) > t; }

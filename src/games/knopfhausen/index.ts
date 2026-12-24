@@ -194,7 +194,7 @@ const create: CreateGame = async (ctx) => {
         if (e.what === 'froh') { sound(g.k === 'igel' ? 'schmatz' : 'erfuellt'); haptic('cheer'); ui.toast({ kater: 'Krümel schnurrt! Da liegt etwas im Gras.', igel: 'Ignaz ist satt und pflanzt Beeren!', schnecke: `${name} kichert. Da liegt was im Gras!` }[g.k], g.k, 5); }
         break;
       }
-      case 'fest': if (e.on) { sound('ziel'); haptic('cheer'); ui.toast('Das Fest beginnt!', 'fest', 3); } else { sound('erfuellt'); ui.toast('Was für ein Fest! Alle sind jetzt eine Weile glücklicher.', 'herz', 5); store(); } tune(); break;
+      case 'fest': if (e.on) { sound('ziel'); haptic('cheer'); ui.hush(); ui.toast('Das Fest beginnt!', 'fest', 2.5); } else { sound('erfuellt'); ui.toast('Was für ein Fest! Alle sind jetzt eine Weile glücklicher.', 'herz', 5); store(); } tune(); break;
       case 'season': sound('saison'); tune(); ui.toast({ fruehling: 'Der Frühling ist da!', sommer: 'Der Sommer ist da!', herbst: 'Es wird Herbst. Zeit für Vorräte!', winter: 'Es schneit! Häuser brauchen jetzt Zweige zum Heizen.' }[e.s], { fruehling: 'bluete', sommer: 'sonne', herbst: 'blatt', winter: 'schnee' }[e.s], 4.5); break;
       case 'crow': if (e.here) { sound('krah'); ui.toast('Kora ist gelandet. Sie will handeln.', 'kraehe'); } break;
       case 'wish': if (e.done) { sound('erfuellt'); haptic('cheer'); ui.toast(`${e.wish.name} strahlt! +${e.wish.pay} Knöpfe`, 'knopf'); } else { sound('wunsch'); tip('wunsch', `${e.wish.name} hat einen Wunsch. Tipp auf die Sprechblase.`, 'wunsch'); } break;

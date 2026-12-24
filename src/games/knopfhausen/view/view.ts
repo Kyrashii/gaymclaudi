@@ -125,7 +125,7 @@ export class View {
     for (const m of [this.shakes, this.pops]) for (const [k, v] of m) if (v - dt <= 0) m.delete(k); else m.set(k, v - dt);
 
     for (const h of w.s.houses) if (sees(h.x + 1, h.y + 1, 6, 4)) this.house(w, h, dt, add, o, dark, tail, veil);
-    this.folk(w, dt, add, o, sees); this.guest(w, dt, add, o); if (w.s.fest) this.party(w, dt);
+    this.folk(w, dt, add, o, sees); this.guest(w, dt, add, o, dark); if (w.s.fest) this.party(w, dt);
     if (w.scene.dark) for (let i = 0; i < 9; i++) { const x = hash2(i, 1, 71) * s, y = hash2(i, 2, 71) * s; if (w.land.ground[Math.floor(y) * s + Math.floor(x)] !== T.Wasser && !w.occ[Math.floor(y) * s + Math.floor(x)] && sees(x, y, 7, 5)) add(y + 0.3, () => r.sprite(this.still('rhabarber', i % 2), x * TILE, (y + 0.3) * TILE, { alpha: 0.55 * veil })); }
     things.sort((a, b) => a.y - b.y); for (const t of things) t.draw();
     this.kora(w, dt); this.insects(w, dt, cx, cy, dark); this.particles(dt);
@@ -201,10 +201,11 @@ export class View {
   }
   /** Where a visitor can be touched, in tiles around its feet. */
   onGuest(g: Guest, x: number, y: number) { const [w, h] = { kater: [3.9, 3.7], igel: [2, 2.6], schnecke: [2.5, 3.6] }[g.k]; return Math.abs(x - g.x) < w && y < g.y + 0.5 && y > g.y - h; }
-  private guest(w: World, dt: number, add: (y: number, f: () => void) => void, o: Shown) {
+  private guest(w: World, dt: number, add: (y: number, f: () => void) => void, o: Shown, dark: number) {
     this.purr -= dt; const g = w.s.guest; if (!g) return; const { r } = this, x = Math.round(lerp(g.px, g.x, w.alpha) * TILE), y = Math.round(lerp(g.py, g.y, w.alpha) * TILE), time = this.t, walks = Math.hypot(g.x - g.px, g.y - g.py) > 0.001;
     const clip = g.k === 'kater' ? (g.phase !== 'da' ? 'walk' : this.purr > 0 ? 'purr' : 'sleep') : g.k === 'igel' ? (g.phase !== 'da' ? 'walk' : g.busy > 0 ? 'eat' : 'idle') : g.busy > 0 ? 'hide' : 'walk', l = r.atlas.look(g.k, clip, time), flip = !g.left;
     const wide = { kater: 58, igel: 27, schnecke: 34 }[g.k]; add(g.y - 0.3, () => { r.disc(x, y - 3, wide, g.k === 'kater' ? 13 : 8, SHADOW, 0.24); r.sprite(l.frame, x, y, { flip, alpha: o.ghost || o.brush ? 0.4 : 1 }); });
+    if (dark > 0.02) r.light(x, y - 20, wide * 1.5, C.warm, dark * 0.5, 0.6);
     if (g.k === 'kater' && walks && Math.random() < dt * 9) this.bit({ x: x + (Math.random() - 0.5) * 80, y: y - 1, vy: -6, vx: (Math.random() - 0.5) * 14, c: C.dust, kind: 'smoke', size: 2, life: 0.7 });
     if (g.k === 'kater' && clip === 'purr' && Math.random() < dt * 3) this.bit({ x: x + (flip ? 34 : -34), y: y - 56, vy: -14, vx: (Math.random() - 0.5) * 16, c: CONFETTI[Math.floor(Math.random() * 5)], kind: 'note', life: 1.3 });
     if (g.k === 'schnecke') {
@@ -222,7 +223,7 @@ export class View {
   /** Fireworks above the fire. */
   private party(w: World, dt: number) {
     const f = w.s.fest!, h = w.house(f.b); if (!h || f.t > FEST_TIME - 3) return; this.rocket -= dt; if (this.rocket > 0) return; this.rocket = 0.45 + Math.random() * 0.7;
-    const x = (h.x + 1) * TILE + (Math.random() - 0.5) * 170, y = (h.y - 5) * TILE - Math.random() * 60, c = CONFETTI[Math.floor(Math.random() * 5)], n = 26, big = 38 + Math.random() * 30;
+    const side = Math.random() < 0.5 ? -1 : 1, x = (h.x + 1) * TILE + side * (26 + Math.random() * 66), y = (h.y - 1.5) * TILE - Math.random() * 74, c = CONFETTI[Math.floor(Math.random() * 5)], n = 26, big = 38 + Math.random() * 30;
     for (let i = 0; i < n; i++) { const a = (i / n) * 6.283, v = i % 2 ? big : big * 0.62; this.bit({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, c: i % 2 ? c : C.pale, kind: 'star', life: 1 + Math.random() * 0.5 }); }
     this.boom?.();
   }

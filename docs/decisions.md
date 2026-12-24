@@ -137,8 +137,12 @@
 - Knopfhausen: paths appear where many walk and make walking a little faster; paved ways are a choice, never a duty.
 - Knopfhausen: a plan starts as a ghost on a good free spot nearby. Most buildings then need a single tap on the check mark.
 - Knopfhausen: nobody dies. Unhappy Wusel move away, but the first six always stay, so no village is ever lost.
-- Knopfhausen: a building bot plays all ten chapters in the tests; numbers may change as long as it still wins each of them.
+- Knopfhausen: a building bot plays all chapters in the tests; numbers may change as long as it still wins each of them.
 - Knopfhausen: demo.json, the village behind the title, is a save of that bot. Make a new one if the shape of a save changes.
+- Knopfhausen: visitors from the big world only give. Ignoring them costs nothing, so they are a surprise and never a chore.
+- Knopfhausen: the collection belongs to the player, not to a village. Full pages open decorations everywhere, never anything that makes a chapter easier.
+- Knopfhausen: the three extra chapters open after chapters 6, 7 and 9, so players who are stuck still find something new.
+- Knopfhausen: goods that a goal or a wonder waits for are used up last. Otherwise a big village eats its own savings.
 - Sternputzer: the field is a fixed 212 by 372 px on every screen, so patterns, scores and medals mean the same on every phone.
 - Sternputzer: lifting the thumb slows time to a tenth and drains the shine multiplier. It is a rest for the hand, not a way to score.
 - Sternputzer: the ship fires by itself and follows the thumb relatively; the special sits on the left, away from the steering thumb, and also on double tap.
