@@ -1,3 +1,5 @@
+import { RUNS, type RunId } from '../data/races';
+import { DAY, flight, night } from './day';
 import { Rng, clamp } from '@kit/math';
 import { Area, T, type Gift, type ItemId, type Room, type Spec, type Thing } from './area';
 import { BOSSES } from './bosses';
@@ -37,8 +39,9 @@ export type SimEvent =
   | { t: 'gift'; gift: Gift; from: string } | { t: 'moos'; x: number; y: number } | { t: 'door'; x: number; y: number; how: string } | { t: 'nokey'; big: boolean }
   | { t: 'room'; room: number } | { t: 'area'; id: string } | { t: 'leave'; link: string } | { t: 'talk'; who: string } | { t: 'read'; text: string } | { t: 'hole'; name: string } | { t: 'bell'; opens: string }
   | { t: 'shield' | 'chime'; x: number; y: number } | { t: 'wave'; n: number; of: number } | { t: 'dreamwon'; id: DreamId }
-  | { t: 'boss'; name: string } | { t: 'bossdown'; x: number; y: number; id: string };
+  | { t: 'glow'; x: number; y: number } | { t: 'start'; run: RunId } | { t: 'count'; n: number } | { t: 'gate'; x: number; y: number; left: number } | { t: 'finish'; run: RunId; time: number } | { t: 'lost'; run: RunId } | { t: 'boss'; name: string } | { t: 'bossdown'; x: number; y: number; id: string };
 
+export interface Race { id: RunId; /** Next gate. */ n: number; /** Below zero while the start is counted down. */ time: number }
 export interface Move { x: number; y: number; held?: boolean }
 const HW = 5, HH = 4, SPEED = 84, REACH = 25;
 /** Seconds a roll takes and how long the next one has to wait. */
@@ -74,6 +77,9 @@ export class World {
   private hadFoes = false;
   /** Fights that only happen while Mirle sleeps. */
   dream: Dream | null = null;
+  race: Race | null = null;
+  /** Seconds of quick feet after a roll, and when each firefly of the moon badge may pinch again. */
+  private quick = 0; private pinch = [0, 0, 0];
   /** The shell badge is up. */
   shell = false;
   rollRest = 0;
@@ -99,7 +105,7 @@ export class World {
   enter(id: string, at: { link: string } | { x: number; y: number }) {
     const a = (this.area = this.make(id));
     this.foes = []; this.shots = []; this.drops = []; this.zones = []; this.bombs = []; this.rollers = []; this.wing = this.hook = this.boss = null; this.slide = null;
-    this.cleared.clear(); this.flipped = false; this.room = -1; this.gift = null;
+    this.race = null; this.cleared.clear(); this.flipped = false; this.room = -1; this.gift = null;
     for (const t of a.things) this.restore(t);
     for (const b of a.bridges) if (flag(this.state, `solved:${a.id}:${a.rooms[b.room].key}`)) a.ground[b.y][b.x] = '=';
     let x: number, y: number;
@@ -128,6 +134,7 @@ export class World {
     if (s.k === 'hole' && done) t.on = 1;
     if (s.k === 'npc' && s.who === 'dornkind' && !flag(st, 'ende')) t.gone = true;
     if (s.k === 'npc' && s.who === 'gossel' && (!flag(st, 'boss:d5') || flag(st, 'gossel'))) t.gone = true;
+    if (s.k === 'glow' && done) t.gone = true;
     if (s.k === 'portal' && s.link === 'd5' && !flag(st, 'ranke')) t.gone = true;
   }
   /** Turns the water in front of a bell into a bridge. `opens` is x0,y0,x1,y1 in tiles. */
@@ -239,7 +246,7 @@ export class World {
     if (h.act !== 'free') return null;
     let best: Thing | null = null, bd = 26;
     for (const t of this.around(h.x, h.y, 2)) {
-      if (!(t.k === 'npc' || t.k === 'sign' || (t.k === 'chest' && !t.on) || (t.k === 'hole'))) continue;
+      if (!(t.k === 'npc' || t.k === 'sign' || (t.k === 'chest' && !t.on) || t.k === 'hole' || (t.k === 'start' && !this.race))) continue;
       const dy = t.y - h.y, dx = t.x - h.x, d = Math.hypot(dx, dy);
       if (d < bd && (d < 13 || gap(h.aim, Math.atan2(dy, dx)) < 1.15)) { bd = d; best = t; }
     }
@@ -350,6 +357,7 @@ export class World {
     const s = t.s;
     if (s.k === 'npc') this.emit({ t: 'talk', who: s.who });
     else if (s.k === 'sign') this.emit({ t: 'read', text: s.text });
+    else if (s.k === 'start') this.emit({ t: 'start', run: s.run });
     else if (s.k === 'hole') { if (!t.on) { t.on = 1; t.t = 0; this.state.flags[t.id] = 1; } this.emit({ t: 'hole', name: s.name }); }
     else if (s.k === 'chest' && !t.on) { t.on = 1; t.t = 0; this.state.flags[t.id] = 1; this.give(s.gives, 'chest'); }
   }
@@ -434,7 +442,7 @@ export class World {
     st.hp = Math.max(0, st.hp - dmg);
     if (st.hp > 0) return;
     if (st.honey > 0 && !this.dream) { st.honey--; st.hp = Math.min(st.max, 10); h.safe = 2.2; this.emit({ t: 'honey' }); return; }
-    h.act = 'dead'; h.t = 0; h.moving = false; this.wing = this.hook = null; this.emit({ t: 'dead' });
+    h.act = 'dead'; h.t = 0; this.race = null; h.moving = false; this.wing = this.hook = null; this.emit({ t: 'dead' });
   }
 
   /* ------------------------------------------------ for foes */
@@ -456,12 +464,40 @@ export class World {
     h.t += dt; h.safe = Math.max(0, h.safe - dt); h.hurt = Math.max(0, h.hurt - dt);
     for (const k of Object.keys(this.rest) as ItemId[]) this.rest[k] = Math.max(0, this.rest[k] - dt);
     if (this.slide) { const s = this.slide; s.t += dt; h.x += s.dx * dt; h.y += s.dy * dt; h.moving = true; if (s.t >= 0.5) { this.slide = null; this.entry = { x: h.x, y: h.y }; Object.assign(st, { x: h.x, y: h.y }); } return; }
+    if (this.outdoors) this.outside(dt); this.quick = Math.max(0, this.quick - dt);
+    if (this.race && this.race.time < 0) { m = { x: 0, y: 0 }; h.safe = Math.max(h.safe, 1); }
     this.moveHero(dt, m);
+    if (this.wears('mond') && h.act !== 'dead' && h.act !== 'hold') this.orbit(dt);
     if (h.act === 'dead' || h.act === 'hold') { this.moveDrops(dt); this.tickThings(dt); return; }
     this.moveFoes(dt); this.moveShots(dt); this.moveTools(dt); this.moveDrops(dt); this.tickThings(dt);
     if (this.outdoors && !this.shell && this.wears('muschel') && Math.floor(this.time / 20) !== Math.floor((this.time - dt) / 20)) this.shell = true;
     if (this.dream) this.dreaming(dt); else if (!this.outdoors) this.checkRoom();
     if (this.wears('glocke') && Math.floor(this.time / 1.6) !== Math.floor((this.time - dt) / 1.6)) this.chime();
+  }
+
+  /** Day and night, fireflies and races. */
+  private outside(dt: number) {
+    const st = this.state, h = this.hero, r = this.race;
+    if (!r) st.tod = (st.tod + dt / DAY) % 1;
+    if (night(st.tod)) for (const t of this.around(h.x, h.y, 2)) if (t.k === 'glow') { const p = flight(t.x, t.y, this.time); if (Math.hypot(p.x - h.x, p.y - h.y) < 15) { t.gone = true; st.flags[t.id] = 1; st.glow++; this.emit({ t: 'glow', x: p.x, y: p.y }); } }
+    if (!r) return;
+    const was = r.time; r.time += dt;
+    if (r.time < 0) { if (Math.floor(was) !== Math.floor(r.time) || was === -3) this.emit({ t: 'count', n: -Math.floor(r.time) }); return; }
+    if (was < 0) this.emit({ t: 'count', n: 0 });
+    const c = RUNS[r.id], [x, y] = c.gates[r.n], gx = x * T + 8, gy = y * T + 8;
+    if (Math.hypot(gx - h.x, gy - h.y) < 21) { r.n++; this.emit({ t: 'gate', x: gx, y: gy, left: c.gates.length - r.n }); if (r.n === c.gates.length) { this.race = null; this.emit({ t: 'finish', run: r.id, time: r.time }); return; } }
+    if (r.time > c.par[2] + 6) { this.race = null; this.emit({ t: 'lost', run: r.id }); }
+  }
+  startRace(id: RunId) { const h = this.hero, [x, y] = RUNS[id].start, g = RUNS[id].gates[0]; h.x = h.px = x * T + 8; h.y = h.py = y * T + 8; h.vx = h.vy = h.kx = h.ky = 0; h.act = 'free'; h.charge = 0; h.aim = Math.atan2(g[1] - y, g[0] - x); this.entry = { x: h.x, y: h.y }; this.race = { id, n: 0, time: -3 }; }
+
+  /** Where the three fireflies of the moon badge are. */
+  orbiters() { const h = this.hero; return [0, 1, 2].map((i) => { const a = this.time * 2.7 + (i * Math.PI * 2) / 3; return { x: h.x + Math.cos(a) * 25, y: h.y - 4 + Math.sin(a) * 19 }; }); }
+  private orbit(dt: number) {
+    this.orbiters().forEach((p, i) => {
+      if ((this.pinch[i] -= dt) > 0) return;
+      const f = this.foes.find((o) => !o.boss && o.hurt <= 0 && Math.hypot(o.x - p.x, o.y - o.z * 0.4 - p.y) < o.def.r + 5);
+      if (f && this.hit(f, 1, 'rolle', p.x, p.y)) this.pinch[i] = 1.1;
+    });
   }
 
   /** The bell badge: rings towards the closest moss child that is still out. */
@@ -498,7 +534,7 @@ export class World {
     const h = this.hero, a = this.area, st = this.state;
     if (m.held && st.items.nadel) { const was = h.charge; h.charge += dt; if (st.spin && was < this.full && h.charge >= this.full) this.emit({ t: 'charge' }); }
     if (h.act === 'slash' && h.t > (h.combo === 3 ? 0.32 : 0.24)) h.act = 'free';
-    if (h.act === 'roll' && h.t > ROLL) { if (this.aloft && this.gap(Math.floor(h.x / T), Math.floor((h.y + 2) / T))) this.float(); else { this.alight(); h.vx *= 0.4; h.vy *= 0.4; } }
+    if (h.act === 'roll' && h.t > ROLL) { if (this.wears('pfote')) this.quick = 1.1; if (this.aloft && this.gap(Math.floor(h.x / T), Math.floor((h.y + 2) / T))) this.float(); else { this.alight(); h.vx *= 0.4; h.vy *= 0.4; } }
     if (h.act === 'spin' && h.t > 0.42) h.act = 'free';
     if (h.act === 'use' && h.t > 0.2) h.act = 'free';
     if (h.act === 'dead' || h.act === 'hold' || h.act === 'hook') { h.moving = false; h.vx = h.vy = 0; return; }
@@ -513,7 +549,7 @@ export class World {
     const tx = Math.floor(h.x / T), ty = Math.floor((h.y + 1) / T), g = a.g(tx, ty), len = Math.hypot(m.x, m.y);
     h.moving = len > 0.08;
     // Turning is locked during a swing, walking only slows down.
-    const slow = h.act === 'slash' ? 0.45 : h.act === 'spin' ? 0.3 : h.act === 'use' ? 0.4 : h.charge > this.full && st.spin ? 0.6 : 1, speed = SPEED * (this.wears('zucker') ? 1.14 : 1), grip = g === 'e' ? 2.1 : 16;
+    const slow = h.act === 'slash' ? 0.45 : h.act === 'spin' ? 0.3 : h.act === 'use' ? 0.4 : h.charge > this.full && st.spin ? 0.6 : 1, speed = SPEED * (this.wears('zucker') ? 1.14 : 1) * (this.quick > 0 ? 1.28 : 1), grip = g === 'e' ? 2.1 : 16;
     if (h.moving && h.act === 'free') h.aim = Math.atan2(m.y, m.x);
     if (h.act === 'roll') {
       const v = (this.wears('feder') ? 250 : 205) * (1 - (h.t / ROLL) ** 2 * 0.55); h.vx = this.rolling.x * v; h.vy = this.rolling.y * v; h.moving = true;

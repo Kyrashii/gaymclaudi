@@ -324,17 +324,29 @@ export class Bot {
   /** Every tile that can be reached from here right now. */
   reach() { const out = new Set<string>(); this.find((x, y) => { out.add(`${x},${y}`); return null; }); return out; }
 
+  /** Like the game does when the hearts run out: Mirle wakes up at the entrance and tries again. */
+  naps = 0;
+  private nap() {
+    if (this.h.act !== 'dead') return false;
+    const { w } = this, id = w.area.id; this.naps++; this.log.push(`nap in ${id}`);
+    w.wakeUp(); w.enter(...(id === 'welt' || id === 'innen' ? ['innen', { link: 'innen:o' }] as const : [id, { link: id }] as const)); w.events = [];
+    return true;
+  }
+
   /** Does one thing. Returns false when nothing is left. */
   act(): boolean {
     this.ready();
+    if (this.nap()) return true;
     const plan = this.find(this.errands(0)) ?? this.find(this.errands(1)) ?? this.find(this.errands(2));
     if (!plan) return false;
     const { goal, path } = plan, state = JSON.stringify([this.s.flags, this.s.items, this.s.keys, this.s.big, this.s.moos]);
     this.moved = false;
     const there = this.follow(path);
+    if (this.nap()) return true;
     if (this.moved) return true;
     if (there) goal.run();
     this.ready();
+    if (this.nap()) return true;
     if (goal.name.startsWith('portal') || goal.name.startsWith('talk')) { if (!there) { this.failed.set(goal.name, (this.failed.get(goal.name) ?? 0) + 1); this.log.push(`lost the way to ${goal.name} at ${this.tx()},${this.ty()} (${this.s.hp})`); } return true; }
     if (JSON.stringify([this.s.flags, this.s.items, this.s.keys, this.s.big, this.s.moos]) === state) { const n = (this.failed.get(goal.name) ?? 0) + 1; this.failed.set(goal.name, n); if (n > 3) this.log.push(`GAVE UP ${goal.name} (${there ? 'no effect' : `stuck at ${this.tx()},${this.ty()}`})`); }
     return true;

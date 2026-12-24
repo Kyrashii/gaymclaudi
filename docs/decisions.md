@@ -57,6 +57,9 @@
 - The fifth dungeon of Moosherz opens after the ending, so old saves that are finished have a reason to come back.
 - Gliding in Moosherz sits on the roll button: roll over an edge and the dandelion opens. A press up to 0.18 seconds late still counts.
 - The sky foes of Moosherz have pages in the beetle book but do not count for the professor's reward, so a finished book stays finished.
+- Time in Moosherz passes only outdoors and not during a race. A day takes nine minutes, and Oma's bed skips to the evening or the morning, so nobody has to wait for the night.
+- The medal times of the races in Moosherz come from a bot that runs each course in the tests: gold is just within its reach.
+- The bot in Moosherz takes a nap when it runs out of hearts, as the player does. More than three naps in a whole game fail the test.
 - Pfotenflitzer is live 3D with three.js. Every model is built in code from painted clay shapes, so there are no model files to load.
 - Pfotenflitzer accelerates by itself. One thumb steers, pulls far out to drift and taps for items; buttons for a second thumb are optional.
 - Pfotenflitzer lowers its resolution by itself when frames get slow, before anything stutters.

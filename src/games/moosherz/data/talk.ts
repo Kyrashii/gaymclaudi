@@ -1,5 +1,6 @@
 import type { Gift } from '../sim/area';
-import { BOOK, HEARTS_FULL, MOOS_ALL, POST, bookFull, flag, type State } from '../sim/state';
+import { EVENING, MORNING, dark } from '../sim/day';
+import { BOOK, GLOW_ALL, HEARTS_FULL, MOOS_ALL, POST, bookFull, flag, type State } from '../sim/state';
 
 /** One conversation. Lines belong to `who` unless they name another speaker. */
 export interface Scene {
@@ -13,6 +14,10 @@ export interface Scene {
   shop?: boolean;
   /** Opens the list of dreams. */
   dream?: boolean;
+  /** Sleeps until this time of day. */
+  sleep?: number;
+  /** The lantern feast begins. */
+  feast?: boolean;
   /** Fills all hearts. */
   tea?: boolean;
 }
@@ -54,6 +59,7 @@ export function news(who: string, s: State): boolean {
     case 'meister': return (has(s, 'boss:d1') && !s.spin) || (has(s, 'boss:d2') && s.needle < 2 && s.coins >= 80) || (has(s, 'boss:d3') && s.needle === 2 && s.coins >= 150);
     case 'dornkind': return !has(s, 'ranke') || (has(s, 'boss:d5') && !has(s, 'regendank'));
     case 'gossel': return !has(s, 'gossel');
+    case 'igelin': return !has(s, 'lichter') || (s.glow >= GLOW_ALL / 2 && !has(s, 'licht6')) || (s.glow >= GLOW_ALL && !has(s, 'lichterfest'));
     case 'uhu': return !has(s, 'uhu') || (bookFull(s) && !has(s, 'haken')) || (has(s, 'boss:d1') && !has(s, 'traumzeit'));
     default: return false;
   }
@@ -82,6 +88,10 @@ export const GANS_END: Scene = {
   who: 'gans',
   say: ['Halt! Stopp! Nicht so laut! Es schläft doch!', 'Ich weiß, ich weiß. Man nimmt nicht einfach alle Wolken mit. Aber hier oben zieht es, und das Ei war so kalt …', 'Knacks.', ['gossel', 'Piep.'], 'Oh.', ['gossel', 'Piep? Mama?'], 'Es schaut dich an, Mausekind. Ich glaube, da hast du jetzt was am Hals.', 'Nimm die Wolken ruhig wieder mit. Wir brauchen sie nicht mehr. Uns ist warm.'],
 };
+export const FEAST: Scene = {
+  who: 'igelin',
+  say: ['So. Alle da? Alle Laternen auf? Dann …', ['stups', 'JETZT!'], ['oma', 'Ach, wie schön. Wie damals, als ich noch getanzt habe. Also gestern.'], ['buddel', 'WAS LEUCHTET DA SO? Ach, der Himmel. Hübsch.'], ['uhu', 'Dreiundzwanzig, vierundzwanzig … ich zähle auch diese Sterne. Aus Prinzip.'], 'Drei von ihnen wollen nicht wieder weg, Mirle. Sie mögen dich. Pass gut auf sie auf.'],
+};
 export const DORNLING_END: Scene = {
   who: 'dornling',
   say: ['Hör auf. Hör bitte auf.', 'Ich wollte nur auch mal warm sein. Unter der Linde ist immer Schatten. Immer!', 'Mit dem Herz ging es kurz. Dann sind alle weggelaufen.', ['oma', 'Kind, da drüben auf der Wiese ist der schönste Sonnenplatz im ganzen Tal. Du hättest bloß fragen müssen.'], 'Oma Hasel? Wie sind Sie denn hier reingekommen?', ['oma', 'Ich bin alt, nicht langsam.'], 'Hier. Das Herz. Es … es tut mir leid.'],
@@ -97,12 +107,17 @@ export function talk(who: string, s: State): Scene {
   switch (who) {
     case 'oma':
       if (!s.items.nadel) return { who, say: ['Da ist ja mein Schlafmützchen. Jemand hat der Alten Linde das Herz gestohlen. Einfach so, über Nacht!', 'Ich würde ja selber gehen. Aber mein Knie, und der Kuchen ist im Ofen.', 'Nimm meine Grasnadel. Damit hab ich früher Wölfe vertrieben. Na gut, einen. Er war sehr klein.'], give: 'nadel' };
-      return { who, tea: true, say: [n === 0 ? 'Der erste Schläfer steckt im Flüsterwald, ganz im Westen. Geh aus dem Dorf nach Norden und dann links.' : n === 1 ? 'Der Buddel am Fluss drüben, der hat Knallnüsse. Die Brücke liegt unten, aber die Glocke am anderen Ufer hört auf deinen Flügler.' : n === 2 ? 'Nach Norden willst du? Dann zieh dir was Warmes an. Und iss vorher was.' : n === 3 ? 'Dornling heißt er also. Klingt nach einem Kind, das mal in den Arm muss.' : 'Schau dir das Tal an! Kuchen ist noch da. Kuchen ist immer da.', 'Setz dich. Ein Tee, und die Welt sieht anders aus.'] };
+      return { who, tea: true, ask: [{ label: 'Danke, Oma!', scene: null }, dark(s.tod) > 0.5 ? { label: 'Bis zum Morgen schlafen', scene: { who, sleep: MORNING, say: ['Zudecken, Ohren rein, Augen zu.'] } } : { label: 'Bis zum Abend schlafen', scene: { who, sleep: EVENING, say: ['Ein Nickerchen? Ich wecke dich, wenn die Laternen angehen.'] } }], say: [n === 0 ? 'Der erste Schläfer steckt im Flüsterwald, ganz im Westen. Geh aus dem Dorf nach Norden und dann links.' : n === 1 ? 'Der Buddel am Fluss drüben, der hat Knallnüsse. Die Brücke liegt unten, aber die Glocke am anderen Ufer hört auf deinen Flügler.' : n === 2 ? 'Nach Norden willst du? Dann zieh dir was Warmes an. Und iss vorher was.' : n === 3 ? 'Dornling heißt er also. Klingt nach einem Kind, das mal in den Arm muss.' : 'Schau dir das Tal an! Kuchen ist noch da. Kuchen ist immer da.', 'Setz dich. Ein Tee, und die Welt sieht anders aus.'] };
     case 'stups':
-      if (has(s, 'kreiselzurueck')) return { who, say: ['Der dreht sich ganz lang! Willst du sehen? Und … da. Und … noch mal. Und …'] };
+      if (has(s, 'kreiselzurueck')) return { who, say: ['Der dreht sich ganz lang! Willst du sehen? Und … da. Und … noch mal. Und …', 'Hast du die Startpfosten gesehen? Fünf Stück gibt es im Tal. Ich bin beim Dorflauf schon mal Dritter geworden! Von drei.'] };
       if (has(s, 'kreisel')) return { who, say: ['Mein Kreisel! MEIN KREISEL!', 'Du kriegst mein Geheimnis dafür. Das hab ich unterm Kopfkissen gefunden.'], give: 'herzblatt', then: set('kreiselzurueck') };
       return { who, say: ['Ich war im Flüsterwald in der Pilzhöhle. Ganz allein! Fast.', 'Dann kam was mit Stacheln und ich bin gerannt. Mein Kreisel ist noch da drin.'], then: set('stups') };
-    case 'igelin': return { who, say: n < 4 ? ['Stups! Finger aus dem Mund! Oh, hallo Mirle.', s.moos < 4 ? 'Hast du auch gesehen, dass manche Büsche wackeln? Hau mal drauf. Da sitzen Moosmännchen drin.' : 'In meinem Kohlbeet raschelt es übrigens auch. Bitte lass den Kohl ganz.'] : ['Stups spielt jetzt jeden Tag mit dem kleinen Dornling. Ich hab die Pflaster gleich im Zwölferpack gekauft.'] };
+    case 'igelin':
+      if (!has(s, 'lichter')) return { who, then: set('lichter'), say: ['Stups! Finger aus dem Mund! Oh, hallo Mirle.', 'Morgen wäre eigentlich Laternenfest. Aber die Glühwürmchen sind vor den Dornen geflohen, und ohne sie bleiben die Laternen dunkel.', 'Sie verstecken sich überall im Tal. Nachts siehst du sie leuchten. Fang sie einfach mit den Pfoten, hier, nimm das Glas mit!', 'Ist es noch hell? Deine Oma lässt dich bestimmt bis zum Abend schlafen.'] };
+      if (s.glow >= GLOW_ALL && !has(s, 'lichterfest')) return { who, feast: true, say: ['Zwölf! Schau, wie das Glas leuchtet!', 'Stups, hol alle zusammen. ALLE. Heute Abend ist Laternenfest!'] };
+      if (s.glow >= GLOW_ALL / 2 && !has(s, 'licht6')) return { who, then: set('licht6'), give: 'taler:40', say: ['Schon die Hälfte! Stups liest jetzt unter der Decke, bis das Glas umfällt.', 'Das hier lag in der Laternenkiste. Nimm nur.'] };
+      if (!has(s, 'lichterfest') && Math.floor(s.seconds / 20) % 2) return { who, say: [`${s.glow} von ${GLOW_ALL} Glühwürmchen. Sie mögen Wasser, Waldränder und Orte, an denen sonst keiner ist.`] };
+      return { who, say: n < 4 ? ['Stups! Finger aus dem Mund! Oh, hallo Mirle.', s.moos < 4 ? 'Hast du auch gesehen, dass manche Büsche wackeln? Hau mal drauf. Da sitzen Moosmännchen drin.' : 'In meinem Kohlbeet raschelt es übrigens auch. Bitte lass den Kohl ganz.'] : ['Stups spielt jetzt jeden Tag mit dem kleinen Dornling. Ich hab die Pflaster gleich im Zwölferpack gekauft.'] };
     case 'meister':
       if (has(s, 'boss:d1') && !s.spin) return { who, say: ['Du hast Knurz ins Bett gebracht? Mit DER Haltung?', 'Schau genau hin: Halte den Nadelknopf gedrückt, bis es blitzt. Dann loslassen.', 'Das ist der Wirbel. Trifft alles rundherum und doppelt so fest.'], then: (x) => { x.spin = true; } };
       if (has(s, 'boss:d2') && s.needle === 1) return { who, say: ['Deine Nadel ist stumpf wie ein Löffel. Für 80 Taler schleife ich sie. Dann piekst sie doppelt.'], ask: [{ label: 'Schleifen', cost: 80, scene: { who, say: ['Funken, Funken, Funken … fertig. Nicht an den Finger halten.'], then: (x) => { x.needle = 2; } } }, { label: 'Später', scene: null }] };

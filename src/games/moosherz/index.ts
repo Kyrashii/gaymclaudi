@@ -4,11 +4,13 @@ import atlasJson from './art/atlas.json';
 import colorUrl from './art/atlas.png?url';
 import normalUrl from './art/atlas.n.png?url';
 import { makeArea } from './data/maps';
-import { AFTER, DORNLING_END, ENDING, GANS_END, INTRO, WAKE, news, talk, type Scene } from './data/talk';
+import { AFTER, DORNLING_END, ENDING, FEAST, GANS_END, INTRO, WAKE, news, talk, type Scene } from './data/talk';
+import { RUNS, medal, type RunId } from './data/races';
 import { regionAt } from './data/valley';
 import { T, type Gift, type ItemId } from './sim/area';
+import { EVENING, MORNING, dark } from './sim/day';
 import { DREAMS, type DreamId } from './sim/dreams';
-import { BOOK, FRESH, SKY, flag, goal, receive, type State } from './sim/state';
+import { BOOK, FRESH, GLOW_ALL, SKY, flag, goal, medals, receive, type State } from './sim/state';
 import { World, type SimEvent } from './sim/world';
 import { SONGS, play, type Tune } from './sound';
 import { PATCH, drawDungeon, drawValley, type Mark } from './ui/map';
@@ -71,6 +73,8 @@ const create: CreateGame = async (ctx) => {
     const { area } = world;
     if (world.boss) return 'boss';
     if (world.dream) return 'traum';
+    if (world.race) return 'rennen';
+    if (area.id === 'welt' && dark(save.data.tod) > 0.6) return 'nacht';
     if (area.id === 'welt') { const r = regionAt(Math.floor(world.hero.x / T), Math.floor(world.hero.y / T)); return r === 'Schneegipfel' ? 'schnee' : r === 'Haselgrund' ? (flag(save.data, 'ende') ? 'fest' : 'dorf') : 'tal'; }
     if (area.id === 'd4') return 'dorn';
     if (area.id === 'd5') return 'wolke';
@@ -92,10 +96,43 @@ const create: CreateGame = async (ctx) => {
     const end = () => {
       s.then?.(save.data);
       if (s.tea && save.data.hp < save.data.max) { save.data.hp = save.data.max; play(audio, 'honey'); view.on({ t: 'honey' }, world); }
-      if (s.shop) shop(done); else if (s.dream) dreams(done); else if (s.give) give(s.give, done); else done();
+      if (s.sleep !== undefined) { const { sleep } = s; change(() => { save.data.tod = sleep; save.data.hp = save.data.max; wait = { t: 0.3, run: () => ui.toast(sleep === EVENING ? 'Draußen gehen die Laternen an.' : 'Guten Morgen, Mirle!') }; store(); }); }
+      else if (s.feast) feast();
+      else if (s.shop) shop(done); else if (s.dream) dreams(done); else if (s.give) give(s.give, done); else done();
     };
     ui.say(lines, end, s.ask?.map((c) => ({ label: c.label, cost: c.cost, run: () => { ui.close(); if (c.cost) { save.data.coins -= c.cost; play(audio, 'buy'); } if (c.scene) scene(c.scene, done); else done(); } })), save.data.coins);
   }
+  /** Everybody comes to the well, and the lanterns go up. */
+  function feast() {
+    const s = save.data, x = 52 * T + 8, y = 84 * T;
+    change(() => {
+      s.tod = 0.8; enter('welt', { x, y: y + 34 }); stage = { x, y: y + 10 }; view.party = true; music('fest');
+      view.guests = [['igelin', -26, 20], ['stups', -10, 34], ['oma', 26, 20], ['meister', 48, 2], ['buddel', -48, 2], ['uhu', 40, -26], ['schneck', -44, -28], ['frosch', 10, 40], ['biene', 62, 26], ['moosmutter', -64, 28], ...(flag(s, 'ende') ? [['dornkind', 28, 48] as const] : []), ...(flag(s, 'gossel') ? [['gossel', -30, 50] as const] : [])].map(([sheet, dx, dy]) => ({ sheet: sheet as string, clip: 'idle', x: x + (dx as number), y: y + (dy as number) }));
+      wait = { t: 2.2, run: () => scene(FEAST, () => change(() => { stage = null; view.guests = []; s.flags.lichterfest = 1; wait = { t: 0.7, run: () => give('pin:mond', () => { resume(); store(); wait = { t: 9, run: () => { view.party = false; } }; }) }; })) };
+    });
+  }
+
+  /* ------------------------------------------------ races */
+  function course(id: RunId, run: { time: number; record: boolean; prize: boolean } | null = null, done = resume) {
+    mode = 'menu'; held = false; input.release(); ctx.pausable(false);
+    ui.course(id, save.data.runs[id], run, () => { resume(); world.startRace(id); }, done);
+  }
+  function finished(id: RunId, time: number) {
+    const s = save.data, old = s.runs[id], had = old !== undefined && medal(id, old) > 0, record = old === undefined || time < old, m = medal(id, time);
+    if (record) s.runs[id] = time;
+    if (m && !had) s.coins = Math.min(999, s.coins + 15);
+    const pin = medals(s) >= 3 && !flag(s, 'pin:pfote'), gold = medals(s, 3) >= 5 && !flag(s, 'goldpfote');
+    play(audio, m ? 'won' : 'solved'); haptic('cheer'); store();
+    // The prizes come after the card, one at a time.
+    const prizes = () => {
+      if (m && !had) { play(audio, 'coin'); ui.toast('Erste Medaille hier: 15 Samentaler'); }
+      if (pin) { give('pin:pfote', () => { resume(); store(); }); return; }
+      if (gold) { s.flags.goldpfote = 1; s.coins = Math.min(999, s.coins + 100); play(audio, 'gift'); ui.toast('Fünfmal Gold! 100 Samentaler, und deine Rollen glitzern jetzt.', 4); }
+      resume(); store();
+    };
+    mode = 'menu'; wait = { t: 0.9, run: () => course(id, { time, record, prize: pin || gold }, prizes) };
+  }
+
   let after: (() => void) | null = null;
   /** Mirle holds it up, the card explains it, then `done`. */
   function give(g: Gift, done: () => void) { ui.close(); after = done; mode = 'play'; world.give(g, 'talk'); }
@@ -115,7 +152,7 @@ const create: CreateGame = async (ctx) => {
     if (id === 'd4') {
       const q = world.roomRect(); view.guests = [{ sheet: 'dornling', clip: 'offen', x: (q.x0 + q.x1) / 2, y: (q.y0 + q.y1) / 2 }];
       scene(DORNLING_END, () => give('herz', () => change(() => {
-        s.flags.ende = 1; view.guests = []; enter('welt', { link: 'd4' }); stage = LINDE; music('linde');
+        s.flags.ende = 1; s.tod = MORNING; view.guests = []; enter('welt', { link: 'd4' }); stage = LINDE; music('linde');
         after = null; wait = { t: 0.9, run: () => scene(ENDING, () => { mode = 'menu'; ui.hud(false); ctx.pausable(false); music('fest'); let left = 0; for (const a of ['welt', 'innen', 'd1', 'd2', 'd3', 'd4']) for (const t of makeArea(a).things) if ((t.k === 'leaf' || (t.s.k === 'chest' && t.s.gives === 'herzblatt')) && !flag(s, t.id)) left++; ui.credits(s, left, () => { stage = null; ui.hud(true); ctx.pausable(true); resume(); store(); }); }) };
       })));
       return;
@@ -126,7 +163,7 @@ const create: CreateGame = async (ctx) => {
       scene(GANS_END, () => give('herz', () => change(() => { view.guests = []; enter('welt', { link: 'd4' }); stage = LINDE; music('linde'); wait = { t: 0.8, run: () => scene(AFTER.d5, () => change(() => { stage = null; enter('welt', { link: 'd5' }); play(audio, 'won'); wait = { t: 0.8, run: () => { ui.toast('Der Regen ist zurück! Und im Dorf piept jemand nach dir.', 3.6); store(); } }; })) }; })));
       return;
     }
-    give('herz', () => scene(AFTER[id], () => change(() => { enter('welt', { link: id }); play(audio, 'won'); const names = Object.keys(HEALS).filter((r) => HEALS[r] === id); wait = { t: 0.8, run: () => { ui.toast(`${names.join(' und ')}: Die Farben sind zurück!`, 3.6); store(); } }; })));
+    give('herz', () => scene(AFTER[id], () => change(() => { save.data.tod = MORNING; enter('welt', { link: id }); play(audio, 'won'); const names = Object.keys(HEALS).filter((r) => HEALS[r] === id); wait = { t: 0.8, run: () => { ui.toast(`${names.join(' und ')}: Die Farben sind zurück!`, 3.6); store(); } }; })));
   }
 
   /* ------------------------------------------------ dreams */
@@ -159,7 +196,7 @@ const create: CreateGame = async (ctx) => {
 
   /* ------------------------------------------------ menus */
   function title() {
-    mode = 'title'; curtain = wait = null; after = null; view.iris = 1; held = false; ctx.pausable(false); ui.hud(false); input.release();
+    mode = 'title'; curtain = wait = null; view.party = false; view.guests = []; after = null; view.iris = 1; held = false; ctx.pausable(false); ui.hud(false); input.release();
     // A look over the village, with a throwaway world so the save stays as it is.
     world = new World(structuredClone(save.data), makeArea); world.enter('welt', { link: 'innen:o' }); world.events = []; world.foes = []; view.enter(world); stage = { x: 50 * T, y: 85 * T };
     music('linde');
@@ -177,6 +214,7 @@ const create: CreateGame = async (ctx) => {
 
   const linkAt = (link: string) => big.things.find((t) => t.k === 'portal' && (t.s as { link: string }).link === link);
   function target() { const g = goal(save.data); const p = g.link ? linkAt(g.link) : null; return p ? { x: p.x, y: p.y } : null; }
+  function gate() { const r = world.race!, [x, y] = RUNS[r.id].gates[r.n]; return { x: x * T + 8, y: y * T + 8 }; }
   function bag() {
     mode = 'menu'; ctx.pausable(false); held = false; input.release(); play(audio, 'tap');
     const s = save.data, map = document.createElement('canvas'), { area } = world, inside = area.id !== 'welt' && area.id !== 'innen';
@@ -221,6 +259,12 @@ const create: CreateGame = async (ctx) => {
       case 'bell': play(audio, 'bell'); wait = { t: 0.7, run: () => { ui.toast('Die Brücke ist wieder da!'); store(); } }; break;
       case 'gift': if (e.from === 'chest') play(audio, 'chest'); gift(e.gift); break;
       case 'talk': scene(talk(e.who, save.data), () => { resume(); world.sprout(); world.adopt(); store(); }); break;
+      case 'glow': play(audio, 'glow'); haptic('cheer'); ui.toast(save.data.glow === 1 && !flag(save.data, 'lichter') ? 'Ein Glühwürmchen! Im Dorf sucht jemand danach.' : save.data.glow >= GLOW_ALL ? 'Alle zwölf Glühwürmchen! Ab zu Frau Stachelbeer.' : `Glühwürmchen: ${save.data.glow} von ${GLOW_ALL}`); store(); break;
+      case 'start': play(audio, 'tap'); course(e.run); break;
+      case 'count': play(audio, e.n > 0 ? 'tick' : 'go'); ui.banner(e.n > 0 ? String(e.n) : 'Los!', true); break;
+      case 'gate': play(audio, 'gate', RUNS[world.race?.id ?? 'dorf'].gates.length - e.left > 8 ? 3 : 0); haptic('tick'); break;
+      case 'finish': finished(e.run, e.time); break;
+      case 'lost': play(audio, 'nope'); ui.toast('Zu langsam. Der Startpfosten wartet auf dich.'); break;
       case 'read': scene({ who: 'schild', say: [e.text] }, resume); break;
       case 'hole': holes(e.name); break;
       case 'leave': {
@@ -250,10 +294,11 @@ const create: CreateGame = async (ctx) => {
     ['h3', (s) => s.items.nadel, 'Der Pfotenknopf rollt dich unter jedem Angriff durch'],
     ['h2', (s) => s.items.ahorn, 'Items liegen rund um den Nadelknopf'],
     ['h4', (s) => flag(s, 'boss:d1') > 0, 'Drei Hiebe hintereinander: der dritte trifft am härtesten'],
+    ['h7', (s) => world.outdoors && dark(s.tod) > 0.8 && s.glow < GLOW_ALL, 'Es ist Nacht. Siehst du es leuchten? Lauf hin und fang das Glühwürmchen!'],
     ['h5', (s) => flag(s, 'schirm') > 0, 'Rolle über die Kante: die Pusteblume trägt dich drei Felder weit'],
     ['h6', (s) => flag(s, 'seen:d5:F') > 0, 'Im Wind kannst du jederzeit zur Seite abspringen: mit dem Pfotenknopf'],
   ];
-  function hint() { if (wait || world.dream) return; const s = save.data, h = HINTS.find(([k, test]) => !hints.has(k) && !(k !== 'h0' && flag(s, k)) && test(s)); if (!h) return; hints.add(h[0]); if (h[0] !== 'h0') s.flags[h[0]] = 1; ui.toast(h[2], 4); }
+  function hint() { if (wait || world.dream || world.race) return; const s = save.data, h = HINTS.find(([k, test]) => !hints.has(k) && !(k !== 'h0' && flag(s, k)) && test(s)); if (!h) return; hints.add(h[0]); if (h[0] !== 'h0') s.flags[h[0]] = 1; ui.toast(h[2], 4); }
 
   function explore() {
     const s = save.data, h = world.hero, name = regionAt(Math.floor(h.x / T), Math.floor(h.y / T)), px = Math.floor(h.x / T), py = Math.floor(h.y / T);
@@ -280,13 +325,13 @@ const create: CreateGame = async (ctx) => {
       world.step(dt, { x: m.x, y: m.y, held: held || spaced }); drain();
       if (mode !== 'play') return;
       ui.tick(world);
-      if (Math.floor(clock * 4) !== Math.floor((clock - dt) * 4)) { if (world.outdoors) explore(); if (world.hero.act !== 'dead' && !(wait && !world.boss && song === null)) music(tune()); }
+      if (Math.floor(clock * 4) !== Math.floor((clock - dt) * 4)) { if (world.outdoors && !world.race) explore(); if (world.hero.act !== 'dead' && !(wait && !world.boss && song === null)) music(tune()); }
       if (Math.floor(clock / 3) !== Math.floor((clock - dt) / 3)) hint();
       if ((saveIn -= dt) < 0) { saveIn = 5; if (world.outdoors) store(); }
     },
     render(alpha, dt) {
       const s = save.data, still = mode !== 'play' || !!stage;
-      view.draw(world, still ? 1 : alpha, Math.min(dt, 0.05), { stick, hud: mode === 'play' && !stage, at: stage ?? undefined, goal: world.outdoors ? target() : null, news: (who) => mode !== 'title' && news(who, s) });
+      view.draw(world, still ? 1 : alpha, Math.min(dt, 0.05), { stick, hud: mode === 'play' && !stage, at: stage ?? undefined, goal: world.race ? gate() : world.outdoors ? target() : null, news: (who) => mode !== 'title' && news(who, s) });
     },
     pause: store,
     destroy() { stick.destroy(); view.r.destroy(); },

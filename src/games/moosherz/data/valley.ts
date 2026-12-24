@@ -1,4 +1,5 @@
 import { hash2 } from '@kit/math';
+import { RUNS, RUN_IDS } from './races';
 import { Area, type Spec } from '../sim/area';
 
 /** The valley in tiles. Drawn with a brush instead of letters: rivers and paths want curves. */
@@ -173,6 +174,10 @@ export function valley(): Area {
   d.put(56, 24, { k: 'hole', name: 'Schneepass' }); d.put(49, 24, sign('Norden: Frostkammer. Osten: Sternwarte. Bitte Mütze aufsetzen.'));
   d.put(28, 15, { k: 'leaf' }); d.each({ k: 'ice' }, [27, 14], [28, 14], [29, 14], [27, 15], [29, 15], [27, 16], [28, 16], [29, 16]);
   d.put(97, 9, { k: 'moos' }); d.put(6, 14, { k: 'moos' }); d.put(95, 24, { k: 'chest', gives: 'pin:stachel' }); d.put(71, 24, { k: 'boulder', moos: true });
+
+  /* ---------------- fireflies come out at night, the race posts stand all day */
+  d.each({ k: 'glow' }, [47, 99], [40, 85], [58, 75], [40, 63], [64, 50], [25, 60], [10, 65], [8, 90], [26, 88], [74, 71], [92, 95], [44, 12]);
+  for (const id of RUN_IDS) { const [x, y] = RUNS[id].start; d.put(x, y - 1, { k: 'start', run: id }); d.keep(x - 1, y, x + 1, y + 1); for (const [gx, gy] of RUNS[id].gates) d.keep(gx - 1, gy - 1, gx + 1, gy + 1); }
 
   /* ---------------- who lives where */
   d.each(foe('tropf'), [45, 63], [59, 64], [42, 47], [60, 50], [41, 58], [63, 60], [40, 72], [48, 72], [58, 73]);
