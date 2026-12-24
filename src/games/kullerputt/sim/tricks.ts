@@ -49,7 +49,7 @@ export const TRICKS: Trick[] = [
 export function goalText(t: Trick) {
   const n = t.strokes === 1 ? 'mit einem Schlag' : `mit höchstens ${t.strokes} Schlägen`;
   if (t.seconds) return `Loche in ${t.seconds} Sekunden ein. Die Uhr läuft ab dem ersten Schlag.`;
-  if (t.banks) return `Loche ${n} ein. Der letzte muss vorher ${t.banks}-mal an die Bande.`;
+  if (t.banks) return `Loche ${n} ein. ${t.strokes === 1 ? 'Er' : 'Der letzte'} muss vorher ${t.banks}-mal an die Bande.`;
   if (t.clean) return `Loche ${n} ein, ohne eine Bande zu berühren.`;
   if (t.coins) return `Sammle alle drei Knöpfe und loche ${n} ein.`;
   if (t.bumps) return `Hüpfe ${t.bumps}-mal ab und loche ${n} ein.`;

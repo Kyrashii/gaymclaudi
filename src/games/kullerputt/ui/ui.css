@@ -106,7 +106,7 @@
 /* several players */
 .kp-party { gap: 10px; }
 .kp-seats { display: flex; justify-content: center; gap: 6px; width: 100%; }
-.kp-seat { flex: 1 1 0; max-width: 96px; min-width: 0; min-height: 88px; border: 0; border-radius: 14px; background: #ffe6c6; color: var(--line); display: grid; justify-items: center; align-content: center; gap: 2px; padding: 6px 2px; font-size: 0.95rem; } .kp-seat span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .kp-seat .kp-ball { --z: 1.15; }
+.kp-seat { flex: 1 1 0; max-width: 96px; min-width: 0; min-height: 88px; border: 0; border-radius: 14px; background: #ffe6c6; color: var(--line); display: grid; justify-items: center; align-content: center; gap: 2px; padding: 6px 1px; font-size: clamp(0.82rem, 3.9vw, 1rem); } .kp-seat span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .kp-seat .kp-ball { --z: 1.15; }
 .kp-seat:active { background: var(--gold); }
 .kp-hint { font-size: 1rem; margin-top: -4px; }
 .kp-pick { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; width: 100%; } .kp-pick button { min-height: 48px; border: 0; border-radius: 12px; background: #f3dfc6; color: var(--line); padding: 0 4px; } .kp-pick button.on { background: var(--mint); font-weight: 600; box-shadow: inset 0 0 0 3px #4fae8c; }
@@ -146,6 +146,7 @@
 .kp-keys { display: grid; grid-template-columns: 1fr 1.6fr; gap: 10px; width: 100%; }
 .kp-keys .key { padding-inline: 8px; white-space: nowrap; font-size: clamp(1rem, 4.8vw, 1.25rem); }
 .kp-gain { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; font-size: 1.15rem; }
+.kp-card .kp-news { color: #234d40; }
 .kp-card .kp-style { color: #c2503f; font-weight: 600; }
 .kp-news { background: var(--mint); border-radius: 12px; padding: 8px 14px; font-weight: 600; color: #234d40; text-wrap: balance; }
 
@@ -159,5 +160,6 @@
   .kp-machine { padding-block: 0 8px; } .kp-gum { width: 56px; height: 56px; } .kp-card { padding: 12px 16px; gap: 8px; } .kp-screen:not(.kp-shelf) { overflow-y: auto; touch-action: pan-y; }
   .kp-panel > .kp-card { width: min(100% - 28px, 580px); max-width: none; } .kp-panel > .kp-card > .kp-i { display: none; } .kp-list { grid-template-columns: 1fr 1fr; } .kp-list li { padding: 7px 12px; }
 }
+@media (orientation: landscape) and (max-height: 560px) { .kp-party { grid-template-columns: 1fr 1fr; } .kp-party > * { grid-column: 1 / -1; } .kp-party > .kp-pick { grid-column: auto; } .kp-hint, .kp-party .kp-winner { display: none; } .kp-seat { min-height: 76px; } }
 @media (prefers-reduced-motion: reduce) { .kp-sheet, .kp-card, .kp-hole.next, .kp-new::before, .kp-hero .kp-ball, .kp-winner .kp-ball, .kp-fast { animation: none; } }
 @media (prefers-reduced-motion: no-preference) { .kp-logo span { animation: kp-bob 2.4s calc(var(--d) * 0.1s) ease-in-out infinite; } @keyframes kp-bob { 50% { transform: translateY(-6px) rotate(-3deg); } } }

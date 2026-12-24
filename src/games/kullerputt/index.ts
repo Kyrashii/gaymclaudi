@@ -41,7 +41,7 @@ const create: CreateGame = (ctx) => {
   /* ------------------------------------------------ putting a hole on the table */
   function build(k: Key, state?: State) {
     const u = unkey(k), special = round?.kind === 'trick' ? round.trick : -1, course = special >= 0 ? courseOfTrick(TRICKS[special]) : courseOf(u.id);
-    if (key !== k || trick !== special) last = null;
+    if (key !== k || trick !== special) last = null; else if (trace?.pts.length) last = trace;
     if (!view || key !== k || trick !== special) { view?.dispose(); view = new HoleView(stage, course, u.world, [...u.id].reduce((s, c) => s * 31 + c.charCodeAt(0), 7) >>> 0); stage.scene.add(view.root); }
     key = k; trick = special; world = new World(course, state); owed = tense = peek = rolled = 0; rate = 1; trace = null;
     view.root.scale.x = u.mirror ? -1 : 1; stage.uniforms.uSide.value = u.mirror ? -1 : 1; view.root.add(actor.root, fx.points, aim.root);
@@ -107,7 +107,7 @@ const create: CreateGame = (ctx) => {
     if (turn) {
       const k = party.holes[turn.hole], next: Round = { kind: 'party', key: k, party };
       mode = 'done'; ctx.pausable(false); ui.hud(null); open.data.round = next; open.data.state = null; open.write();
-      ui.partyTable(party, note, { go: () => { round = next; last = null; begin(k); }, back: title });
+      ui.partyTable(party, note, { go: () => { round = next; trace = last = null; begin(k); }, back: title });
       return;
     }
     progress.data.totals.parties++; const skins = progress.goals(); progress.write(); forget(); menus(); sound('ace');

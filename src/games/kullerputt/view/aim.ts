@@ -21,7 +21,7 @@ export class Aim {
     this.clock += dt; let n = 0;
     const put = (x: number, y: number, h: number, r: number, c: THREE.Color) => { if (n >= MOST) return; this.o.position.set(x, h, -y); this.o.scale.setScalar(r); this.o.updateMatrix(); this.dots.setMatrixAt(n, this.o.matrix); this.dots.setColorAt(n++, c); };
     // Where the last putt from here went, as a yardstick.
-    if (o.last?.length && o.path.length && !o.tip) { const c = new THREE.Color('#cfd8f0'); let gone = 0, next = 0.5, [lx, ly] = ball; for (const [x, y, h] of o.last) { gone += Math.hypot(x - lx, y - ly); lx = x; ly = y; if (gone >= next && n < 26) { next += 0.36; put(x, y, h - 0.15, 0.042, c); } } }
+    if (o.last?.length && o.path.length && !o.tip) { const c = new THREE.Color('#cfd8f0'); let gone = 0, next = 0.5, [lx, ly] = ball; for (const [x, y, h] of o.last) { gone += Math.hypot(x - lx, y - ly); lx = x; ly = y; if (gone >= next && n < 26) { next += 0.36; put(x, y, h - 0.15, 0.055, c); } } }
     if (o.path.length) {
       const c = new THREE.Color(o.tip ? '#8ff0d0' : powerColor(o.power)); let gone = 0, next = 0.34 + ((this.clock * 0.9) % 0.3), [lx, ly] = ball, total = 0;
       for (const [x, y] of o.path) { total += Math.hypot(x - lx, y - ly); lx = x; ly = y; }
