@@ -36,3 +36,6 @@
 - Pfotenflitzer lowers its resolution by itself when frames get slow, before anything stutters.
 - Pfotenflitzer's rivals wait a little when far ahead and hurry a little when far behind, so there is always somebody to race.
 - Pfotenflitzer saves a running race every few seconds. Time trials start over instead, because their ghost would have a gap.
+- Krümel, the cat from the shelf, moves in on the third morning. She walks on Pip's own trail, so she needs no path finding and never gets stuck.
+- Butterblum's new recipes come as ideas the first time an ingredient is gained, so old farms learn them too.
+- Butterblum keeps one real 60-day save from the first release as a test fixture. Every later change must open it without losses.
