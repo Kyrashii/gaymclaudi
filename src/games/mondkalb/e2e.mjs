@@ -2,6 +2,7 @@
 export default async ({ page, check, drag }) => {
   const at = (f) => page.evaluate(`(() => { const d = __game.debug, s = d.state; return ${f}; })()`);
   await page.getByText('Los geht’s').tap();
+  await page.getByText('Los!', { exact: true }).tap();
   await page.waitForTimeout(500);
   const box = await page.locator('.mk-dial').boundingBox(), view = page.viewportSize(), on = (deg) => [(box.x + box.width / 2 + Math.sin((deg * Math.PI) / 180) * 36) / view.width, (box.y + box.height / 2 - Math.cos((deg * Math.PI) / 180) * 36) / view.height];
   check((await at('s.sun')) === 1, 'the first level does not start with the sun in the east');
@@ -50,6 +51,38 @@ export default async ({ page, check, drag }) => {
   check((await page.locator('.mk-day.here.done').count()) === 1, 'the calendar does not mark the solved day');
   check((await at('d.scene.hat')) === 'bluete', 'the calf does not wear the new hat');
   check((await at('d.progress.data.at.n')) === 1, 'the puzzle of the day moves the place in the worlds');
+
+  // The moon garden: take a piece from the shelf, carry it off with a finger, find it there after a reload.
+  await page.getByText('Zurück', { exact: true }).tap();
+  await page.getByText('Mondgarten').tap();
+  await page.getByRole('button', { name: 'Sternlaterne' }).tap();
+  await page.waitForTimeout(400);
+  const cell = (x, y) => page.evaluate(([x, y]) => { const [px, py] = __game.debug.scene.at(x + 0.5, y + 0.5), k = document.querySelector('canvas'); return [px / k.width, py / k.height]; }, [x, y]), stands = await at('d.progress.data.garden.laterne');
+  await drag([await cell(stands % 7, Math.floor(stands / 7)), await cell(2, 2), await cell(1, 1), await cell(1, 1)]);
+  await page.waitForTimeout(300);
+  check((await at('d.progress.data.garden.laterne')) === 8, 'furniture does not follow the finger');
+  await page.reload();
+  await page.waitForSelector('[data-ready]');
+  await page.getByText('Mondgarten').tap();
+  check((await at('d.scene.props.length')) === 1, 'the garden forgets its furniture');
+  await page.locator('.mk-hud .mk-flip').tap();
+
+  // The workshop: a new board can be changed and played, and a link opens it for somebody else.
+  await page.getByText('Werkstatt').tap();
+  await page.getByText('Neues Rätsel').tap();
+  await page.waitForTimeout(700);
+  check(await page.getByText('Lösbar, 2× Sonne').isVisible(), 'the workshop does not see that its first board can be solved');
+  await page.getByRole('button', { name: 'Mittel' }).tap();
+  const spot = await cell(0, 0); await page.touchscreen.tap(spot[0] * view.width, spot[1] * view.height);
+  await page.waitForTimeout(700);
+  const code = await at('d.board'); check(code[2] === 'h', 'tapping the board does not build');
+  const marksBefore = await at('Object.keys(d.progress.data.got).length');
+  const link = `${page.url().split('#')[0]}#r=${code}`; await page.goto('about:blank'); await page.goto(link);
+  await page.waitForSelector('[data-ready]');
+  check(await page.getByText('Rätsel für dich').isVisible(), 'a shared link does not open its puzzle');
+  await page.evaluate(() => { for (const m of __game.debug.solve()) __game.debug.act(m); });
+  await page.getByText('Zur Werkstatt').tap();
+  check((await at('Object.keys(d.progress.data.got).length')) === marksBefore, 'a home-made puzzle counts as progress');
 
   // Every level has to fit between the bars, also on the smallest phone.
   await page.setViewportSize({ width: 320, height: 568 });

@@ -128,6 +128,14 @@ export const SFX = s({
   noet: { wave: 'square', from: 290, to: 335, time: 0.3, gain: 0.075, soft: 1100, vary: 1, gap: 0.5 },
   chrr: { wave: 'sawtooth', from: 330, to: 540, time: 0.3, gain: 0.09, soft: 1700, vibrato: 0.2, vary: 2, gap: 0.5 },
   maeh: { wave: 'sawtooth', from: 370, to: 320, time: 0.55, gain: 0.11, soft: 1500, vibrato: 0.08, attack: 0.04, vary: 1, gap: 0.5 },
+  quak: { wave: 'sawtooth', from: 175, to: 265, time: 0.26, gain: 0.17, soft: 1250, vibrato: 0.16, vary: 1, gap: 0.5 },
+  fiep: { wave: 'triangle', from: 1250, to: 1750, time: 0.09, gain: 0.17, arp: [0, 3, 0], vary: 2, gap: 0.5 },
+  schnauf: { wave: 'noise', from: 1500, to: 2600, time: 0.13, gain: 0.2, vary: 2, gap: 0.5, and: { wave: 'triangle', from: 520, to: 700, time: 0.16, gain: 0.12 } },
+  hicks: { wave: 'sine', from: 420, to: 1150, time: 0.1, gain: 0.24, vary: 2, gap: 0.5, and: { wave: 'noise', from: 500, to: 1500, time: 0.4, gain: 0.16, attack: 0.08 } },
+  gate: { wave: 'triangle', from: 880, time: 0.22, gain: 0.2, arp: [0, 7], echo: 0.35 },
+  miss: { wave: 'square', from: 240, to: 165, time: 0.22, gain: 0.08, soft: 1000 },
+  bank: { wave: 'triangle', from: 698, time: 0.34, gain: 0.2, arp: [0, 4, 7, 11], echo: 0.4 },
+  sternchen: { wave: 'triangle', from: 1046, time: 0.4, gain: 0.24, arp: [0, 7, 12], echo: 0.5 },
   float: { wave: 'sine', from: 330, to: 990, time: 0.9, gain: 0.18, vibrato: 0.04, echo: 0.4 },
   task: { wave: 'triangle', from: 587, time: 0.6, gain: 0.24, arp: [0, 7, 12, 19], echo: 0.6 },
 });
@@ -153,6 +161,24 @@ export class Engine {
   destroy() { if (this.parts) { this.parts.a.stop(); this.parts.b.stop(); this.parts.beat.stop(); this.parts.out.disconnect(); this.parts = null; } }
 }
 
+/** A loop of soft noise for the rain. */
+export class Rain {
+  private parts: { src: AudioBufferSourceNode; out: GainNode } | null = null;
+  constructor(private audio: Audio) {}
+  run(on: boolean) {
+    if (!this.parts) {
+      const o = on ? this.audio.open() : null; if (!o) return;
+      const c = o.context, n = c.sampleRate * 2, buf = c.createBuffer(1, n, c.sampleRate), d = buf.getChannelData(0), src = c.createBufferSource(), low = c.createBiquadFilter(), high = c.createBiquadFilter(), out = c.createGain();
+      // Hiss with single drops in it; the ends match well enough for noise.
+      for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (Math.random() < 0.0016 ? 1 : 0.3);
+      src.buffer = buf; src.loop = true; low.type = 'lowpass'; low.frequency.value = 3800; high.type = 'highpass'; high.frequency.value = 700; out.gain.value = 0;
+      src.connect(low); low.connect(high); high.connect(out); out.connect(o.effects); src.start(); this.parts = { src, out };
+    }
+    this.parts.out.gain.setTargetAtTime(on ? 0.1 : 0, this.parts.out.context.currentTime, 0.4);
+  }
+  destroy() { if (this.parts) { this.parts.src.stop(); this.parts.out.disconnect(); this.parts = null; } }
+}
+
 export type Sound = keyof typeof SFX;
-export const VOICES: Record<RacerId, Sound> = { kruemel: 'miau', pips: 'piep', bruno: 'brumm', mochi: 'wuff', lotte: 'blubb', frack: 'noet', wanda: 'chrr', woelkchen: 'maeh' };
+export const VOICES: Record<RacerId, Sound> = { kruemel: 'miau', pips: 'piep', bruno: 'brumm', mochi: 'wuff', lotte: 'blubb', frack: 'noet', wanda: 'chrr', woelkchen: 'maeh', quak: 'quak', hops: 'fiep', stups: 'schnauf', fauch: 'hicks' };
 export const play = (audio: Audio, name: Sound, pitch = 0) => audio.sfx(SFX[name], pitch);

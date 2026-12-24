@@ -23,6 +23,12 @@ export interface Sketch {
  * `A` crate on a moon rune, `B` crate on a sun rune.
  */
 export function parse(k: Sketch): Level {
+  const l = read(k);
+  if (!look(l, l.start).shade[l.start.hero]) throw new Error(`${k.name}: the calf starts in the sun`);
+  return l;
+}
+/** The same without asking for a calf in the shade, for boards that are still being built. */
+export function read(k: Sketch): Level {
   const rows = k.map.replace(/^\n|\n\s*$/g, '').split('\n'), h = rows.length, w = Math.max(...rows.map((r) => r.length)), n = w * h;
   const l: Level = {
     w, h, terrain: new Uint8Array(n), rock: new Uint8Array(n), flower: new Uint8Array(n), beans: [], star: -1, runes: [], mirror: new Uint8Array(n), twin: new Int16Array(n).fill(-1), dusk: !!k.dusk,
@@ -48,6 +54,5 @@ export function parse(k: Sketch): Level {
   }));
   for (const [a, b, more] of Object.values(holes)) if (a !== undefined) { if (b === undefined || more !== undefined) throw new Error(`${k.name}: a moon hole needs exactly one twin`); l.twin[a] = b; l.twin[b] = a; }
   if (l.start.hero < 0) throw new Error(`${k.name}: no calf`);
-  if (!look(l, l.start).shade[l.start.hero]) throw new Error(`${k.name}: the calf starts in the sun`);
   return l;
 }
