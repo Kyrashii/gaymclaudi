@@ -111,3 +111,9 @@
 - Kullerputt: own holes are a 5 by 8 board with one byte per tile, so a whole hole fits into the hash of a link. No server, nothing to moderate; names are cut to 20 characters and shown as plain text. Append to `PIECES`, never reorder.
 - Kullerputt: an own hole can be sent only after its builder has holed it, so every shared hole is possible. Any change to it clears the record.
 - The page ignores `popstate` while the address has a hash, because following a link inside the open tab fires it too and looked like the back gesture.
+- Mumpeltal: wild creatures walk about in the open and one bumps into them. There are no random fights, so on a phone every fight is a choice.
+- Mumpeltal: a team has four creatures and everyone learns from every fight. Six would not fit on a phone and would need grinding.
+- Mumpeltal: a ring closes on every hit; tapping on the beat strengthens one's own hits and softens the others'. "Takt-Hilfe" in the menu does it alone.
+- Mumpeltal: a story scene is saved as a whole and a fight after every turn. A fight won in a scene that was cut off is not fought again.
+- Mumpeltal: a test plays the scripts and maps from the first bed to the last star, and a bot of modest skill holds the balance along the way.
+- Mumpeltal: small rooms use a closer camera, everything else keeps 216 game pixels.
