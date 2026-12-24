@@ -38,12 +38,11 @@ export default async ({ page, check, drag }) => {
   const x0 = await game('w.hero.x');
   await page.evaluate(() => { __game.debug.world.hero.safe = 99; });
   thumb = await drag([[0.3, 0.7], [0.55, 0.7]], { hold: true });
-  await page.locator('.mh-attack').tap();
-  await page.evaluate(() => { const w = __game.debug.world, e = w.emit.bind(w); window.rolls = []; w.emit = (v) => { if (v.t === 'roll') window.rolls.push(Math.cos(w.hero.aim)); e(v); }; });
+  await page.evaluate(() => { const w = __game.debug.world, e = w.emit.bind(w); window.rolls = []; w.emit = (v) => { if (v.t === 'roll') window.rolls.push(Math.cos(w.hero.aim)); e(v); }; w.attack(); w.hero.aim = 3; });
   await thumb.second(page.locator('.mh-roll'));
   await page.waitForTimeout(500);
   await thumb.up();
-  check((await page.evaluate(() => window.rolls[0])) > 0.9 && (await game('w.hero.x')) > x0, 'the roll does not follow the thumb');
+  check((await page.evaluate(() => window.rolls[0])) > 0.9 && (await game('w.hero.x')) > x0, `the roll does not follow the thumb: ${await page.evaluate(() => window.rolls)}`);
 
   // The bag holds the time and gives it back.
   await page.getByLabel('Tasche und Karte').tap();

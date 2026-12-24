@@ -70,7 +70,8 @@ export class View {
     const { r } = this, one = (v: number, lo: number, hi: number, size: number, bias: number) => (hi - lo <= size ? (lo + hi - size) / 2 + bias : clamp(v - size / 2 + bias, lo, hi - size));
     if (w.outdoors) return { x: one(x, 0, w.area.w * T, r.width, 0), y: one(y, 0, w.area.h * T, r.height, r.height > r.width ? 14 : 0) };
     const q = w.roomRect();
-    return { x: one(x, q.x0, q.x1, r.width, 0), y: one(y, q.y0, q.y1, r.height, r.height > r.width ? 12 : 0) };
+    // Held upright, a room sits as high as the hearts allow, so the buttons do not cover its corner.
+    return { x: one(x, q.x0, q.x1, r.width, 0), y: one(y, q.y0, q.y1, r.height, r.height > r.width ? clamp((r.height - q.y1 + q.y0) / 2 - 40, 12, 46) : 0) };
   }
 
   burst(x: number, y: number, n: number, color: Rgb, o: { v?: number; size?: number; life?: number; up?: number; add?: boolean; z?: number } = {}) {
