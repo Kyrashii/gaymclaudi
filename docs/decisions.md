@@ -82,6 +82,9 @@
 - Every feast in Butterblum has its own 45-second game. All four share one engine and one rule (walk into it), so there is nothing to learn. The clock of the day stands still meanwhile.
 - Feasts come every twelve days, too rare for something this playful, so a feast game Pip knows can be replayed for fun at the notice board on any day. Money is paid only on the feast itself.
 - Bots with different patience set the medal goals in Butterblum: an idle one gets nothing, a slow one a medal, a keen one gold.
+- The house cake of Café Zimtschnecke is drawn from two layers (glazed body and crown), so 384 cakes need 112 small pictures. Its parts are where coins go late in the game.
+- Café feasts replace a normal day and cost a fee. Wishes rest on that day, since some of them cannot come true there. Bots with different skill set the medals.
+- Quick plates in a row (café combos) only add tips, so careful slow players lose nothing.
 - The exams in Pfotenflitzer look the same every time (fixed seed), so they can be learned. Star limits come from bots that aim well and badly.
 - Whoever loses a duel in Pfotenflitzer joins the player for free, and the price in the garage stays as the other way.
 - Night and rain in Pfotenflitzer recolour a world instead of being new ones. Rain only makes drifts charge faster, and best times in the rain are kept apart.

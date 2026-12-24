@@ -1,5 +1,6 @@
 import { S, THREE, sheet, star, type Kit, type SheetDef } from '@sprites';
 import type { DishId, ToppingId } from '../sim/data';
+import { DECOS, FORMS, GLAZES, type DecoId, type FormId, type GlazeId } from '../sim/haus';
 import type { V3 } from './parts';
 
 const { sin, cos, PI, abs } = Math;
@@ -33,7 +34,7 @@ const circle = (r: number, sx = 1): [number, number][] => Array.from({ length: 3
 const berry = (k: Kit, at: V3, color = '#d8385e', r = 0.1) => k.ball(r, k.mat(color, { weight: 1.6 }), at);
 
 /** Models about one unit wide, standing on y = 0. */
-export const FOOD: Record<DishId, { build: Build }> = {
+export const FOOD: Record<Exclude<DishId, 'haus'>, { build: Build }> = {
   kaffee: { build: (k) => [plate(k), ...cup(k, '#7fb7a6', '#6b3f2c').map((m) => { m.position.y += 0.06; return m; })] },
   kakao: { build: (k) => [...cup(k, '#e5735f', '#8a4f35', { h: 0.66, r: 0.42 })] },
   tee: { build: (k) => [plate(k, '#f7d9e4'), ...cup(k, '#fff6f2', '#e6a33c', { h: 0.44, r: 0.42 }), k.cookie(star(5, 0.13, 0.07), 0.02, k.mat('#f28bb0', { weight: 2 }), [0, 0.42, 0.06])] },
@@ -69,7 +70,33 @@ export const FOOD: Record<DishId, { build: Build }> = {
   blumenwaffel: { build: (k) => { const petal = Array.from({ length: 48 }, (_, i): [number, number] => { const t = (i / 48) * PI * 2, r = 0.4 + 0.13 * cos(t * 5); return [sin(t) * r, cos(t) * r]; }); return [plate(k, '#e4f0d6'), waffle(k, petal, '#f6c672', '#d07f45'), k.ball(0.13, k.mat('#ff8fb4', { weight: 1.6 }), [0, 0.33, 0.02], [1, 0.5, 1])]; } },
   regenbogen: { build: (k) => { const c = ['#8f7fe0', '#6fb8f0', '#8fdc8a', '#ffe06a', '#ffab5c', '#ff7f92'].map((x) => k.mat(x)), rim = k.mat('#f4fbff'); return [k.lathe([[0, 0], [0.25, 0], [0.23, 0.05], [0.14, 0.07], [0.29, 0.1], [0.37, 0.82], [0.37, 0.88], [0.3, 0.88], [0, 0.84]], (_x, y) => (y < 0.1 || y > 0.84 ? rim : c[Math.min(5, Math.floor((y - 0.1) / 0.125))]), [0, 0, 0], 36), k.ball(0.25, k.mat('#fff4f8'), [0, 0.9, 0], [1, 0.42, 1])]; } },
 };
-const dishSheet = (id: DishId, big: boolean): SheetDef => sheet({ name: `${big ? 'd' : 'm'}-${id}`, scale: big ? 19 : 11, canvas: big ? 40 : 28, pitch: 34, centerY: 0.4, build: (k) => ({ root: k.group([0, 0, 0], ...FOOD[id].build(k)) }) });
+const dishSheet = (id: Exclude<DishId, 'haus'>, big: boolean): SheetDef => sheet({ name: `${big ? 'd' : 'm'}-${id}`, scale: big ? 19 : 11, canvas: big ? 40 : 28, pitch: 34, centerY: 0.4, build: (k) => ({ root: k.group([0, 0, 0], ...FOOD[id].build(k)) }) });
+
+/* the house cake: a body in every glaze, and the crown as a sprite of its own */
+type Mat = ReturnType<Kit['mat']>;
+const FORM: Record<FormId, (k: Kit, g: Mat) => THREE.Object3D[]> = {
+  torte: (k, g) => { const c = k.mat('#f6d59a'), w = k.mat('#fffaf2', { weight: 1.6 }); return [plate(k), k.lathe([[0, 0.05], [0.4, 0.05], [0.42, 0.1], [0.42, 0.4], [0.36, 0.48], [0, 0.48]], (x, y, z) => (y > 0.33 - 0.1 * abs(sin(Math.atan2(z, x) * 4)) ? g : c), [0, 0, 0], 44), ...[0, 1, 2, 3, 4, 5, 6, 7].map((i) => k.ball(0.075, w, [cos(i * PI / 4) * 0.42, 0.1, sin(i * PI / 4) * 0.42]))]; },
+  donut: (k, g) => { const c = k.mat('#e3a862'), dots = ['#fffaf2', '#ffd35e', '#8fd3f0', '#ff7fa6'].map((x) => k.mat(x, { weight: 2, flat: true })), d = k.group([0, 0.2, 0], k.sdf((x, y, z) => Math.hypot(Math.hypot(x, z) - 0.32, y) - 0.19, (x, y, z) => (y > -0.01 + sin(Math.atan2(z, x) * 6) * 0.045 ? g : c), [[-0.6, -0.25, -0.6], [0.6, 0.25, 0.6]], 0.03), ...Array.from({ length: 9 }, (_, i) => k.box(0.09, 0.05, 0.04, dots[i % 4], [cos(i * 0.7) * (0.3 + (i % 2) * 0.09), 0.18, sin(i * 0.7) * (0.3 + (i % 2) * 0.09)]))); d.rotation.x = 0.25; return [plate(k), d]; },
+  cupcake: (k, g) => { const p = k.mat('#fff0dc'), q = k.mat('#e8a5a0'); return [k.lathe([[0, 0], [0.26, 0], [0.38, 0.34], [0, 0.34]], (x, _y, z) => (sin(Math.atan2(z, x) * 12) > 0 ? p : q), [0, 0, 0], 48), k.ball(0.4, g, [0, 0.42, 0], [1, 0.42, 1]), k.ball(0.3, g, [0.02, 0.58, 0], [1, 0.45, 1]), k.ball(0.19, g, [-0.01, 0.72, 0], [1, 0.6, 1])]; },
+  eclair: (k, g) => { const c = k.mat('#e0a35a'), w = k.mat('#fffaf2'), l = k.mat('#ffffff', { weight: 1.6, soft: true }); const e = k.group([0, 0.2, 0], k.sdf(S.limb([-0.4, 0, 0], [0.4, 0, 0], 0.2, 0.2), (x, y, z) => (y > 0.07 + sin(x * 14) * 0.02 ? (abs(((x * 3.2 + z + 9) % 1) - 0.5) < 0.09 ? l : g) : abs(y) < 0.045 && z > 0 ? w : c), [[-0.7, -0.25, -0.3], [0.7, 0.25, 0.3]], 0.028)); e.rotation.y = 0.35; return [plate(k), e]; },
+  herz: (k, g) => { const w = k.mat('#fffaf2', { weight: 1.5 }), h = k.cookie(heart(0.92), 0.36, (_x, _y, z) => (z > 0.02 ? g : w), [0, 0.24, 0.02], 0.05); h.rotation.x = -PI / 2; const pts = heart(0.98).filter((_, i) => i % 4 === 0); return [plate(k), h, ...pts.map(([x, y]) => k.ball(0.065, w, [x, 0.1, 0.02 - y]))]; },
+  haeuschen: (k, g) => { const l = k.mat('#fff3dd', { weight: 1.4 }), d = k.mat('#8a5038'), win = k.mat('#ffe9a0', { glow: 0.5, weight: 2 }); return [plate(k), k.sdf(S.egg(0, 0.44, 0, 0.42, 0.4, 0.34), (x, y) => { const r = Math.hypot(x, y - 0.44), q = Math.atan2(y - 0.44, x) / (PI * 2); return abs(((r * 4.2 - q) % 1 + 1) % 1 - 0.5) < 0.12 ? l : g; }, [[-0.55, 0, -0.45], [0.55, 0.95, 0.45]], 0.032), k.box(0.17, 0.24, 0.06, d, [0.2, 0.18, 0.32]), k.ball(0.07, win, [-0.17, 0.36, 0.33], [1, 1, 0.4])]; },
+};
+const DECO: Record<DecoId, Build> = {
+  kirsche: (k) => { const s = k.tube(0.018, 0.018, 0.22, k.mat('#5b8a45', { weight: 2 }), [0.02, 0.16, 0], 6); s.rotation.z = -0.35; return [k.ball(0.13, k.mat('#e02f4f'), [0, 0.09, 0]), k.ball(0.035, k.mat('#ffffff', { flat: true, weight: 3 }), [-0.05, 0.14, 0.11]), s]; },
+  herzchen: (k) => [k.cookie(heart(0.42), 0.1, k.mat('#ff5f7f'), [0, 0.2, 0], 0.03)],
+  stern: (k) => [k.cookie(star(5, 0.24, 0.12), 0.09, k.mat('#ffd84a', { glow: 0.4 }), [0, 0.2, 0], 0.03)],
+  bluete: (k) => { const p = k.mat('#ff9dc4'), c = k.mat('#ffd35e', { weight: 2 }), l = k.mat('#7cc46a'); return [...[0, 1, 2, 3, 4].map((i) => k.ball(0.1, p, [sin(i * 1.257) * 0.13, 0.18 + cos(i * 1.257) * 0.13, 0], [1, 1, 0.6])), k.ball(0.08, c, [0, 0.18, 0.06]), k.ball(0.08, l, [-0.18, 0.02, 0.02], [1.5, 0.5, 0.7]), k.ball(0.08, l, [0.18, 0.02, 0.02], [1.5, 0.5, 0.7])]; },
+  keks: (k) => { const c = k.mat('#d99a55'), d = k.mat('#5b3228', { weight: 2 }); return [k.cookie(circle(0.2), 0.09, c, [0, 0.18, 0], 0.03), ...[[-0.08, 0.24], [0.08, 0.2], [-0.02, 0.11], [0.06, 0.3]].map(([x, y]) => k.ball(0.038, d, [x, y, 0.08]))]; },
+  zimta: (k) => { const s = k.mat('#ffe0b0'), b = k.mat('#d98f5a'), l = k.mat('#8a4a2c', { soft: true }), e = k.mat('#2b1d33', { flat: true, weight: 5 }); return [k.sdf(S.melt(0.05, S.limb([-0.22, 0.04, 0], [0.2, 0.05, 0], 0.045, 0.07), S.limb([0.2, 0.06, 0], [0.26, 0.26, 0], 0.07, 0.09)), s, [[-0.35, -0.06, -0.15], [0.42, 0.42, 0.15]], 0.025), k.sdf(S.egg(-0.05, 0.2, 0, 0.18, 0.17, 0.11), (x, y) => { const r = Math.hypot(x + 0.05, y - 0.2), q = Math.atan2(y - 0.2, x + 0.05) / (PI * 2); return abs(((r * 8 - q) % 1 + 1) % 1 - 0.5) < 0.17 ? l : b; }, [[-0.3, 0, -0.15], [0.2, 0.42, 0.15]], 0.02), k.ball(0.03, e, [0.3, 0.28, 0.08]), k.ball(0.035, s, [0.22, 0.4, 0]), k.ball(0.035, s, [0.32, 0.39, 0])]; },
+  falter: (k) => { const a = k.mat('#8fc4ff'), b = k.mat('#c9a0ff'), d = k.mat('#4a3245', { weight: 2 }), g = k.group([0, 0.18, 0]); for (const s of [-1, 1]) g.add(k.ball(0.15, a, [0.14 * s, 0.07, 0], [1, 0.95, 0.3]), k.ball(0.1, b, [0.12 * s, -0.09, 0], [1, 0.9, 0.3])); g.add(k.box(0.045, 0.28, 0.06, d, [0, 0, 0.03])); g.rotation.z = -0.18; return [g]; },
+  krone: (k) => { const g = k.mat('#ffc93d', { glow: 0.25 }), r = k.mat('#e2506a', { weight: 2 }), out: THREE.Object3D[] = [k.tube(0.2, 0.22, 0.13, g, [0, 0.0, 0], 24)]; for (let i = 0; i < 5; i++) { const a = PI / 2 + i * PI * 0.4, x = cos(a) * 0.2, z = sin(a) * 0.2; out.push(k.tube(0.075, 0.01, 0.18, g, [x, 0.1, z], 8), k.ball(0.04, i % 2 ? k.mat('#8fd3f0', { weight: 2 }) : r, [x, 0.29, z])); } out.push(k.ball(0.04, r, [0, 0.07, 0.22])); return out; },
+};
+const glazeMat = (k: Kit, id: GlazeId) => k.mat(GLAZES[id].color, { glow: id === 'gold' ? 0.3 : id === 'nacht' ? 0.18 : 0 });
+const houseSheets = (big: boolean): SheetDef[] => [
+  ...(Object.keys(FORMS) as FormId[]).flatMap((f) => (Object.keys(GLAZES) as GlazeId[]).map((g) => sheet({ name: `${big ? 'd' : 'm'}h-${f}-${g}`, scale: big ? 19 : 11, canvas: big ? 40 : 28, pitch: 34, centerY: 0.4, build: (k) => ({ root: k.group([0, 0, 0], ...FORM[f](k, glazeMat(k, g)), ...(g === 'nacht' && f !== 'donut' ? [k.ball(0.03, k.mat('#fff3b0', { flat: true, weight: 4 }), [-0.16, FORMS[f].top * 0.72, 0.38]), k.ball(0.03, k.mat('#fff3b0', { flat: true, weight: 4 }), [0.12, FORMS[f].top * 0.86, 0.34])] : [])) }) }))),
+  ...(Object.keys(DECOS) as DecoId[]).map((d) => sheet({ name: `${big ? 'd' : 'm'}k-${d}`, scale: big ? 19 : 11, canvas: 28, pitch: 20, centerY: 0.15, build: (k) => ({ root: k.group([0, 0, 0], ...DECO[d](k)) }) })),
+];
 
 /* what goes on top; the pivot is the highest point of the dish */
 const TOPS: Record<ToppingId, Build> = {
@@ -95,5 +122,5 @@ const jar = (id: ToppingId): SheetDef => sheet({
 /** Tiny signs for the order slips. */
 const chip = (id: ToppingId): SheetDef => sheet({ name: `c-${id}`, scale: 17, canvas: 20, pitch: 30, centerY: 0.1, outline: '#5b3a3f', build: (k) => ({ root: k.group([0, 0, 0], ...(id === 'zimt' ? [(() => { const m = k.tube(0.1, 0.1, 0.5, k.mat('#b5642f'), [-0.2, 0, 0], 10); m.rotation.z = -1; return m; })()] : TOPS[id](k))) }) });
 
-const ids = Object.keys(FOOD) as DishId[], tops = Object.keys(TOPS) as ToppingId[];
-export default [...ids.flatMap((i) => [dishSheet(i, true), dishSheet(i, false)]), ...tops.flatMap((t) => [topSheet(t, true), topSheet(t, false), jar(t), chip(t)])];
+const ids = Object.keys(FOOD) as (keyof typeof FOOD)[], tops = Object.keys(TOPS) as ToppingId[];
+export default [...houseSheets(true), ...houseSheets(false), ...ids.flatMap((i) => [dishSheet(i, true), dishSheet(i, false)]), ...tops.flatMap((t) => [topSheet(t, true), topSheet(t, false), jar(t), chip(t)])];
