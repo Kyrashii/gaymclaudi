@@ -118,3 +118,9 @@
 - Knopfhausen: nobody dies. Unhappy Wusel move away, but the first six always stay, so no village is ever lost.
 - Knopfhausen: a building bot plays all ten chapters in the tests; numbers may change as long as it still wins each of them.
 - Knopfhausen: demo.json, the village behind the title, is a save of that bot. Make a new one if the shape of a save changes.
+- Sternputzer: the field is a fixed 212 by 372 px on every screen, so patterns, scores and medals mean the same on every phone.
+- Sternputzer: lifting the thumb slows time to a tenth and drains the shine multiplier. It is a rest for the hand, not a way to score.
+- Sternputzer: the ship fires by itself and follows the thumb relatively; the special sits on the left, away from the steering thumb, and also on double tap.
+- Sternputzer: a flight can go on from the last section after the hearts run out, but such a patched flight wins no medal.
+- Sternputzer: medal thresholds come from what a bot scores, and tests hold that every ship can win every stage and every star piece can be won.
+- Sternputzer: the daily flight ignores shelf upgrades, so its scores compare fairly between days.
