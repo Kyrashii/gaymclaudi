@@ -212,7 +212,10 @@ export class Ermittlung {
     const { fall, akte, u } = this; this.frei = false; u.lied('erinnerung'); await film(u.ui, fall, () => this.zu); if (this.zu) return;
     u.lied(fall.id === 'kranich' ? 'fest' : this.lied); await this.betritt(fall.id === 'kranich' ? 'marktplatz' : fall.start); if (this.zu) return;
     if (fall.id === 'kranich') { this.b.stell('pips', -1.4, 2.6, true); this.b.schau(-2.5, true); }
-    this.b.marken = []; this.b.figuren.forEach((f) => { f.neu = false; }); await this.sag(fall.ende); if (this.zu) return;
+    this.b.marken = []; this.b.figuren.forEach((f) => { f.neu = false; });
+    // Whoever has something to say at the end has come along.
+    for (const { wer } of saetze(fall.ende)) if (wer && !this.b.figur(wer)) { const frei = [-5, -3.5, -2, -0.5, 1, 2.5, 4, 5.5, 7].map((x) => [x, Math.min(...this.b.figuren.map((f) => Math.abs(f.x - x)))]).sort((a, b) => b[1] - a[1])[0][0]; this.b.stell(wer, frei, 2.4, frei > 0); }
+    await this.sag(fall.ende); if (this.zu) return;
     const k = fall.kranich, selbst = akte.s.kranich; if (k && !selbst) await this.sag(`dachs: Sieh mal, Daune, was hier noch lag. Ein Papierkranich, gefaltet aus ${k.papier}.\ndaune: Da steht etwas drauf! „${k.wort}“. Mehr nicht.`); if (this.zu) return;
     const n = akte.pfoten, erst = u.f.loese(fall.id, n, selbst), letzter = FAELLE.at(-1) === fall; this.klang('geloest'); this.b.konfetti(); u.ui.w.haptic('cheer'); u.pausierbar(false);
     const zeile = (an: boolean, t: string) => h(an ? 'li.an' : 'li', null, t);

@@ -32,7 +32,7 @@ export class Amt {
   async start() {
     const { u } = this, b = u.ui.w.buehne, d = u.f.d; u.lied('buero'); u.pausierbar(false);
     if (!(await b.gehe('buero', 'abend')) || this.zu) return; b.laternen = false; b.zeigePfeile = false; b.fotos = FAELLE.filter((f) => d.geloest[f.id]).map((f) => f.andenken.ding);
-    b.stell('dachs', -2.4, 1.0); b.stell('daune', 0.2, 1.7, true); if (d.geloest.kranich) b.stell('pips', 2.4, 1.9, true);
+    b.stell('dachs', -2.4, 1.0); b.stell('daune', 0.2, 1.7, true); if (d.geloest.kranich) b.stell('pips', 2.4, 1.9, true).hut = true;
     b.sachen = [...FAELLE.map((f, i) => ({ f, i })).filter(({ f }) => d.geloest[f.id]).map(({ f, i }) => ({ ding: f.andenken.ding, at: REGAL[i], auf: 1, gross: 0.9 })), ...EINRICHTUNG.filter((e) => d.krumen >= e.ab).map((e) => ({ ding: e.ding, at: e.at, auf: 1 }))];
     b.marken = [{ id: 'tafel', at: [0.6, 5.3, -3.7], mass: [4.6, 2.9], rang: 1, neu: false }, { id: 'regal', at: [5.9, 3, -3.4], mass: [3.6, 6], rang: 1, neu: false }, { id: 'tisch', at: [0.6, 1.6, -2.2], mass: [5, 2], rang: 1, neu: false }];
     b.schau(-0.6, true); this.tisch();

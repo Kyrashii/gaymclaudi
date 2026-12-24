@@ -106,3 +106,7 @@
 - Plüschmut: a small card shows only its key number, the full text stands in a strip above the hand. Full card text is unreadable at 84 px.
 - Plüschmut: aimed cards can be dragged onto a foe or tapped and then the foe tapped; both ways do the same on every phone.
 - Plüschmut: balance is held by a bot that looks one card ahead; it should win some runs, but less than half.
+- Dachs & Daune: a case is only data (faelle/*.ts). The hint button and the test that plays every case ask the same `next()`, so a case that cannot be solved fails the test.
+- Dachs & Daune: wrong accusations cost biscuits, never the game; clues that point the right way cost nothing and get an answer of their own.
+- Dachs & Daune: rooms are pictures of 480x288 with a second layer that is drawn over the figures; portraits, rooms and turnable things stay out of the atlas and load when needed.
+- Dachs & Daune: the small puzzles are searched completely before they are shown, so each has exactly one answer; the puzzle of the day follows the local date.

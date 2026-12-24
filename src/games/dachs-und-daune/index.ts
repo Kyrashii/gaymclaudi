@@ -18,7 +18,7 @@ const create: CreateGame = async (ctx) => {
   const ui = new Ui({ view, buehne, haptic, klang: (k, hoch = 0) => audio.sfx(SFX[k], hoch), murmel: (t) => murmel(audio, t) }, ctx.ui);
   let fall: Ermittlung | null = null, amt: Amt | null = null, akten: Kruemel | null = null, jetzt: Lied | null = null;
   const u: Umfeld = { ui, f, heim, pausierbar: (an) => ctx.pausable(an), lied(l) { if (l !== jetzt) { jetzt = l; audio.play(SONGS[l]); } audio.layer('eng', l === 'verdacht' || l === 'spuren' ? 1 : 0); } };
-  const raeum = () => { fall?.schliesse(); amt?.schliesse(); akten?.schliesse(); fall = amt = akten = null; ui.schliess(); ui.zeig('leer'); ui.oben.replaceChildren(); input.release(); };
+  const raeum = () => { fall?.schliesse(); amt?.schliesse(); akten?.schliesse(); fall = amt = akten = null; ui.raeum(); buehne.zeigePfeile = true; input.release(); };
   function heim() { raeum(); amt = new Amt(u, los, krumelakten); void amt.start(); }
   function los(id: string) { raeum(); ctx.pausable(true); fall = new Ermittlung(u, id); void fall.start(); }
   function krumelakten() { akten?.schliesse(); akten = new Kruemel(u, () => { akten = null; heim(); }); akten.start(); }

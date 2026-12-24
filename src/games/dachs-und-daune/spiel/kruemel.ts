@@ -15,6 +15,8 @@ const feste = (o: Ort): Punkt[] => FAELLE.flatMap((f) => f.stellen).filter((s) =
 
 /** Small puzzles: three a day and as many more as anyone likes. */
 export class Kruemel {
+  /** The seating puzzle on the table, for the browser check. */
+  offen: { platz: number[]; gabe: number[] } | null = null;
   private zu = false; private fund: Fundfall | null = null; private daneben = 0; private gefunden = new Set<Ding>(); private danach: (fehler: number) => void = () => {};
   constructor(private u: Umfeld, private heim: () => void) {}
   schliesse() { this.zu = true; this.fund = null; }
@@ -43,6 +45,7 @@ export class Kruemel {
 
   /** Pick a head or a present, then a chair. Tapping a taken chair clears it. */
   private sitz(p: Sitzfall) {
+    this.offen = { platz: p.platz, gabe: p.gabe };
     const n = p.gaeste.length, platz: (number | null)[] = Array(n).fill(null), gabe: (number | null)[] = Array(n).fill(null); let hand: ['g' | 'd', number] | null = ['g', 0], fehler = 0;
     const tafel = h('div.dd-tafelrunde', { '--n': n }), vorrat = h('div.dd-vorrat'), rat = h('p.dd-tipp', null, 'Wähle einen Gast, dann einen Stuhl.'), fertig = knopf('So sitzen sie', () => pruef(), 'key');
     const naechste = () => { const g = p.gaeste.findIndex((_, i) => !platz.includes(i)); if (g >= 0) return ['g', g] as ['g', number]; const d = p.gaben.findIndex((_, i) => !gabe.includes(i)); return d >= 0 ? (['d', d] as ['d', number]) : null; };

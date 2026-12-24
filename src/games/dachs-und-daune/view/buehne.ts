@@ -140,9 +140,10 @@ export class Buehne {
       r.sprite(at.json.sheets.ding.clips.alle.frames[0][DINGE.indexOf(s.ding)], p.x, p.y, { flip: s.links, sx: g, sy: g, glow: this.licht < 0.5 ? 0 : s.glanz ? 0.25 : 0.08 });
     } });
     for (const f of this.figuren) liste.push({ z: f.z, mal: () => {
-      const p = aufBild(f.x, 0, f.z), l = at.look(f.wer, f.clip, f.t), g = at.size(l.frame), hopp = f.clip === 'froh' ? 0 : 0;
+      const p = aufBild(f.x, 0, f.z), l = at.look(f.wer, f.clip, f.t), g = at.size(l.frame);
       r.disc(p.x, p.y, Math.min(26, g.w * 0.34), 4.5, SCHATTEN, 0.34);
-      r.sprite(l.frame, p.x, p.y - hopp, { flip: f.links, sy: f.federn, sx: 1 / Math.sqrt(f.federn) });
+      r.sprite(l.frame, p.x, p.y, { flip: f.links, sy: f.federn, sx: 1 / Math.sqrt(f.federn) });
+      if (f.hut) r.sprite(at.json.sheets.ding.clips.alle.frames[0][DINGE.indexOf('hut')], p.x, p.y - g.oy * f.federn + 13, { flip: f.links, sx: 0.8, sy: 0.8 });
       if (this.licht > 0.5) r.light(p.x, p.y - g.oy * 0.7, 55, HELL, 0.22, 0.9);
     } });
     liste.sort((a, b) => a.z - b.z).filter((x) => x.z <= 3.4).forEach((x) => x.mal()); // The very front stands before the counters.
@@ -172,7 +173,7 @@ export class Buehne {
         if (wo(true)) pfeil(F.x + 5, -1); if (wo(false)) pfeil(F.x + F.w - 7, 1);
       }
     });
-    const a = raum.draussen ? h.draussen : h.innen, m = 0.35 + 0.65 * this.licht, b = this.erinnerung ? 0.12 : 0;
+    const a = raum.draussen ? h.draussen : h.innen, m = (0.35 + 0.65 * this.licht) * (this.erinnerung && this.zeit === 'nacht' ? 0.8 : 1), b = this.erinnerung ? 0.12 : 0;
     r.end({ ambient: [a[0] * m * (1 + b), a[1] * m, a[2] * m * (1 - b * 1.6)], haze: h.dunst, clear: NACHT, vignette: this.erinnerung ? 0.6 : 0.28, fade: this.blende < 0.02 ? 0 : this.blende, fadeTo: NACHT });
   }
 }

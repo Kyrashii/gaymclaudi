@@ -8,7 +8,7 @@ const KLANG: Record<string, Klang> = { dreh: 'dreh2' };
 /** Shows how it really was. One command per line, see `szene` in the cases. */
 export async function film(ui: Ui, fall: Fall, zu: () => boolean) {
   const { buehne: b, klang } = ui.w, warte = (s: number) => new Promise((d) => setTimeout(d, s * 1000));
-  const band = h('div.dd-film', { 'aria-hidden': 'true' }, 'So war es wirklich'); ui.root.append(band); b.zeigePfeile = false; ui.oben.replaceChildren();
+  const band = h('div.dd-film', { 'aria-hidden': 'true' }, 'So war es wirklich'); ui.root.append(band); b.zeigePfeile = b.laternen = false; ui.oben.replaceChildren();
   for (const zeile of fall.szene.trim().split('\n')) {
     if (zu()) break; const [was, ...r] = zeile.trim().split(' '), zahl = r.map(Number);
     if (was === 'ort') { ui.zeig('leer'); await b.gehe(r[0] as Ort, r[1] as Zeit, true); b.schau(-1, true); }

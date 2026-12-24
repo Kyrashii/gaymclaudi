@@ -5,6 +5,9 @@ import { Akte, saetze } from './akte';
 import { aufBild, RAUM } from './masse';
 import { ARTEN, deutungen, krumel, type Sitzfall } from './krumel';
 import { LAUNEN } from './typen';
+import { FRISCH, Fortschritt } from '../fortschritt';
+import { SFX } from '../sound';
+import { pruefeSzene } from '../spiel/film';
 
 /** Plays a case the way the hints tell to, and reports where it gets stuck. */
 function spiele(a: Akte, stop = 999) {
@@ -42,6 +45,7 @@ describe.each(FAELLE.map((f) => [f.id, f] as const))('case %s', (_, f) => {
     expect(a.bereit).toBe(false);
   });
   it('mentions only what exists', () => {
+    expect(pruefeSzene(f.szene, Object.keys(SFX))).toEqual([]);
     const texte = [f.auftakt, f.ende, ...f.personen.map((p) => p.gruss), ...f.personen.map((p) => p.wieder), ...f.fragen.map((q) => q.text), ...f.widersprueche.flatMap((w) => [w.text, ...Object.values(w.nah ?? {})]), ...f.stellen.flatMap((s) => (s.text ? [s.text] : [])), ...(f.auswahl ? [f.auswahl.text] : [])];
     for (const t of texte) for (const s of saetze(t)) expect(LAUNEN).toContain(s.laune);
     const gibt = new Set([...f.stellen.flatMap((s) => [...(s.gibt ?? []), ...(s.spur ? [s.spur] : [])]), ...f.fragen.flatMap((q) => q.gibt ?? []), ...f.widersprueche.flatMap((w) => w.gibt ?? []), ...(f.auswahl?.gibt ?? []), ...Object.entries(f.spuren).flatMap(([k, s]) => (s.dreh ? [`${k}!`, ...(s.dreh.gibt ?? [])] : []))]);
@@ -63,6 +67,12 @@ it('a wrong accusation costs a biscuit, a clue whose secret side is unseen does 
   const a = new Akte(FAELLE[0]); a.frage('nacht'); a.finde('muetze'); a.finde('netz');
   expect(a.vorwurf('s-schlaf', 'muetze')).toEqual({ ok: false, naeher: true }); expect(a.s.fehler).toBe(0);
   a.vorwurf('s-schlaf', 'netz'); expect(a.s.fehler).toBe(1);
+});
+
+it('three puzzles a day make a streak that breaks when a day is missed', () => {
+  const f = new Fortschritt({ data: structuredClone(FRISCH), write() {}, reset() {} }), tag = (d: string) => ['sitz', 'flunker', 'fund'].map((a) => f.tagFertig(a, d));
+  expect(tag('2026-12-31')).toEqual([false, false, true]); expect(tag('2027-01-01').at(-1)).toBe(true); expect(f.d.tag.serie).toBe(2);
+  expect(f.tagFertig('sitz', '2027-01-01')).toBe(false); tag('2027-01-03'); expect(f.d.tag.serie).toBe(1);
 });
 
 describe('small puzzles', () => {
