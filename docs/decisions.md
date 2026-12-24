@@ -73,6 +73,9 @@
 - Funkelwacht's trails, ponds and groves come from the seed, and the view paints them in small tiles ahead of the camera. Nothing about the land is stored.
 - Every lantern in Funkelwacht has its own colour and blessing, so the order of lighting them is a choice. Nights stored before that get colours in a fixed order.
 - Something visits a Funkelwacht night every minute (star, lost lights, moon circle, thief), because the lanterns are usually all lit by minute three.
+- Every second lantern in Funkelwacht brings a dream, which bends a rule. Gifts stay about numbers, so the two choices feel different.
+- Friends in Funkelwacht come from the counts the dream book already kept, so long-time players have some at once.
+- The night of the day uses fixed upgrades and lends a hero, so it is fair and lets people try heroes they lack. It has no server and compares only with your own best.
 - Winning a Funkelwacht place opens moon phases that stack one harder rule each, instead of a difficulty menu.
 - Hits on the same Grummel add up to one number, otherwise late nights cannot be read on a phone.
 - Pfotenflitzer's steering help only acts when a kart is about to leave the road, so good lines and drifts stay as fast as without it.
