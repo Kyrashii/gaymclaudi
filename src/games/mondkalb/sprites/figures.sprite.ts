@@ -139,9 +139,11 @@ const butterfly = sheet({ name: 'falter', scale: 28, canvas: 24, pitch: 40, cent
   return { root: k.group([0, 0, 0], ...wings, k.ball(0.05, b, [0, 0, 0], [0.7, 0.7, 2.6])), pose({ a }) { wings.forEach((g, i) => (g.rotation.z = (i ? 1 : -1) * (0.35 + sin(a) * 0.75))); } };
 } });
 
-/** The same calf without its body, so every hat follows each frame of the head. */
+/** Leaves no colour but still covers what lies behind it. */
+const hidden = new THREE.MeshBasicMaterial({ colorWrite: false, side: THREE.DoubleSide });
+/** The same calf with an unseen body, so every hat follows each frame of the head. */
 const hats = HATS.map((h) => sheet({ name: `hut-${h.id}`, scale: 27, canvas: 72, pitch: 34, centerY: 0.5, dirs: [0, 62, 180], clips: CALF_CLIPS, ...SOFT, build(k) {
-  const rig = calf(k); rig.root.traverse((o) => { if ((o as THREE.Mesh).isMesh) o.visible = false; }); rig.head.add(WEAR[h.id](k)); return rig;
+  const rig = calf(k); rig.root.traverse((o) => { if (o instanceof THREE.Mesh) { o.material = hidden; o.renderOrder = -1; } }); rig.head.add(WEAR[h.id](k)); return rig;
 } }));
 
 export default [
