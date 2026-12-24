@@ -106,3 +106,5 @@
 - Plüschmut: a small card shows only its key number, the full text stands in a strip above the hand. Full card text is unreadable at 84 px.
 - Plüschmut: aimed cards can be dragged onto a foe or tapped and then the foe tapped; both ways do the same on every phone.
 - Plüschmut: balance is held by a bot that looks one card ahead; it should win some runs, but less than half.
+- Plüschmut: Pim's Schwung is one counter that helps every blow and bursts at ten, so both hoarding and overwinding are worth a deck. The numbers live in `SPRING` and the texts read them.
+- Plüschmut: odd dreams (Wunderträume) are data in `sim/wonders.ts`, give a medal per floor reached and never open an Albtraum. The daily dream moved into the same list to keep the title at three buttons.
