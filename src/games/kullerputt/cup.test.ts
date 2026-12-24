@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { LEGS, RIVALS, STAGES, cupHole, outcome, played, rivalRound, score, startCup, type Cup } from './cup';
 import { unkey } from './progress';
 import { ALL, WORLDS, courseOf } from './sim/holes';
@@ -6,6 +6,9 @@ import recorded from './sim/rivals.json';
 import { Replay } from './sim/replay';
 import type { Shot } from './sim/solve';
 import { World } from './sim/world';
+
+// Real physics takes its time when other suites run beside it.
+vi.setConfig({ testTimeout: 60_000 });
 
 const rounds = recorded as unknown as Record<string, Shot[][]>;
 

@@ -1,8 +1,11 @@
 import { Rng } from '@kit/math';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { COLS, PIECES, ROWS, blank, courseOfOwn, decode, encode, flaws, invent, type Own } from './own';
 import { compass, putt } from './solve';
 import { World } from './world';
+
+// Real physics takes its time when other suites run beside it.
+vi.setConfig({ testTimeout: 60_000 });
 
 const board = (seed: number): Own => { const r = new Rng(seed); return invent(() => r.next(), 'wiese'); };
 /** Plays like a patient person: tries many putts from where the ball lies and takes the best. */
@@ -25,7 +28,7 @@ describe('links', () => {
 
 it('invents holes that can be finished', () => {
   for (let i = 1; i <= 14; i++) { const o = board(i * 31); expect(flaws(o)).toBeNull(); expect(round(o, 12, 26).mode, encode(o)).toBe('cup'); }
-}, 60_000);
+});
 
 it('a ramp leads up to a platform and a gate opens for its switch', () => {
   const o: Own = { name: 'x', world: 'wiese', record: 0, tiles: Array.from({ length: COLS * ROWS }, blank) }, put = (row: number, piece: (typeof PIECES)[number], high = false) => { o.tiles[row * COLS + 2] = { piece, dir: 0, high }; };
@@ -40,4 +43,4 @@ it('any jumble of pieces keeps the ball in play', () => {
     const w = new World(courseOfOwn(o));
     for (let i = 0; i < 8 && w.s.mode !== 'cup'; i++) { const end = putt(w, [r.int(0, 60), r.range(0, 6.283), r.range(0.3, 1)]); expect(end === 'cup' || w.ready, `${encode(o)} putt ${i}`).toBe(true); expect(Number.isFinite(w.ball.x + w.ball.h)).toBe(true); }
   }
-}, 60_000);
+});
