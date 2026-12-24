@@ -29,7 +29,7 @@ function base(k: Kit, coat: string, boots: string, skin: string, o: { round?: nu
 
 const MAKERS: Record<MemberId, (k: Kit) => Body> = {
   frosch(k) {
-    const b = base(k, '#f2c53d', '#e2574c', '#7ccb62', { round: 1.05 }), skin = k.mat('#7ccb62'), belly = k.mat('#e9f7b8'), white = k.mat('#ffffff', { weight: 1.4 }), dark = k.mat('#2b1d33', { flat: true, weight: 4, soft: true });
+    const b = base(k, '#e8604f', '#f2c53d', '#7ccb62', { round: 1.05 }), skin = k.mat('#7ccb62'), belly = k.mat('#e9f7b8'), white = k.mat('#ffffff', { weight: 1.4 }), dark = k.mat('#2b1d33', { flat: true, weight: 4, soft: true });
     b.head.add(k.sdf(S.melt(0.16, S.egg(0, 0, 0, 0.68, 0.45, 0.52), S.ball(0.36, 0.36, 0.1, 0.23), S.ball(-0.36, 0.36, 0.1, 0.23)), (_x, y, z) => (y < -0.1 && z > 0.05 ? belly : skin), box(0.95, -0.7, 0.8), 0.04));
     const balls = [-1, 1].map((s) => k.ball(0.17, white, [0.36 * s, 0.4, 0.22])), pupils = [-1, 1].map((s) => k.ball(0.1, dark, [0.35 * s, 0.41, 0.38], [0.95, 1.25, 0.5])), lids = [-1, 1].map((s) => k.ball(0.21, skin, [0.36 * s, 0.41, 0.19]));
     b.head.add(...balls, ...pupils, ...lids, blush(k, 0.48, -0.08, 0.36), k.ball(0.03, dark, [0.07, 0.06, 0.51]), k.ball(0.03, dark, [-0.07, 0.06, 0.51]));
