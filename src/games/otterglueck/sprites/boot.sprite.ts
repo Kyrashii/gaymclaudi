@@ -1,8 +1,7 @@
 import { S, THREE, sheet, type Kit, type Pose, type SheetDef } from '@sprites';
 import { LOOKS, folk } from './leute.sprite';
-import type { V3 } from './parts';
 
-const { sin, cos, PI, abs } = Math;
+const { sin, cos, PI, abs, max } = Math;
 const mod = (a: number, n: number) => ((a % n) + n) % n;
 
 /** The Walnuss: half a nutshell with a mast. +z is the bow. Better sails arrive in three looks. */
@@ -15,12 +14,9 @@ export function boat(k: Kit, tier: number, sail = true) {
   if (sail) {
     g.add(k.tube(0.05, 0.035, 2.25, wood, [0, 0.2, 0.42], 8));
     const a = k.mat(['#fff2d8', '#ff8a6a', '#5fb8d8'][tier]), b = k.mat(['#f0d8a8', '#fff2d8', '#fff2d8'][tier]), st = k.mat('#ffd04a', { weight: 1.5 });
-    const geo = new THREE.BufferGeometry(), P: number[] = [], N = 9;
-    // A gaff sail that bulges; both faces are drawn because the material is double sided.
-    const at = (u: number, v: number): V3 => { const w = 1.15 * (1 - v * 0.55), bulge = sin(u * PI) * sin(v * PI * 0.9 + 0.2) * 0.3; return [bulge, 0.95 + v * 1.35 - u * v * 0.18, 0.4 - u * w]; };
-    for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) { const q = [at(i / N, j / N), at((i + 1) / N, j / N), at((i + 1) / N, (j + 1) / N), at(i / N, (j + 1) / N)]; P.push(...q[0], ...q[1], ...q[2], ...q[0], ...q[2], ...q[3]); }
-    geo.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
-    cloth.add(k.geo(geo, (_x, y, z) => (tier === 0 ? (z < -0.12 && z > -0.42 && y > 1.2 && y < 1.5 ? b : a) : mod(y * 1.9, 1) < 0.42 ? b : a)));
+    // A gaff sail that bulges to one side.
+    const sheetOf = (x: number, y: number, z: number) => { const v = (y - 0.95) / 1.35, u = (0.4 - z) / (1.15 * (1 - v * 0.55)); return max(abs(x - sin(u * PI) * sin(v * PI * 0.9 + 0.2) * 0.3) * 0.8 - 0.045, -u, (u - 1) * 0.8, -(v + u * 0.12) * 1.3, (v - 1 + u * 0.1) * 1.3); };
+    cloth.add(k.sdf(sheetOf, (_x, y, z) => (tier === 0 ? (z < -0.12 && z > -0.42 && y > 1.2 && y < 1.5 ? b : a) : mod(y * 1.9, 1) < 0.42 ? b : a), [[-0.2, 0.7, -0.95], [0.5, 2.45, 0.55]], 0.04));
     if (tier === 2) cloth.add(k.ball(0.17, st, [0.24, 1.62, 0.02], [0.25, 1, 1]), k.ball(0.17, st, [0.02, 1.62, 0.02], [0.25, 1, 1]));
     const flag = k.cookie([[0, 0], [-0.4, 0.09], [0, 0.2]], 0.03, k.mat('#e8504a'), [0, 2.32, 0.4], 0.01); flag.rotation.y = -PI / 2; cloth.add(flag); g.add(cloth);
   }

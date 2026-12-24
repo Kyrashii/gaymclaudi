@@ -38,7 +38,7 @@ export function trespass(r: RegionId, x: number, y: number, open: (r: RegionId) 
 export interface Float { id: number; kind: 'kiste' | 'flasche' | 'fass' | 'boe'; x: number; y: number; t: number }
 export type SeaEvent = { t: 'region'; r: RegionId } | { t: 'gate'; r: RegionId } | { t: 'bump'; power: number } | { t: 'float'; kind: Float['kind']; x: number; y: number } | { t: 'rain'; on: boolean } | { t: 'part'; name: string };
 
-const CELL = 210;
+const CELL = 210, REEF = 176;
 export class Sea {
   vx = 0; vy = 0; speed = 0; boost = 0; floats: Float[] = []; events: SeaEvent[] = []; region: RegionId; rain: boolean; part: string;
   private rng = new Rng(); private spotCache = new Map<string, (Spot & { x: number; y: number }) | null>(); private epoch = -1; private nextFloat = 3; private ids = 1; private told = 0; private travelled = 0;
@@ -76,6 +76,12 @@ export class Sea {
       s.x -= (nx / n) * d; s.y -= (ny / n) * d * SQUASH;
       if (vn < 0) { if (vn < -30) this.events.push({ t: 'bump', power: -vn }); this.vx -= (nx / n) * vn * 1.25; this.vy -= (ny / n) * vn * 1.25; }
     }
+    for (const o of this.rocks(s.x - 40, s.y - 40, s.x + 40, s.y + 40)) {
+      const dx = s.x - o.x, dy = (s.y - o.y) / SQUASH, d = Math.hypot(dx, dy) || 1;
+      if (d >= 24) continue;
+      const vn = (this.vx * dx + this.vy * dy) / d; s.x += (dx / d) * (24 - d); s.y += (dy / d) * (24 - d) * SQUASH;
+      if (vn < 0) { if (vn < -30) this.events.push({ t: 'bump', power: -vn }); this.vx -= (dx / d) * vn * 1.3; this.vy -= (dy / d) * vn * 1.3; }
+    }
     const r = regionAt(s.x, s.y);
     if (!this.open(r)) {
       const p = trespass(r, s.x, s.y, (q) => this.open(q)), k = clamp(p.depth / 70);
@@ -95,7 +101,7 @@ export class Sea {
     if (this.travelled > 230 * this.nextFloat / 3 && this.speed > 20) {
       this.travelled = 0; this.nextFloat = rng.range(1.6, 4);
       const a = s.heading + rng.range(-0.7, 0.7), x = s.x + Math.cos(a) * 280, y = s.y + Math.sin(a) * 280;
-      if (ISLANDS.every((i) => shore(i, x, y) > 34)) this.floats.push({ id: this.ids++, kind: rng.weighted(['kiste', 'fass', 'boe', 'flasche'] as const, (k) => ({ kiste: 4, fass: 3, boe: 4, flasche: 1 })[k]), x, y, t: 0 });
+      if (ISLANDS.every((i) => shore(i, x, y) > 34) && this.open(regionAt(x, y))) this.floats.push({ id: this.ids++, kind: rng.weighted(['kiste', 'fass', 'boe', 'flasche'] as const, (k) => ({ kiste: 4, fass: 3, boe: 4, flasche: 1 })[k]), x, y, t: 0 });
     }
     for (const f of this.floats) f.t += dt;
     this.floats = this.floats.filter((f) => {
@@ -108,6 +114,21 @@ export class Sea {
   /** The island one could land on right now. */
   get berth(): Island | null { const { x, y } = this.s; let best: Island | null = null, d = 42; for (const i of ISLANDS) { if (Math.abs(i.x - x) > 200 || Math.abs(i.y - y) > 180) continue; const n = shore(i, x, y); if (n < d) { d = n; best = i; } } return best; }
 
+  /** Lone rocks, floes and lily pads between the islands. They stay where they are. */
+  private reef = new Map<string, { x: number; y: number; r: RegionId; flip: boolean } | null>();
+  rocks(x0: number, y0: number, x1: number, y1: number) {
+    const out: { x: number; y: number; r: RegionId; flip: boolean }[] = [];
+    for (let cy = Math.floor(y0 / REEF); cy <= Math.floor(y1 / REEF); cy++) for (let cx = Math.floor(x0 / REEF); cx <= Math.floor(x1 / REEF); cx++) {
+      const key = `${cx},${cy}`;
+      if (!this.reef.has(key)) {
+        const x = (cx + 0.15 + hash2(cx, cy, 31) * 0.7) * REEF, y = (cy + 0.15 + hash2(cx, cy, 32) * 0.7) * REEF, r = regionAt(x, y), near = Math.min(...ISLANDS.map((i) => shore(i, x, y))), lair = Math.hypot(x - REGIONS[r].x - LAIRS[r][0], y - REGIONS[r].y - LAIRS[r][1]);
+        this.reef.set(key, hash2(cx, cy, 33) < 0.34 && near > 46 && lair > 90 ? { x, y, r, flip: hash2(cx, cy, 34) < 0.5 } : null);
+      }
+      const o = this.reef.get(key); if (o) out.push(o);
+    }
+    return out;
+  }
+
   /* ------------------------------------------------ places to fish */
   private spot(cx: number, cy: number) {
     const key = `${cx},${cy}`, day = Math.floor(this.s.clock);
@@ -115,7 +136,7 @@ export class Sea {
     if (this.spotCache.has(key)) return this.spotCache.get(key)!;
     const h = (n: number) => hash2(cx * 7 + n, cy * 13 - n, day + 11), x = (cx + 0.2 + h(1) * 0.6) * CELL, y = (cy + 0.2 + h(2) * 0.6) * CELL, near = Math.min(...ISLANDS.map((i) => shore(i, x, y))), r = regionAt(x, y);
     let out: (Spot & { x: number; y: number }) | null = null;
-    if (h(3) < 0.62 && near > 34 && trespass(r, x, y, (q) => q !== r).depth > 30) {
+    if (h(3) < 0.62 && near > 34 && !this.rocks(x - 34, y - 30, x + 34, y + 30).some((o) => Math.hypot(o.x - x, o.y - y) < 34) && trespass(r, x, y, (q) => q !== r).depth > 30) {
       const { shallow, deep } = REGIONS[r], k = h(4), kind: SpotKind = k < 0.17 ? 'glitzer' : k < 0.34 ? 'blasen' : 'schwarm';
       out = { key, region: r, kind, x, y, depth: Math.round(lerp(shallow, deep, clamp((near - 30) / 230 + (h(5) - 0.5) * 0.3))), seed: Math.floor(h(6) * 1e9), charge: kind === 'blasen' ? 4 : 5 };
     }
