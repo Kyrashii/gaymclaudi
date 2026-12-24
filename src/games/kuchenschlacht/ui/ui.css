@@ -52,7 +52,8 @@
 .ks-hot { position: absolute; right: 0; top: -6px; }
 .ks-about { text-align: center; min-height: 3.5rem; } .ks-about h3 { font-size: 1.35rem; } .ks-about p { color: var(--soft); text-wrap: balance; }
 .ks-modes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
-.ks-mode { min-height: 44px; border: 0; border-radius: 12px; padding: 0 2px; background: var(--paper-2); color: var(--line); display: flex; align-items: center; justify-content: center; font-size: clamp(0.86rem, 3.8vw, 1rem); }
+.ks-mode { min-height: 44px; border: 0; border-radius: 12px; padding: 0 2px; background: var(--paper-2); color: var(--line); display: flex; align-items: center; justify-content: center; font-size: clamp(0.8rem, 3.6vw, 1rem); }
+.ks-mode .ks-pic { margin: 0 -3px 0 -4px; }
 .ks-mode.on { background: var(--line); color: #fff3df; }
 .ks-again { display: grid; } .ks-again .key { padding-inline: 8px; font-size: 1.1rem; margin-bottom: 4px; }
 .ks-map > .key { margin-bottom: 4px; }
