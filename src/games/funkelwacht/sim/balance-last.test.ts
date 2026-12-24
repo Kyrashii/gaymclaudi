@@ -21,4 +21,5 @@ describe('balance, played by a mediocre bot', () => {
     expect(wins('gipfel', {})).toBeLessThanOrEqual(2);
     expect(wins('gipfel', { kraft: 5, herz: 5, fell: 3, pfoten: 4, weite: 4, eile: 4 })).toBeGreaterThanOrEqual(2);
   }, 30000);
+  it('the beach can be won with everything the workshop sells', () => expect(wins('strand', { kraft: 5, herz: 5, fell: 3, pfoten: 4, weite: 4, eile: 4, lernen: 4, nochmal: 1 })).toBeGreaterThanOrEqual(2), 30000);
 });

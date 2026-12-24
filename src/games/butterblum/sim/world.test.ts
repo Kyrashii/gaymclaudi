@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, test } from 'vitest';
 import { Rng } from '@kit/math';
 import { BUILDS, CROPS, CROP_IDS, ITEMS, MEALS, SEASONS, WILD, WISHES, WISH_IDS, build, crop, meal, wish, type BuildId, type Season, type WishId } from './data';
@@ -126,6 +127,36 @@ describe('farm work', () => {
     expect(copy.s).toEqual(w.s);
     const a = w.sleep(), b = copy.sleep();
     expect(b).toEqual(a); expect(copy.s).toEqual(w.s);
+  });
+  test('a farm from the first version moves in complete and plays on', () => {
+    const old = JSON.parse(readFileSync(new URL('./old-save.json', import.meta.url), 'utf8')), w = new World(structuredClone(old));
+    for (const k of ['day', 'money', 'bag', 'plots', 'animals', 'built', 'tools', 'skills', 'wishes', 'album', 'goals', 'decor'] as const) expect(w.s[k], k).toEqual(old[k]);
+    const f = new Farmer(w), known = Object.keys(old.goals).length;
+    for (let i = 0; i < 14; i++) f.day();
+    expect(w.s.stats.earned).toBeGreaterThan(old.stats.earned); expect(Object.keys(w.s.goals).length).toBeGreaterThanOrEqual(known); expect(w.s.cat).not.toBeNull();
+  });
+  test('nine ripe pumpkins may become one that takes three heaves and leaves nine beds', () => {
+    const { w } = start(), mid = 34 * W + 10, square = [-W, 0, W].flatMap((y) => [-1, 0, 1].map((x) => mid + y + x));
+    w.s.day = 26; let nights = 0;
+    for (; !Object.keys(w.s.giants).length && nights < 80; nights++) { w.s.day = 26; for (const t of square) w.s.plots[t] = { c: 'kuerbis', g: 7 }; w.sleep(); }
+    expect(nights).toBeGreaterThan(0); expect(nights).toBeLessThan(80); expect(w.s.giants[mid]).toBe('kuerbis');
+    for (const t of square) { expect(w.block[t]).toBe(1); expect(w.workAt(t)).toBeNull(); }
+    const had = w.has('kuerbis'); w.jobs = [w.pick(10.5, 34.5)!]; expect(work(w)).toBe(true);
+    expect(w.has('kuerbis') - had).toBeGreaterThanOrEqual(15); expect(w.s.giants).toEqual({}); for (const t of square) expect(w.block[t]).toBe(0);
+  });
+  test('a fruit tree grows, bears only in its season, and keeps its age when it is moved', () => {
+    const { w } = start(), a = 30 * W + 12, b = 30 * W + 14; w.s.gone[a] = w.s.gone[b] = 99999; w.gain('kirschbaum');
+    expect(w.place('kirschbaum', a)).toBe(true); for (let i = 0; i < 5; i++) w.sleep();
+    w.lift(a); expect(w.place('kirschbaum', b)).toBe(true); expect(w.s.trees[b].age).toBe(5);
+    for (let i = 0; i < 4; i++) w.sleep();
+    expect(w.s.trees[b].n).toBeGreaterThan(0); w.jobs = [{ kind: 'baumobst', tile: b, x: 14.5, y: 30.5 }]; expect(work(w)).toBe(true);
+    expect(w.has('kirsche')).toBeGreaterThan(0); expect(w.s.recipes).toContain('kirschkuchen');
+    w.s.day = 14; w.s.trees[b].n = 0; w.sleep(); expect(w.s.trees[b].n).toBe(0);
+  });
+  test('the cat keeps up with Pip and never leaves the ground Pip could walk on', () => {
+    const { w } = start(); w.s.day = 3; w.sleep(); const r = new Rng(4), c = w.cat!; let d = [1, 0], far = 0;
+    for (let i = 0; i < 60 * 200; i++) { if (i % 50 === 0) { const a = r.range(0, 6.28); d = [Math.cos(a), Math.sin(a)]; } w.s.minute = 600; w.step(DT, d[0], d[1]); far = Math.max(far, Math.hypot(c.x - w.s.x, c.y - w.s.y)); expect(w.block[at(c.x, c.y)]).toBe(0); }
+    expect(far).toBeLessThan(12);
   });
   test('walking never ends inside something solid', () => {
     const w = new World(null, 5), r = new Rng(8);

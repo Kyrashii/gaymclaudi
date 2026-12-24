@@ -173,3 +173,7 @@
   .bb-veil.talk { align-items: flex-end; justify-content: center; } .bb-say p { min-height: 2.6em; } .bb-toasts { top: calc(env(safe-area-inset-top) + 12px); } .bb-logo { margin-top: -14px; } .bb-title-keys { grid-template-columns: 1fr 1fr; width: min(100%, 640px); align-items: end; } .bb-title-keys small, .bb-title-keys > :only-child { grid-column: 1 / -1; } .bb-line { height: 52vh; right: calc(env(safe-area-inset-right) + 134px); bottom: calc(env(safe-area-inset-bottom) + 30px); }
 }
 @media (max-width: 350px) { .bb-talk .bb-face { width: 126px; bottom: calc(100% - 20px); } .bb-talk .bb-name { left: 130px; } .bb-say p { font-size: 1.16rem; } }
+.bb-pin { width: 44px; height: 44px; padding: 0; border: 0; background: none; display: grid; place-items: center; }
+.bb-pin:active { filter: brightness(1.2); }
+.bb-ways { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; } .bb-ways .bb-btn { justify-content: flex-start; background: var(--paper-2); }
+.bb-portrait { display: grid; place-items: center; } .bb-portrait .bb-face { width: 168px; background-color: transparent; animation: bb-nod 2.6s steps(1) infinite; }

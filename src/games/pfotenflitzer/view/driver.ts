@@ -1,10 +1,11 @@
 import { BufferAttribute, BufferGeometry, Group, Mesh, type ShaderMaterial } from 'three';
 import { clamp, damp, lerp } from '@kit/math';
-import type { BodyId, RacerId } from '../sim/data';
+import type { BodyId, HatId, RacerId } from '../sim/data';
 import { tierOf, type Kart } from '../sim/kart';
 import { wrap, type Track } from '../sim/track';
 import { balloonShape, bubbleShape, carrotShape } from './items';
-import { buildBody, buildChassis, buildHead, buildWheel, CHASSIS, NECK } from './racers';
+import { buildHat } from './hats';
+import { buildBody, buildChassis, buildHead, buildWheel, CHASSIS, MOODS, NECK, type Mood } from './racers';
 import { clayMaterial } from './shade';
 import { shadowMaterial } from './world';
 
@@ -19,15 +20,18 @@ export class Driver {
   readonly root = new Group(); readonly tilt = new Group(); readonly shadow: Mesh;
   private head: Mesh; private body: Mesh; private chassis: Mesh; private wheels: Mesh[] = []; private mats: ShaderMaterial[];
   private bubble: Mesh; private balloon: Mesh; private carrot: Mesh;
-  private pitch = 0; private roll = 0; private lean = 0; private roller = 0; private squash = 0; private bounce = 0; private look = 0; private size = 1; private away = 0; private spinTurn = 0; private flip = 0;
+  private pitch = 0; private roll = 0; private lean = 0; private roller = 0; private squash = 0; private bounce = 0; private look = 0; private size = 1; private away = 0; private spinTurn = 0; private flip = 0; private gladFor = 0; private faces: Record<Mood, BufferGeometry>;
+  /** Where somebody interesting is, as an angle from straight ahead. */
+  gaze = 0;
 
-  constructor(readonly racer: RacerId, readonly ride: BodyId, detail = 1, ghost = false) {
+  constructor(readonly racer: RacerId, readonly ride: BodyId, detail = 1, ghost = false, hat: HatId | '' = '') {
     const c = CHASSIS[ride], o = ghost ? { alpha: true } : { fade: true }, a = clayMaterial({ gloss: 0.75, ...o }), b = clayMaterial({ gloss: 0.12, ...o }), w = clayMaterial({ gloss: 0.35, ...o });
     this.mats = [a, b, w];
     if (ghost) for (const m of this.mats) m.uniforms.uAlpha.value = 0.38;
     this.chassis = new Mesh(shape(`c${ride}${racer}${detail}`, () => buildChassis(ride, racer, detail)), a);
     this.body = new Mesh(shape(`b${racer}${detail}`, () => buildBody(racer, detail)), b); this.body.position.set(...c.seat);
-    this.head = new Mesh(shape(`h${racer}${detail}`, () => buildHead(racer, detail)), b); this.head.position.y = NECK; this.head.rotation.order = 'YXZ'; this.body.add(this.head);
+    this.faces = Object.fromEntries(MOODS.map((m) => [m, shape(`h${racer}${detail}${m}${!!hat}`, () => buildHead(racer, detail, m, !!hat))])) as Record<Mood, BufferGeometry>;
+    this.head = new Mesh(this.faces.calm, b); if (hat) this.head.add(new Mesh(shape(`m${hat}${racer}${detail}`, () => buildHat(hat, racer, detail)), b)); this.head.position.y = NECK; this.head.rotation.order = 'YXZ'; this.body.add(this.head);
     const wheel = shape(`w${ride}`, () => buildWheel(ride));
     for (const [x, r, z] of [c.front, c.rear]) for (const s of [1, -1]) { const m = new Mesh(wheel, w), g = new Group(); g.position.set(x * s, r, z); m.scale.set(r * 0.8, r, r); g.add(m); this.wheels.push(m); this.root.add(g); }
     this.tilt.add(this.chassis, this.body); this.root.add(this.tilt); this.root.rotation.order = 'YXZ';
@@ -42,9 +46,12 @@ export class Driver {
   /** Little reactions the rules do not know about. */
   kick(kind: 'land' | 'boost' | 'hop' | 'trick') { if (kind === 'land') this.squash = 1; if (kind === 'boost') this.squash = -0.8; if (kind === 'hop') this.squash = -0.4; if (kind === 'trick') this.flip = 1; }
 
+  glad(seconds = 1.2) { this.gladFor = seconds; }
+  private face(m: Mood, time: number, seed: number) { this.head.geometry = this.faces[m === 'calm' && (time + seed * 1.37) % (2.6 + (seed % 3) * 0.7) < 0.13 ? 'blink' : m]; }
+
   /** On show in the garage or on the podium. */
   pose(time: number, cheer: number) {
-    this.tilt.position.y = Math.abs(Math.sin(time * 6)) * 0.22 * cheer; this.head.rotation.set(Math.sin(time * 2.2) * 0.05, Math.sin(time * 1.3) * 0.22, Math.sin(time * 1.9) * 0.07);
+    this.face(cheer > 0.3 || time % 7 < 1.1 ? 'glad' : 'calm', time, 1); this.tilt.position.y = Math.abs(Math.sin(time * 6)) * 0.22 * cheer; this.head.rotation.set(Math.sin(time * 2.2) * 0.05, Math.sin(time * 1.3) * 0.22, Math.sin(time * 1.9) * 0.07);
     this.body.rotation.z = Math.sin(time * 3) * 0.05 * (1 + cheer); this.mats[1].uniforms.uFlap.value = 0.15;
   }
 
@@ -52,7 +59,8 @@ export class Driver {
     const p = t.paths[k.path], off = wrap(at.a - p.heading(k.s)), way = Math.cos(off), slope = (p.height(k.s + 1.4, k.lat) - p.height(k.s - 1.4, k.lat) + (p.rampHeight(k.s + 0.7, k.lat) - p.rampHeight(k.s - 0.7, k.lat)) * 2) / 2.8, bank = p.sample(p.bank, k.s);
     const air = k.air > 0.06, want = air ? clamp(k.vy * 0.035, -0.35, 0.4) : Math.atan(slope * way + bank * Math.sin(-off)), side = air ? 0 : Math.atan(-bank * way + slope * Math.sin(off));
     this.pitch = damp(this.pitch, -want, air ? 4 : 14, dt); this.roll = damp(this.roll, side, 12, dt);
-    this.lean = damp(this.lean, k.w * 0.07 + k.drift * 0.05, 9, dt); this.look = damp(this.look, clamp(-k.w * 0.45 - k.drift * 0.25, -0.75, 0.75), 7, dt);
+    this.lean = damp(this.lean, k.w * 0.07 + k.drift * 0.05, 9, dt); this.look = damp(this.look, clamp(-k.w * 0.45 - k.drift * 0.25 + this.gaze, -1.25, 1.25), 7, dt);
+    this.gladFor = Math.max(0, this.gladFor - dt); this.face(k.spin > 0 || k.gone ? 'ouch' : this.gladFor > 0 || k.star > 0 || k.air > 0.35 || (k.finish > 0 && k.place <= 3) ? 'glad' : 'calm', time, k.id);
     this.spinTurn = k.spin > 0 ? this.spinTurn + dt * 12.5 : damp(this.spinTurn, Math.round(this.spinTurn / 6.2832) * 6.2832, 16, dt); if (k.spin <= 0 && Math.abs(this.spinTurn % 6.2832) < 0.02) this.spinTurn = 0;
     this.flip = Math.max(0, this.flip - dt * 1.9);
     this.squash = damp(this.squash, 0, 8, dt); this.bounce += dt * (6 + k.v * 1.1);

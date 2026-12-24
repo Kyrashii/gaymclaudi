@@ -28,6 +28,8 @@ export const GOALS: Goal[] = [
   { id: 'album', text: 'Entdecke 40 Dinge fürs Album', how: 'Alles, was du erntest, fängst, sammelst oder herstellst, zählt.', n: 40, read: (w) => Object.keys(w.s.album).length, gift: { kristall: 3 } },
   { id: 'jahr', text: 'Erlebe alle vier Jahreszeiten', how: 'Jede hat ihre eigenen Pflanzen, Fische und Farben.', n: 3, read: (w) => Math.floor(w.s.day / 12), gift: { schneemann: 1 } },
   { id: 'wunschalle', text: 'Weck den ganzen Baum auf', how: 'Sieben Wünsche, sieben Äste.', n: 7, read: (w) => w.wishes(), gift: { kleeblatt: 5 }, money: 1000 },
+  { id: 'obst', text: 'Pflanz 4 Obstbäume', how: 'Wilma verkauft junge Bäume. Sie dürfen überall auf deinem Hof stehen.', n: 4, read: (w) => Object.keys(w.s.trees).length, gift: { kompost: 10 }, money: 200 },
+  { id: 'riese', text: 'Ernte eine Riesenpflanze', how: 'Neun gleiche Radieschen, Melonen, Kürbisse, Grünkohle oder Sternrüben im Quadrat, alle reif. Dann etwas Geduld.', n: 1, read: (w) => w.s.stats.giants ?? 0, gift: { kristall: 2 } },
   { id: 'dorf', text: 'Beste Freunde mit allen', how: 'Fünf Herzen bei jedem Nachbarn.', n: 7, read: (w) => hearts(w).filter((h) => h >= 5).length, gift: { kristall: 7 }, money: 2000 },
   { id: 'reich', text: 'Verdiene 50.000 Taler', how: 'Käse, Stoff und Eingemachtes bringen am meisten.', n: 50000, read: (w) => w.s.stats.earned ?? 0, gift: { regner: 6 } },
 ];
