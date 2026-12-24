@@ -1,0 +1,42 @@
+import * as THREE from 'three';
+import { paintBall, SKIN_IDS, type SkinId } from './balls';
+import { Brush, star, type V3 } from './brush';
+import { K, type Stage } from './gl';
+
+const { PI, sin, cos } = Math;
+const DRAW = {
+  stern(b: Brush) { b.cookie(star(5, 0.42, 0.21), 0.16, '#ffcf4a', { kind: K.shiny }, 0.05); },
+  leer(b: Brush) { b.cookie(star(5, 0.42, 0.21), 0.16, '#a58fae', {}, 0.05); },
+  knopf(b: Brush) { b.tube(0.42, 0.42, 0.14, '#ffc23c', { at: [0, 0, -0.07], turn: [PI / 2, 0, 0] }, 28); b.torus(0.38, 0.09, '#ffdd7a', {}, 28); for (const [x, y] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) b.ball(0.07, '#a8643f', { at: [x * 0.12, y * 0.12, 0.08], size: [1, 1, 0.5] }); },
+  krone(b: Brush) { b.cookie([[-0.36, -0.34], [0.36, -0.34], [0.46, 0.26], [0.2, 0.02], [0, 0.42], [-0.2, 0.02], [-0.46, 0.26]], 0.14, '#ffcf4a', { at: [0, 0, 0] }, 0.04); b.box(0.74, 0.1, 0.1, '#ff9d3c', { at: [0, -0.3, 0.09] }); b.ball(0.08, '#ff6f91', { at: [0, -0.06, 0.12] }, 8); },
+  herz(b: Brush) { for (const s of [-1, 1]) { b.ball(0.24, '#ff6b81', { at: [s * 0.17, 0.12, 0], size: [1, 1, 0.7], kind: K.shiny }); b.ball(0.2, '#ff6b81', { at: [s * 0.1, -0.06, 0], size: [1, 1, 0.75] }); } b.tube(0.03, 0.27, 0.36, '#ff6b81', { at: [0, -0.4, 0], size: [1, 1, 0.65] }, 14); },
+  schloss(b: Brush) { b.pad(0.56, 0.44, 0.24, 0.08, '#d8b7a0', { at: [0, -0.16, 0] }); b.torus(0.2, 0.055, '#b8a2b8', { at: [0, 0.1, 0], size: [1, 1.2, 1] }); b.ball(0.07, '#5a3f5e', { at: [0, -0.12, 0.13] }); b.box(0.06, 0.16, 0.06, '#5a3f5e', { at: [0, -0.22, 0.12] }); },
+  auge(b: Brush) { b.ball(0.42, '#ffffff', { size: [1, 0.72, 0.5] }, 20); b.ball(0.2, '#5bb0e8', { at: [0, 0, 0.18], size: [1, 1, 0.4] }); b.ball(0.11, '#33213f', { at: [0, 0, 0.25], size: [1, 1, 0.4] }); b.ball(0.05, '#ffffff', { at: [-0.07, 0.08, 0.29], glow: 1 }); },
+  nochmal(b: Brush) { const p: V3[] = Array.from({ length: 9 }, (_, i) => { const a = 0.9 + i * 0.6; return [cos(a) * 0.28, sin(a) * 0.28, 0]; }); b.hose(p, 0.075, '#ffffff', {}, 26); b.tube(0.19, 0.01, 0.26, '#ffffff', { at: [0.3, -0.24, 0], turn: [0, 0, -0.05] }, 4); },
+  tipp(b: Brush) { b.ball(0.3, '#ffe27a', { at: [0, 0.1, 0], glow: 0.7 }, 18); b.tube(0.13, 0.17, 0.16, '#ffe27a', { at: [0, -0.26, 0], glow: 0.6 }); b.tube(0.12, 0.14, 0.16, '#a7adc9', { at: [0, -0.4, 0] }); },
+  kalender(b: Brush) { b.pad(0.72, 0.66, 0.14, 0.06, '#fff6e8', { at: [0, -0.05, 0] }); b.pad(0.74, 0.2, 0.17, 0.05, '#ff7f6b', { at: [0, 0.22, 0] }); for (const s of [-1, 1]) b.tube(0.04, 0.04, 0.18, '#8a6f8a', { at: [s * 0.2, 0.24, 0.07] }); b.cookie(star(5, 0.19, 0.09), 0.04, '#ffc23c', { at: [0, -0.12, 0.1] }, 0.01); },
+  lauf(b: Brush) { b.cookie([[-0.08, 0.44], [0.2, 0.44], [0.06, 0.1], [0.26, 0.1], [-0.16, -0.46], [-0.02, -0.06], [-0.24, -0.06]], 0.14, '#ffcf4a', { kind: K.shiny }, 0.03); },
+  kugel(b: Brush) { b.ball(0.38, (_x, y) => (y > 0.08 ? '#ff7f9f' : y > -0.08 ? '#ffffff' : '#7fd0f0'), { kind: K.shiny }, 24); },
+  spiegel(b: Brush) { b.ball(0.36, '#d8f4ff', { at: [0, 0.08, 0], size: [0.8, 1, 0.25], kind: K.shiny }, 20); b.torus(0.34, 0.06, '#ffcf4a', { at: [0, 0.08, 0.02], size: [0.85, 1.05, 1] }); b.tube(0.05, 0.05, 0.2, '#ffcf4a', { at: [0, -0.45, 0] }); },
+  fahne(b: Brush) { b.tube(0.035, 0.035, 0.9, '#ffffff', { at: [-0.2, -0.44, 0] }); b.cookie([[0, 0], [0.5, 0.18], [0, 0.38]], 0.05, '#ff6b6b', { at: [-0.17, 0.05, 0] }, 0.01); },
+  automat(b: Brush) {
+    b.pad(0.62, 0.34, 0.5, 0.07, '#ff6b7f', { at: [0, -0.32, 0] }); b.tube(0.24, 0.3, 0.08, '#ffcf4a', { at: [0, -0.16, 0] }, 20); b.ball(0.34, '#e9f8ff', { at: [0, 0.12, -0.03], kind: K.shiny }, 24);
+    const c = ['#ff7fa5', '#7fd8c4', '#ffd45e', '#a98bff', '#ff9d5c', '#8fd0ff']; for (let i = 0; i < 13; i++) { const a = i * 2.4, r = 0.06 + (i % 4) * 0.06; b.ball(0.085, c[i % 6], { at: [cos(a) * r, -0.06 + (i % 5) * 0.05, 0.2 + sin(a) * 0.05] }, 9); }
+    b.tube(0.2, 0.05, 0.12, '#ff6b7f', { at: [0, 0.38, 0] }, 16); b.ball(0.06, '#ffcf4a', { at: [0, 0.5, 0] }); b.tube(0.1, 0.1, 0.06, '#ffcf4a', { at: [0, -0.28, 0.25], turn: [PI / 2, 0, 0] }, 14); b.box(0.16, 0.05, 0.04, '#fff6e0', { at: [0, -0.28, 0.33], turn: [0, 0, 0.5] }); b.box(0.2, 0.1, 0.04, '#7a3a55', { at: [0, -0.43, 0.25] });
+  },
+};
+export type Icon = keyof typeof DRAW;
+export type Art = Record<Icon, string> & { balls: Record<SkinId, string> };
+
+/** Every small picture in the menus, drawn once at the start from the same models as the game. */
+export function drawArt(stage: Stage): Art {
+  const mesh = (g: THREE.BufferGeometry) => new THREE.Mesh(g, stage.toy), out: Record<string, string> = {};
+  for (const [name, f] of Object.entries(DRAW)) { const b = new Brush(); f(b); const m = mesh(b.geometry()); out[name] = stage.portrait(m, name === 'automat' ? 64 : 24, name === 'automat' ? 1.3 : 1.1, 0); m.geometry.dispose(); }
+  const balls = {} as Art['balls'];
+  for (const id of SKIN_IDS) {
+    const p = paintBall(id), g = new THREE.Group(); for (const x of [p.body, p.ears, p.open]) if (x) g.add(mesh(x));
+    balls[id] = stage.portrait(g, 48, 0.72, 0.05);
+    g.children.forEach((c) => (c as THREE.Mesh).geometry.dispose()); p.shut?.dispose();
+  }
+  return { ...(out as Record<Icon, string>), balls };
+}
