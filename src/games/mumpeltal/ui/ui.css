@@ -253,7 +253,7 @@ button.mt-msg { display: flex; align-items: flex-start; }
   .mt-plate { padding: 7px 8px 8px; }
   .mt-plate strong { font-size: 0.95rem; }
   .mt-plate .mt-icon { --z: 0.75 !important; }
-  .mt-tile strong { font-size: 1.02rem; }
+  .mt-tile strong { font-size: 0.95rem; }
   .mt-vals { grid-template-columns: 1fr; }
 }
 @media (min-width: 700px) and (min-height: 561px) {
