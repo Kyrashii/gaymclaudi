@@ -3,6 +3,7 @@ import type { Rng } from '@kit/math';
 import type { Progress } from '../progress';
 import { DISH_IDS, KINDS, PLACE_ORDER, TAGS, dish, furniture, rankOf, type DishId, type FurnitureId, type PlaceId, type Tag, type ToppingId } from './data';
 import type { DayStats } from './day';
+import { TALES } from './geschichten';
 import { PART_COUNT } from './haus';
 
 export type WishKey = 'served' | 'calm' | 'perfect' | 'streak' | 'tops' | 'magic' | 'parcels' | 'greeted' | 'dish' | 'tag';
@@ -56,6 +57,8 @@ export const STICKERS: Sticker[] = [
   st('haus1', 'd-haus', 'Hauskonditorei', '30-mal deine Haustorte', 30, (p) => p.data.served.haus ?? 0, 400), st('haus2', 'nelke', 'Meisterstück', 'Alle Zutaten für die Haustorte', PART_COUNT, (p) => p.data.house.own.length, 15000),
   st('fest1', 'i-pokal_wald', 'Festlich', 'Eine Medaille bei einem Fest', 1, (p) => Object.values(p.data.medals).filter((m) => m! > 0).length, 300), st('fest2', 'i-pokal_sterne', 'Goldkehlchen', 'Gold bei allen sechs Festen', 6, (p) => Object.values(p.data.medals).filter((m) => m === 3).length, 12000),
   st('schwung', 'kellner', 'Fünf auf einen Streich', 'Fünf Teller in einem Schwung', 5, (p) => p.data.best.combo, 500),
+  st('nacht1', 'i-nachtlaterne', 'Nachteule', 'Runde 6 im Mitternachtscafé', 6, (p) => p.data.night.round, 600), st('nacht2', 'i-mondsofa', 'Bis der Hahn kräht', 'Runde 12 im Mitternachtscafé', 12, (p) => p.data.night.round, 5000), st('nacht3', 'eule-s', 'Schlaflos', '500 Teller um Mitternacht', 500, (p) => p.data.night.plates, 3000),
+  st('plausch', 'ic-freunde', 'Große Runde', 'Alle Geschichten nach Ladenschluss gehört', TALES.length, (p) => p.data.tales.length, 4000),
   st('kasse', 'talerberg', 'Klingeling', '3.000 Taler an einem Tag', 3000, (p) => p.data.best.coins, 1000), st('heim', 'i-sofa', 'Wohlfühlort', '100 Gemütlichkeit', 100, (p) => p.cosy, 800),
 ];
 /** Stickers needed for each present. */
