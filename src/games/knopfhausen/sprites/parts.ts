@@ -8,7 +8,7 @@ export const box = (k: Kit, w: number, h: number, d: number, paint: Paint, at: V
 export const turn = <T extends THREE.Object3D>(o: T, x = 0, y = 0, z = 0) => { o.rotation.set(x, y, z); return o; };
 /** Round-topped door with a step and a knob. */
 export const door = (k: Kit, x: number, z: number, w: number, h: number, c: string, frame = '#a8683f') => {
-  const m = k.mat(c), f = k.mat(frame), d = k.mat(['#000000', '#5a2f3a', '#7a4650', '#7a4650', '#7a4650'].slice(1)), arch = (g: number, z0: number) => S.melt(0.02, S.box(0, (h - w / 2) / 2, z0, w / 2 + g, (h - w / 2) / 2, 0.05, 0.02), S.egg(0, h - w / 2, z0, w / 2 + g, w / 2 + g, 0.055)); void d;
+  const m = k.mat(c), f = k.mat(frame), arch = (g: number, z0: number) => S.melt(0.02, S.box(0, (h - w / 2) / 2, z0, w / 2 + g, (h - w / 2) / 2, 0.05, 0.02), S.egg(0, h - w / 2, z0, w / 2 + g, w / 2 + g, 0.055));
   return k.group([x, 0, z], k.sdf(arch(0, 0.03), (a) => (mod(a * 7 + 0.5) < 0.14 ? f : m), [[-w, -0.1, -0.15], [w, h + 0.2, 0.2]], 0.035), k.sdf(arch(0.09, -0.02), f, [[-w, -0.1, -0.2], [w, h + 0.25, 0.15]], 0.035), k.ball(0.05, k.mat('#ffd76e', { weight: 2.5 }), [w * 0.25, h * 0.42, 0.1]), k.box(w + 0.26, 0.08, 0.24, k.mat('#b9b2c8'), [0, 0.04, 0.13]));
 };
 export const pane = (k: Kit, x: number, y: number, z: number, r: number, frame = '#fff6e8') => { const l = k.mat(GLOW, { glow: 1, soft: true, weight: 1.3 }), f = k.mat(frame); return k.group([x, y, z], k.ball(r, l, [0, 0, 0], [1, 1, 0.14]), k.torus(r, 0.055, f), k.box(0.05, r * 2, 0.05, f, [0, 0, 0.06]), k.box(r * 2, 0.05, 0.05, f, [0, 0, 0.06])); };

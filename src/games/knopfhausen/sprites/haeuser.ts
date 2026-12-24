@@ -3,16 +3,15 @@ import { GLOW, S, THREE, abs, berry, bloom, box, button, chimney, cos, door, fla
 
 export interface Model { build(k: Kit): THREE.Object3D | { root: THREE.Object3D; pose(p: Pose): void }; frames?: number; fps?: number; canvas?: [number, number]; cy?: number }
 const M: Record<string, Model> = {};
-const steam = (_k: Kit) => 0; void steam;
 
 /* ------------------------------------------------ homes */
 M.stiefel = { canvas: [96, 104], cy: 1.3, build(k) {
-  const l = k.mat('#b5683c'), d = k.mat('#7d4029'), sole = k.mat('#5a3640'), cuff = k.mat('#ecc48e'), lace = k.mat('#fff0d8', { weight: 1.6 }), tongue = k.mat('#d98f4a');
+  const l = k.mat('#b5683c'), d = k.mat('#7d4029'), sole = k.mat('#5a3640'), cuff = k.mat('#ecc48e'), lace = k.mat('#fff0d8', { weight: 1.6 });
   const g = k.group([0, 0, -0.75]);
   g.add(k.sdf(S.melt(0.35, S.limb([-0.55, 0.55, 0], [-0.62, 2.15, -0.05], 0.62, 0.66), S.egg(0.55, 0.52, 0.08, 0.98, 0.55, 0.66), S.ball(-0.6, 0.45, 0, 0.62)), (x, y, z) => (y < 0.2 ? sole : y > 2.12 ? cuff : (x > 1.05 && y < 0.75) || (x < -0.95 && y < 0.95) ? d : abs(x - 0.02 + (y - 1) * 0.12) < 0.05 && z > 0 && y < 1 ? d : l), [[-1.5, -0.1, -0.9], [1.7, 2.6, 0.95]], 0.06));
   g.add(k.lathe([[0.62, 0], [0.76, 0.05], [0.78, 0.26], [0.66, 0.34], [0.55, 0.3], [0.5, 0.05]], cuff, [-0.62, 2.0, -0.05]), k.tube(0.56, 0.56, 0.04, sole, [-0.62, 2.16, -0.05]));
   g.add(k.sdf(S.box(0.35, 0.1, 0.05, 1.28, 0.13, 0.72, 0.12), sole, [[-1.2, -0.1, -0.9], [1.8, 0.35, 0.95]], 0.06), k.sdf(S.box(-0.72, 0.1, 0, 0.55, 0.16, 0.62, 0.1), sole, [[-1.4, -0.1, -0.8], [0, 0.35, 0.8]], 0.06));
-  for (let i = 0; i < 4; i++) { const y = 0.98 + i * 0.27; g.add(turn(k.tube(0.045, 0.045, 0.5, lace, [0.02 - i * 0.03, y, 0.42 - i * 0.01], 9), 0.3, 0, 0.9), k.ball(0.05, k.mat('#ffd76e', { weight: 1.5 }), [0.02 - i * 0.03, y, 0.5])); } void tongue;
+  for (let i = 0; i < 4; i++) { const y = 0.98 + i * 0.27; g.add(turn(k.tube(0.045, 0.045, 0.5, lace, [0.02 - i * 0.03, y, 0.42 - i * 0.01], 9), 0.3, 0, 0.9), k.ball(0.05, k.mat('#ffd76e', { weight: 1.5 }), [0.02 - i * 0.03, y, 0.5])); }
   g.add(door(k, -0.66, 0.62, 0.56, 0.95, '#5f9ed6'), pane(k, -0.72, 1.58, 0.62, 0.2), pane(k, 0.72, 0.68, 0.7, 0.19), chimney(k, -0.95, 2.2, -0.25), turn(button(k, 0.2, '#ff8fae'), -0.4, 0, 0));
   (g.children.at(-1) as THREE.Object3D).position.set(1.2, 0.95, 0.42);
   return g;
@@ -95,14 +94,13 @@ M.kiesler = { build(k) {
 }, canvas: [84, 88], cy: 1.1 };
 const star5 = (a: number, y: number) => { const u = (mod(a * 1.15 + 0.5) - 0.5) * 0.9, v = y - 0.62, r = Math.hypot(u, v), t = Math.atan2(u, v); return r < 0.13 + 0.07 * cos(t * 5); };
 M.angler = { build(k) {
-  const tin = k.mat('#b9c6d9'), t2 = k.mat('#8b9ab5'), bl = k.mat('#3f8fc8'), y = k.mat('#ffd45a', { weight: 1.2 }), fish = k.mat('#7fa8c9'), wood = k.mat('#a8683f'), red = k.mat('#e4573f'), g = k.group([0, 0, -0.85]);
-  g.add(k.sdf(S.box(0, 0.42, 0, 0.98, 0.4, 0.68, 0.3), (x, q) => (q > 0.74 || q < 0.1 ? tin : abs(q - 0.42) < 0.16 && mod(x * 1.1 + 0.25) < 0.72 && z0(x, q) ? y : bl), [[-1.1, -0.05, -0.8], [1.1, 0.95, 0.8]], 0.045), k.sdf(S.box(0, 0.84, 0, 0.82, 0.05, 0.52, 0.05), t2, [[-1, 0.7, -0.7], [1, 1, 0.7]], 0.05));
+  const tin = k.mat('#b9c6d9'), t2 = k.mat('#8b9ab5'), bl = k.mat('#3f8fc8'), y = k.mat('#ffd45a', { weight: 1.2 }), fish = k.mat('#7fa8c9'), wood = k.mat('#a8683f'), g = k.group([0, 0, -0.85]);
+  g.add(k.sdf(S.box(0, 0.42, 0, 0.98, 0.4, 0.68, 0.3), (x, q) => (q > 0.74 || q < 0.1 ? tin : abs(q - 0.42) < 0.16 && mod(x * 1.1 + 0.25) < 0.72 ? y : bl), [[-1.1, -0.05, -0.8], [1.1, 0.95, 0.8]], 0.045), k.sdf(S.box(0, 0.84, 0, 0.82, 0.05, 0.52, 0.05), t2, [[-1, 0.7, -0.7], [1, 1, 0.7]], 0.05));
   for (const [x, z] of [[-0.45, 0.12], [0, 0.18], [0.45, 0.1]] as const) g.add(k.sdf(S.melt(0.05, S.egg(x, 0.92, z, 0.14, 0.1, 0.32), S.egg(x, 0.94, z - 0.36, 0.15, 0.05, 0.1)), fish, [[x - 0.3, 0.75, z - 0.6], [x + 0.3, 1.1, z + 0.45]], 0.04));
   const lid = k.group([0, 0.92, -0.6]); lid.add(k.sdf(S.box(0, 0.42, -0.04, 0.8, 0.44, 0.035, 0.03), t2, [[-1, -0.1, -0.2], [1, 0.95, 0.2]], 0.05), turn(k.tube(0.16, 0.16, 1.5, tin, [0.75, 0.9, 0.06], 16), 0, 0, PI / 2)); lid.rotation.x = -0.25; g.add(lid);
-  g.add(door(k, 0, 0.68, 0.46, 0.66, '#ffcf4a', '#2f5f88'), k.sdf(S.limb([0.95, 0, 0.5], [1.05, 1.75, 0.75], 0.045, 0.03), wood, [[0.7, -0.1, 0.3], [1.3, 1.9, 1]], 0.04), flag(k, -0.86, 0.8, -0.3, '#e4573f', 0.85)); void red;
+  g.add(door(k, 0, 0.68, 0.46, 0.66, '#ffcf4a', '#2f5f88'), k.sdf(S.limb([0.95, 0, 0.5], [1.05, 1.75, 0.75], 0.045, 0.03), wood, [[0.7, -0.1, 0.3], [1.3, 1.9, 1]], 0.04), flag(k, -0.86, 0.8, -0.3, '#e4573f', 0.85));
   return g;
 }, canvas: [84, 88], cy: 1.1 };
-const z0 = (_x: number, _q: number) => true;
 M.puster = { build(k) {
   const a = k.mat('#ff9dbd'), b = k.mat('#ffd76e'), c = k.mat('#fff2e4'), rim = k.mat('#e2577f'), st = k.mat('#c98f5a', { weight: 1.4 }), fl = k.mat('#ffffff'), w = k.mat('#dba765'), w2 = k.mat('#b57f45'), g = k.group([0, 0, -0.85]);
   g.add(k.tube(0.06, 0.06, 2.35, st, [0, 0, 0], 10), k.ball(0.11, rim, [0, 2.36, 0]));
@@ -130,10 +128,10 @@ M.vogelscheuche = { canvas: [56, 64], cy: 0.8, build(k) { const w = k.mat('#a868
 
 /* ------------------------------------------------ workshops */
 M.spitzer = { build(k) {
-  const m = k.mat('#6cc0a4'), m2 = k.mat('#4a967f'), bl = k.mat('#dfe6f2'), sc = k.mat('#8b93ad', { weight: 1.6 }), y = k.mat('#ffc83c'), y2 = k.mat('#e8a02c'), wood = k.mat('#f2d39a'), lead = k.mat('#4a4058'), cu = k.mat('#ecc48e'), cr = k.mat('#e8705f'), g = k.group([0, 0, -0.85]);
+  const m = k.mat('#6cc0a4'), m2 = k.mat('#4a967f'), bl = k.mat('#dfe6f2'), sc = k.mat('#8b93ad', { weight: 1.6 }), y = k.mat('#ffc83c'), y2 = k.mat('#e8a02c'), cu = k.mat('#ecc48e'), cr = k.mat('#e8705f'), g = k.group([0, 0, -0.85]);
   g.add(k.sdf(S.cut(S.cut(S.box(-0.15, 0.52, 0, 0.72, 0.52, 0.62, 0.08), S.egg(-0.95, 0.5, 0.7, 0.28, 0.34, 0.4)), S.box(0.75, 1.15, 0, 0.4, 0.4, 1, 0.05)), (x, _y, z) => (abs(mod(x * 5) - 0.5) > 0.36 && z > 0.5 ? m2 : m), [[-1, -0.05, -0.8], [0.7, 1.15, 0.8]], 0.05));
   g.add(turn(k.box(0.95, 0.05, 0.42, bl, [-0.18, 1.07, 0.08]), 0, 0.25, 0), k.ball(0.09, sc, [-0.18, 1.12, 0.08], [1, 0.5, 1]));
-  const pen = k.group([0.5, 0.62, -0.12]); const body = turn(k.tube(0.24, 0.24, 1.1, (_x, _y, z) => (z > 0.08 ? y : y2), [0.0, 0, 0], 6), 0, 0, -PI / 2); pen.add(body, turn(k.tube(0.24, 0.24, 0.16, bl, [1.08, 0, 0], 14), 0, 0, -PI / 2), turn(k.tube(0.23, 0.2, 0.22, cr, [1.24, 0, 0], 14), 0, 0, -PI / 2)); pen.rotation.z = 0.32; pen.scale.setScalar(0.82); g.add(pen); void wood; void lead;
+  const pen = k.group([0.5, 0.62, -0.12]); const body = turn(k.tube(0.24, 0.24, 1.1, (_x, _y, z) => (z > 0.08 ? y : y2), [0.0, 0, 0], 6), 0, 0, -PI / 2); pen.add(body, turn(k.tube(0.24, 0.24, 0.16, bl, [1.08, 0, 0], 14), 0, 0, -PI / 2), turn(k.tube(0.23, 0.2, 0.22, cr, [1.24, 0, 0], 14), 0, 0, -PI / 2)); pen.rotation.z = 0.32; pen.scale.setScalar(0.82); g.add(pen);
   for (const [x, z, r] of [[-0.95, 0.62, 0.22], [-0.65, 0.84, 0.17]] as const) { const c = k.torus(r, 0.06, (a, b) => (Math.hypot(a, b) > r ? cr : cu), [x, r, z]); c.rotation.set(0.2, 0.5, 0); g.add(c); }
   g.add(door(k, 0.1, 0.62, 0.46, 0.7, '#fff0d8', '#3a7a6a'), pane(k, -0.45, 0.62, 0.62, 0.14));
   return g;
@@ -190,12 +188,12 @@ M.kerzler = { frames: 4, fps: 6, canvas: [84, 100], cy: 1.3, build(k) {
   return { root: g, pose: ({ a }) => { flame.scale.set(1 + sin(a) * 0.08, 1 + cos(a) * 0.12, 1); flame.rotation.z = sin(a + 1) * 0.1; } };
 } };
 M.papierer = { build(k) {
-  const a = k.mat('#ffffff'), b = k.mat('#dfe8f5'), ink = k.mat('#a9b8d4'), red = k.mat('#ea5a4f'), g = k.group([0, 0, -0.85]);
+  const a = k.mat('#ffffff'), b = k.mat('#dfe8f5'), ink = k.mat('#a9b8d4'), g = k.group([0, 0, -0.85]);
   const fold = (pts: V[], m: Parameters<Kit['geo']>[1]) => { const q = new THREE.BufferGeometry(); q.setAttribute('position', new THREE.Float32BufferAttribute(pts.flat(), 3)); return k.geo(q, m); };
   const line = (_x: number, y: number) => (mod(y * 9) < 0.22 ? ink : a); const strip = (p: V, q: V, r: V, s: V, m: Parameters<Kit['geo']>[1]) => { const o = k.group(), n = 14; for (let i = 0; i < n; i++) { const L = (u: V, v: V, t: number): V => [u[0] + (v[0] - u[0]) * t, u[1] + (v[1] - u[1]) * t, u[2] + (v[2] - u[2]) * t], c = L(p, s, i / n), d = L(q, r, i / n), e = L(q, r, (i + 1) / n), f = L(p, s, (i + 1) / n); o.add(fold([c, d, e, c, e, f], m)); } return o; };
   g.add(strip([-0.62, 0, 0.35], [0.62, 0, 0.35], [1.12, 0.72, 0.62], [-1.12, 0.72, 0.62], line), strip([-0.62, 0, -0.35], [0.62, 0, -0.35], [1.12, 0.72, -0.62], [-1.12, 0.72, -0.62], b), strip([-0.62, 0, -0.35], [-0.62, 0, 0.35], [-1.12, 0.72, 0.62], [-1.12, 0.72, -0.62], b), strip([0.62, 0, 0.35], [0.62, 0, -0.35], [1.12, 0.72, -0.62], [1.12, 0.72, 0.62], a), k.box(1.9, 0.05, 1.05, b, [0, 0.5, 0]));
   for (const s of [1, -1]) g.add(fold([[-0.62, 0.45, 0.32 * s], [0.62, 0.45, 0.32 * s], [0, 1.75, 0]], s > 0 ? a : b)); g.add(fold([[0.62, 0.45, 0.32], [0.62, 0.45, -0.32], [0, 1.75, 0]], b), fold([[-0.62, 0.45, 0.32], [-0.62, 0.45, -0.32], [0, 1.75, 0]], b));
-  g.add(flag(k, 0, 1.68, 0, '#ea5a4f', 0.55)); void red; const d = door(k, 0, 0.42, 0.44, 0.72, '#5f9ed6'); d.position.y = 0.0; d.position.z = 0.56; g.add(d, pane(k, 0.62, 0.42, 0.55, 0.13), pane(k, -0.62, 0.42, 0.55, 0.13));
+  g.add(flag(k, 0, 1.68, 0, '#ea5a4f', 0.55)); const d = door(k, 0, 0.42, 0.44, 0.72, '#5f9ed6'); d.position.y = 0.0; d.position.z = 0.56; g.add(d, pane(k, 0.62, 0.42, 0.55, 0.13), pane(k, -0.62, 0.42, 0.55, 0.13));
   return g;
 }, canvas: [84, 88], cy: 1.1 };
 M.tinte = { build(k) {
