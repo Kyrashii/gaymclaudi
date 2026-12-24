@@ -360,7 +360,7 @@ export class View {
       if (a) { const f = at.look(a.kind, 'idle', t, (a.face * Math.PI) / 2); r.onTop(() => r.sprite(f.frame, p.x, p.y - p.h, { flip: f.flip, alpha: 0.72 + Math.sin(t * 6) * 0.12 })); }
     }
     r.onTop(() => { for (const a of this.actors.values()) this.badge(a, t, look); });
-    this.effects(dt, t);
+    this.effects(dt);
     this.lights(mood, t, still);
     r.end({ ambient: mood.ambient, haze: mood.haze, vignette: mood.vignette, clear: mood.clear });
   }
@@ -408,7 +408,7 @@ export class View {
     if (a.boss && this.omens.some((o) => o.by === a.id)) r.text('!', x, y - 10 - Math.abs(Math.sin(t * 5)) * 3, { color: C.red, scale: 2 });
   }
 
-  private effects(dt: number, t: number) {
+  private effects(dt: number) {
     const { r } = this, d = dt * Math.max(1, this.pace * 0.7);
     r.onTop(() => {
       for (const w of this.waves) { w.age += d; const k = clamp(w.age / w.life), q = ease.out(k) * w.r; if (w.fill) r.disc(w.x, w.y, q, q * 0.72, w.color, w.fill * (1 - k)); r.ring(w.x, w.y, q, q * 0.72, w.color, 1 - k, 2); }
@@ -419,7 +419,6 @@ export class View {
     for (const s of this.shows) if (s.age >= s.life) s.end?.();
     this.shows = this.shows.filter((s) => s.age < s.life); this.waves = this.waves.filter((w) => w.age < w.life); this.bits = this.bits.filter((p) => p.age < p.life); this.labels = this.labels.filter((l) => l.age < l.life);
     for (const a of this.actors.values()) { a.since += d; a.flash = Math.max(0, a.flash - d * 5); }
-    void t;
   }
 
   private lights(mood: (typeof MOOD)[ChapterId], t: number, still: boolean) {

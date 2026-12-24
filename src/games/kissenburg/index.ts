@@ -80,7 +80,7 @@ const create: CreateGame = async (ctx) => {
   function begin() { save(); ui.banner(run!.kind === 'turm' ? `Etage ${run!.floor}` : `Runde ${battle!.s.round}`); refresh(); }
   function save() { if (!run || !battle || over) return; run.state = copyState(battle.s); run.picked = [...picked]; store.data.run = run; store.write(); }
   function clear() { store.data.run = null; store.write(); }
-  function again() { const r = run!; if (r.kind === 'turm') return startTower(r.squad.map((x) => x.id)); bank(); void startMission(r.id, r.hard, r.squad.map((x) => x.id), true); }
+  function again() { const r = run!; if (r.kind === 'turm') return startTower(r.squad.map((x) => x.id)); bank(); progress.write(); void startMission(r.id, r.hard, r.squad.map((x) => x.id), true); }
 
   /* ------------------------------------------------------------ choosing */
   const hero = () => (plan && battle ? battle.unit(plan.id) ?? null : null), here = (u: Unit) => battle!.i(u.c, u.r);
@@ -247,8 +247,8 @@ const create: CreateGame = async (ctx) => {
     const foe = info !== null ? b.unit(info) ?? null : null, w = aim !== null ? b.unitAt(aim) : undefined;
     let tag = ''; if (u && plan && w && b.hostile(u, w)) { const dh = b.s.h[plan.at] - b.s.h[b.nearest(plan.at, w)]; tag = [b.pincer(u, w, plan.at) && 'Zange!', dh > 0 && 'Von oben', dh < 0 && 'Von unten', k?.kind === 'strom' && b.wet(w) && 'Nass!'].filter(Boolean).slice(0, 2).join(' '); }
     Object.assign(look, {
-      pick: u && !quiet ? here(u) : null, ghost: u && plan && !quiet && plan.at !== here(u) ? plan.at : null, walk: u && plan?.reach && !quiet && !u.moved ? new Set(plan.reach.cost.keys()) : foe && !quiet && foe.side === 'foe' ? null : null,
-      targets: g ? [...g.keys()].filter((i) => k!.on === 'tile' || k!.on === 'self' ? k!.on === 'tile' : true) : [], good: !!k && (k.on === 'friend' || (k.on === 'self' && !k.mult && !k.fx)), area: u && plan && aim !== null && !quiet ? b.area(u, plan.skill, aim, plan.at) : [],
+      pick: u && !quiet ? here(u) : null, ghost: u && plan && !quiet && plan.at !== here(u) ? plan.at : null, walk: u && plan?.reach && !quiet && !u.moved ? new Set(plan.reach.cost.keys()) : null,
+      targets: g ? k!.on === 'self' ? [] : [...g.keys()] : [], good: !!k && (k.on === 'friend' || (k.on === 'self' && !k.mult && !k.fx)), area: u && plan && aim !== null && !quiet ? b.area(u, plan.skill, aim, plan.at) : [],
       path: u && plan?.reach && plan.at !== here(u) && !quiet ? b.path(plan.reach, plan.at) : [], threat: quiet ? null : foe?.side === 'foe' ? danger(b, foe) : data.threat ? fearsome() : null, cursor: quiet ? null : aim ?? (foe ? here(foe) : tile), forecast: out?.forecast ?? null,
       soon: quiet ? [] : b.arrivals(b.s.round).map((a) => a.at), hint: quiet ? null : t?.at ?? null, focus: quiet ? null : aim ?? (u ? here(u) : null),
     });
@@ -259,7 +259,7 @@ const create: CreateGame = async (ctx) => {
 
   /* --------------------------------------------------------------- input */
   const offInput = [
-    input.on('down', (e) => { dragged = false; press = performance.now(); void e; }),
+    input.on('down', () => { dragged = false; press = performance.now(); }),
     input.on('move', (e) => { if (mode !== 'battle' || ui.covered) return; if (!dragged && Math.hypot(e.x - e.startX, e.y - e.startY) > 7) { dragged = true; last = { x: e.startX, y: e.startY }; } if (dragged) { view.free(); look.focus = null; view.pan.x -= e.x - last.x; view.pan.y -= e.y - last.y; last = { x: e.x, y: e.y }; } }),
     input.on('up', (e) => {
       if (dragged || performance.now() - press > 900) return;

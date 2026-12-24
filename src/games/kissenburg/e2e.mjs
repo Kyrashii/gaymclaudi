@@ -10,7 +10,7 @@ export default async ({ page, check }) => {
   check((await get('d.state.plan?.id')) === (await get('b.heroes[0].id')), 'a tap on the bear does not pick the bear');
   const foe = await get('b.i(b.foes[2].c, b.foes[2].r)'), hp = await get('b.foes[2].hp');
   await tap(foe);
-  check(await page.getByText('Los!').isVisible(), 'a foe in reach shows no forecast');
+  check(await page.getByText('Los!', { exact: true }).isVisible(), 'a foe in reach shows no forecast');
   const says = Number((await page.locator('.kb-out b').first().textContent()));
   await page.locator('.kb-main .big').tap(); await calm();
   check((await get('b.foes[2].hp')) === hp + says, 'the forecast was wrong');

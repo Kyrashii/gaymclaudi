@@ -45,7 +45,7 @@ export class Ui {
 
   /* ------------------------------------------------------------- the fort */
   title(run: Saved | null) {
-    this.place = 'title'; this.hideHud(); this.card(null);
+    this.place = 'title'; this.hideHud(); this.card(null); this.hush();
     const p = this.progress, back = el('a', 'kb-back', 'Alle Spiele'); back.href = '/';
     const talent = p.team.some((h) => p.pending(h) >= 0), shop = p.shelf().some((x) => x.open && !x.mine && x.cost <= p.data.buttons);
     const nav = (name: string, pic: string, go: () => void, dot = false, shut = false) => named(button(`kb-nav${shut ? ' shut' : ''}`, this.tap(go, shut ? 'nein' : 'blaettern'), icon(shut ? 'schloss' : pic, 33), el('span', '', name), dot && !shut && el('b', 'kb-dot')), name.replace('\u00AD', '') + (dot ? ', neu' : ''));
@@ -160,6 +160,8 @@ export class Ui {
   toast(text: string) { const t = el('div', 'kb-toast', text); this.layers.toast.replaceChildren(t); clearTimeout(this.toastTimer); this.toastTimer = window.setTimeout(() => t.remove(), 1900); }
   banner(text: string, cls = '') { const t = el('div', `kb-banner ${cls}`, el('span', '', text)); this.layers.toast.replaceChildren(t); clearTimeout(this.toastTimer); this.toastTimer = window.setTimeout(() => t.remove(), 1050); }
 
+  /** Cuts a conversation off, for example when the player leaves. */
+  private hush() { this.layers.talk.classList.remove('open'); this.layers.talk.replaceChildren(); }
   /** Speech, one tap per line. */
   talk(lines: Line[]): Promise<void> {
     if (!lines.length) return Promise.resolve();
@@ -195,7 +197,7 @@ export class Ui {
   /* ------------------------------------------------------------------- hud */
   private hideHud() { this.layers.hud.replaceChildren(); this.hudKey = this.rowKey = ''; this.parts = {}; }
   battle() {
-    this.place = 'battle'; this.layers.page.replaceChildren(); this.hideHud();
+    this.place = 'battle'; this.layers.page.replaceChildren(); this.hideHud(); this.hush();
     const part = (n: string, cls: string) => (this.parts[n] = el('div', cls));
     this.layers.hud.append(part('top', 'kb-top'), part('boss', 'kb-boss'), part('tip', 'kb-tip'), el('div', 'kb-panel', part('main', 'kb-main'), part('row', 'kb-row')));
   }
