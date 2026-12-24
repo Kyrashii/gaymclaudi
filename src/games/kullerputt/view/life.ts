@@ -14,6 +14,7 @@ const DRIFT: Record<WorldId, Drift> = {
   frost: { n: 60, colors: ['#ffffff', '#ffffff', '#d5ecff'], size: [2, 3], v: [0.35, -0.85, 0.2], sway: 0.35, h: [-0.5, 5] },
   sterne: { n: 26, colors: ['#ffffff', '#7ff0d8', '#ffcf5c'], size: [1, 3], v: [0.05, 0.12, 0.02], sway: 0.3, h: [0.2, 4], blink: true },
   spiel: { n: 26, colors: ['#ffffff', '#c4ecf7', '#ffd6e6'], size: [2, 4], v: [0.12, 0.28, 0.05], sway: 0.35, h: [0, 4], blink: true },
+  schloss: { n: 28, colors: ['#ffe27a', '#ffffff', '#ffb8d8'], size: [2, 3], v: [0.1, 0.16, 0.05], sway: 0.6, h: [0, 3.6], blink: true },
 };
 
 /** Animals and vehicles that pass by. `flap` parts beat with `beat`, everything heads along +x. */
@@ -25,6 +26,8 @@ const FLYER: Record<WorldId, { n: number; high: number; speed: number; beat: num
   frost: { n: 3, high: 1.9, speed: 0.7, beat: 9, body(b, i) { b.ball(0.11, i % 2 ? '#7fb8f0' : '#ff8f7f', { size: [1.4, 1, 1] }, 10); b.ball(0.08, '#fff6ea', { at: [0.05, -0.04, 0] }, 9); b.tube(0.02, 0.003, 0.06, '#ffb03c', { at: [0.15, 0.01, 0], turn: [0, 0, -PI / 2] }, 6); }, wing(b, i) { b.ball(0.11, i % 2 ? '#5f9ade' : '#e8705f', { at: [-0.02, 0, 0.14], size: [0.8, 0.15, 1.1] }, 8); } },
   sterne: { n: 2, high: 2.6, speed: 0.6, beat: 0, body(b, i) { if (i) { b.lathe([[0.01, -0.3], [0.13, -0.2], [0.16, 0.05], [0.01, 0.34]], (_x, y) => (y > 0.12 ? '#ff7f6b' : '#f4f2ff'), { turn: [0, 0, -PI / 2] }, 14); b.ball(0.06, '#6fd8ff', { at: [0.04, 0.12, 0.04], glow: 0.6 }, 8); b.ball(0.09, '#ffcf4a', { at: [-0.32, 0, 0], size: [1.7, 0.8, 0.8], glow: 1 }, 8); } else { b.ball(0.3, '#c3cbed', { size: [1.2, 0.3, 1.2] }, 16); b.ball(0.17, '#a8f4ff', { at: [0, 0.07, 0] }, 12); for (let k = 0; k < 6; k++) b.ball(0.035, '#ffcf5c', { at: [cos(k * 1.047) * 0.3, -0.02, sin(k * 1.047) * 0.3], glow: 1 }, 6); } } },
   spiel: { n: 3, high: 2.2, speed: 0.85, beat: 0, body(b, i) { const c = ['#ffffff', '#ffe08a', '#a8dcff'][i % 3]; for (const s of [-1, 1]) { b.quad([0.36, 0, 0], [-0.3, 0.05, s * 0.3], [-0.3, 0.02, s * 0.04], [0.36, 0, 0], c, [0, 1, 0]); b.quad([0.36, 0, 0], [-0.3, 0.02, s * 0.04], [-0.3, 0.05, s * 0.3], [0.36, 0, 0], c, [0, 1, 0]); } b.quad([0.36, 0, 0.001], [-0.3, 0.02, 0.03], [-0.3, -0.14, 0], [0.36, 0, 0.001], '#c9b8d6', [0, 0, 1]); } },
+  // Baby dragons.
+  schloss: { n: 3, high: 2.3, speed: 0.7, beat: 8, body(b, i) { const c = ['#7fd8b4', '#ff9fb8', '#8fb8ff'][i % 3]; b.ball(0.15, c, { size: [1.4, 1, 1] }, 12); b.ball(0.08, '#fff1c9', { at: [0.02, -0.07, 0], size: [1.5, 1, 1] }, 9); b.ball(0.12, c, { at: [0.24, 0.1, 0] }, 11); b.ball(0.065, c, { at: [0.35, 0.06, 0] }, 9); b.hose([[-0.18, 0, 0], [-0.36, 0.02, 0.03], [-0.48, 0.14, 0]], 0.035, c, {}, 7); b.tube(0.05, 0.003, 0.1, '#ffcf4a', { at: [-0.48, 0.12, 0], turn: [0, 0, 0.4] }, 5); for (const s of [-1, 1]) { b.tube(0.025, 0.004, 0.09, '#ffcf4a', { at: [0.2, 0.19, s * 0.06], turn: [0, 0, 0.5] }, 5); b.ball(0.026, '#33213f', { at: [0.31, 0.14, s * 0.075], glow: 0.9 }, 7); } }, wing(b, i) { b.ball(0.18, ['#ffcf4a', '#ffe08a', '#ffd0e0'][i % 3], { at: [-0.02, 0.05, 0.21], size: [0.8, 0.12, 1.15] }, 8); } },
 };
 
 /** Things in the air that have nothing to do with the game: petals, snow, butterflies, paper planes. */

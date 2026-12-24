@@ -270,17 +270,37 @@ export class Stage {
     this.quad.material = this.blit; gl.setRenderTarget(null); gl.setViewport(0, 0, this.cw, this.ch); gl.render(this.quad, this.flat);
   }
 
+  /** Many tiles at once, seen steeply from above: a picture of the plan rectangle with `unit` pixels per unit in both directions. */
+  chart(o: THREE.Object3D, [x0, y0, x1, y1]: [number, number, number, number], unit: number): HTMLCanvasElement {
+    const w = Math.round((x1 - x0) * unit), h = Math.round((y1 - y0) * unit), tilt = 1.12, half = ((y1 - y0) / 2) * Math.sin(tilt), rt = new THREE.WebGLRenderTarget(w, h, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, generateMipmaps: false, count: 2 });
+    const scene = new THREE.Scene(), cam = new THREE.OrthographicCamera((x0 - x1) / 2, (x1 - x0) / 2, half, -half, 1, 200), buf = new Uint8Array(w * h * 4), cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
+    scene.add(o); cam.position.set(cx, 90 * Math.sin(tilt), -cy + 90 * Math.cos(tilt)); cam.lookAt(cx, 0, -cy); this.lit(() => { const { gl } = this; gl.setClearColor(0x000000, 0); gl.setRenderTarget(rt); gl.clear(); gl.render(scene, cam); gl.readRenderTargetPixels(rt, 0, 0, w, h, buf, undefined, 0); gl.setClearColor(0x000000, 1); gl.setRenderTarget(null); });
+    rt.dispose(); scene.remove(o);
+    const cv = document.createElement('canvas'), g = cv.getContext('2d')!; cv.width = w; cv.height = h;
+    const img = g.createImageData(w, h); for (let y = 0; y < h; y++) img.data.set(buf.subarray((h - 1 - y) * w * 4, (h - y) * w * 4), y * w * 4);
+    for (let i = 3; i < img.data.length; i += 4) if (img.data[i]) img.data[i] = 255;
+    g.putImageData(img, 0, 0);
+    return cv;
+  }
+  /** Draws with the plain light of the menu pictures. */
+  private lit(f: () => void) {
+    const u = this.uniforms, was = [u.uSunC.value, u.uHalf.value, u.uShade.value, u.uLight.value, u.uSun.value, u.uLampC.value];
+    u.uSunC.value = vec('#ffffff').multiplyScalar(1.05); u.uHalf.value = vec('#e2d6e6'); u.uShade.value = vec('#a493c4'); u.uLight.value = new THREE.Vector3(-0.45, 0.75, 0.6).normalize(); u.uSun.value = new THREE.Matrix4().makeTranslation(9, 9, 9); u.uLampC.value = (was[5] as THREE.Vector3[]).map(() => new THREE.Vector3());
+    f();
+    [u.uSunC.value, u.uHalf.value, u.uShade.value, u.uLight.value, u.uSun.value, u.uLampC.value] = was;
+  }
+
   /** A small picture of one object, for buttons. Returns a data address. */
   portrait(o: THREE.Object3D, px = 40, size = 0.62, y = 0.02): string {
     const near = { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, generateMipmaps: false } as const, rt = new THREE.WebGLRenderTarget(px, px, { ...near, count: 2, depthTexture: new THREE.DepthTexture(px, px, THREE.UnsignedIntType) });
     const scene = new THREE.Scene(), cam = new THREE.OrthographicCamera(-size / 2, size / 2, size / 2, -size / 2, 0.1, 10), buf = new Uint8Array(px * px * 4), nor = new Uint8Array(px * px * 4);
     scene.add(o); cam.position.set(0, y + 5 * Math.sin(0.35), 5 * Math.cos(0.35)); cam.lookAt(0, y, 0);
-    const { gl } = this, u = this.uniforms, was = [u.uSunC.value, u.uHalf.value, u.uShade.value, u.uLight.value, u.uSun.value, u.uLampC.value];
-    u.uSunC.value = vec('#ffffff').multiplyScalar(1.05); u.uHalf.value = vec('#e2d6e6'); u.uShade.value = vec('#a493c4'); u.uLight.value = new THREE.Vector3(-0.45, 0.75, 0.6).normalize(); u.uSun.value = new THREE.Matrix4().makeTranslation(9, 9, 9); u.uLampC.value = (was[5] as THREE.Vector3[]).map(() => new THREE.Vector3());
-    gl.setClearColor(0x000000, 0); gl.setRenderTarget(rt); gl.clear(); gl.render(scene, cam);
-    gl.readRenderTargetPixels(rt, 0, 0, px, px, buf, undefined, 0); gl.readRenderTargetPixels(rt, 0, 0, px, px, nor, undefined, 1);
-    gl.setClearColor(0x000000, 1); gl.setRenderTarget(null);
-    [u.uSunC.value, u.uHalf.value, u.uShade.value, u.uLight.value, u.uSun.value, u.uLampC.value] = was;
+    const { gl } = this;
+    this.lit(() => {
+      gl.setClearColor(0x000000, 0); gl.setRenderTarget(rt); gl.clear(); gl.render(scene, cam);
+      gl.readRenderTargetPixels(rt, 0, 0, px, px, buf, undefined, 0); gl.readRenderTargetPixels(rt, 0, 0, px, px, nor, undefined, 1);
+      gl.setClearColor(0x000000, 1); gl.setRenderTarget(null);
+    });
     rt.dispose(); scene.remove(o);
     const cv = document.createElement('canvas'); cv.width = cv.height = px;
     const g = cv.getContext('2d')!, img = g.createImageData(px, px), full = (x: number, y: number) => x >= 0 && y >= 0 && x < px && y < px && buf[(y * px + x) * 4 + 3] > 0;

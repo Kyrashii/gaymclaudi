@@ -37,6 +37,8 @@ export const SONGS: Record<WorldId | 'menu', Song> = {
     { bass: '1.1.2.1.1.1.2.1.', chop: '......0.......0.', arp: '0231023102310231', drums: ['x...x...x...x...', '....x.......x...', '..x...x...x...x.'], lead: 'sine' }),
   spiel: song(120, 'G Em C D G Bm C D', 'D5 G5 - B4 D5 - G4 - | B4 E5 - G4 B4 - E4 - | C5 E5 G5 - E5 - C5 - | D5 - F#5 - A5 - - - | G5 - F#5 G5 D5 - B4 - | F#5 - D5 - B4 - - - | E5 G5 - E5 C5 - A4 - | F#5 E5 D5 - G5 - - -',
     { swing: 0.16, bass: '1...3...1...3.3.', chop: '..0...0...0...0.', arp: '0.2.1.3.0.2.1.3.', drums: ['x.....x.x.......', '....x.......x...', 'x.xxx.x.x.xxx.xx'], lead: 'sine', soft: 2600 }),
+  schloss: song(100, 'D A Bm G D G A D', 'D5 - F#5 A5 - G5 F#5 - | E5 - C#5 A4 - B4 C#5 - | D5 - F#5 B5 - A5 F#5 - | G5 F#5 E5 D5 B4 - - - | A5 - F#5 D5 F#5 - A5 - | B5 - G5 D5 G5 - B5 - | A5 G5 F#5 E5 C#5 - E5 - | D5 - - F#5 D5 - - -',
+    { bass: '1...3.1.2...3...', chop: '....0..0....0..0', arp: '0.1.2.3.2.1.2.3.', drums: ['x.......x..x....', '....x.......x.xx', 'x...x...x...x...'], soft: 2800 }),
 };
 
 const s = <T extends Record<string, Sfx>>(x: T) => x;
@@ -58,6 +60,7 @@ export const SFX = s({
   load: { wave: 'square', from: 160, time: 0.8, gain: 0.07, arp: [0, 2, 4, 5, 7, 9, 11, 12], soft: 1500 },
   boom: { wave: 'sine', from: 170, to: 40, time: 0.45, gain: 0.55, and: { wave: 'noise', from: 1200, to: 120, time: 0.42, gain: 0.42 } },
   coin: { wave: 'triangle', from: 988, time: 0.26, gain: 0.2, arp: [0, 5, 12], echo: 0.4 },
+  bell: { wave: 'triangle', from: 880, time: 0.9, gain: 0.26, arp: [0, 0, 7], echo: 0.6, and: { wave: 'sine', from: 1760, to: 1750, time: 0.7, gain: 0.12 } },
   lip: { wave: 'triangle', from: 700, time: 0.24, gain: 0.18, arp: [0, -3, 1, -5] },
   cup: { wave: 'sine', from: 620, to: 180, time: 0.16, gain: 0.4, and: { wave: 'triangle', from: 310, time: 0.4, gain: 0.2, arp: [0, -4, 0, -5, -7] } },
   splash: { wave: 'noise', from: 1500, to: 380, time: 0.5, gain: 0.34, and: { wave: 'sine', from: 520, to: 120, time: 0.3, gain: 0.22 } },

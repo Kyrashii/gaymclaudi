@@ -21,6 +21,7 @@ const say = (f: (b: Battle, me: RelicInst) => void) => (b: Battle, me: RelicInst
 export const RELICS: Record<string, RelicDef> = {
   schleife: { name: 'Rote Schleife', rarity: 0, hero: 'bruno', text: 'Nach jedem Kampf heilst du 6 Watte.', won: say((b) => b.heal(6)) },
   muschelkamm: { name: 'Muschelkamm', rarity: 0, hero: 'okka', text: 'In der ersten Runde ziehst du 2 Karten mehr.', turnStart: (b, me) => { if (b.s.turn === 1) { b.relic(me); b.draw(2); } } },
+  schluesselchen: { name: 'Schlüsselchen', rarity: 0, hero: 'pim', text: 'Jeder Kampf beginnt mit 4 Schwung.', start: say((b) => b.give(b.hero, 'schwung', 4)) },
   gloeckchen: { name: 'Glöckchen', rarity: 0, hero: 'wolke', text: 'Jeder Kampf beginnt mit einem Bockschäfchen.', start: say((b) => b.call('bock')) },
 
   stoepsel: { name: 'Badewannenstöpsel', rarity: 1, text: 'Jeder Kampf beginnt mit 10 Kissen.', start: say((b) => b.shield(b.hero, 10)) },
@@ -56,6 +57,7 @@ export const RELICS: Record<string, RelicDef> = {
   kirschkern: { name: 'Kirschkern', rarity: 2, text: 'Fällt ein Gegner um: 1 Puste und 1 Karte.', foeDown: (b, me) => { if (!b.over) { b.relic(me); b.puste(1); b.draw(1); } } },
   honigtopf: { name: 'Honigtopf', rarity: 2, hero: 'bruno', text: 'Bekommst du auf einen Schlag mindestens 15 Kissen, gibt es 1 Mumm.', block: (b, me, n) => { if (n >= 15) { b.relic(me); b.give(b.hero, 'mumm', 1); } } },
   feder: { name: 'Kitzelfeder', rarity: 2, hero: 'okka', text: 'Immer wenn du Kitzel verteilst, ist es 1 mehr.' },
+  oelkaennchen: { name: 'Ölkännchen', rarity: 2, hero: 'pim', text: 'Springt die Feder, ziehst du 2 Karten.', sprung: (b, me) => { b.relic(me); b.draw(2); } },
   abakus: { name: 'Abakus', rarity: 2, hero: 'wolke', text: 'Jeder Kampf beginnt mit 1 Zählkunst.', start: say((b) => b.give(b.hero, 'zaehlkunst', 1)) },
 
   eiswuerfel: { name: 'Eiswürfelform', rarity: 3, text: 'Übrige Puste bleibt für die nächste Runde.' },
@@ -67,6 +69,7 @@ export const RELICS: Record<string, RelicDef> = {
   treuekarte: { name: 'Treuekarte', rarity: 3, text: 'Beim Krämer kostet alles 40 % weniger.' },
   teeservice: { name: 'Puppengeschirr', rarity: 3, text: 'Nach einer Kuschelecke beginnt der nächste Kampf mit 2 Puste mehr.', turnStart: (b, me) => { if (b.s.turn === 1 && me.n) { me.n = 0; b.relic(me); b.puste(2); } } },
   tintenpatrone: { name: 'Tintenpatrone', rarity: 3, hero: 'okka', text: 'Jeder Kampf beginnt mit 3 Klecksen auf der Hand.', turnStart: (b, me) => { if (b.s.turn === 1) { b.relic(me); for (let i = 0; i < 3; i++) b.make('klecks', 'hand'); } } },
+  schneekugel: { name: 'Schneekugel', rarity: 3, hero: 'pim', text: 'Die Feder springt erst bei 13 Schwung und macht 10 Schaden mehr.' },
   gatter: { name: 'Gartentor', rarity: 3, hero: 'wolke', text: 'Deine Weide hat Platz für 1 Schäfchen mehr.', start: (b) => { b.s.slots++; } },
   bienenstock: { name: 'Bienenwachs', rarity: 3, hero: 'bruno', text: 'Verbrauchst du eine Karte, ziehst du 1 Karte.', used: (b, me) => { b.relic(me); b.draw(1); } },
 

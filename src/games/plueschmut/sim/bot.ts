@@ -17,8 +17,8 @@ function worth(b: Battle) {
   const hurt = Math.max(0, come - h.block - sheep - st('polster') - (b.has('traumfeder') && !h.block ? 6 : 0));
   let v = h.hp * 1.6 - Math.min(hurt, h.hp) * 2 - (hurt >= h.hp ? 500 : 0) + Math.min(h.block, come) * 0.02 + (h.st.deckenburg ? h.block * 0.5 : 0);
   for (const f of b.alive) v -= 9 + (f.hp + f.block * 0.25 + (f.st.igeln ?? 0)) * (0.55 + 5 / (f.hp + 12)) - Math.min(f.hp, ((f.st.kitzel ?? 0) * ((f.st.kitzel ?? 0) + 1)) / 2) * 0.42 - Math.min(3, f.st.naht ?? 0) * 2.2 - Math.min(3, f.st.muede ?? 0) * 2 + (f.st.mumm ?? 0) * 2.5;
-  v += st('mumm') * 4 - st('mummweg') * 4 + st('flausch') * 4 + st('polster') * 3 + st('zaehlkunst') * 5 + s.puste * 0.4 + s.hand.length * 0.5;
-  for (const [id, w] of Object.entries({ baerenkraft: 14, stolz: 9 / 5, dickesfell: 1.5, kleckskunst: 2, tintenfass: 6, dauerkichern: 5, fleissig: 8, stichelei: 9, ansteckend: 3, schaeferstunde: 6, nochmal: 15, blitzherde: 8, vorlesen: 9, nachtlicht: 5, statisch: 3, deckenburg: 14, gleichpuste: 3, gleichkarten: 2, gleichkissen: 0.6, impraegniert: 3, nadeln: 2 })) v += st(id) * w;
+  v += st('mumm') * 4 - st('mummweg') * 4 + st('flausch') * 4 + st('polster') * 3 + st('zaehlkunst') * 5 + s.puste * 0.4 + s.hand.length * 0.5 + Math.min(st('schwung'), 7) * 2.6;
+  for (const [id, w] of Object.entries({ baerenkraft: 14, stolz: 9 / 5, dickesfell: 1.5, kleckskunst: 2, tintenfass: 6, dauerkichern: 5, fleissig: 8, stichelei: 9, ansteckend: 3, schaeferstunde: 6, nochmal: 15, blitzherde: 8, vorlesen: 9, nachtlicht: 5, statisch: 3, deckenburg: 14, gleichpuste: 3, gleichkarten: 2, gleichkissen: 0.6, impraegniert: 3, nadeln: 2, feinmechanik: 6, federkraft: 0.9, luftkissen: 0.9, uhrwerk: 9, gleichschwung: 2, ticktack: 10, perpetuum: 14 })) v += st(id) * w;
   for (const o of s.sheep) v += o.k === 'traum' ? 9 : o.k === 'schwarz' ? 3 + o.n * 0.3 : 5;
   return v + (s.slots - 3) * 2;
 }
