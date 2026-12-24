@@ -31,6 +31,10 @@
 - Café Zimtschnecke saves the whole day as plain data every few seconds, so a killed tab resumes mid-order.
 - Café Zimtschnecke allows two dishes per station, so every dish button stays big enough for a thumb.
 - Café Zimtschnecke is balanced by a bot that plays 75 days; its casual run decides goals and prices.
+- Moosherz writes its rooms as text maps in `data/`. Rules run without a screen, so a bot walks the whole adventure in the tests and proves that nothing locks you out.
+- Moosherz scrolls outside and shows one room at a time inside, because dungeon rooms fit a phone held upright exactly.
+- Moosherz aims by itself: items turn to the nearest thing they can affect, so one thumb walks and one thumb presses.
+- Falling over in Moosherz is a nap: Mirle wakes at the entrance and keeps everything she found.
 - Pfotenflitzer is live 3D with three.js. Every model is built in code from painted clay shapes, so there are no model files to load.
 - Pfotenflitzer accelerates by itself. One thumb steers, pulls far out to drift and taps for items; buttons for a second thumb are optional.
 - Pfotenflitzer lowers its resolution by itself when frames get slow, before anything stutters.
