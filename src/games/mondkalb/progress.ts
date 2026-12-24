@@ -1,13 +1,14 @@
 import type { Save } from '@kit/save';
 import type { State } from './sim/rules';
+import { ITEMS, type Item, type Plan } from './garden';
 import { HATS, type Hat } from './hats';
 import { FIRST } from './levels/daily';
-import { MAIN, PER_WORLD, WORLDS, levelId, type LevelRef } from './levels/index';
+import { MAIN, OWN, PER_WORLD, WORLDS, levelId, type LevelRef } from './levels/index';
 
 /** What can be earned in a level, as bits. */
 export const HOME = 1, CLOVER = 2, PAR = 4;
-export interface ProgressData { got: Record<string, number>; best: Record<string, number>; at: LevelRef; told: boolean; ended: boolean; hat: Hat | null; /** Hats the player has been shown. */ hatsSeen: number }
-export const FRESH: ProgressData = { got: {}, best: {}, at: { world: 0, n: 0 }, told: false, ended: false, hat: null, hatsSeen: 0 };
+export interface ProgressData { got: Record<string, number>; best: Record<string, number>; at: LevelRef; told: boolean; ended: boolean; hat: Hat | null; /** Hats the player has been shown. */ hatsSeen: number; garden: Plan; itemsSeen: number; /** Bit per world whose letter was opened. */ letters: number }
+export const FRESH: ProgressData = { got: {}, best: {}, at: { world: 0, n: 0 }, told: false, ended: false, hat: null, hatsSeen: 0, garden: {}, itemsSeen: 0, letters: 0 };
 /** Levels to finish before the next world opens; four may stay unsolved. */
 export const TO_OPEN = 8;
 
@@ -26,6 +27,8 @@ export class Progress {
   /** Every clover counts, those from the puzzles of the day too. */
   clovers() { return Object.values(this.data.got).filter((g) => g & CLOVER).length; }
   hats() { const n = this.clovers(); return HATS.filter((h) => h.at <= n).length; }
+  stars() { return Object.values(this.data.got).filter((g) => g & PAR).length; }
+  items() { const n = this.stars(); return ITEMS.filter((i) => i.at <= n).length; }
   /** Days in a row up to today; today may still be open. Days solved later count as well. */
   streak(today: number) { const has = (n: number) => !!(this.got({ world: -1, n }) & HOME); let n = 0; for (let d = has(today) ? today : today - 1; d >= FIRST && has(d); d--) n++; return n; }
   open(world: number) { return world === 0 || this.homes(world - 1) >= TO_OPEN; }
@@ -36,13 +39,14 @@ export class Progress {
   /** Finished worlds, which is how full the moon is. */
   moon() { return WORLDS.slice(0, MAIN).filter((_, w) => this.homes(w) === PER_WORLD).length; }
   finish(r: LevelRef, turns: number, par: number, clover: boolean) {
-    const id = levelId(r), before = this.data.got[id] ?? 0, moonBefore = this.moon(), hatsBefore = this.hats(), openBefore = WORLDS.map((_, w) => this.open(w));
     const now = HOME | (clover ? CLOVER : 0) | (turns <= par ? PAR : 0);
+    if (r.world === OWN) return { now, fresh: 0, all: now, opened: -1, moon: 0, full: false, hat: null, item: null as Item | null };
+    const id = levelId(r), before = this.data.got[id] ?? 0, moonBefore = this.moon(), hatsBefore = this.hats(), itemsBefore = this.items(), openBefore = WORLDS.map((_, w) => this.open(w));
     this.data.got[id] = before | now; this.data.best[id] = Math.min(this.data.best[id] ?? 999, turns);
     const opened = WORLDS.findIndex((_, w) => this.open(w) && !openBefore[w]), next = r.world < 0 ? null : this.after(r); if (next) this.data.at = next;
     const full = this.moon() === MAIN && !this.data.ended; if (full) this.data.ended = true;
     this.write();
-    return { now, fresh: now & ~before, all: before | now, opened, moon: this.moon() > moonBefore ? this.moon() : 0, full, hat: this.hats() > hatsBefore ? HATS[hatsBefore] : null };
+    return { now, fresh: now & ~before, all: before | now, opened, moon: this.moon() > moonBefore ? this.moon() : 0, full, hat: this.hats() > hatsBefore ? HATS[hatsBefore] : null, item: this.items() > itemsBefore ? (ITEMS[itemsBefore] as Item) : null };
   }
   /** Next level worth playing: the following one, else the first unsolved. */
   after(r: LevelRef): LevelRef | null {

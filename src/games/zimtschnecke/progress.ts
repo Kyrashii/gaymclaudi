@@ -7,6 +7,8 @@ import {
   type DishId, type EventId, type FloorId, type FurnitureId, type Goal, type HelperId, type Kind, type PlaceId, type ToppingId, type UpgradeId, type WallId,
 } from './sim/data';
 import { STICKERS, TROPHIES, makeWishes, wishHave, type Wish } from './sim/album';
+import { FEASTS, FEAST_LEVEL, feastCost, feastShare, medalOf } from './sim/feste';
+import { FRESH_HOUSE, NAME_MAX, bakeHouse, ownsPart, partOf, type House, type PartKind } from './sim/haus';
 import { stationOpen, kitchen, type DaySetup, type DayStats } from './sim/day';
 import { FIRST_ROOM, cosiness, type Room } from './sim/room';
 
@@ -19,9 +21,10 @@ export interface Data {
   /** Counters for the goals of the place the café is at. */
   counts: Record<string, number>; reached: string[];
   tomorrow: { event: EventId; craving: DishId | null; seed: number };
-  seen: string[]; best: { coins: number; streak: number }; totals: { served: number; coins: number; perfect: number; tops: number; magic: number; parcels: number; greeted: number; wishes: number; flawless: number }; ended: boolean;
+  seen: string[]; best: { coins: number; streak: number; combo: number }; totals: { served: number; coins: number; perfect: number; tops: number; magic: number; parcels: number; greeted: number; wishes: number; flawless: number }; ended: boolean;
   /** What the guests would like to see on the coming day, and the stickers glued into the album. */
   wishes: Wish[]; stickers: string[]; home: boolean;
+  house: House; medals: Partial<Record<PlaceId, number>>;
 }
 export const FRESH: Data = {
   day: 1, coins: 40, rep: 0, place: 'wald', far: 'wald',
@@ -30,18 +33,21 @@ export const FRESH: Data = {
   up: Object.fromEntries(UPGRADE_IDS.map((u) => [u, 0])) as Data['up'], helpers: {}, team: [],
   friends: {}, gifts: [], counts: {}, reached: [],
   tomorrow: { event: 'normal', craving: null, seed: 7 },
-  seen: [], best: { coins: 0, streak: 0 }, totals: { served: 0, coins: 0, perfect: 0, tops: 0, magic: 0, parcels: 0, greeted: 0, wishes: 0, flawless: 0 }, ended: false,
+  seen: [], best: { coins: 0, streak: 0, combo: 0 }, totals: { served: 0, coins: 0, perfect: 0, tops: 0, magic: 0, parcels: 0, greeted: 0, wishes: 0, flawless: 0 }, ended: false,
   wishes: [], stickers: [], home: false,
+  house: FRESH_HOUSE, medals: {},
 };
 
 export type Lock = { level: number } | { place: PlaceId } | null;
 export interface DayResult {
   sales: number; tips: number; goods: number; wages: number; net: number; rep: number; levelBefore: number; level: number;
   ranks: DishId[]; hearts: { kind: Kind; heart: number; gift: FurnitureId | null }[]; goals: Goal[]; wishes: { wish: Wish; done: boolean }[]; record: boolean; canTravel: boolean;
+  /** Medal of a feast, and what a better one than before brings. */
+  feast: { place: PlaceId; share: number; medal: number; best: number; prize: number; gift: FurnitureId | null } | null;
 }
 
 export class Progress {
-  constructor(private save: Save<Data>) { this.tidy(); if (!this.data.wishes.length) this.wish(new Rng(this.data.tomorrow.seed)); }
+  constructor(private save: Save<Data>) { bakeHouse(this.data.house); this.tidy(); if (!this.data.wishes.length) this.wish(new Rng(this.data.tomorrow.seed)); }
   get data() { return this.save.data; }
   write() { this.save.write(); }
   reset() { this.save.reset(); }
@@ -80,6 +86,26 @@ export class Progress {
     return r;
   }
   buyTopping(id: ToppingId) { if (this.data.toppings.includes(id) || this.lock(TOPPINGS[id]) || !this.pay(TOPPINGS[id].cost)) return false; this.data.toppings.push(id); this.write(); return true; }
+
+  /* the house cake */
+  /** Picks a part, buying it first when it is new. */
+  part(kind: PartKind, id: string): boolean {
+    const { house } = this.data;
+    if (!ownsPart(house, kind, id)) { if (!this.pay(partOf(kind, id).cost)) return false; house.own.push(`${kind}:${id}`); }
+    Object.assign(house, { [kind]: id }); bakeHouse(house); this.write(); return true;
+  }
+  christen(name: string) { const { house } = this.data; house.name = name.replace(/\s+/g, ' ').trim().slice(0, NAME_MAX) || FRESH_HOUSE.name; bakeHouse(house); this.write(); }
+
+  /* feasts */
+  get feastCost() { return feastCost(this.level); }
+  get feastLock(): Lock { return this.lock({ level: FEAST_LEVEL }); }
+  /** Pays for lanterns and invitations. */
+  invite(): DaySetup | null {
+    if (this.feastLock || !this.pay(this.feastCost)) return null;
+    this.write();
+    return { ...this.setup(), event: 'normal', craving: undefined, feast: true };
+  }
+  medals(place: PlaceId) { return this.data.medals[place] ?? 0; }
 
   /* workshop and team */
   nextStep(id: UpgradeId) { return UPGRADES[id].steps[this.data.up[id]] ?? null; }
@@ -171,11 +197,20 @@ export class Progress {
     this.wish(rng);
   }
 
-  finish(s: DayStats, rng = new Rng()): DayResult {
+  private judge(s: DayStats, left: number): DayResult['feast'] {
+    const { data } = this, { place } = data, share = feastShare(s, left), medal = medalOf(share), best = this.medals(place);
+    const prize = medal > best ? Math.round(this.feastCost * (medal - best) * 0.8 / 5) * 5 : 0, gift = medal === 3 && best < 3 ? FEASTS[place].prize : null;
+    data.medals[place] = Math.max(best, medal); data.coins += prize;
+    if (gift) data.store[gift] = (data.store[gift] ?? 0) + 1;
+    return { place, share, medal, best, prize, gift };
+  }
+  /** `left` is how many guests never got in when a feast ended, or null after a normal day. */
+  finish(s: DayStats, rng = new Rng(), left: number | null = null): DayResult {
     const { data } = this, levelBefore = this.level, wages = data.team.reduce((n, t) => n + this.wage(t), 0);
     const before = new Set(this.goals().filter((g) => g.done).map((g) => g.goal.key)), couldGo = !!this.next;
     const takings = s.sales + s.tips, net = takings - s.goods - wages;
-    const wishes = data.wishes.map((wish) => ({ wish, done: wishHave(wish, s) >= wish.n })), granted = wishes.filter((w) => w.done);
+    const feast = left === null ? null : this.judge(s, left);
+    const wishes = (feast ? [] : data.wishes).map((wish) => ({ wish, done: wishHave(wish, s) >= wish.n })), granted = wishes.filter((w) => w.done);
     data.coins = Math.max(0, data.coins + net) + granted.reduce((n, w) => n + w.wish.pay, 0); data.rep = Math.max(0, data.rep + s.rep + granted.length * 3);
     const t = data.totals, sums = { served: s.served, coins: Math.max(0, net), perfect: s.perfect, tops: s.tops, magic: s.magic, parcels: s.parcels ?? 0, greeted: s.greeted ?? 0, wishes: granted.length, flawless: Number(!s.angry && s.served > 4) };
     for (const k of Object.keys(sums) as (keyof typeof sums)[]) t[k] += sums[k];
@@ -200,9 +235,9 @@ export class Progress {
     const goals = this.goals().filter((g) => g.done && !before.has(g.goal.key)).map((g) => g.goal);
     this.keepGoals();
     const record = data.day > 1 && takings > data.best.coins;
-    data.best.coins = Math.max(data.best.coins, takings); data.best.streak = Math.max(data.best.streak, s.best);
+    data.best.coins = Math.max(data.best.coins, takings); data.best.streak = Math.max(data.best.streak, s.best); data.best.combo = Math.max(data.best.combo, s.combo ?? 0);
     data.day++; this.plan(rng); this.write();
-    return { sales: s.sales, tips: s.tips, goods: s.goods, wages, net, rep: s.rep, wishes, levelBefore, level: this.level, ranks, hearts, goals, record, canTravel: !couldGo && !!this.next };
+    return { sales: s.sales, tips: s.tips, goods: s.goods, wages, net, rep: s.rep, wishes, levelBefore, level: this.level, ranks, hearts, goals, record, canTravel: !couldGo && !!this.next, feast };
   }
   /** A goal stays reached, even when the plant that made it cosy moves back to the shed. */
   keepGoals() { for (const g of this.goals()) { const id = this.goalId(g.goal); if (g.done && !this.data.reached.includes(id)) this.data.reached.push(id); } }

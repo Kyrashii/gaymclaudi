@@ -49,3 +49,18 @@ test('a save from before the dragon cup keeps everything it had', () => {
   expect([hatOpen(b.p, 'flieger'), hatOpen(b.p, 'krone'), hatOpen(b.p, 'party')]).toEqual([true, false, false]);
   expect(b.buy('hat', 'krone')).toBe(false); expect(b.buy('hat', 'party')).toBe(true); expect(hatOpen(open().p, 'party')).toBe(true);
 });
+test('exam stars only grow, pay once, and a lost duel brings nobody along', () => {
+  const b = open(), run = (id: string, set: (r: Race) => void) => { const r = new Race(b.examSetup(id)); set(r); return b.finish(r, 'exam', null); };
+  const coins = (n: number) => run('wiese-taler', (r) => { r.job!.coins = n; r.me.finish = 45; });
+  const [one, , three] = [30, 55, 75];
+  expect(coins(one).exam!.stars).toBe(1); expect(coins(three).pay[0].n).toBe(24); expect(coins(one).pay[0].what).toBe('Geübt'); expect(open().p.exams['wiese-taler']).toBe(3);
+  const duel = (lead: number) => run('kueste-duell', (r) => { r.me.finish = 80; r.karts[1].finish = 80 + lead; });
+  expect(duel(-1).joined).toBeUndefined(); expect(b.p.racers).not.toContain('frack');
+  expect(duel(1).joined).toBe('frack'); expect(open().p.racers).toContain('frack'); expect(duel(5).joined).toBeUndefined();
+});
+test('an exam or a time trial leaves a cup under way alone', () => {
+  const b = open(); b.store('cup', null, b.startCup('wiese', 'ruhig'));
+  const r = new Race(b.examSetup('wiese-tore')); r.me.finish = 50; b.finish(r, 'exam', null);
+  b.finish(ended({ track: 'butterblume', cls: 'flott', racer: 'kruemel', body: 'seifenkiste', mode: 'time' }, 1), 'time', null);
+  expect(open().running.data.cup?.cup).toBe('wiese');
+});
