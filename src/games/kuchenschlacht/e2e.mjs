@@ -57,7 +57,8 @@ export default async ({ page, check, drag }) => {
   await page.waitForTimeout(500);
   check((await world('d.view.camY')) < y - 4 && (await world('d.look.pick')) === null, 'dragging does not move the map');
   await page.setViewportSize({ width: 844, height: 390 });
-  await page.waitForTimeout(500);
+  // Slow machines need a few frames until the map lies down and the camera rests.
+  await page.waitForFunction(() => { const v = __game.debug.view, was = window.__cam; window.__cam = v.camX + v.camY; return v.flip && Math.abs(window.__cam - was) < 0.01; }, null, { polling: 250, timeout: 8000 });
   await tile(5, 6);
-  check((await world('d.look.pick && d.look.pick.c * 10 + d.look.pick.r')) === 56, 'after turning the phone taps land on the wrong tile');
+  await page.waitForFunction(() => { const p = __game.debug.look.pick; return p?.c === 5 && p.r === 6; }, null, { timeout: 4000 }).catch(() => check(false, 'after turning the phone taps land on the wrong tile'));
 };
