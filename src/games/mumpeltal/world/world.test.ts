@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { SPECIES, SPECIES_IDS, type SpeciesId } from '../data/species';
+import { BUTTONS } from './buttons';
+import { buttonsOf } from './maps';
+import { WISHES } from './wishes';
 import { all, play, reach } from './playthrough';
 import { blocked, kindAt } from './walk';
 
@@ -11,6 +14,10 @@ describe('the valley', () => {
     const missing = Object.values(all).flatMap((m) => [...m.npcs.map((n) => `${m.id}:${n.id}`), ...m.pickups.map((p) => p.id)]).filter((k) => !used.has(k));
     expect(missing).toEqual([]);
     expect(Object.values(all).flatMap((m) => m.exits.map((e) => `${m.id}>${e.to}`)).filter((k) => !exits.has(k))).toEqual([]);
+    // Every wish can be granted, and every golden button can be walked to.
+    expect(WISHES.filter((w) => run.flags[`w:${w.id}`] !== 9).map((w) => w.id)).toEqual([]);
+    const buttons = Object.keys(all).flatMap((m) => buttonsOf(m).map((b) => ({ m, ...b })));
+    expect(buttons).toHaveLength(BUTTONS); expect(buttons.filter((b) => !tiles[b.m].has(`${b.x},${b.y}`))).toEqual([]);
     // Every guild opens the way to the next one.
     const at = (id: string) => order.indexOf(id);
     for (const [a, b] of [['gilde-1', 'raschelwald'], ['gilde-2', 'brummhoehle'], ['gilde-3', 'windkamm'], ['gilde-4', 'stillmoor'], ['turm-3', 'sternenwiese']]) expect(at(a), `${a} before ${b}`).toBeLessThan(at(b));

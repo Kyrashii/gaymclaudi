@@ -25,7 +25,7 @@ describe('tour', () => {
   it('hands out every goal figure to someone who does everything', () => {
     const p = fresh();
     for (const mirror of [false, true]) for (const id of ALL) p.finish(keyOf(id, mirror), 1, 7);
-    Object.assign(p.data.totals, { bumps: 9999, lost: 9999, daily: 99, parties: 1 }); p.data.run = 99; TRICKS.forEach((_, i) => p.medal(i));
+    Object.assign(p.data.totals, { bumps: 9999, lost: 9999, daily: 99, parties: 1, built: 1 }); p.data.run = 99; WORLDS.forEach((w) => p.wonCup(w, 1, 5)); TRICKS.forEach((_, i) => p.medal(i));
     for (const g of GOALS) expect(p.data.skins, g.text).toContain(g.skin);
     p.data.buttons = 9999;
     while (p.left().length) expect(p.pull()).not.toBeNull();

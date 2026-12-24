@@ -1,13 +1,15 @@
 import type { GameContext } from '@kit';
 import { ITEMS, item, type ItemId } from './data/items';
 import { MOVES, type MoveId, type Stat } from './data/moves';
-import { SPECIES, SPECIES_IDS, type SpeciesId } from './data/species';
+import { SPECIES, SPECIES_IDS, STARTERS, type SpeciesId } from './data/species';
 import { Battle, newBattle, reward, type Action, type Event, type Who } from './sim/battle';
 import { alive, canEvolve, evolve, gainXp, heal, makeMon, maxHp, nameOf, type Mon } from './sim/mon';
 import { RING, type Scene } from './fight/scene';
 import { SONGS, cry, play } from './sound';
 import { DAY, isNight, type State } from './state';
+import type { Icon } from './ui/icons';
 import type { Ui } from './ui/ui';
+import { BUTTONS, type Button } from './world/buttons';
 import type { Exit, Face, TrainerDef } from './world/builder';
 import { maps } from './world/maps';
 import type { Story } from './world/story-api';
@@ -49,6 +51,46 @@ export class Director implements Story {
     this.sfx('fund'); this.ctx.haptic('cheer');
     if (id === 'knoepfe') await this.ui.gift('knopf', `${n} Knöpfe`, 'Rund, bunt und überall gern gesehen.'); else await this.ui.gift(item(id).icon, n > 1 ? `${n} × ${item(id).name}` : item(id).name, item(id).text);
   }
+  async find(icon: Icon, title: string, text: string) { this.sfx('fund'); this.ctx.haptic('cheer'); await this.ui.gift(icon, title, text); }
+  async wish(id: string, step: 1 | 2 | 9) {
+    this.flags[`w:${id}`] = step; this.refresh();
+    if (step === 1) { this.sfx('open'); this.ui.toast('Neuer Wunsch im Tagebuch', 'wunsch'); return; }
+    if (step === 9) { this.sfx('gefangen'); this.ctx.haptic('cheer'); for (const m of this.team) m.heart = Math.min(100, m.heart + 5); this.ui.toast('Wunsch erfüllt! Dein Team ist stolz.', 'wunsch'); this.view.puff(this.world.x, this.world.y - 14, 'fx-herz', 8, { g: -14, up: 26, life: 1 }); }
+  }
+  async yarn(what: 'look' | 'take' | 'first' | 'gold') {
+    const { d, rng } = this.st;
+    if (what === 'look') { if (!d.wolle && !this.flags.wolleda && d.meadow.length > 1 && d.time >= d.wolleAb) { this.flags.wolleda = 1; this.refresh(); } return true; }
+    if (d.wolle) { if (what !== 'gold') await this.read('Du hast schon ein Wollknäuel dabei. Zwei auf einmal gibt nur Knoten.'); return false; }
+    const lvl = Math.max(5, Math.round((this.team.reduce((s, m) => s + m.lvl, 0) / this.team.length) * 0.6)), star = () => (rng.chance(0.4) ? 3 : 2), young = (id: SpeciesId): SpeciesId => { const from = SPECIES_IDS.find((x) => SPECIES[x].evo?.to === id); return from ? young(from) : id; };
+    if (what === 'take') {
+      const [a, b] = rng.shuffle(d.meadow.filter((m) => !SPECIES[m.id].legend)); if (!a || !b) { delete this.flags.wolleda; return false; }
+      const gifts = a.gifts.map((g, i) => Math.min(3, (rng.chance(0.75) ? Math.max(g, b.gifts[i]) : Math.min(g, b.gifts[i])) + (rng.chance(0.3) ? 1 : 0))) as Mon['gifts'];
+      d.wolle = { id: young(a.id), lvl, gifts, gold: !!a.gold || rng.chance(1 / 20), left: 13000, all: 13000, von: `${nameOf(a)} und ${nameOf(b)}` }; delete this.flags.wolleda; d.wolleAb = d.time + 420;
+      await this.find('knaeuel', 'Ein Wollknäuel!', `Es besteht aus Haaren von ${d.wolle.von}. Und es schnarcht.`);
+    } else if (what === 'first') { d.wolle = { id: 'bimmelzick', lvl: Math.min(lvl, 9), gifts: [2, 2, 2, 2], gold: false, left: 5200, all: 5200, von: 'Oma Masches Korb' }; await this.find('knaeuel', 'Ein Wollknäuel!', 'Es rollt dir jetzt hinterher. Lauf, bis es abgewickelt ist!'); }
+    else { d.wolle = { id: rng.pick(STARTERS.filter((x) => !d.caught.includes(x)).concat(d.caught.length > 45 ? STARTERS : [])) ?? 'loewenzahm', lvl, gifts: [star(), star(), star(), star()], gold: true, left: 9000, all: 9000, von: 'reinem Goldgarn' }; await this.find('knaeuel', 'Ein goldenes Knäuel!', 'Schwer, warm und sehr, sehr selten.'); }
+    this.world.yarn.x = this.world.pal.x; this.world.yarn.y = this.world.pal.y; this.save(); return true;
+  }
+  /** The last bit of yarn comes off. */
+  hatch() {
+    return this.run(async () => {
+      const { d } = this.st, w = d.wolle, { yarn } = this.world; if (!w) return; this.world.look(yarn.x, yarn.y);
+      this.ctx.audio.play(null); await this.read('Das Wollknäuel zappelt. Es kichert. Es ist fast nur noch ein Faden …');
+      for (let i = 0; i < 3; i++) { this.sfx('wackel'); this.ctx.haptic('tick'); this.view.puff(yarn.x, yarn.y - 5, 'fx-staub', 4, { v: 16, life: 0.4 }); await this.wait(0.42); }
+      const m = makeMon(this.st.rng, w.id, w.lvl, 'Wollknäuel', { gifts: w.gifts, gold: w.gold || undefined, heart: 45 }), first = !d.caught.includes(w.id); d.wolle = null;
+      this.sfx('gewandelt'); this.ctx.haptic('cheer'); this.view.puff(yarn.x, yarn.y - 8, 'fx-stern', 12, { v: 44 }); this.view.puff(yarn.x, yarn.y - 8, 'fx-herz', 8, { v: 30, g: -10, life: 1.1 }); await this.wait(0.6); this.cry(m.id);
+      const room = this.st.join(m); this.save(); await this.ui.portrait(m, m.gold ? `Ein goldenes ${nameOf(m)}!` : `${nameOf(m)} ist geschlüpft!`, `${first ? `${SPECIES[m.id].text} ` : ''}${room ? 'Es will gleich mitkommen.' : 'Es wohnt jetzt auf der Mumpelwiese.'}`);
+    });
+  }
+  /** One of the giant's buttons. */
+  gold(b: Button) {
+    return this.run(async () => {
+      this.flags[b.id] = 1; const n = Object.keys(this.flags).filter((k) => k.startsWith('gk:')).length; this.view.puff(b.x * 16 + 8, b.y * 16 + 8, 'fx-goldknopf', 1, { v: 0, up: 60, g: 110, life: 1 }); this.view.puff(b.x * 16 + 8, b.y * 16 + 8, 'fx-funkeln', 8, { v: 34 }); this.sfx('truhe'); this.ctx.haptic('cheer'); this.world.pal.hop = 1; await this.wait(0.55);
+      if (n === 1) await this.find('goldknopf', 'Ein Goldknopf!', `Riesengroß und uralt. ${this.st.lead ? nameOf(this.st.lead) : 'Dein Mumpel'} hat ihn gerochen. Perle in Knöpfingen sammelt so etwas.`); else { this.sfx('fund'); this.ui.toast(n === BUTTONS ? 'Alle 24 Goldknöpfe!' : `Goldknopf! ${n} von ${BUTTONS}`, 'goldknopf'); }
+    });
+  }
+  /** Somebody proudly drops the ball at your feet. */
+  fetched(m: Mon, x: number, y: number) { m.heart = Math.min(100, m.heart + 3); this.cry(m.id); this.sfx('streicheln'); this.ctx.haptic('tick'); this.view.puff(x, y - 14, 'fx-herz', 5, { g: -10, v: 14, up: 20, life: 1 }); this.ui.toast(`${nameOf(m)} bringt den Ball zurück!`, 'herz'); }
   take(id: ItemId, n = 1) { if (this.st.count(id) < n) return false; this.st.add(id, -n); return true; }
   count(id: ItemId) { return this.st.count(id); }
   has(id: SpeciesId) { return this.st.d.caught.includes(id); }
@@ -100,7 +142,7 @@ export class Director implements Story {
   }
   async trainer(a: Actor, spotted: boolean) {
     const { npc } = a, t = npc.trainer!, id = `t:${this.world.map.id}:${npc.id}`;
-    if (this.world.beaten(npc)) { this.turnTo(a); await this.say(npc.who, npc.name, ...(t.after.length ? t.after : [t.lost])); return; }
+    if (this.world.beaten(npc)) { this.turnTo(a); if (t.then) return t.then(this); await this.say(npc.who, npc.name, ...(t.after.length ? t.after : [t.lost])); return; }
     if (!this.st.fit) { await this.say(npc.who, npc.name, 'Deine Freunde sind ja völlig erschöpft. Ruht euch erst mal aus.'); return; }
     if (spotted) { a.alert = 0.8; this.sfx('entdeckt'); this.ctx.haptic('bump'); await this.wait(0.7); const dx = this.world.x - a.x, dy = this.world.y - a.y, l = Math.hypot(dx, dy), k = Math.max(0, l - 21) / (l || 1); await this.walk(npc.id, (a.x + dx * k) / 16, (a.y + dy * k) / 16); }
     this.turnTo(a); await this.fight(id, npc.name, npc.who, t);
@@ -184,7 +226,7 @@ export class Director implements Story {
         case 'use': case 'end': break;
         case 'hit': {
           const strong = e.crit || e.eff > 1.05, m = b.mon(e.who); scene.pop(e.who, String(e.dmg), e.crit ? [1, 0.85, 0.35] : e.who === 'me' ? [1, 0.72, 0.72] : [1, 1, 1], strong ? 2 : 1.4); if (e.crit) scene.pop(e.who, 'Volltreffer!', [1, 0.85, 0.35]);
-          this.sfx(strong ? 'stark' : e.eff < 0.95 ? 'schwach' : 'treffer'); ctx.haptic(strong ? 'thud' : 'bump'); ui.plate(b, e.who); if (m.hp <= 0) scene.shine(e.who, [1, 1, 1]); await scene.knock(e.who, strong); if (e.last) await rest(0.12); break;
+          this.sfx(strong ? 'stark' : e.eff < 0.95 ? 'schwach' : 'treffer'); ctx.haptic(strong ? 'thud' : 'bump'); ui.plate(b, e.who); if (m.hp <= 0) { scene.shine(e.who, [1, 1, 1]); if (b.s[e.who].team.every((x) => x.hp <= 0)) scene.impact(e.who, true); else scene.impact(e.who, false); } else if (strong) scene.impact(e.who, false); await scene.knock(e.who, strong); if (e.last) await rest(0.12); break;
         }
         case 'hurt': scene.pop(e.who, String(e.dmg), [1, 0.6, 0.45], 1.2); this.sfx(e.why === 'brand' ? 'glut' : 'schwach'); ui.plate(b, e.who); await scene.knock(e.who, false); if (e.why === 'brand') await line(`${nameOf(b.mon(e.who))} ist noch versengt.`, 0.5); break;
         case 'heal': scene.pop(e.who, `+${e.n}`, [0.6, 1, 0.6], 1.4); this.sfx('heilen'); scene.burst(...scene.chest(e.who), 'fx-herz', 4, 30, { g: -20 }); ui.plate(b, e.who); await rest(0.4); break;
@@ -202,9 +244,10 @@ export class Director implements Story {
     const attack = async (who: Who, id: MoveId) => {
       const mv = MOVES[id], to: Who = who === 'me' ? 'foe' : 'me', hits = mv.power > 0; ui.message(`${nameOf(b.mon(who))}: ${mv.name}!`);
       if (hits && !d.told.includes('takt') && !d.help) { d.told.push('takt'); await ui.tapOn('Gleich zieht sich ein Ring zusammen. Tippe genau dann, wenn er den weißen Kreis trifft! Das macht deine Treffer stärker und die des Gegners schwächer.'); ui.message(`${nameOf(b.mon(who))}: ${mv.name}!`); }
+      if (mv.cost >= 3) { this.sfx('auftritt'); this.cry(b.mon(who).id); ctx.haptic('bump'); await scene.entrance(who, id); }
       const beat = hits ? scene.beat(to, d.help) : Promise.resolve(0 as const); let landed!: () => void; const land = new Promise<void>((r) => (landed = r)), cast = scene.cast(id, who, () => { this.sfx(mv.type); landed(); }, hits ? RING * scene.speed : 0);
       await land; const k = await beat; if (hits && !d.help && k) { ui.beatText(k, who === 'me'); this.sfx(k === 2 ? 'perfekt' : 'takt'); }
-      const ev = b.strike(who, id, k); await Promise.all([cast, show(ev)]); for (const w of ['me', 'foe'] as Who[]) scene.bodies[w].shield = b.s[w].shield;
+      const ev = b.strike(who, id, k); await Promise.all([cast, show(ev)]); scene.zoom(null); for (const w of ['me', 'foe'] as Who[]) scene.bodies[w].shield = b.s[w].shield;
     };
     const learnt = new Set<Mon>();
     const spoils = async () => {

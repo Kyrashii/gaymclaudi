@@ -14,7 +14,7 @@ export interface Run { flags: Flags; bag: Partial<Record<string, number>>; fough
 function story(run: Run, map: GameMap): Story {
   const s: Story = {
     flags: run.flags, player: 'Test', team: [],
-    say: async () => {}, read: async () => {}, ask: async () => 0,
+    say: async () => {}, read: async () => {}, ask: async (q) => (q.includes('Witz') ? 2 : 0), find: async () => {}, yarn: async () => true, wish: async (id, step) => { run.flags[`w:${id}`] = step; },
     give: async (i, n = 1) => { run.bag[i] = (run.bag[i] ?? 0) + n; }, take: () => true, count: (i: ItemId) => run.bag[i] ?? 0,
     has: () => true, receive: async (id) => { run.met.add(id); },
     fight: async (id, _n, _w, t) => { if (!run.fought.has(id)) run.onFight?.(id, t, map); run.fought.add(id); await t.won?.(s); return true; },
@@ -54,9 +54,10 @@ export async function play(hooks: Pick<Run, 'onFight' | 'onMap'> = {}) {
       if (!tiles[id]) { order.push(id); run.onMap?.(map); if (map.onEnter) await map.onEnter(s); if (map.town) run.flags[`ort:${id}`] = 1; }
       const { tiles: here } = reach(map, run.flags, [...starts[id]]); if (here.size !== tiles[id]?.size) changed = true; tiles[id] = here;
       const near = (x: number, y: number, w = 1, h = 1) => { for (let j = -1; j <= h; j++) for (let i = -1; i <= w; i++) if (here.has(`${x + i},${y + j}`)) return true; return false; };
-      for (const n of map.npcs.filter((n) => !n.when || n.when(run.flags))) if (near(Math.floor(n.x), Math.floor(n.y))) { const k = `${id}:${n.id}`; if (n.trainer) { if (!run.fought.has(k)) { run.onFight?.(k, n.trainer, map); run.fought.add(k); await n.trainer.won?.(s); } } else if (typeof n.talk === 'function') await n.talk(s); used.add(k); }
+      for (const n of map.npcs.filter((n) => !n.when || n.when(run.flags))) if (near(Math.floor(n.x), Math.floor(n.y))) { const k = `${id}:${n.id}`; if (n.trainer) { if (!run.fought.has(k)) { run.onFight?.(k, n.trainer, map); run.fought.add(k); run.flags[`t:${k}`] = 1; await n.trainer.won?.(s); } else await n.trainer.then?.(s); } else if (typeof n.talk === 'function') await n.talk(s); used.add(k); }
       for (const t of map.things) if (t.use && t.id !== 'hebel' && (!t.when || t.when(run.flags)) && near(t.x, t.y, t.w, t.h)) await t.use(s);
       for (const p of map.spots) if ((!p.when || p.when(run.flags)) && near(p.x, Math.floor(p.y), p.w, Math.ceil(p.h))) await p.run(s);
+      for (const b of map.berries) if (!used.has(b.id) && near(b.x, b.y)) { used.add(b.id); run.bag.beere = (run.bag.beere ?? 0) + 2; }
       for (const p of map.pickups) if (near(p.x, p.y)) used.add(p.id);
       for (const e of map.exits) {
         // One has to be able to stand close enough to trip it.

@@ -8,50 +8,53 @@ import { SKIN_IDS, SKINS, type SkinId } from '../view/balls';
 import type { Art, Icon } from '../view/icons';
 
 type Kid = Node | string | null | false | undefined;
-function el<T extends keyof HTMLElementTagNameMap>(tag: T, cls = '', ...kids: Kid[]): HTMLElementTagNameMap[T] {
+export function el<T extends keyof HTMLElementTagNameMap>(tag: T, cls = '', ...kids: Kid[]): HTMLElementTagNameMap[T] {
   const e = document.createElement(tag);
   if (cls) e.className = cls;
   e.append(...kids.filter((k): k is Node | string => !!k));
   return e;
 }
-const strokesText = (n: number) => (n === 1 ? '1 Schlag' : `${n} Schläge`);
+export const strokesText = (n: number) => (n === 1 ? '1 Schlag' : `${n} Schläge`);
 const overText = (d: number) => (d === 0 ? 'genau Par' : d < 0 ? `${-d} unter Par` : `${d} über Par`);
 
 export interface Actions {
   sound(s: Sound, pitch?: number): void;
   play(k: Key): void; resume(): void; look(k: Key): void;
   daily(): void; run(): void; trick(i: number): void; party(skins: SkinId[], holes: number): void;
+  cups(): void; shop(): void; /** From a test round back to the plan. */ rebuild(): void;
   wear(s: SkinId): void; trail(t: TrailId): void;
   again(): void; tip(): void; overview(on: boolean): void;
 }
-export interface HudInfo { title: string; sub: string; hearts?: number; /** A line about the special task, and no way to start over. */ task?: string; once?: boolean }
+export interface HudInfo { title: string; sub: string; hearts?: number; /** A line about the special task, and no way to start over. */ task?: string; once?: boolean; /** A match against a rival, and whether the hole can go back to the drawing board. */ duel?: { me: SkinId; foe: SkinId; score: [number, number] }; build?: boolean }
 
 export class Ui {
   private screen: HTMLElement | null = null; private hudEl: HTMLElement | null = null; private bits: Record<string, HTMLElement> = {};
   private toastEl = el('p', 'kp-toast'); private timer = 0; private coachEl: HTMLElement | null = null;
   onKey: ((code: string) => void) | null = null;
 
-  constructor(private root: HTMLElement, private art: Art, private p: Progress, private act: Actions, private haptic: (k: 'tick' | 'bump' | 'cheer') => void) { this.toastEl.setAttribute('role', 'status'); root.append(this.toastEl); }
+  constructor(readonly root: HTMLElement, readonly art: Art, private p: Progress, readonly act: Actions, readonly haptic: (k: 'tick' | 'bump' | 'cheer') => void) { this.toastEl.setAttribute('role', 'status'); root.append(this.toastEl); }
 
-  private show(e: HTMLElement | null) { this.screen?.remove(); this.screen = e; this.onKey = null; if (e) this.root.append(e); }
+  show(e: HTMLElement | null) { this.screen?.remove(); this.screen = e; this.onKey = null; if (e) this.root.append(e); }
   close() { this.show(null); }
-  private icon(name: Icon, z = 1) { const i = el('i', 'kp-i'); i.style.setProperty('--p', `url(${this.art[name]})`); i.style.setProperty('--z', String(z)); return i; }
-  private ball(id: SkinId, shut = false) { const i = el('i', `kp-ball${shut ? ' shut' : ''}`); i.style.setProperty('--p', `url(${this.art.balls[id]})`); return i; }
-  private button(label: Kid | Kid[], cls: string, run: () => void, sound: Sound | null = 'tap') { const b = el('button', cls, ...(Array.isArray(label) ? label : [label])); b.type = 'button'; b.onclick = () => { if (sound) this.act.sound(sound); this.haptic('tick'); run(); }; return b; }
-  private purse() { return el('span', 'kp-purse', this.icon('knopf'), String(this.p.data.buttons)); }
+  icon(name: Icon, z = 1) { const i = el('i', 'kp-i'); i.style.setProperty('--p', `url(${this.art[name]})`); i.style.setProperty('--z', String(z)); return i; }
+  ball(id: SkinId, shut = false) { const i = el('i', `kp-ball${shut ? ' shut' : ''}`); i.style.setProperty('--p', `url(${this.art.balls[id]})`); return i; }
+  button(label: Kid | Kid[], cls: string, run: () => void, sound: Sound | null = 'tap') { const b = el('button', cls, ...(Array.isArray(label) ? label : [label])); b.type = 'button'; b.onclick = () => { if (sound) this.act.sound(sound); this.haptic('tick'); run(); }; return b; }
+  purse() { return el('span', 'kp-purse', this.icon('knopf'), String(this.p.data.buttons)); }
   private starCount() { return el('span', 'kp-purse', this.icon('stern'), String(this.p.stars() + this.p.stars(true))); }
-  private top(back: () => void, ...more: Kid[]) { return el('header', 'kp-top', this.button('Zurück', 'kp-back', back, 'back'), ...more); }
+  top(back: () => void, ...more: Kid[]) { return el('header', 'kp-top', this.button('Zurück', 'kp-back', back, 'back'), ...more); }
 
   /* ------------------------------------------------ title */
   title(o: { resume: string | null; dailyDone: boolean }) {
     const { p } = this, next = p.next(), n = unkey(next), back = el('a', 'kp-back', 'Setzkasten'); back.href = '/';
     const again = () => this.title(o), afford = p.left().length > 0 && p.data.buttons >= p.price;
+    // One nudge at a time, the most useful first.
+    const hint = !p.data.seen ? '' : p.cupOpen('wiese') && !Object.keys(p.data.cups).length ? 'pokal' : afford ? 'kugel' : !o.dailyDone ? 'tag' : !p.data.tricks.length ? 'trick' : !p.data.totals.built ? 'bau' : '';
     const tile = (i: Icon, text: string, run: () => void, dot = false) => this.button([this.icon(i, 1.4), text, dot && el('b', 'dot')], 'kp-tile', run);
     this.show(el('section', 'kp-screen kp-title', el('header', 'kp-top', back, this.starCount(), this.purse()),
       el('h2', 'kp-logo', ...[...'Kullerputt'].map((c, i) => { const x = el('span', '', c); x.style.setProperty('--d', String(i)); return x; })),
       el('div', 'kp-foot',
         o.resume ? this.button(['Weiterspielen', el('small', '', o.resume)], 'key', () => this.act.resume()) : this.button([p.data.seen ? 'Spielen' : 'Los geht’s', el('small', '', `${WORLD_NAMES[n.world]} ${n.index + 1}`)], 'key', () => this.act.play(next)),
-        el('nav', 'kp-tiles', tile('fahne', 'Welten', () => this.worlds(unkey(p.data.last).world, unkey(p.data.last).mirror, again)), tile('kalender', 'Tagesrunde', () => this.act.daily(), p.data.seen && !o.dailyDone), tile('lauf', 'Dauerlauf', () => this.act.run()), tile('trick', 'Kunststücke', () => this.tricks(again), p.data.seen && !p.data.tricks.length), tile('gruppe', 'Zu mehrt', () => this.partyCard(again)), tile('kugel', 'Kugeln', () => this.balls(again), afford)))));
+        el('nav', 'kp-tiles', tile('fahne', 'Welten', () => this.worlds(unkey(p.data.last).world, unkey(p.data.last).mirror, again)), tile('kalender', 'Tagesrunde', () => this.act.daily(), hint === 'tag'), tile('lauf', 'Dauerlauf', () => this.act.run()), tile('trick', 'Kunststücke', () => this.tricks(again), hint === 'trick'), tile('gruppe', 'Zu mehrt', () => this.partyCard(again)), tile('pokal', 'Pokale', () => this.act.cups(), hint === 'pokal'), tile('hammer', 'Baukasten', () => this.act.shop(), hint === 'bau'), tile('kugel', 'Kugeln', () => this.balls(again), hint === 'kugel')))));
   }
 
   /* ------------------------------------------------ worlds */
@@ -166,11 +169,13 @@ export class Ui {
     this.hudEl?.remove(); this.hudEl = null; this.coach(false);
     if (!info) return;
     const strokes = el('span', 'kp-strokes'), coins = el('span'), hearts = el('span'), task = el('p', 'kp-task', info.task ?? ''), fast = el('div', 'kp-fast', this.icon('flink', 1.6)); fast.hidden = true; this.bits = { strokes, coins, hearts, task, fast };
+    const theirs = el('em'), duel = info.duel && el('p', 'kp-duel', this.ball(info.duel.me), el('b', '', `${info.duel.score[0]} : ${info.duel.score[1]}`), this.ball(info.duel.foe), theirs); this.bits.theirs = theirs;
+    const plan = info.build && this.button(this.icon('hammer'), 'kp-tool plan', () => this.act.rebuild()); if (plan) plan.ariaLabel = 'Bahn umbauen';
     const eye = el('button', 'kp-tool eye', this.icon('auge')), again = this.button(this.icon('nochmal'), 'kp-tool again', () => this.act.again()), tip = this.button(this.icon('tipp'), 'kp-tool tip', () => this.act.tip());
     eye.type = 'button'; eye.ariaLabel = 'Ganze Bahn zeigen'; again.ariaLabel = 'Bahn neu beginnen'; tip.ariaLabel = 'Tipp zeigen'; tip.hidden = true; again.hidden = info.hearts !== undefined || !!info.once; this.bits.tip = tip;
     let on = false; eye.onclick = () => { on = !on; eye.classList.toggle('on', on); this.act.sound('tap'); this.act.overview(on); }; this.bits.eye = eye; this.lookEnd = () => { if (on) { on = false; eye.classList.remove('on'); this.act.overview(false); } };
     if (info.hearts !== undefined) for (let i = 0; i < info.hearts; i++) hearts.append(this.icon('herz'));
-    this.hudEl = el('div', 'kp-hud', el('div', 'kp-info', el('h3', '', info.title), el('p', '', strokes, el('span', '', info.sub), coins, hearts), info.task !== undefined && task), fast, eye, tip, again);
+    this.hudEl = el('div', 'kp-hud', el('div', 'kp-info', el('h3', '', info.title), el('p', '', strokes, el('span', '', info.sub), coins, hearts), info.task !== undefined && task, duel), fast, eye, tip, plan || '', again);
     this.root.prepend(this.hudEl);
   }
   lookEnd: () => void = () => {};
@@ -180,6 +185,8 @@ export class Ui {
     this.bits.coins.replaceChildren(...[1, 2, 4].map((b) => { const i = this.icon('knopf'); if (!(coins & b)) i.classList.add('off'); return i; }));
     if (hearts !== undefined) [...this.bits.hearts.children].forEach((h, i) => h.classList.toggle('off', i >= hearts));
   }
+  /** What the rival has done on this hole so far. */
+  rival(n: number, done: boolean) { if (this.hudEl && this.bits.theirs) this.bits.theirs.textContent = done ? `drin mit ${n}` : n ? strokesText(n) : 'zielt'; }
   task(text: string) { if (this.hudEl && this.bits.task.textContent !== text) this.bits.task.textContent = text; }
   hurry(on: boolean) { if (this.hudEl && this.bits.fast.hidden === on) this.bits.fast.hidden = !on; }
   tipButton(on: boolean) { if (this.hudEl) this.bits.tip.hidden = !on; }
