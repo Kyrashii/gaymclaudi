@@ -49,3 +49,6 @@
 - Pfiffikus paints its terrain at runtime from text maps, so a level costs a few lines and no art.
 - A solver plays the real movement rules to prove that every light, spoon and exit in Pfiffikus can be reached. It ignores foes; the ways it finds are stored in wege.json so the test takes a second.
 - An open Pfiffikus boss does not hurt on touch, and stays harmless for a moment after it closes.
+- Pfotenflitzer's steering help only acts when a kart is about to leave the road, so good lines and drifts stay as fast as without it.
+- Pfotenflitzer's mirror class still asks for gold in the first four cups only, so nobody lost it when the fifth cup arrived.
+- Pfotenflitzer's hats change nothing but looks. Some are bought, some belong to a task and also turn up for tasks done long ago.

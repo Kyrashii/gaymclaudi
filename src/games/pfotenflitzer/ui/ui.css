@@ -32,6 +32,9 @@
 .pf-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 4px; }
 .pf-tile { min-height: 56px; border: 0; border-radius: 14px; background: #24406be0; padding: 6px 12px; display: grid; align-content: center; text-align: left; }
 .pf-tile b { font-weight: 600; font-size: 1.12rem; } .pf-tile small { color: #bfe0f0; }
+.pf-knock { background: linear-gradient(100deg, #8a4a8f, #24406b 85%); }
+.pf-knock span { display: grid; } .pf-ask { flex-direction: column; gap: 0; } .pf-ask small { font-weight: 400; }
+.pf-none { display: block; width: 30px; height: 30px; margin: auto; border: 4px solid #b79f80; border-radius: 50%; background: linear-gradient(135deg, #0000 46%, #b79f80 46% 54%, #0000 54%); }
 .pf-day { display: flex; align-items: center; gap: 8px; } .pf-day img { width: 50px; height: 50px; margin: -8px 0; } .pf-day span { flex: 1; display: grid; }
 .pf-day em { font-style: normal; } .pf-day .new { color: var(--line); background: var(--sun); border-radius: 99px; padding: 2px 10px; font-weight: 600; }
 .pf-nav { display: grid; grid-template-columns: repeat(3, 1fr); }
@@ -93,6 +96,8 @@
 .pf-lap { left: calc(env(safe-area-inset-left) + 16px); top: calc(env(safe-area-inset-top) + 72px); font-size: 1.15rem; font-weight: 400; } .pf-lap b { font-weight: 600; font-size: 1.3em; }
 .pf-coins { left: calc(env(safe-area-inset-left) + 12px); top: calc(env(safe-area-inset-top) + 98px); font-size: 1.25rem; display: flex; align-items: center; gap: 2px; } .pf-coins img { width: 26px; height: 26px; }
 .pf-clock { display: none; left: calc(env(safe-area-inset-left) + 16px); top: calc(env(safe-area-inset-top) + 12px); font-size: 2.1rem; } .solo .pf-clock { display: block; } .solo .pf-place { display: none; }
+.pf-fuse { display: none; left: 50%; translate: -50% 0; top: calc(env(safe-area-inset-top) + 104px); padding: 3px 14px; border-radius: 99px; background: #2b1d33a8; white-space: nowrap; font-size: 1.05rem; } .pf-fuse b { display: inline-block; min-width: 1.1em; text-align: center; color: #ffd35c; } .knock .pf-fuse { display: block; } .pf-fuse:empty { display: none; }
+.pf-fuse.me { background: #d8434e; font-weight: 600; } .pf-fuse.me b { color: #fff; }
 .solo .pf-lap { top: calc(env(safe-area-inset-top) + 48px); } .solo .pf-coins { top: calc(env(safe-area-inset-top) + 74px); }
 .pf-map { right: calc(env(safe-area-inset-right) + 6px); top: calc(env(safe-area-inset-top) + 56px); width: 92px; height: 92px; }
 .pf-slot { left: 50%; top: calc(env(safe-area-inset-top) + 8px); width: 74px; height: 74px; margin-left: -37px; border-radius: 22px; background: #24406b8c; border: 4px solid #fff3dc77; opacity: 0.55; transition: opacity 0.2s; }
