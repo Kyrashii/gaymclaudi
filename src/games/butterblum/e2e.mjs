@@ -52,4 +52,14 @@ export default async ({ page, check, drag }) => {
   await page.reload(); await page.waitForSelector('[data-ready]');
   await page.getByText('Weiter', { exact: true }).tap();
   check((await world('s.day')) === 1 && (await world('JSON.stringify(s.plots)')) === plots, 'the farm is lost after a reload');
+
+  // A whole feast game: from the table over the last second to the card and back onto the farm.
+  await world('(s.day = 9, s.minute = 720, s.x = 55, s.y = 36.3, d.menus.site("tafel"), 0)');
+  await page.getByText('Spielen', { exact: true }).tap();
+  await page.waitForFunction(() => __game.debug.world.party);
+  check(await page.locator('.bb-party').isVisible() && !(await page.locator('.bb-act').isVisible()), 'the feast game does not take over the screen');
+  await world('(w.party.ready = 0, w.party.score = 17, w.party.t = 44.8, 0)');
+  await page.getByText('Genug gespielt').tap();
+  check((await world('s.party.fruehling')) >= 17 && (await world('w.party')) === null && (await world('s.minute')) < 725, 'the feast game is not booked');
+  check(await page.locator('.bb-act').isVisible(), 'the buttons do not come back after the feast game');
 };

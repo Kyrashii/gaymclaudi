@@ -179,6 +179,7 @@ export const DECOR = {
   sonnensegel: { name: 'Sonnenschirm', solid: true, text: 'Preis vom Seefest.' },
   vogelscheuche: { name: 'Vogelscheuche', solid: true, text: 'Preis vom Erntefest. Hat noch nie jemanden erschreckt.' },
   schneemann: { name: 'Schneemann', solid: true, text: 'Preis vom Lichterfest. Schmilzt nie.' },
+  pokal: { name: 'Festpokal', solid: true, text: 'Gold bei einem Festspiel. Man kann sich darin spiegeln.' },
   bergherz: { name: 'Herz des Berges', solid: true, text: 'Es schlägt ganz langsam und leuchtet dabei.' },
   kirschbaum: { name: 'Kirschbaum', cost: FRUITS.kirsche.cost, solid: true, fruit: 'kirsche', text: 'Nach acht Nächten groß. Trägt dann jeden Frühling Kirschen.' },
   pfirsichbaum: { name: 'Pfirsichbaum', cost: FRUITS.pfirsich.cost, solid: true, fruit: 'pfirsich', text: 'Nach acht Nächten groß. Trägt dann jeden Sommer Pfirsiche.' },

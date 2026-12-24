@@ -1,6 +1,7 @@
 import { S, THREE, sheet, star, type Kit, type Mat, type Paint } from '@sprites';
 import { ICONS } from '../ui/icons';
 import { DECOR } from './houses.sprite';
+import { eggs, firefly, starling } from './party.sprite';
 import { bloom, leaf } from './plants.sprite';
 
 const { sin, cos, PI, abs } = Math;
@@ -144,6 +145,10 @@ const icons: Record<string, (k: Kit) => O> = {
   schal: (k) => { const r = k.mat('#e8607a'), w = k.mat('#ffe3c9'), st = (_x: number, y: number) => (abs(((y * 3.1) % 1 + 1) % 1 - 0.5) > 0.3 ? w : r), t = k.torus(0.42, 0.21, r, [0, 0.26, 0]); t.rotation.x = 1.1; const a = k.sdf(S.box(0.2, -0.38, 0.32, 0.19, 0.48, 0.09, 0.07), st, [[-0.1, -1, 0.1], [0.55, 0.2, 0.55]], 0.04), b = k.sdf(S.box(-0.16, -0.26, 0.28, 0.17, 0.38, 0.08, 0.07), st, [[-0.45, -0.8, 0.1], [0.15, 0.2, 0.5]], 0.04); a.rotation.z = 0.1; return k.group([0, 0.06, 0], t, a, b); },
   stiefel: (k) => { const b = k.mat('#c9703f'), c = k.mat('#ffe0b0'), w = k.mat('#ffffff'), g = k.group([-0.08, 0, 0], k.sdf(S.melt(0.12, S.limb([-0.12, 0.42, 0], [-0.12, -0.4, 0], 0.32, 0.3), S.limb([-0.1, -0.46, 0], [0.42, -0.5, 0], 0.28, 0.25)), (_x, y) => (y > 0.38 ? c : b), [[-0.65, -0.9, -0.5], [0.85, 0.85, 0.5]])); for (const [y, l] of [[0.2, 0.44], [0.02, 0.36], [-0.14, 0.26]]) g.add(limb(k, w, [-0.3, y, 0.28], [-0.3 - l, y + 0.22, 0.2], 0.1, 0.05)); return g; },
   amulett: (k) => { const y = k.mat('#ffcf4a'), c = k.mat(['#2f9a50', '#4fc06a', '#8ff09a', '#d9ffd9', '#ffffff'], { glow: 0.25 }), r = k.torus(0.42, 0.045, y, [0, 0.36, -0.1]), t = k.torus(0.34, 0.09, y, [0, -0.36, 0]); const g = k.group([0, 0.05, 0], r, t); for (let i = 0; i < 4; i++) { const a = i * PI / 2 + PI / 4; g.add(k.ball(0.15, c, [cos(a) * 0.15, -0.36 + sin(a) * 0.15, 0.06], [1, 1, 0.6])); } return g; },
+  osterei: eggs.osterei,
+  gluehwurm: (k) => { const { body, wings } = firefly(k); wings.forEach((w, i) => (w.rotation.z = (i ? 1 : -1) * 0.5)); body.scale.setScalar(1.6); return tilt(k.group([0, -0.05, 0], body), 0, 0.25, -0.5); },
+  sternchen: (k) => tilt(k.group([0, 0, 0], starling(k, 1.6)), 0.12),
+  ferkel: (k) => { const p = k.mat('#f9b4b8'), n = k.mat('#ee8591', { weight: 1.3 }), d = k.mat('#a84a5e', { weight: 3 }), s = k.tube(0.32, 0.3, 0.2, n, [0, -0.14, 0.5], 18); s.rotation.x = PI / 2; const g = k.group([0, -0.06, 0], k.ball(0.68, p, [0, 0, 0], [1.05, 0.95, 0.85]), s, k.ball(0.07, d, [0.12, -0.14, 0.71]), k.ball(0.07, d, [-0.12, -0.14, 0.71])); for (const q of [-1, 1]) { g.add(k.ball(0.1, eye(k), [0.34 * q, 0.16, 0.5], [0.8, 1.25, 0.6])); const e = k.cookie([[-0.22, 0], [0.22, 0], [0.08 * q, 0.44]], 0.1, n, [0.44 * q, 0.5, 0.1], 0.05); e.rotation.set(0.35, 0, -0.35 * q); g.add(e); } return g; },
   glocke: (k) => { const y = k.mat('#ffc83e'), d = k.mat('#a8661e'), r = k.mat('#e2574f'), h = k.torus(0.16, 0.06, r, [0, 0.72, 0]); return tilt(k.group([0, -0.08, 0], k.lathe([[0.68, -0.55], [0.62, -0.42], [0.46, -0.1], [0.4, 0.3], [0.22, 0.52], [0.01, 0.56]], (_x, q) => (abs(q + 0.34) < 0.05 ? d : y)), k.ball(0.17, d, [0.05, -0.62, 0]), h), 0.25); },
   taler: (k) => { const g = k.mat('#ffcf4a'), d = k.mat('#e09a2e'), t = k.tube(0.72, 0.72, 0.2, g, [0, -0.1, 0], 36), r = k.torus(0.6, 0.07, d); t.rotation.x = PI / 2; t.position.set(0, 0, -0.1); r.position.z = 0.1; return k.group([0, 0, 0], t, r, put(bloom(k, d, k.mat('#fff3b8'), 0.36, 5), 0, 0, 0.12)); },
   herz: (k) => heart(k, k.mat('#ff6b81'), 0.86), 'herz-leer': (k) => heart(k, k.mat('#c9b3a6'), 0.86),
@@ -185,7 +190,7 @@ const PAINTS: Record<string, string[]> = {
 };
 const model = (n: string) => (k: Kit) => {
   for (const c of PAINTS[n] ?? []) k.mat(c);
-  if (n in DECOR) { if (n === 'blumenkuebel') { k.mat('#d98a5a'); k.mat('#f0b080'); } const o = DECOR[n](k), z = { zaun: 1.35, trittstein: 1.5, bank: 1.3, regner: 1.35, schneemann: 1.2, vogelscheuche: 1.05, blumenkuebel: 1.5, bluetenbogen: 1.05, sonnensegel: 1, zwerg: 1.2, vogelhaus: 1.1, gartenlampe: 1.1, kirschbaum: 1.15, pfirsichbaum: 1.15, apfelbaum: 1.15, mandarinenbaum: 1.15 }[n] ?? 1.2; o.scale.setScalar(z); o.position.y = -{ zaun: 0.45, trittstein: 0, bank: 0.5, regner: 0.65, gartenlampe: 0.75, sonnensegel: 0.8, vogelhaus: 0.85, bluetenbogen: 0.85, vogelscheuche: 0.75, schneemann: 0.75, zwerg: 0.75, blumenkuebel: 0.5, kirschbaum: 0.85, pfirsichbaum: 0.85, apfelbaum: 0.85, mandarinenbaum: 0.85, bergherz: 0.72 }[n]!; return k.group([0, 0, 0], tilt(k.group([0, 0, 0], o), 0, 0.3)); }
+  if (n in DECOR) { if (n === 'blumenkuebel') { k.mat('#d98a5a'); k.mat('#f0b080'); } const o = DECOR[n](k), z = { zaun: 1.35, trittstein: 1.5, bank: 1.3, regner: 1.35, schneemann: 1.2, vogelscheuche: 1.05, blumenkuebel: 1.5, bluetenbogen: 1.05, sonnensegel: 1, zwerg: 1.2, vogelhaus: 1.1, gartenlampe: 1.1, kirschbaum: 1.15, pfirsichbaum: 1.15, apfelbaum: 1.15, mandarinenbaum: 1.15 }[n] ?? 1.2; o.scale.setScalar(z); o.position.y = -{ zaun: 0.45, trittstein: 0, bank: 0.5, regner: 0.65, gartenlampe: 0.75, sonnensegel: 0.8, vogelhaus: 0.85, bluetenbogen: 0.85, vogelscheuche: 0.75, schneemann: 0.75, zwerg: 0.75, blumenkuebel: 0.5, kirschbaum: 0.85, pfirsichbaum: 0.85, apfelbaum: 0.85, mandarinenbaum: 0.85, bergherz: 0.72, pokal: 0.6 }[n]!; return k.group([0, 0, 0], tilt(k.group([0, 0, 0], o), 0, 0.3)); }
   if (n === 'angel') { k.mat('#a8703f'); k.mat('#ffffff'); k.mat('#e2574f'); }
   const o = icons[n]; if (!o) throw new Error(`No icon model for ${n}`);
   return o(k);

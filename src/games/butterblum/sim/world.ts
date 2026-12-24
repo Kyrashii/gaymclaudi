@@ -5,6 +5,7 @@ import { Cave, type Critter } from './cave';
 import { Catch } from './fishing';
 import { GOALS } from './goals';
 import { FIELDS, H, PASTURE, SEA_BRIDGE, SITES, SITE_TILES, SPOTS, START, W, at, debris, fence, fieldAt, grove, props, isWater, isYard, nodes, walkable, waterKind, wildSpots, type FieldId, type NodeKind, type Site } from './map';
+import { PARTIES, PARTY_PAY, Party } from './party';
 import { route } from './path';
 import { HEARTS, PEOPLE, PERSON_IDS, person, type PersonId } from './people';
 
@@ -20,7 +21,7 @@ export interface State {
   plots: Record<string, Plot>; debris: Record<string, NodeKind>; gone: Record<string, number>; wild: Record<string, WildId>; decor: Record<string, DecorId>;
   animals: Pet[]; nextPet: number; built: Record<string, 1>; pending: BuildId | null; machines: Record<string, { out: string; n: number; at: number } | null>;
   tools: Record<ToolId, number>; skills: Record<SkillId, number>; people: Record<PersonId, Bond>; requests: Request[]; recipes: MealId[];
-  wishes: Record<string, { given: Record<string, number>; done?: 1 }>; feasts: Record<string, 1 | 2 | 3>; album: Record<string, number>; stats: Record<string, number>; goals: Record<string, 1>;
+  wishes: Record<string, { given: Record<string, number>; done?: 1 }>; feasts: Record<string, 1 | 2 | 3>; /** Best score of every feast game. */ party: Record<string, number>; album: Record<string, number>; stats: Record<string, number>; goals: Record<string, 1>;
   sky: Weather[]; daily: Record<string, number>; seenEnd?: 1;
   /** Fruit trees by tile, and the age of those Pip dug up and carries around. */
   trees: Record<string, { age: number; n: number }>; potted: Record<string, number[]>;
@@ -47,8 +48,8 @@ export type Ev =
   | { t: Work | 'nope' | 'sleepy' | 'goal' | 'cast' | 'bite' | 'reel' | 'lost' | 'landed' | 'splash'; x?: number; y?: number; id?: string }
   | { t: 'gain'; id: string; n: number; x: number; y: number } | { t: 'chop'; node: NodeKind; x: number; y: number; down: boolean } | { t: 'pet'; id: number; x: number; y: number; kind: AnimalId }
   | { t: 'riese'; x: number; y: number; id: CropId; down: boolean } | { t: 'miau' | 'schnurr'; x: number; y: number } | { t: 'idee'; id: MealId }
-  | { t: 'klopf'; x: number; y: number; id: string; down: boolean } | { t: 'leiter' | 'kitzel' | 'aua' | 'kracks' | 'truhe' | 'feuer'; x: number; y: number } | { t: 'etage'; n: number } | { t: 'gerettet' }
-  | { t: 'open'; what: 'site' | 'person' | 'seeds' | 'katze' | 'aufzug'; id: string } | { t: 'level'; skill: SkillId; n: number } | { t: 'say'; text: string } | { t: 'heart'; id: PersonId; n: number } | { t: 'step' };
+  | { t: 'klopf'; x: number; y: number; id: string; down: boolean } | { t: 'leiter' | 'kitzel' | 'aua' | 'kracks' | 'truhe' | 'feuer'; x: number; y: number } | { t: 'etage' | 'zaehl'; n: number } | { t: 'fang'; x: number; y: number; n: number; chain: number; gold: boolean; game: Season } | { t: 'gerettet' }
+  | { t: 'open'; what: 'site' | 'person' | 'seeds' | 'katze' | 'aufzug' | 'party'; id: string } | { t: 'level'; skill: SkillId; n: number } | { t: 'say'; text: string } | { t: 'heart'; id: PersonId; n: number } | { t: 'step' };
 
 export interface Walker { id: PersonId; x: number; y: number; face: number; moving: boolean; home: boolean; spot: string; way: [number, number][]; t: number }
 export interface Roamer { id: number; x: number; y: number; face: number; moving: boolean; aim: [number, number] | null; wait: number; t: number }
@@ -60,7 +61,7 @@ function fresh(seed: number): State {
     bag: { 'saat-radieschen': 8 }, bin: {}, seed: 'radieschen', plots: {}, debris: Object.fromEntries(debris), gone: {}, wild: {}, decor: {},
     animals: [], nextPet: 1, built: {}, pending: null, machines: {}, tools: { kanne: 0, hacke: 0, axt: 0, angel: 0 }, skills: { garten: 0, tiere: 0, natur: 0, angeln: 0 },
     people: Object.fromEntries(PERSON_IDS.map((p) => [p, { p: 0, seen: 0, last: [] }])) as unknown as State['people'], requests: [], recipes: ['radieschenbrot', 'kartoffelsuppe'],
-    wishes: {}, feasts: {}, album: {}, stats: {}, goals: {}, sky: ['sonne', 'sonne', 'regen', 'sonne', 'sonne', 'wind', 'sonne', 'regen'], daily: {},
+    wishes: {}, feasts: {}, party: {}, album: {}, stats: {}, goals: {}, sky: ['sonne', 'sonne', 'regen', 'sonne', 'sonne', 'wind', 'sonne', 'regen'], daily: {},
     trees: {}, potted: {}, giants: {}, cat: null, deep: 0, gear: {},
   };
 }
@@ -182,6 +183,7 @@ export class World {
   /* -------------------------------------------- each step */
   step(dt: number, mx: number, my: number, hold = false) {
     const s = this.s;
+    if (this.party) { this.compete(dt, mx, my); return; }
     s.minute += PACE * dt;
     if (s.minute >= DUSK) { s.minute = DUSK; this.emit({ t: 'sleepy' }); }
     if (this.cave) this.delve(dt); else { this.walkPeople(dt); this.roam(dt); }
@@ -200,7 +202,7 @@ export class World {
     if (this.jobs.length) this.follow(dt); else this.hurry = false;
   }
 
-  get speed() { return (this.wished('laternen') ? 5.4 : 4.7) * (this.s.gear.stiefel ? 1.2 : 1) * (this.hurry ? 1.75 : this.s.energy > 0 ? 1 : 0.8); }
+  get speed() { return (this.wished('laternen') ? 5.4 : 4.7) * (this.s.gear.stiefel ? 1.2 : 1) * (this.hurry ? 1.75 : this.s.energy > 0 || this.party ? 1 : 0.8); }
   /** Runs to a building, picked on the map. */
   travel(id: string) { this.surface(); const b = SITES.find((q) => q.id === id)!; this.act = null; this.line = null; this.way = []; this.jobs = [{ kind: 'site', site: b, x: b.x, y: b.y }]; this.hurry = true; }
   private walk(mx: number, my: number, dt: number) {
@@ -288,6 +290,7 @@ export class World {
 
   /** What the big button would do from here. */
   look(): Target | null {
+    if (this.party) return null;
     const s = this.s, fx = Math.cos(this.face), fy = Math.sin(this.face);
     let best: Target | null = null, score = 9;
     const offer = (t: Target | null, extra = 0) => {
@@ -346,6 +349,7 @@ export class World {
     return t;
   }
   pick(x: number, y: number): Target | null {
+    if (this.party) return this.block[at(x, y)] ? null : { kind: 'gehen', x, y };
     let best: Target | null = null, d = 1.1;
     if (this.cave) for (const c of this.cave.critters) { const l = Math.hypot(c.x - x, c.y - 0.3 - y); if (l < d && c.mood !== 'froh') { d = l; best = { kind: 'tier', who: c, x: c.x, y: c.y }; } }
     if (!this.cave) for (const p of this.people) if (!p.home) { const l = Math.hypot(p.x - x, p.y - 0.7 - y); if (l < d) { d = l; best = { kind: 'person', id: p.id, x: p.x, y: p.y }; } }
@@ -772,6 +776,38 @@ export class World {
     return { ...r, gift, money };
   }
 
+  /* -------------------------------------------- feast games */
+  party: Party | null = null;
+  /** How bright it is. The night games are always at night. */
+  get light() { return this.party?.game.night ? 20.6 : this.hour; }
+  /** Feast games that can be played: today's, and for fun every one Pip knows already. */
+  games() { return SEASONS.filter((k) => this.s.party[k] !== undefined || (this.feastOpen && k === this.season)); }
+  startParty(kind: Season) {
+    if (!this.games().includes(kind)) return false;
+    this.surface(); this.halt(); [this.s.x, this.s.y] = SQUARE; this.face = Math.PI / 2;
+    if (this.cat) this.cat = new Cat(this);
+    this.party = new Party(kind, this.block, SQUARE, this.rng, this.feastOpen && kind === this.season);
+    return true;
+  }
+  private compete(dt: number, mx: number, my: number) {
+    const p = this.party!, n = Math.ceil(p.ready); this.moving = false;
+    if (p.ready <= 0) { if (Math.hypot(mx, my) > 0.12) { this.jobs = []; this.way = []; this.walk(mx, my, dt); } else if (this.jobs.length) this.follow(dt); }
+    const sec = Math.ceil(p.left); this.cat?.step(dt);
+    for (const c of p.step(dt, this.s.x, this.s.y)) this.emit({ t: 'fang', ...c, game: p.kind });
+    if (Math.ceil(p.ready) !== n) this.emit({ t: 'zaehl', n: Math.max(0, Math.ceil(p.ready)) }); else if (sec <= 5 && Math.ceil(p.left) !== sec && !p.done) this.emit({ t: 'zaehl', n: 9 });
+    if (p.done) this.emit({ t: 'open', what: 'party', id: p.kind });
+  }
+  /** Ends the round and hands out what it was worth. */
+  prize() {
+    const p = this.party!, s = this.s, rank = p.rank, best = s.party[p.kind] ?? 0, had = s.daily.spiel ?? 0, gift: Record<string, number> = {};
+    // The table and the game are two things: a better round the same day only pays the difference.
+    const money = p.real && rank > had ? PARTY_PAY[rank] - PARTY_PAY[had] : 0, first = rank === 3 && !(best >= PARTIES[p.kind].goals[2]);
+    if (first) { this.count('pokale'); gift.pokal = 1; gift.kristall = 2; }
+    if (p.real) { if (!had) for (const i of PERSON_IDS) this.befriend(i, 8); s.daily.spiel = Math.max(had, rank); }
+    s.party[p.kind] = Math.max(best, p.score); this.count('rounds'); this.give(gift, money); this.halt(); this.party = null;
+    return { kind: p.kind, score: p.score, rank, best, record: p.score > best && best > 0, gift, money, real: p.real };
+  }
+
   goal() { return GOALS.find((g) => !this.s.goals[g.id]) ?? null; }
   /** Books finished goals, in any order. Returns the ones that are new. */
   checkGoals() { const out = GOALS.filter((g) => !this.s.goals[g.id] && g.read(this) >= g.n); for (const g of out) { this.s.goals[g.id] = 1; this.give(g.gift, g.money); } return out; }
@@ -851,6 +887,8 @@ const GATE: [number, number] = [58.5, 18.6];
 export const GROWN = 2;
 const FISH_RARE = (f: FishId) => 'rare' in FISH[f];
 /** How far a building reaches above its front edge, in tiles, for taps. */
+/** Where the feast games begin. */
+const SQUARE: [number, number] = [55, 37.4];
 const TALL: Record<string, number> = { haus: 4.4, laden: 4, baeckerei: 4, werkstatt: 3.6, gehege: 4, hoehle: 3, fischerhuette: 3.4, turm: 6, baum: 6.4, muehle: 6, stollen: 3, huehnerstall: 3, stall: 3.6 };
 /** Which goods give Pip an idea for the kitchen. */
 const IDEAS: Record<string, MealId[]> = {};

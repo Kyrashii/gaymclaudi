@@ -1,4 +1,5 @@
 import { ITEMS, LAYERS, SEASON_NAME, decor, type Season } from '../sim/data';
+import { PARTY_TIME } from '../sim/party';
 import type { Target, World } from '../sim/world';
 import { el, icon, nice, thing } from './dom';
 
@@ -37,6 +38,9 @@ export class Hud {
   private goalB = el('button', 'bb-goal'); private act = el('button', 'bb-act'); private seed = el('button', 'bb-round seed'); private bag = el('button', 'bb-round bag', icon('rucksack', 1.4)); private book = el('button', 'bb-round book', icon('buch', 1.4));
   private net = el('div', 'net'); private fish = el('div', 'fish', icon('frage', 1.5)); private won = el('i'); private line = el('div', 'bb-line', el('div', 'won', this.won), this.net, this.fish);
 
+  private round = el('div', 'bb-party'); private score = el('b'); private marks = el('span', 'bb-marks'); private rest = el('i'); private count = el('div', 'bb-count');
+  private won0 = -1;
+
   constructor(on: HudActions) {
     const { act, seed, bag, book, goalB } = this;
     for (const b of [act, seed, bag, book, goalB]) b.type = 'button';
@@ -47,10 +51,26 @@ export class Hud {
     bag.onclick = on.bag; book.onclick = on.book; seed.onclick = on.seeds; goalB.onclick = on.book;
     this.root.append(el('div', 'bb-plate', el('div', '', this.season, this.day, this.sky, this.clock), el('div', '', icon('puste', 0.85), this.bar, this.money)), goalB, this.line, seed, bag, book, act);
     this.line.hidden = true;
+    this.root.append(this.round, this.count); this.round.hidden = true;
   }
   private put(key: string, v: string, f: () => void) { if (this.shown[key] !== v) { this.shown[key] = v; f(); } }
 
+  /** Score, medals and the clock of a feast game. */
+  private party(w: World) {
+    const p = w.party; this.put('party', p?.kind ?? '', () => {
+      this.round.hidden = !p; this.root.classList.toggle('plays', !!p); this.count.textContent = ''; this.won0 = -1;
+      if (p) this.round.replaceChildren(el('div', '', icon(p.game.icon, 1.2), this.score, this.marks), el('div', 'bb-rest', this.rest));
+    });
+    if (!p) return;
+    const next = p.game.goals[p.rank];
+    this.put('score', `${p.score}`, () => { this.score.textContent = `${p.score}`; this.score.classList.remove('hop'); void this.score.offsetWidth; this.score.classList.add('hop'); });
+    if (p.rank !== this.won0) { this.won0 = p.rank; this.marks.replaceChildren(...[0, 1, 2].map((i) => icon(i < p.rank ? 'stern' : 'herz-leer', 0.8)), el('small', '', next ? `ab ${next}` : 'Gold!')); }
+    this.rest.style.width = `${(p.left / PARTY_TIME) * 100}%`; this.put('late', p.left < 6 ? '1' : '', () => this.round.classList.toggle('late', p.left < 6));
+    this.put('count', p.ready > 0 ? String(Math.ceil(p.ready)) : p.t < 0.7 ? 'Los!' : p.chain >= 4 ? `Serie ${p.chain}` : '', () => { const c = this.shown.count; this.count.className = `bb-count${c.startsWith('S') ? ' small' : ''}`; this.count.textContent = c; void this.count.offsetWidth; if (c) this.count.classList.add('go'); });
+  }
+
   tick(w: World, target: Target | null, news: boolean) {
+    this.party(w);
     const s = w.s, h = Math.floor(s.minute / 60) % 24, m = Math.floor((s.minute % 60) / 10) * 10;
     const c0 = w.cave;
     this.put('season', c0 ? 'leiter' : SEASON_SIGN[w.season], () => this.season.replaceChildren(icon(this.shown.season, 0.85)));

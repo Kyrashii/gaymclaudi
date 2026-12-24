@@ -2,6 +2,7 @@ import { ALBUM, ANIMALS, BUILDS, CROPS, CROP_IDS, DECOR, FEASTS, FRUITS, GEAR, L
 import { GOALS } from '../sim/goals';
 import { H, SITES, W, type FieldId } from '../sim/map';
 import { HEARTS, PERSON_IDS, person, type PersonId } from '../sim/people';
+import { PARTIES } from '../sim/party';
 import { GROWN, HOUR, type Report, type World } from '../sim/world';
 import type { Sound } from '../sound';
 import { bar, counted, el, face, gifts, hearts, icon, nameOf, nice, thing, type Kid } from './dom';
@@ -17,6 +18,8 @@ export interface Host {
   place(id: DecorId | null): void;
   travel(id: string): void;
   /** Into the mine, or out of it with 0. */
+  /** Starts a feast game. */
+  party(kind: Season): void;
   mine(floor: number): void;
   toast(text: string, sign?: string): void;
   wished(id: WishId): void;
@@ -378,7 +381,7 @@ export class Menus {
       const w = this.w, f = FEASTS[w.season], first = w.s.day - w.date + 1;
       return this.sheet('Zettelbrett', {}, el('h3', '', `${SEASON_NAME[w.season]}, Jahr ${w.year}`), el('div', 'bb-days', ...Array.from({ length: SEASON_DAYS }, (_, i) => el('span', `${i + 1 === w.date ? 'now ' : ''}${i + 1 < w.date ? 'past ' : ''}${i + 1 === FEAST_DAY ? 'fest' : ''}`, i + 1))),
         this.row(icon('stern', 1.4), `${f.name} am ${FEAST_DAY}.`, f.text, null), this.row(icon(w.s.sky[1], 1.4), `Morgen: ${SKY_NAME[w.s.sky[1]]}`, first + SEASON_DAYS - 1 === w.s.day ? 'Und es beginnt eine neue Jahreszeit.' : w.s.sky[1] === 'regen' ? 'Da musst du nicht gießen.' : w.wished('sterne') ? 'Mehr weiß Eulalia in ihrem Turm.' : '', null),
-        el('h3', '', 'Bitten der Nachbarn'), ...w.s.requests.map((r) => this.requestRow(r.who)), !w.s.requests.length && el('p', 'bb-note', 'Gerade hängt hier nichts. Schau morgen wieder vorbei.'));
+        ...(w.feastOpen || !w.games().length ? [] : [el('h3', '', 'Festspiele üben'), ...w.games().map((k) => this.game(k))]), el('h3', '', 'Bitten der Nachbarn'), ...w.s.requests.map((r) => this.requestRow(r.who)), !w.s.requests.length && el('p', 'bb-note', 'Gerade hängt hier nichts. Schau morgen wieder vorbei.'));
     });
   }
   private feast() {
@@ -386,10 +389,20 @@ export class Menus {
     this.open(() => {
       const w = this.w, f = FEASTS[w.season], bag = Object.fromEntries(Object.entries(w.s.bag).filter(([i]) => ALBUM.includes(ITEMS[i].kind)));
       if (!w.feastOpen) return this.sheet(f.name, {}, el('p', 'bb-note', w.hour < 10 ? 'Die Tafel wird gerade gedeckt. Ab 10 Uhr geht es los.' : 'Das Fest ist vorbei. Schön war’s.'));
-      if (w.s.feasts[String(w.s.day)]) return this.sheet(f.name, {}, el('p', 'bb-note', 'Deine Sachen stehen auf der Tafel, und alle greifen zu. Misch dich unter die Leute!'));
+      if (w.s.feasts[String(w.s.day)]) return this.sheet(f.name, {}, this.game(w.season), el('p', 'bb-note', 'Deine Sachen stehen auf der Tafel, und alle greifen zu. Misch dich unter die Leute!'));
       const slots = [0, 1, 2].map((k) => { const i = pick[k]; if (!i) { const e = el('div', 'bb-tile off', icon('frage', 1.3)); return e; } return this.tile(i, null, () => { pick.splice(k, 1); this.redraw(); }, { on: true }); }), kinds = new Set(pick.map((i) => ITEMS[i].kind)).size;
-      return this.sheet(f.name, { foot: [this.btn(pick.length ? 'Auf die Tafel damit' : 'Such etwas aus', 'key', () => { const r = w.celebrate(pick); if (!r) return false; this.feastResult(r); }, null, !pick.length)] }, el('p', 'bb-note', f.text), el('div', 'bb-grid', ...slots), pick.length > 1 && el('p', 'bb-note', kinds === pick.length ? 'Schön bunt gemischt!' : 'Etwas mehr Abwechslung wäre noch besser.'), ...this.groups(bag, ALBUM, (i, n) => { const used = pick.filter((x) => x === i).length; return this.tile(i, n - used, () => { if (pick.length < 3 && used < n) { pick.push(i); this.redraw(); } }, { off: used >= n }); }), !Object.keys(bag).length && el('p', 'bb-note', 'Dein Rucksack ist leer. Bis 21 Uhr ist noch Zeit, etwas zu holen.'));
+      return this.sheet(f.name, { foot: [this.btn(pick.length ? 'Auf die Tafel damit' : 'Such etwas aus', 'key', () => { const r = w.celebrate(pick); if (!r) return false; this.feastResult(r); }, null, !pick.length)] }, this.game(w.season), el('h3', '', 'Die Festtafel'), el('p', 'bb-note', f.text), el('div', 'bb-grid', ...slots), pick.length > 1 && el('p', 'bb-note', kinds === pick.length ? 'Schön bunt gemischt!' : 'Etwas mehr Abwechslung wäre noch besser.'), ...this.groups(bag, ALBUM, (i, n) => { const used = pick.filter((x) => x === i).length; return this.tile(i, n - used, () => { if (pick.length < 3 && used < n) { pick.push(i); this.redraw(); } }, { off: used >= n }); }), !Object.keys(bag).length && el('p', 'bb-note', 'Dein Rucksack ist leer. Bis 21 Uhr ist noch Zeit, etwas zu holen.'));
     });
+  }
+  /** One feast game with its button. */
+  private game(kind: Season) {
+    const g = PARTIES[kind], best = this.w.s.party[kind], rank = best === undefined ? 0 : g.goals.filter((n) => best >= n).length;
+    return this.row(icon(g.icon, 1.6), g.name, best === undefined ? g.how : `${g.how} Rekord: ${best} ${g.what[best === 1 ? 0 : 1]}${rank ? `, ${['', 'Bronze', 'Silber', 'Gold'][rank]}` : ''}.`, this.btn('Spielen', 'bb-btn', () => { this.close(true); this.host.party(kind); }, 'open'), 'hot');
+  }
+  /** After the whistle. */
+  partyOver(r: ReturnType<World['prize']>, again: () => void) {
+    const g = PARTIES[r.kind], next = g.goals[r.rank]; this.host.sound(r.rank === 3 ? 'wish' : r.rank ? 'landed' : 'lost'); this.host.haptic('cheer');
+    this.open(() => this.card('', el('div', 'bb-stars', ...[0, 1, 2].map((i) => { const s = icon(i < r.rank ? 'stern' : 'herz-leer', 2.5); s.style.setProperty('--d', String(i)); return s; })), el('h2', '', `${r.score} ${g.what[r.score === 1 ? 0 : 1]}`), el('p', '', r.record ? `Neuer Rekord! Vorher waren es ${r.best}.` : r.rank === 3 ? 'Gold! Das ganze Dorf jubelt dir zu.' : next ? `Für ${['Bronze', 'Silber', 'Gold'][r.rank]} brauchst du ${next}.` : ''), (r.money > 0 || Object.keys(r.gift).length > 0) && gifts(r.gift, r.money), this.go('Nochmal', () => { this.close(true); again(); }), this.go('Genug gespielt', () => this.close(true), 'key quiet')), null);
   }
   private feastResult(r: { rank: 1 | 2 | 3; gift: Record<string, number>; money: number }) {
     this.host.sound(r.rank === 3 ? 'wish' : 'landed'); this.host.haptic('cheer');

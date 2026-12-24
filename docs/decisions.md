@@ -77,3 +77,6 @@
 - Pfiffikus' steam tower is built from the date, so everybody climbs the same one for a day and can learn it. It starts without teas from the shelf, so every record is comparable.
 - Every storey of the tower starts and ends on a full floor. The solver checks each one alone, and any order is climbable.
 - A visit to a Pfiffikus level is only recorded as a ghost when it began at the start. Six letters per tenth of a second keep all ghosts under 100 KB.
+- Every feast in Butterblum has its own 45-second game. All four share one engine and one rule (walk into it), so there is nothing to learn. The clock of the day stands still meanwhile.
+- Feasts come every twelve days, too rare for something this playful, so a feast game Pip knows can be replayed for fun at the notice board on any day. Money is paid only on the feast itself.
+- Bots with different patience set the medal goals in Butterblum: an idle one gets nothing, a slow one a medal, a keen one gold.

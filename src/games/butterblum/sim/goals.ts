@@ -22,6 +22,7 @@ export const GOALS: Goal[] = [
   { id: 'schenken', text: 'Verschenke 5 Dinge', how: 'Sprich jemanden an und tipp auf das Geschenk.', n: 5, read: (w) => w.s.stats.gifts ?? 0, gift: { veilchen: 2 } },
   { id: 'kupfer', text: 'Verbessere ein Werkzeug', how: 'Grabo schmiedet im Norden vom Dorf.', n: 1, read: (w) => Object.values(w.s.tools).reduce((a, b) => a + b, 0), gift: { kristall: 1 } },
   { id: 'fest', text: 'Feier ein Fest mit', how: 'Am 10. Tag jeder Jahreszeit steht die Festtafel auf dem Dorfplatz.', n: 1, read: (w) => Object.keys(w.s.feasts).length, gift: { zucker: 4 } },
+  { id: 'spiel', text: 'Hol Gold bei einem Festspiel', how: 'Zu jedem Fest gehört ein eigenes Spiel. Es beginnt an der Festtafel, und danach kannst du es am Zettelbrett üben.', n: 1, read: (w) => w.s.stats.pokale ?? 0, gift: { honig: 3 }, money: 200 },
   { id: 'freund', text: 'Gewinne 3 Herzen bei jemandem', how: 'Jeden Tag reden und schenken, was gefällt.', n: 3, read: (w) => Math.max(0, ...hearts(w)), gift: { honig: 2 } },
   { id: 'glas', text: 'Koch 5 Gläser ein', how: 'Dafür brauchst du die Einmachküche.', n: 5, read: (w) => w.s.stats.jars ?? 0, gift: { zucker: 5 }, money: 200 },
   { id: 'stollen', text: 'Steig 5 Etagen in den Stollen', how: 'Der Eingang liegt gleich neben Grabos Schmiede. Unter einem Stein auf jeder Etage steckt die Leiter nach unten.', n: 5, read: (w) => w.s.deep, gift: { leuchtpilz: 4 }, money: 100 },
