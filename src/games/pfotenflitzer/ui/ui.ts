@@ -129,21 +129,21 @@ export class UI {
 
   /* ------------------------------------------------ after the race */
   result(race: Race, kind: Kind, cup: CupRun | null, out: Outcome) {
-    const time = kind === 'time', rows = race.results(), first = rows[0].time, T = race.track.def, best = this.book.p.trial[T.id], total = out.pay.reduce((a, b) => a + b.n, 0);
+    const time = kind === 'time', rows = out.rows, first = rows[0].time, T = race.track.def, best = this.book.p.trial[T.id], total = out.pay.reduce((a, b) => a + b.n, 0);
     const title = time ? (out.medal ? `${MEDALS[out.medal]}!` : out.record ? 'Neue Bestzeit!' : 'Geschafft!') : out.place === 1 ? 'Gewonnen!' : out.place <= 3 ? `Platz ${out.place}!` : `Platz ${out.place}`;
     const list = time
       ? `<div class="pf-time"><strong>${clock(out.time)}</strong>${out.record ? '<em>Bestzeit</em>' : `<em>Bestzeit ${clock(best)}</em>`}<ul>${medalTimes(T.id).map((t, i) => `<li class="${out.medal && out.medal <= i + 1 ? 'on' : ''}"><i class="pf-medal m${i + 1}"></i>${clock(t)}</li>`).join('')}</ul><p>${race.me.laps.map((l, i) => `Runde ${i + 1}: ${clock(l)}`).join('<br>')}</p></div>`
-      : `<ol class="pf-rows">${rows.map((r, i) => `<li class="${r.k.id ? '' : 'me'}" style="--i:${i}"><b>${i + 1}</b><img src="${this.pics.racer[r.k.racer]}" alt=""><span>${RACERS[r.k.racer].name}</span><small>${i ? `+${(r.time - first).toFixed(1).replace('.', ',')}` : clock(r.time)}</small>${cup ? `<em>+${cup.last[r.k.id]}</em>` : ''}</li>`).join('')}</ol>`;
+      : `<ol class="pf-rows">${rows.map((r, i) => `<li class="${r.id ? '' : 'me'}" style="--i:${i}"><b>${i + 1}</b><img src="${this.pics.racer[r.racer]}" alt=""><span>${RACERS[r.racer].name}</span><small>${i ? `+${(r.time - first).toFixed(1).replace('.', ',')}` : clock(r.time)}</small>${cup ? `<em>+${cup.last[r.id]}</em>` : ''}</li>`).join('')}</ol>`;
     this.show('result', `<div class="pf-card"><h2>${title}</h2><p class="pf-sub">${T.name}${!time && out.record ? ' · Bestzeit!' : ''}</p>${list}
       <div class="pf-pay">${out.pay.map((x) => `<span>${x.what} <b>+${x.n}</b></span>`).join('')}<strong><img src="${this.pics.coin}" alt="Taler">+${total}</strong></div>
-      ${out.tasks.map((t) => `<p class="pf-new">Aufgabe geschafft: ${t.name}</p>`).join('')}${out.opened.map((t) => `<p class="pf-new">Neu offen: ${t}</p>`).join('')}
-      <button class="key pf-go" data-do="next">${cup ? 'Zum Zwischenstand' : 'Weiter'}</button>${cup ? '' : '<button class="key quiet" data-do="again">Nochmal</button>'}</div>`, { next: this.tap(() => (cup ? this.standings(race, cup) : this.app.title())), again: this.tap(() => this.app.again()) });
+      ${out.tasks.map((t) => `<p class="pf-new">Geschafft: ${t.name}</p>`).join('')}${out.opened.map((t) => `<p class="pf-new">Neu offen: ${t}</p>`).join('')}
+      <div class="pf-foot">${cup ? '' : '<button class="key quiet" data-do="again">Nochmal</button>'}<button class="key" data-do="next">Weiter</button></div></div>`, { next: this.tap(() => (cup ? this.standings(race, cup) : this.app.title())), again: this.tap(() => this.app.again()) });
   }
   standings(race: Race, cup: CupRun) {
     const done = cup.round >= 3;
     if (done) return this.app.next();
     this.show('result', `<div class="pf-card"><h2>${CUPS[cup.cup].name}</h2><p class="pf-sub">Nach Rennen ${cup.round} von 3</p><ol class="pf-rows">${cupOrder(cup).map((r, i) => `<li class="${r.id ? '' : 'me'}" style="--i:${i}"><b>${i + 1}</b><img src="${this.pics.racer[race.karts[r.id].racer]}" alt=""><span>${RACERS[race.karts[r.id].racer].name}</span><small>+${r.last}</small><em>${r.n}</em></li>`).join('')}</ol>
-      <p class="pf-sub">Als Nächstes: ${track(CUPS[cup.cup].tracks[cup.round]).name}</p><button class="key pf-go" data-do="next">Nächstes Rennen</button><button class="key quiet" data-do="stop">Später weiterfahren</button></div>`, { next: this.tap(() => this.app.next()), stop: this.back(() => this.app.title()) });
+      <p class="pf-sub">Als Nächstes: ${track(CUPS[cup.cup].tracks[cup.round]).name}</p><div class="pf-foot"><button class="key quiet" data-do="stop">Später</button><button class="key" data-do="next">Nächstes Rennen</button></div></div>`, { next: this.tap(() => this.app.next()), stop: this.back(() => this.app.title()) });
   }
   podium(cup: CupRun, out: Outcome) {
     const place = cupPlace(cup);

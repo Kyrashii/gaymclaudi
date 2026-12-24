@@ -33,6 +33,7 @@ export class View {
   private garage = new Scene(); private show: Driver | null = null; private heroes: Driver[] = []; private steps = new Group(); private glitter = new Particles(); private sky!: Mesh; private showKey = '';
   time = 0; shot: Shot = 'chase'; ghost: { driver: Driver; at: Spot | null } | null = null;
   private yaw = 0; private eye = new Vector3(); private shake = 0; private fov = 70; private high = 0; private swing = 0; private flash = 0;
+  private calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
   /** Share of the full resolution; goes down by itself on slow phones. */
   scale = 1; private slow = 0; private fast = 0; private cap = 2;
   private off: () => void;
@@ -181,10 +182,10 @@ export class View {
     const a = this.yaw + turn, fast = clamp((k.v / race.base - 0.9) * 1.6); far += fast * 0.7;
     this.eye.set(p.x - sin(a) * far, this.high + high, p.z - cos(a) * far);
     if (this.world!.terrain) this.eye.y = Math.max(this.eye.y, this.world!.terrain.at(this.eye.x, this.eye.z) + 1.4);
-    this.shake = Math.max(0, this.shake - dt * 1.8); const q = this.shake * this.shake;
+    this.shake = Math.max(0, this.shake - dt * 1.8); const q = this.calm ? 0 : this.shake * this.shake;
     c.position.set(this.eye.x + sin(this.time * 71) * q, this.eye.y + sin(this.time * 83) * q, this.eye.z);
     const front = turn ? Math.cos(turn) : 1; c.lookAt(p.x + sin(a) * ahead * front, this.high + lift + 0.9, p.z + cos(a) * ahead * front);
-    this.fov = damp(this.fov, (wide ? 54 : 70) + (demo ? 0 : fast * 11), 5, dt); if (Math.abs(this.fov - c.fov) > 0.05) { c.fov = this.fov; c.updateProjectionMatrix(); }
+    this.fov = damp(this.fov, (wide ? 54 : 70) + (demo ? 0 : (this.calm ? 0 : fast * 11)), 5, dt); if (Math.abs(this.fov - c.fov) > 0.05) { c.fov = this.fov; c.updateProjectionMatrix(); }
     c.updateMatrixWorld();
   }
 
@@ -216,8 +217,8 @@ export class View {
     setColor(world.uLight, '#fff8ea'); setColor(world.uShade, '#b3abdc'); setColor(world.uBounce, '#4a3a40'); world.uFogNear.value = 900; world.uFogFar.value = 1000; world.uBend.value = 0;
     if (this.spinning) this.turn += dt * 0.5; this.pop = Math.min(1, this.pop + dt * 3.2);
     const c = this.camera, wide = c.aspect > 1, cheer = this.shot === 'podium';
-    c.fov = cheer ? (wide ? 30 : 34) : 32; c.position.set(0, cheer ? 5 : 4.4, cheer ? (wide ? 15 : 13.4 / Math.min(1, c.aspect * 1.45)) : wide ? 12 : 15.5); c.lookAt(0, cheer ? 1.7 : 0.75, 0);
-    const side = wide && !cheer ? 24 : 0, high = wide && !cheer ? 0 : (0.5 - this.standAt) * 100; const { width: W, height: H } = this.port; c.setViewOffset(W, H, (side / 100) * W, (high / 100) * H, W, H); c.updateProjectionMatrix(); this.fov = c.fov;
+    const far = cheer ? Math.max(wide ? 17 : 13.4, 4.6 / (0.306 * c.aspect)) : wide ? 12 : 15.5; c.fov = cheer ? 34 : 32; c.position.set(0, cheer ? 1.7 + far * 0.22 : 4.4, far); c.lookAt(0, cheer ? 1.7 : 0.75, 0);
+    const side = wide ? (cheer ? 16 : 24) : 0, high = wide && !cheer ? 0 : (0.5 - this.standAt) * 100; const { width: W, height: H } = this.port; c.setViewOffset(W, H, (side / 100) * W, (high / 100) * H, W, H); c.updateProjectionMatrix(); this.fov = c.fov;
     this.glow.set(-side / 50, high / 50); (this.sky.material as ShaderMaterial).uniforms.uAspect.value = c.aspect;
     this.steps.visible = cheer; this.stand.visible = !cheer; if (this.show) this.show.root.visible = !cheer; this.heroes.forEach((h) => { h.root.visible = cheer; });
     if (cheer) {

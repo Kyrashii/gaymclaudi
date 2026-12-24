@@ -65,7 +65,7 @@ export const TASKS: Task[] = [
 ];
 
 const PLACE_PAY = [22, 16, 12, 9, 7, 5, 4, 3], CUP_PAY = [60, 40, 25];
-export interface Outcome { place: number; time: number; record: boolean; bestLap: number; pay: { what: string; n: number }[]; tasks: Task[]; medal: number; opened: string[] }
+export interface Outcome { place: number; time: number; record: boolean; bestLap: number; pay: { what: string; n: number }[]; tasks: Task[]; medal: number; opened: string[]; /** Places as they stood when the player crossed the line. */ rows: { id: number; racer: RacerId; time: number }[] }
 
 export class Book {
   readonly save: Save<Progress>; readonly running: Save<Running>; readonly ghosts: Save<Record<string, Ghost>>;
@@ -120,7 +120,7 @@ export class Book {
   }
 
   finish(race: Race, kind: Kind, cup: CupRun | null): Outcome {
-    const p = this.p, me = race.me, { track, cls } = race.setup, before = this.opened(), out: Outcome = { place: race.results().findIndex((r) => r.k.id === 0) + 1, time: me.finish, record: false, bestLap: Math.min(...me.laps), pay: [], tasks: [], medal: 0, opened: [] }, s = p.stats;
+    const p = this.p, me = race.me, { track, cls } = race.setup, before = this.opened(), rows = race.results().map(({ k, time }) => ({ id: k.id, racer: k.racer, time })), out: Outcome = { rows, place: rows.findIndex((r) => r.id === 0) + 1, time: me.finish, record: false, bestLap: Math.min(...me.laps), pay: [], tasks: [], medal: 0, opened: [] }, s = p.stats;
     if (!p.driven.includes(track)) p.driven.push(track);
     if (out.bestLap < (p.lap[`${cls}:${track}`] ?? 1e9)) p.lap[`${cls}:${track}`] = out.bestLap;
     if (kind === 'time') {
@@ -136,7 +136,7 @@ export class Book {
       out.pay.push({ what: `Platz ${out.place}`, n: Math.round(PLACE_PAY[out.place - 1] * k) }); if (me.coins) out.pay.push({ what: 'Gesammelt', n: me.coins });
       if (kind === 'daily') { const day = this.daily().day; if (p.daily.day !== day) { s.daily++; p.daily = { day, place: out.place }; out.pay.push({ what: 'Rennen des Tages', n: 30 }); } else p.daily.place = Math.min(p.daily.place, out.place); }
       if (cup) {
-        cup.last = Array(8).fill(0); race.results().forEach((r, i) => { cup.points[r.k.id] += POINTS[i]; cup.last[r.k.id] = POINTS[i]; }); cup.round++;
+        cup.last = Array(8).fill(0); rows.forEach((r, i) => { cup.points[r.id] += POINTS[i]; cup.last[r.id] = POINTS[i]; }); cup.round++;
         if (cup.round >= 3) { const place = cupPlace(cup), old = p.cups[`${cls}:${cup.cup}`] ?? 9; if (place < old) p.cups[`${cls}:${cup.cup}`] = place; if (place <= 3) out.pay.push({ what: 'Pokal', n: Math.round(CUP_PAY[place - 1] * k) }); }
       }
     }
