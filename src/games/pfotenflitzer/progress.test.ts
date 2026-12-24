@@ -1,6 +1,6 @@
 import { beforeEach, expect, test } from 'vitest';
 import { openSave } from '@kit/save';
-import { Book, medalTimes, Tape } from './progress';
+import { Book, hatOpen, medalTimes, Tape } from './progress';
 import { Race } from './sim/race';
 
 let store: Map<string, string>;
@@ -39,4 +39,13 @@ test('racers cost what they cost', () => {
 test('the ghost drives where the tape says, also across a full turn', () => {
   const t = new Tape(); for (let i = 0; i < 60; i++) t.add(i / 6, 0, 0, i < 30 ? 3.1 : -3.1, 1 / 60);
   const g = Tape.at(t.path, 0.45)!; expect(g.x).toBeCloseTo(4.5, 0); expect(Math.cos(g.a)).toBeLessThan(-0.99); expect(Tape.at(t.path, 50)).toBeNull();
+});
+test('a save from before the dragon cup keeps everything it had', () => {
+  const gold = Object.fromEntries(['wiese', 'kueste', 'naschi', 'sterne'].map((c) => [`rasant:${c}`, 1]));
+  store.set('progress', JSON.stringify({ v: 1, d: { taler: 77, racers: ['kruemel', 'lotte'], bodies: ['seifenkiste'], racer: 'lotte', body: 'seifenkiste', cls: 'spiegel', cups: gold, tasks: ['trick'], stats: { races: 40, wins: 20 } } }));
+  const b = open(); expect(b.p.taler).toBe(77); expect(b.p.racer).toBe('lotte'); expect(b.p.stats).toMatchObject({ races: 40, knock: 0 });
+  expect(b.classOpen('spiegel')).toBe(true); expect(b.cupOpen('drachen')).toBe(true);
+  // Tasks done long ago hand out their hats as well.
+  expect([hatOpen(b.p, 'flieger'), hatOpen(b.p, 'krone'), hatOpen(b.p, 'party')]).toEqual([true, false, false]);
+  expect(b.buy('hat', 'krone')).toBe(false); expect(b.buy('hat', 'party')).toBe(true); expect(hatOpen(open().p, 'party')).toBe(true);
 });

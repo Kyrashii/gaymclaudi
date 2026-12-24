@@ -1,4 +1,5 @@
 import type { Audio, Sfx, Song, Track } from '@kit/audio';
+import type { RacerId } from './sim/data';
 import type { ThemeId } from './sim/track';
 
 const N = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
@@ -31,7 +32,7 @@ function song(bpm: number, chords: string, tune: string, o: Style): Song {
   return { bpm, swing: o.swing, tracks };
 }
 
-type Music = 'wiese' | 'wald' | 'strand' | 'naschi' | 'schnee' | 'laternen' | 'sterne' | 'menu' | 'ende';
+type Music = 'wiese' | 'wald' | 'strand' | 'naschi' | 'schnee' | 'laternen' | 'sterne' | 'zimmer' | 'riff' | 'vulkan' | 'menu' | 'ende';
 export const SONGS: Record<Music, Song> = {
   menu: song(104, 'F Dm7 Bb C F Am7 Gm7 C',
     'C5 - A4 C5 F5 - E5 - | D5 - A4 - F4 - A4 - | Bb4 - D5 F5 - D5 Bb4 - | C5 - - G4 - A4 Bb4 - | C5 - A4 C5 F5 - G5 - | A5 - G5 E5 - C5 - - | D5 - Bb4 D5 F5 - D5 - | E5 - C5 - - - . .'.replaceAll('Bb', 'A#'),
@@ -57,6 +58,15 @@ export const SONGS: Record<Music, Song> = {
   sterne: song(152, 'Fmaj7 G Em Am Fmaj7 G C C | Ab Bb C C Ab Bb C G'.replace('Em Am', 'Em7 Am7'),
     'A4 C5 E5 - A5 - G5 E5 | B4 D5 G5 - B5 - A5 G5 | G5 - E5 B4 - E5 G5 - | C6 - A5 E5 - C5 E5 - | A4 C5 E5 - A5 - C6 - | B5 - G5 D5 - G5 B5 - | C6 - - G5 - E5 G5 - | C5 - - - . . G5 - | G#5 - D#5 C5 - D#5 G#5 - | A#5 - F5 D5 - F5 A#5 - | C6 - G5 E5 - G5 C6 - | E6 - - D6 - C6 G5 - | G#5 - C6 D#6 - C6 G#5 - | A#5 - D6 F6 - D6 A#5 - | G6 - E6 C6 - G5 C6 - | B5 - - - G5 - B5 -',
     { bass: '1.2.1.2.1.2.1.2.', comp: '1.....1.....1...', arp: '0213021302130213', drums: ['x...x...x...x...', '....x.......x...', 'x.xxx.xxx.xxx.xx'], leadSoft: 3400 }),
+  zimmer: song(146, 'C G Am Em F C Dm G | F G C Am Dm G C C',
+    'G4 C5 E5 G5 - E5 C5 - | D5 - B4 D5 G5 - D5 - | C5 E5 A5 - G5 E5 C5 - | B4 - E5 - G5 - - - | A5 - A5 G5 F5 - C5 - | G5 - E5 C5 - E5 G5 - | F5 D5 A4 D5 F5 - A5 - | G5 - - F5 D5 - B4 - | C6 - A5 F5 - A5 C6 - | D6 - B5 G5 - B5 D6 - | E6 - C6 G5 - C6 E6 - | C6 - A5 E5 - A5 - - | F5 A5 D6 - C6 A5 F5 - | G5 B5 D6 - B5 G5 F5 - | E5 G5 C6 - G5 E5 C5 - | C5 - - - . . . .',
+    { swing: 0.2, bass: '1...5...1...5...', comp: '..1...1...1...1.', arp: '3.1.2.1.3.1.2.1.', drums: ['x...x...x...x...', '....x..x....x.xx', 'x...x...x...x...'], lead: 'triangle', leadSoft: 4200, arpUp: 24 }),
+  riff: song(128, 'A F#m D E A F#m D E | D E A F#m Bm E A A',
+    'E5 - - C#5 - - A4 - | C#5 - - F#5 - - E5 - | F#5 - A5 - F#5 - D5 - | E5 - - B4 - - G#4 - | A4 - C#5 - E5 - A5 - | A5 - - F#5 - - C#5 - | D5 - F#5 - A5 - F#5 - | E5 - - - - - B4 - | A5 - - F#5 - D5 - - | B5 - - G#5 - E5 - - | C#6 - A5 - E5 - A5 - | A5 - F#5 - C#5 - F#5 - | B5 - - F#5 - D5 - B4 | G#5 - - E5 - B4 - G#4 | A4 - C#5 - E5 - C#5 - | A4 - - - - - . .',
+    { bass: '1.....1.5.....2.', comp: '1.....1...1.....', arp: '0.1.2.3.2.1.2.3.', drums: ['x.....x...x.....', '........x.......', '..x...x...x...x.'], lead: 'sine', leadSoft: 5000, compVoice: 'sine' }),
+  vulkan: song(150, 'Em Em C D Em G Am B | C D Em G Am C D B7',
+    'E5 - B4 E5 - G5 F#5 E5 | B4 - - E5 - G4 B4 - | C5 - E5 G5 - E5 C5 - | D5 - F#5 A5 - F#5 D5 - | E5 - B4 E5 - G5 A5 G5 | B5 - G5 - D5 - G5 - | A5 - E5 C5 - E5 A5 - | B5 - F#5 D#5 - F#5 - - | G5 - E5 C5 - E5 G5 C6 | A5 - F#5 D5 - F#5 A5 D6 | B5 - - G5 - E5 B4 - | D6 - B5 G5 - B5 - - | C6 - A5 E5 - A5 C6 - | G5 - E5 - C5 - E5 G5 | A5 - F#5 - D5 - F#5 A5 | B5 - - - A5 - F#5 D#5',
+    { bass: '1.1.2.1.1.1.5.2.', comp: '..1..1....1..1..', arp: '0.2.3.2.0.2.3.2.', drums: ['x..x..x.x..x..x.', '....x.......x..x', 'x.x.x.xxx.x.x.xx'], leadSoft: 3000 }),
   ende: song(112, 'C F C G Am F G C',
     'G4 C5 E5 G5 - E5 C5 - | A5 - G5 F5 - A4 C5 - | G5 - E5 C5 - G4 C5 - | D5 - B4 - G4 - - - | E5 - C5 A4 - C5 E5 - | F5 - A5 - C6 - A5 - | B5 - G5 D5 - F5 B4 - | C5 - - - . . . .',
     { swing: 0.2, bass: '1.....5.2...5...', comp: '....1.......1...', arp: '0.1.2.3.2.1.2.1.', drums: ['x.......x.......', '....x.......x...', 'x.x.x.x.x.x.x.x.'], lead: 'triangle' }),
@@ -110,6 +120,15 @@ export const SFX = s({
   won: { wave: 'triangle', from: 523, time: 1.3, gain: 0.3, arp: [0, 4, 7, 12, 7, 12, 16, 24], echo: 0.6 },
   done: { wave: 'triangle', from: 440, time: 0.8, gain: 0.26, arp: [0, 5, 9, 12, 9], echo: 0.5 },
   sigh: { wave: 'triangle', from: 440, time: 0.8, gain: 0.22, arp: [0, -2, -4, -7], echo: 0.5 },
+  miau: { wave: 'sawtooth', from: 610, to: 360, time: 0.42, gain: 0.11, soft: 1500, attack: 0.05, vibrato: 0.02, vary: 1, gap: 0.5 },
+  piep: { wave: 'sine', from: 1700, to: 2500, time: 0.1, gain: 0.16, arp: [0, 4], vary: 2, gap: 0.5 },
+  brumm: { wave: 'sawtooth', from: 150, to: 96, time: 0.5, gain: 0.2, soft: 700, vibrato: 0.05, vary: 1, gap: 0.5 },
+  wuff: { wave: 'sawtooth', from: 430, to: 170, time: 0.14, gain: 0.18, soft: 1300, vary: 2, gap: 0.5, and: { wave: 'noise', from: 900, to: 350, time: 0.09, gain: 0.14 } },
+  blubb: { wave: 'sine', from: 240, to: 760, time: 0.18, gain: 0.22, vary: 2, gap: 0.5, echo: 0.3 },
+  noet: { wave: 'square', from: 290, to: 335, time: 0.3, gain: 0.075, soft: 1100, vary: 1, gap: 0.5 },
+  chrr: { wave: 'sawtooth', from: 330, to: 540, time: 0.3, gain: 0.09, soft: 1700, vibrato: 0.2, vary: 2, gap: 0.5 },
+  maeh: { wave: 'sawtooth', from: 370, to: 320, time: 0.55, gain: 0.11, soft: 1500, vibrato: 0.08, attack: 0.04, vary: 1, gap: 0.5 },
+  float: { wave: 'sine', from: 330, to: 990, time: 0.9, gain: 0.18, vibrato: 0.04, echo: 0.4 },
   task: { wave: 'triangle', from: 587, time: 0.6, gain: 0.24, arp: [0, 7, 12, 19], echo: 0.6 },
 });
 /** A toy motor: a soft growl that putters slowly at rest and purrs at speed. */
@@ -135,4 +154,5 @@ export class Engine {
 }
 
 export type Sound = keyof typeof SFX;
+export const VOICES: Record<RacerId, Sound> = { kruemel: 'miau', pips: 'piep', bruno: 'brumm', mochi: 'wuff', lotte: 'blubb', frack: 'noet', wanda: 'chrr', woelkchen: 'maeh' };
 export const play = (audio: Audio, name: Sound, pitch = 0) => audio.sfx(SFX[name], pitch);

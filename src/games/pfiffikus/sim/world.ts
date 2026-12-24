@@ -17,7 +17,11 @@ export type Ev =
   | { t: 'sugar' | 'lamp' | 'spoon' | 'pop' | 'squish' | 'shoot' | 'splat' | 'charge' | 'drip' | 'clank' | 'bosswake' | 'bosshit' | 'bossdown' | 'bosscast' | 'bossland' | 'beat' | 'won' | 'ouch' | 'poof' | 'back' | 'dead' | 'jet'; x: number; y: number; n?: number; kind?: string };
 
 export interface Snapshot { level: string; lamp: number; sugar: number[]; spoons: number[]; keys: number[]; time: number; hits: number }
-export interface Options { teas?: TeaId[]; easy?: boolean; seed?: number; from?: Snapshot | null; /** Spoons from earlier visits; they are not in the level any more. */ owned?: number[] }
+export interface Options { teas?: TeaId[]; easy?: boolean; seed?: number; from?: Snapshot | null; /** Spoons from earlier visits; they are not in the level any more. */ owned?: number[]; /** Dashes in the air, instead of what the teas say. */ dashes?: number; tower?: Tower }
+/** The steam tower: `boil` is how fast the flood rises, `shield` how many hits do nothing. */
+export interface Tower { boil: number; hp: number; maxHp: number; shield: number }
+/** The flood waits a moment, and never falls further behind than this. */
+const HEAD_START = 2.5, LAG = 260;
 type Phase = 'play' | 'poof' | 'dead' | 'won';
 
 export const FLOATS: FoeKind[] = ['wespe', 'geist', 'tropfen'];
@@ -46,6 +50,8 @@ export class World {
   /** Last firm ground, for falls. */
   home = { x: 0, y: 0 };
   private homeFor = 0;
+  /** Hits that the oven cloths still soak up. */
+  shield = 0;
   private hot = 0;
   private beatWas = 0;
 
@@ -54,7 +60,7 @@ export class World {
     this.rng = new Rng(o.seed ?? 7);
     this.terrain = new Terrain(this.level);
     this.maxHp = this.hp = 3 + (o.easy ? 3 : 0) + (this.has('hagebutte') ? 1 : 0);
-    this.skills = { ...BASIC, dashes: this.has('minze') ? 2 : 1, glide: this.has('lavendel') };
+    this.skills = { ...BASIC, dashes: o.dashes ?? (this.has('minze') ? 2 : 1), glide: this.has('lavendel') };
     const f = o.from;
     o.owned?.forEach((i) => this.gotSpoons.add(i));
     if (f && f.level === def.id) {
@@ -64,6 +70,7 @@ export class World {
     }
     this.hero = newHero(0, 0);
     this.respawn();
+    if (o.tower) { this.maxHp = o.tower.maxHp; this.hp = o.tower.hp; this.shield = o.tower.shield; this.terrain.flood = (this.level.h - 2) * T + 22; }
   }
   has(t: TeaId) { return !!this.o.teas?.includes(t); }
 
@@ -88,9 +95,11 @@ export class World {
     this.since += dt;
     if (this.phase === 'won') { this.terrain.step(dt); return; }
     if (this.phase === 'poof') { if (this.since > 0.42) { const h = (this.hero = newHero(this.home.x, this.home.y)); h.jumpWas = pad.jump; h.dashWas = pad.dash; this.phase = 'play'; this.since = 0; this.safe = 1.4; this.say('back', h.x, h.y); } this.terrain.step(dt); this.stepFoes(dt); this.stepShots(dt); return; }
-    if (this.phase === 'dead') { if (this.since > 1.1) { this.respawn(); this.say('back', this.hero.x, this.hero.y); } return; }
+    if (this.phase === 'dead') { if (this.since > 1.1 && !this.o.tower) { this.respawn(); this.say('back', this.hero.x, this.hero.y); } return; }
     this.time += dt; this.safe -= dt;
     this.terrain.step(dt);
+    const tower = this.o.tower;
+    if (tower && this.time > HEAD_START) this.terrain.flood = Math.min(this.terrain.flood - tower.boil * dt, this.hero.y + LAG);
     const beat = Math.floor(this.terrain.time / 1.5);
     if (beat !== this.beatWas) { this.beatWas = beat; this.say('beat', this.hero.x, this.hero.y, beat % 2); }
 
@@ -136,7 +145,8 @@ export class World {
   hurt(from: number) {
     if (this.safe > 0 || this.phase !== 'play') return false;
     const h = this.hero;
-    this.hp--; this.hits++; this.safe = 1.5;
+    if (this.shield > 0) { this.shield--; this.say('clank', h.x, h.y - 8); } else this.hp--;
+    this.hits++; this.safe = 1.5;
     this.say('ouch', h.x, h.y);
     if (this.hp <= 0) { this.phase = 'dead'; this.since = 0; this.say('dead', h.x, h.y); return true; }
     h.vx = (h.x < from ? -1 : 1) * 130; h.vy = -190; h.lock = 0.2; h.dash = 0; h.pound = false; h.ground = false; h.rising = false; h.rides = -1;
@@ -147,7 +157,7 @@ export class World {
     // A jet only stings, the rest swallows the kettle.
     if (kind === 'jet') { this.hurt(h.x + h.face * 4); return; }
     // Rising cocoa throws it back up; there is no dry floor to return to.
-    if (kind === 'liquid' && h.y > this.terrain.flood) { this.hurt(h.x); if (this.phase === 'play') bounce(h, 400, this.skills); return; }
+    if (this.o.tower || (kind === 'liquid' && h.y > this.terrain.flood)) { this.hurt(h.x); if (this.phase === 'play') bounce(h, 400, this.skills); return; }
     if (!this.has('salbei')) { this.hp--; this.hits++; }
     this.falls++;
     if (this.hp <= 0) { this.phase = 'dead'; this.since = 0; this.say('ouch', h.x, h.y); this.say('dead', h.x, h.y); return; }

@@ -30,6 +30,7 @@ const create: CreateGame = async (ctx) => {
     opened() { if (mode === 'play') mode = 'menu'; input.release(); held = false; brush = null; },
     closed() { if (mode === 'menu') mode = 'play'; input.release(); goals(); },
     sleep: () => sleep(false), toast: (t, s) => ui.toast(t, s),
+    travel(id) { mode = 'play'; world.travel(id); sound('open'); },
     place(id) { mode = 'place'; ghost = { id, tile: at(world.s.x, world.s.y + 1) }; hud.root.hidden = true; bar(); },
     wished(id) { const last = world.wishes() === WISH_IDS.length; view.prepare(world); store(); mode = 'menu'; view.sparkle(55, 28, 26); menus.wishDone(id, last, () => { if (last && !world.s.seenEnd) { world.s.seenEnd = 1; menus.ending(store); } }); },
   });
@@ -87,16 +88,20 @@ const create: CreateGame = async (ctx) => {
       case 'cast': sound('cast'); break; case 'bite': sound('bite'); haptic('thud'); break; case 'splash': sound('splash'); break; case 'reel': sound('reel'); break;
       case 'lost': sound('lost'); ui.toast('Entwischt! Halten hebt den Kescher, loslassen senkt ihn.', 'angel'); break;
       case 'landed': sound('landed'); haptic('cheer'); if (world.s.album[e.id!] === 1) ui.toast(`Neu im Album: ${ITEMS[e.id!].name}!`, e.id); break;
+      case 'riese': sound('hauruck'); haptic(e.down ? 'cheer' : 'thud'); if (e.down) sound('wish'); break;
+      case 'miau': sound('miau'); break;
+      case 'schnurr': sound('schnurr'); haptic('bump'); break;
+      case 'idee': sound('idee'); ui.toast(`Eine Idee für den Herd: ${ITEMS[e.id].name}!`, e.id, 4); break;
       case 'level': sound('level'); ui.toast(`${SKILLS[e.skill].name}: Stufe ${e.n}! Vorteil: ${SKILLS[e.skill].perk}.`, 'stern', 4); break;
       case 'heart': sound('heart'); haptic('cheer'); ui.toast(`${person(e.id).name} mag dich: ${e.n} ${e.n === 1 ? 'Herz' : 'Herzen'}`, 'herz'); break;
       case 'say': ui.toast(e.text, 'puste', 4); break;
       case 'step': { const t = terrain[at(world.s.x, world.s.y)]; sound(t === T.Steg ? 'plank' : world.season === 'winter' ? 'snow' : 'step'); break; }
-      case 'open': if (e.what === 'site') menus.site(e.id); else if (e.what === 'person') { sound('open'); menus.talk(e.id as never); } else { sound('page'); menus.seeds(Number(e.id) as never, () => { const t = world.look(); if (t?.kind === 'beet' && t.work === 'saeen') world.press(); }); } break;
+      case 'open': if (e.what === 'site') menus.site(e.id); else if (e.what === 'person') { sound('open'); menus.talk(e.id as never); } else if (e.what === 'katze') menus.kruemel(); else { sound('page'); menus.seeds(Number(e.id) as never, () => { const t = world.look(); if (t?.kind === 'beet' && t.work === 'saeen') world.press(); }); } break;
     }
   }
   function drain(loud: boolean) {
     const list = world.events; world.events = [];
-    for (const e of list) { if (e.t === 'sleepy') { if (mode === 'play') sleep(true); return; } view.on(e, world); if (loud) hear(e); else if (e.t === 'heart' || e.t === 'level') hear(e); }
+    for (const e of list) { if (e.t === 'sleepy') { if (mode === 'play') sleep(true); return; } view.on(e, world); if (loud) hear(e); else if (e.t === 'heart' || e.t === 'level' || e.t === 'idee') hear(e); }
     if (list.length && loud) goals();
   }
 

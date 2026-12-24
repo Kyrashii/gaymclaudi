@@ -1,4 +1,4 @@
-import { ITEMS, SEASON_NAME, type Season } from '../sim/data';
+import { ITEMS, SEASON_NAME, decor, type Season } from '../sim/data';
 import type { Target, World } from '../sim/world';
 import { el, icon, nice, thing } from './dom';
 
@@ -16,6 +16,9 @@ function face(w: World, t: Target | null): [string, string, boolean?] {
     case 'beet': return { hacken: ['hacke', 'Lockern'], saeen: [`saat-${w.s.seed}`, 'Säen', true], saatwahl: ['tuete', 'Säen'], giessen: ['kanne', 'Gießen'], ernten: [w.s.plots[t.tile]?.c ?? 'hand', 'Ernten'] }[t.work] as [string, string, boolean?];
     case 'node': return { baum: ['axt', 'Fällen'], fels: ['axt', 'Klopfen'], kristall: ['axt', 'Klopfen'], gras: ['schere', 'Mähen'], ast: ['hand', 'Nehmen'] }[t.node] as [string, string];
     case 'wild': return ['hand', 'Pflücken'];
+    case 'riese': return [w.s.giants[t.tile], 'Hauruck'];
+    case 'baumobst': return [w.s.decor[t.tile] ? decor(w.s.decor[t.tile]).fruit! : 'hand', 'Pflücken'];
+    case 'katze': return w.cat?.mood === 'buddelt' ? ['pfote', 'Nachsehen'] : ['pfote', 'Kraulen'];
     case 'person': return ['sprechen', 'Reden'];
     case 'animal': { const p = w.pet(t.id); return p?.ready ? ['hand', 'Einsammeln'] : ['pfote', 'Kraulen']; }
     case 'site': return SITE[t.site.id] ?? ['frage', 'Ansehen'];

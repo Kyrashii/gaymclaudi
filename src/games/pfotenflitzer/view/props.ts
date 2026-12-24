@@ -1,12 +1,12 @@
 import { Clay, mixHex, starOutline, type Paint, type V3 } from './clay';
 import type { ThemeId } from '../sim/track';
+import { MORE_MARKS, MORE_PROPS, babyDragon } from './adventure';
+import { CREAM, INK, faceOn, pick } from './face';
 import type { Mark } from './themes';
 
 const { sin, cos, PI, floor } = Math;
 type Rnd = () => number;
 export type Prop = (c: Clay, r: Rnd) => void;
-const pick = <T,>(r: Rnd, l: readonly T[]) => l[floor(r() * l.length)];
-const INK = '#33203a', CREAM = '#fff6e6';
 
 /** Fluffy crown out of a few balls, lighter towards the top. */
 const crown = (c: Clay, r: Rnd, y: number, w: number, dark: string, lightc: string, n = 5) => {
@@ -16,7 +16,6 @@ const crown = (c: Clay, r: Rnd, y: number, w: number, dark: string, lightc: stri
   for (let i = 0; i < n; i++) { const a = i * (PI * 2 / n) + r(), q = w * (0.5 + r() * 0.15); c.ball(q, shade(0.1), [cos(a) * w * 0.68, y - w * 0.2 + r() * w * 0.5, sin(a) * w * 0.68]); }
   c.sway = 0;
 };
-const faceOn = (c: Clay, y: number, z: number, s = 1) => { c.both((k) => { c.ball([0.09 * s, 0.13 * s, 0.05 * s], INK, [0.24 * s * k, y, z]); c.ball([0.1 * s, 0.06 * s, 0.03 * s], '#ff9aa2', [0.42 * s * k, y - 0.13 * s, z - 0.03 * s]); }); c.ring(0.07 * s, 0.02 * s, INK, [0, y - 0.08 * s, z + 0.02 * s], [PI / 2, 0, 0], 0.5, 8); };
 const flower = (c: Clay, x: number, z: number, h: number, col: string, mid = '#ffd24a') => { c.sway = 0.4; c.tube(0.05, 0.04, h, '#5ea84e', [x, 0, z], undefined, 5); c.cookie(starOutline(5, 0.34, 0.17), 0.05, col, [x, h, z], [-PI / 2 + 0.3, x * 9, 0]); c.ball([0.12, 0.09, 0.12], mid, [x, h + 0.03, z], undefined, 0.5); c.sway = 0; };
 
 export const PROPS = {
@@ -59,10 +58,11 @@ export const PROPS = {
   lampion: (c, r) => { const col = pick(r, ['#ff6f5e', '#ffab4a', '#ff8fb8', '#ffd35e']); c.tube(0.1, 0.08, 3.5, '#6a4660', [0, 0, 0], undefined, 6); c.pipe([[0, 3.4, 0], [0.8, 3.7, 0], [1.05, 3.5, 0]], 0.05, '#6a4660', 5); c.glow = 0.95; c.ball([0.5, 0.56, 0.5], col, [1.05, 2.8, 0]); c.glow = 0; c.tube(0.2, 0.2, 0.12, '#5a3a58', [1.05, 3.3, 0], undefined, 8); c.tube(0.2, 0.2, 0.12, '#5a3a58', [1.05, 2.2, 0], undefined, 8); c.sway = 0.4; c.tube(0.05, 0.08, 0.4, '#ffd98a', [1.05, 1.8, 0], undefined, 5); c.sway = 0; },
   stern: (c, r) => { c.glow = 0.8; c.at([0, 0, 0], () => { c.cookie(starOutline(5, 1.1, 0.55), 0.4, '#ffe27a'); c.glow = 0.2; c.both((s) => c.ball([0.08, 0.12, 0.06], INK, [0.2 * s, 0.05, 0.24])); c.both((s) => c.ball([0.09, 0.05, 0.04], '#ff9a80', [0.36 * s, -0.1, 0.22])); }, [0, r() * 6, 0]); c.glow = 0; },
   wolke: (c, r) => { c.glow = 0.12; for (let i = 0; i < 5; i++) c.ball([1.3 + r() * 0.8, 0.9 + r() * 0.4, 1.1], (_x, y) => (y < -0.2 ? '#d9b6ee' : '#fff0fb'), [(i - 2) * 1.25, r() * 0.5 - Math.abs(i - 2) * 0.25, r() * 0.8], undefined, 0.8); c.glow = 0; },
+  ...MORE_PROPS,
 } satisfies Record<string, Prop>;
 export type PropId = keyof typeof PROPS;
 /** Things made of many small balls get by with fewer sides. */
-export const COARSE: Partial<Record<PropId, number>> = { muffin: 0.62, macaron: 0.8, lolli: 0.7, gummi: 0.75, zuckerstange: 0.7, keks: 0.7, palme: 0.75, baum: 0.85, schaf: 0.8, sonnenblume: 0.7, kirsche: 0.8 };
+export const COARSE: Partial<Record<PropId, number>> = { muffin: 0.62, macaron: 0.8, lolli: 0.7, gummi: 0.75, zuckerstange: 0.7, keks: 0.7, palme: 0.75, baum: 0.85, schaf: 0.8, sonnenblume: 0.7, kirsche: 0.8, astkoralle: 0.8, anemone: 0.7, seeigel: 0.7, teddy: 0.75, dracheneier: 0.7 };
 
 /** What grows where: [prop, how often, free space around it]. */
 export const PLANTS: Record<ThemeId, [PropId, number, number][]> = {
@@ -74,6 +74,9 @@ export const PLANTS: Record<ThemeId, [PropId, number, number][]> = {
   schnee: [['schneetanne', 13, 2.4], ['kristall', 3, 1.3], ['schneehaufen', 5, 1.4], ['geschenk', 1.4, 1.2], ['schneemann', 1.1, 1.6]],
   laternen: [['kirsche', 8, 2.6], ['bambus', 5, 1.8], ['steinlampe', 2.6, 1.2], ['lampion', 4, 1.6], ['busch', 2, 1.4], ['stein', 1.6, 1.4]],
   sterne: [['stern', 5, 2], ['wolke', 6, 3]],
+  zimmer: [['bauklotz', 7, 2.2], ['stecksteine', 5, 2], ['buntstift', 6, 1.6], ['teddy', 2.2, 2], ['ball', 4, 1.5], ['kreisel', 2, 1.5], ['ringe', 2, 1.5]],
+  riff: [['seegras', 10, 1.8], ['astkoralle', 8, 2.2], ['faecher', 5, 2.2], ['anemone', 4, 1.7], ['schwamm', 5, 1.8], ['perlmuschel', 1.6, 1.7], ['seeigel', 1.8, 1.2], ['seestern', 3, 1]],
+  vulkan: [['basalt', 7, 2], ['glutstein', 6, 1.8], ['dornbaum', 7, 2.2], ['feuerblume', 6, 1.3], ['glutkristall', 3, 1.3], ['dracheneier', 1.3, 1.8]],
 };
 
 export interface Landmark { still(c: Clay): void; /** Moving part: pivot and what it does. */ move?: { at: V3; kind: 'wheel' | 'spin' | 'bob' | 'beam'; speed: number; build(c: Clay): void }; float?: number; /** Free ground around it. */ room: number; lamps?: [V3, string, number][] }
@@ -169,6 +172,7 @@ export const MARKS: Record<Mark, Landmark> = {
   mond: { room: 0, float: 90, still(c) { c.glow = 0.95; c.ball(16, '#fff0c0'); c.glow = 0.9; for (const [x, y, r] of [[-6, 6, 2.6], [5, 8, 1.8], [7, -5, 2.4], [-4, -8, 2]]) c.ball([r, r, 1], '#f3d99a', [x, y, Math.sqrt(256 - x * x - y * y) - 0.5]); c.at([0, -1, 15.4], () => faceOn(c, 0, 0.6, 9)); c.glow = 0; } },
   planet: { room: 0, float: 18, still() {}, move: { at: [0, 0, 0], kind: 'spin', speed: 0.12, build(c) { c.glow = 0.2; c.ball(5, (_x, y) => ['#ff9fc0', '#ffc3b0', '#ffe0b0', '#ffb3d0'][floor(y * 1.1 + 20) % 4], [0, 0, 0], undefined, 2); c.ring(8, 0.32, '#ffe9a8', [0, 0, 0], [0.35, 0, 0.2], 1, 48); c.ring(7, 0.42, '#c9b0ff', [0, 0, 0], [0.35, 0, 0.2], 1, 48); c.at([0, 0.3, 4.6], () => faceOn(c, 0, 0.4, 3.2)); c.glow = 0; } } },
   insel: { room: 0, float: 4, still() {}, move: { at: [0, 0, 0], kind: 'bob', speed: 0.4, build(c) { c.lathe([[0, -7], [1.6, -5], [4, -2], [6, -0.4], [6.2, 0.2], [5.4, 0.6], [0, 0.9]], (_x, y) => (y > -0.2 ? '#8fdcb0' : y > -1.5 ? '#b79ae8' : '#8f74cc'), [0, 0, 0], undefined, 16); c.at([-1.5, 0.7, 0], () => PROPS.kirsche(c, () => 0.5)); c.at([2.4, 0.6, 1], () => PROPS.pilz(c, () => 0.4)); c.at([1.6, 0.7, -2], () => PROPS.kristall(c, () => 0.6)); c.glow = 0.4; c.pipe([[4.4, 0.7, 2], [5.6, 0.3, 2.6], [5.9, -3, 2.8], [5.9, -8, 2.8]], (t) => 0.5 - t * 0.3, '#a8e4ff', 7); c.glow = 0; } } },
+  ...MORE_MARKS,
 };
 
 /** The rail that keeps karts on the road, one style per place. `len` is the way to the next post. */
@@ -181,8 +185,11 @@ export const FENCES: Record<ThemeId, (c: Clay, i: number, len: number) => void> 
   schnee: (c, i, l) => { c.ball([0.62, 0.62, l * 0.62], '#ffffff', [0, 0.22, l / 2], undefined, 0.8); if (i % 4 === 0) { c.tube(0.09, 0.09, 1.7, (_x, y) => (floor(y * 3) % 2 ? '#ffffff' : '#ee6a78'), [0, 0, 0], undefined, 6); c.glow = 0.9; c.ball(0.16, '#ffe9a0', [0, 1.75, 0], undefined, 0.6); c.glow = 0; } },
   laternen: (c, i, l) => { c.box(0.24, 1.1, 0.24, '#b8485a', [0, 0.5, 0], undefined, 0.06); c.box(0.15, 0.16, l, '#d9606a', [0, 0.92, l / 2], undefined, 0.05); c.box(0.1, 0.12, l, '#a8405a', [0, 0.5, l / 2], undefined, 0.04); if (i % 5 === 0) { c.tube(0.07, 0.07, 2.4, '#6a4660', [0, 0.9, 0], undefined, 5); c.glow = 1; c.ball([0.34, 0.4, 0.34], i % 2 ? '#ff8f5e' : '#ffd070', [0, 3.0, 0], undefined, 0.8); c.glow = 0; } },
   sterne: (c, i, l) => { c.glow = 0.8; if (i % 3 === 0) c.at([0, 1, 0], () => c.cookie(starOutline(5, 0.46, 0.23), 0.22, '#ffe27a'), [0, i, 0]); c.pipe([[0, 0.62, 0], [0, 0.62, l]], 0.09, i % 2 ? '#ff9fd8' : '#9fd8ff', 6); c.glow = 0; },
+  zimmer: (c, i, l) => { const col = ['#ff6f61', '#ffc23c', '#4fb8e0', '#7ccf6a'][i % 4]; c.tube(0.21, 0.21, 1.1, col, [0, 0, 0], undefined, 6); c.lathe([[0.21, 0], [0.07, 0.34]], '#f6dfb4', [0, 1.1, 0], undefined, 6); c.lathe([[0.08, 0], [0, 0.14]], col, [0, 1.43, 0], undefined, 6); c.box(0.12, 0.26, l, '#f6dfb4', [0, 0.68, l / 2], undefined, 0.05); },
+  riff: (c, i, l) => { c.lathe([[0.3, 0], [0.18, 0.5], [0.22, 1]], ['#ff8f8a', '#c98bf0', '#ffb35e'][i % 3], [0, 0, 0], undefined, 7); c.ball(0.27, '#fffaf4', [0, 1.15, 0], undefined, 0.7); c.pipe([[0, 0.95, 0], [0, 0.68, l * 0.3], [0, 0.68, l * 0.7], [0, 0.95, l]], 0.075, '#bdf0e4', 5); },
+  vulkan: (c, i, l) => { c.lathe([[0.32, 0], [0.24, 0.8], [0, 1.45]], '#5a4462', [0, 0, 0], [0, i, 0.08 * (i % 2 ? 1 : -1)], 6); c.pipe([[0, 0.7, 0], [0, 0.5, l * 0.5], [0, 0.7, l]], 0.1, '#8a6a5a', 5); if (i % 5 === 2) { c.tube(0.09, 0.09, 2, '#7a5a50', [0, 0.6, 0], undefined, 5); c.lathe([[0.16, 0], [0.34, 0.3], [0, 0.32]], '#5a4462', [0, 2.5, 0], undefined, 7); c.glow = 1; c.ball([0.24, 0.4, 0.24], '#ffb340', [0, 3, 0], undefined, 0.7); c.glow = 0; } },
 };
-export const FENCE_LAMPS: Partial<Record<ThemeId, [every: number, height: number, color: string]>> = { laternen: [5, 3, '#ffb35e'], schnee: [4, 1.75, '#ffe9a0'], wald: [7, 0.7, '#8ff0e0'] };
+export const FENCE_LAMPS: Partial<Record<ThemeId, [every: number, height: number, color: string]>> = { laternen: [5, 3, '#ffb35e'], schnee: [4, 1.75, '#ffe9a0'], wald: [7, 0.7, '#8ff0e0'], vulkan: [5, 3, '#ff9040'] };
 
 /** Small animals and sweets that wander across the road. Look along +x when walking. */
 export const WALKERS: Record<ThemeId, { build(c: Clay): void; roll?: boolean; fly?: number }> = {
@@ -193,5 +200,9 @@ export const WALKERS: Record<ThemeId, { build(c: Clay): void; roll?: boolean; fl
   schnee: { build(c) { c.at([0, 0, 0], () => { c.ball([0.55, 0.75, 0.5], '#4a5a9a', [0, 0.8, 0]); c.ball([0.45, 0.62, 0.42], '#ffffff', [0, 0.72, 0.13]); c.both((s) => { c.ball([0.08, 0.1, 0.05], INK, [0.18 * s, 1.25, 0.42]); c.ball([0.1, 0.4, 0.2], '#4a5a9a', [0.58 * s, 0.85, 0], [0, 0, 0.5 * s]); c.ball([0.2, 0.08, 0.28], '#ffab3d', [0.2 * s, 0.06, 0.15]); }); c.lathe([[0.12, 0], [0, 0.28]], '#ffab3d', [0, 1.1, 0.45], [PI / 2, 0, 0], 8); c.lathe([[0.42, 0], [0.38, 0.3], [0, 0.75]], '#e8566a', [0, 1.45, 0]); c.ball(0.14, '#ffffff', [0, 2.2, 0]); c.ring(0.4, 0.1, '#ffffff', [0, 1.46, 0]); }, [0, PI / 2, 0]); } },
   laternen: { fly: 0.5, build(c) { c.at([0, 0.9, 0], () => { c.glow = 0.55; c.ball([0.62, 0.66, 0.6], '#eef0ff'); c.sway = 0.2; c.pipe([[0, -0.3, -0.1], [-0.05, -0.6, -0.5], [0, -0.55, -0.95]], (t) => 0.42 * (1 - t * 0.85), '#d9dcff', 9); c.sway = 0; c.both((s) => c.ball([0.16, 0.14, 0.2], '#eef0ff', [0.62 * s, -0.05, 0.25])); c.glow = 0; faceOn(c, 0.1, 0.56, 1.05); }, [0, PI / 2, 0]); } },
   sterne: { fly: 0.7, build(c) { c.at([0, 0.7, 0], () => { c.glow = 0.7; c.cookie(starOutline(5, 1.05, 0.55), 0.42, '#ffe27a'); c.glow = 0.1; faceOn(c, 0.02, 0.27, 0.9); }, [0, PI / 2, 0]); c.glow = 0; } },
+  /** A clockwork mouse, a sea horse and a dragon that has just hatched. */
+  zimmer: { build(c) { c.at([0, 0, 0], () => { c.ball([0.6, 0.55, 0.9], '#b9c3e0', [0, 0.6, 0]); c.ball(0.1, '#ff8fa8', [0, 0.62, 0.92]); c.both((s) => { c.ball([0.3, 0.3, 0.09], '#ffb3c8', [0.4 * s, 1.15, 0.25]); c.ball([0.08, 0.11, 0.05], INK, [0.24 * s, 0.82, 0.72]); c.tube(0.2, 0.2, 0.14, '#5a4a78', [0.5 * s, 0.2, 0.3], [0, 0, PI / 2], 9); c.tube(0.2, 0.2, 0.14, '#5a4a78', [0.5 * s, 0.2, -0.4], [0, 0, PI / 2], 9); }); c.pipe([[0, 0.5, -0.85], [0.2, 0.6, -1.3], [-0.1, 0.9, -1.6]], 0.06, '#ff8fa8', 5); c.tube(0.07, 0.07, 0.5, '#ffc23c', [0, 1.1, -0.2], undefined, 6); c.both((s) => c.ring(0.22, 0.08, '#ffc23c', [0.24 * s, 1.7, -0.2], [PI / 2, 0, 0])); }, [0, PI / 2, 0]); } },
+  riff: { fly: 0.6, build(c) { c.at([0, 0.7, 0], () => { c.ball([0.46, 0.62, 0.42], '#ffb340', [0, 0.1, 0]); c.ball([0.42, 0.4, 0.42], '#ffb340', [0, 0.92, 0.12]); c.tube(0.13, 0.16, 0.42, '#ffb340', [0, 0.84, 0.42], [PI / 2, 0, 0], 8); c.pipe([[0, -0.3, 0], [0, -0.85, -0.1], [0, -1.05, 0.25], [0, -0.8, 0.4]], (t) => 0.3 * (1 - t * 0.7), '#ff9f3c', 8); c.ball([0.3, 0.42, 0.2], '#fff0b8', [0, 0.05, 0.3]); for (let i = 0; i < 3; i++) c.lathe([[0.1, 0], [0, 0.28]], '#ff7f6e', [0, 1.28 - i * 0.12, 0.05 - i * 0.2], [-0.4 - i * 0.4, 0, 0], 5); c.both((s) => { c.ball([0.09, 0.13, 0.06], INK, [0.25 * s, 1.02, 0.46]); c.ball([0.08, 0.05, 0.03], '#ff8f8a', [0.33 * s, 0.84, 0.44]); }); c.sway = 0.4; c.ball([0.06, 0.32, 0.26], '#ffe08a', [0, 0.2, -0.5]); c.sway = 0; }, [0, PI / 2, 0]); } },
+  vulkan: { build: (c) => c.at([0, 0, 0], () => babyDragon(c), [0, PI / 2, 0], 1.05) },
 };
 function krabbe(c: Clay) { c.ball([0.95, 0.5, 0.62], '#ff6552', [0, 0.62, 0]); c.both((s) => { c.tube(0.06, 0.06, 0.4, '#ff6552', [0.28 * s, 0.95, 0.25], undefined, 6); c.ball(0.17, CREAM, [0.28 * s, 1.42, 0.25]); c.ball(0.09, INK, [0.28 * s, 1.43, 0.38]); c.pipe([[0.85 * s, 0.6, 0.2], [1.25 * s, 0.75, 0.45], [1.2 * s, 1.0, 0.65]], 0.12, '#ff6552', 6); c.ball([0.3, 0.34, 0.2], '#ff7f6a', [1.15 * s, 1.2, 0.7]); for (const z of [-0.3, 0, 0.3]) c.pipe([[0.7 * s, 0.5, z], [1.15 * s, 0.5, z * 1.4], [1.3 * s, 0.05, z * 1.6]], 0.08, '#e0503f', 5); c.ball([0.12, 0.06, 0.04], '#ffb0a0', [0.45 * s, 0.6, 0.56]); }); c.ring(0.1, 0.025, INK, [0, 0.62, 0.6], [PI / 2, 0, 0], 0.5, 8); }

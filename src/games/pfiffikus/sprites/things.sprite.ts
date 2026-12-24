@@ -79,8 +79,10 @@ const wave = sheet({ name: 's-welle', scale: 15, canvas: 32, pitch: 6, centerY: 
 const heart = (k: Kit, m: Mat, s: number) => { const g = k.group([0, 0, 0], k.sdf(S.melt(0.08, S.limb([0, -0.42, 0], [0.24, 0.12, 0], 0.09, 0.27), S.limb([0, -0.42, 0], [-0.24, 0.12, 0], 0.09, 0.27)), m, [[-0.7, -0.65, -0.4], [0.7, 0.6, 0.4]])); g.scale.setScalar(s); return g; };
 const hud = [
   tile('h-herz', (k) => heart(k, k.mat('#ff5f78', { glow: 0.5 }), 0.75)), tile('h-herz-leer', (k) => heart(k, k.mat('#5a4a72'), 0.75)),
-  tile('h-loeffel', (k) => { const g = spoonShape(k, k.mat(['#b8632b', '#e79a35', '#ffc83d', '#ffe787', '#fffbe0'])); g.rotation.z = -0.7; g.scale.setScalar(0.85); return g; }), tile('h-loeffel-leer', (k) => { const g = spoonShape(k, k.mat('#5a4a72')); g.rotation.z = -0.7; g.scale.setScalar(0.85); return g; }),
+  tile('h-lappen', (k) => { const g = potholder(k); g.scale.setScalar(0.95); return g; }), tile('h-loeffel', (k) => { const g = spoonShape(k, k.mat(['#b8632b', '#e79a35', '#ffc83d', '#ffe787', '#fffbe0'])); g.rotation.z = -0.7; g.scale.setScalar(0.85); return g; }), tile('h-loeffel-leer', (k) => { const g = spoonShape(k, k.mat('#5a4a72')); g.rotation.z = -0.7; g.scale.setScalar(0.85); return g; }),
 ];
+
+function potholder(k: Kit) { const a = k.mat('#e8504f'), b = k.mat('#fff1dc'); const g = k.group([0, 0, 0], k.sdf(S.box(0, 0, 0, 0.42, 0.42, 0.08, 0.1), (x, y) => ((Math.floor(x * 4.8 + 9) + Math.floor(y * 4.8 + 9)) % 2 ? a : b), [[-0.6, -0.6, -0.3], [0.6, 0.6, 0.3]]), k.torus(0.1, 0.035, a, [0.42, 0.42, 0])); g.rotation.z = 0.12; return g; }
 
 /* one strip of icons for the menus */
 const leafy = (k: Kit, c: string, make: (g: THREE.Group, m: Mat) => void) => { const g = k.group(), paper = k.mat('#fff1dc'), cord = k.mat('#e0cdb4', { weight: 1.5 }), m = k.mat(c, { weight: 1.3 }); g.add(k.sdf(S.box(0, -0.18, 0, 0.62, 0.62, 0.14, 0.12), paper, [[-0.8, -1, -0.3], [0.8, 0.6, 0.3]]), k.sdf(S.limb([0, 0.42, 0], [0.2, 0.86, 0], 0.035), cord, [[-0.2, 0.2, -0.2], [0.4, 1, 0.2]], 0.03), k.box(0.28, 0.24, 0.05, m, [0.24, 0.86, 0])); const art = k.group([0, -0.2, 0.2]); make(art, m); g.add(art); return g; };
@@ -103,6 +105,11 @@ const icons = sheet({
       salbei: () => leafy(k, '#7fae7f', (g) => { for (const [x, r] of [[-0.18, 0.5], [0.18, -0.5]]) { const l = k.ball(0.32, green, [x, 0.02, 0], [0.55, 1.1, 0.2]); l.rotation.z = r; g.add(l); } }),
       ingwer: () => leafy(k, '#e0a050', (g) => g.add(k.sdf(S.melt(0.08, S.limb([-0.3, -0.1, 0], [0.3, 0.05, 0], 0.17), S.limb([0, 0, 0], [0.1, 0.32, 0], 0.13), S.limb([-0.15, -0.05, 0], [-0.25, -0.33, 0], 0.12)), k.mat('#e0a864'), [[-0.6, -0.6, -0.3], [0.6, 0.6, 0.3]]))),
       minze: () => leafy(k, '#4fc09a', (g) => { const m = k.mat('#4fc09a'); for (let i = 0; i < 4; i++) { const l = k.ball(0.26, m, [cos(i * PI / 2 + 0.8) * 0.2, sin(i * PI / 2 + 0.8) * 0.2, 0], [0.5, 1, 0.25]); l.rotation.z = i * PI / 2 - 0.77; g.add(l); } }),
+      turm: () => { const g = k.group([0, -0.05, 0]), m = k.mat('#e0a864'), dark2 = k.mat('#8a4f3f', { weight: 1.3 }); g.add(k.sdf(S.box(0, -0.2, 0, 0.42, 0.72, 0.42, 0.1), (_x, y) => (abs(y - 0.02) < 0.05 || abs(y + 0.46) < 0.05 ? dark2 : m), [[-0.7, -1.1, -0.7], [0.7, 0.7, 0.7]]), k.sdf(S.box(0, 0.5, 0, 0.56, 0.14, 0.5, 0.08), pink, [[-0.8, 0.2, -0.8], [0.8, 0.8, 0.8]]), k.ball(0.15, dark, [0, -0.72, 0.4], [1, 1.5, 0.5]), k.ball(0.17, white, [0.12, 0.8, 0]), k.ball(0.12, white, [-0.1, 0.92, 0])); return g; },
+      zwieback: () => { const g = k.group([0, 0, 0], k.sdf(S.melt(0.1, S.box(0, -0.15, 0, 0.5, 0.55, 0.16, 0.14), S.box(0, 0.32, 0, 0.62, 0.24, 0.16, 0.16)), (_x, _y, z) => (z > 0.1 ? k.mat('#f5cf8a') : k.mat('#b96f3a')), [[-0.9, -1, -0.4], [0.9, 0.8, 0.4]]), heart(k, k.mat('#ff5f78'), 0.42)); g.children[1].position.z = 0.3; g.rotation.z = -0.15; return g; },
+      eiswuerfel: () => { const g = k.group([0, 0, 0], k.sdf(S.box(0, 0, 0, 0.52, 0.52, 0.52, 0.12), k.mat(['#4f8fe0', '#7fc0f5', '#b5e6ff', '#e6f9ff', '#ffffff'], { glow: 0.3 }), [[-0.8, -0.8, -0.8], [0.8, 0.8, 0.8]])); g.rotation.set(0.5, 0.7, 0); return g; },
+      topflappen: () => { const g = potholder(k); g.scale.setScalar(1.5); return g; },
+      zuckerdose: () => k.group([0, -0.1, 0], k.sdf(S.egg(0, -0.15, 0, 0.62, 0.52, 0.55), (_x, y) => (abs(y + 0.15) < 0.1 ? pink : white), [[-0.9, -0.9, -0.8], [0.9, 0.6, 0.8]]), k.sdf(S.box(0, 0.36, 0, 0.42, 0.07, 0.42, 0.06), pink, [[-0.6, 0.2, -0.6], [0.6, 0.5, 0.6]]), k.box(0.26, 0.26, 0.26, white, [0.14, 0.58, 0]), k.box(0.24, 0.24, 0.24, white, [-0.16, 0.54, 0.1])),
     };
     const list = ICONS.map((n) => make[n]()), root = k.group([0, 0, 0], ...list);
     return { root, pose: ({ frame }) => list.forEach((o, i) => { o.visible = i === frame; }) };

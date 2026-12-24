@@ -98,6 +98,7 @@ export const SFX = s({
   bossdown: { wave: 'triangle', from: 523, time: 1.5, gain: 0.28, arp: [0, 4, 7, 12, 7, 12, 16, 19, 24], echo: 0.7, and: { wave: 'noise', from: 2000, to: 120, time: 1.2, gain: 0.3 } },
   won: { wave: 'triangle', from: 523, time: 1.1, gain: 0.27, arp: [0, 4, 7, 12, 11, 12, 16, 19], echo: 0.6 },
   tick: { wave: 'triangle', from: 1175, time: 0.05, gain: 0.08, gap: 0.03 },
+  rekord: { wave: 'triangle', from: 659, time: 0.6, gain: 0.24, arp: [0, 5, 9, 12, 17], echo: 0.5 },
   star: { wave: 'triangle', from: 784, time: 0.35, gain: 0.22, arp: [0, 7, 12], echo: 0.5 },
 });
 export const play = (audio: Audio, name: keyof typeof SFX, pitch = 0) => audio.sfx(SFX[name], pitch);

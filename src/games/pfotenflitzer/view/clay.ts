@@ -120,7 +120,7 @@ export class Clay {
     });
     for (let j = 0; j < v.length - 1; j++) for (let i = 0; i < m; i++) { const a = j * (m + 1) + i, b = a + m + 1; s.i.push(a, b, a + 1, b, b + 1, a + 1); }
     this.add(s, paint);
-    const cap = (k: number) => { const q = R(k ? 1 : 0); if (q > 0.02) this.ball(q * 0.995, paint, points[k ? points.length - 1 : 0]); };
+    const cap = (k: number) => { const q = R(k ? 1 : 0); if (q > 0.06) this.ball(q * 0.995, paint, points[k ? points.length - 1 : 0], undefined, q < 0.3 ? 0.5 : 1); };
     if (caps) { cap(0); cap(1); }
     return this;
   }
