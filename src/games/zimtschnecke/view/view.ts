@@ -152,6 +152,8 @@ export class View {
       case 'streak': this.pop('streak'); if (play) { const p = mid(l.chef); this.spark(p.x, p.y, 14, 'stern', 70); this.say(`${e.n} in Folge!`, p.x + 26, p.y - 16, C.gold); } break;
       case 'combo': { const p = this.guestAt(e.guest, day); this.say(e.n > 2 ? `Schwung ×${e.n}!` : 'Schwung!', p.x, p.y - 48, e.n > 3 ? C.gold : C.pink); this.spark(p.x, p.y - 20, Math.min(12, 3 + e.n * 2), 'funkel', 46); break; }
       case 'lit': { const p = this.guestAt(e.guest, day); this.spark(p.x, p.y - 34, 4, 'funkel', 24); break; }
+      case 'life': this.shake = 3; this.say('Ein Leben weg', this.l.roomX, this.oy + 20, C.red); break;
+      case 'dozed': { const p = this.guestAt(e.guest, day); this.say('Zzz … macht nichts', p.x, p.y - 44, C.cream); break; }
       case 'greet': { const p = this.guestAt(e.guest, day); this.hop.set(e.guest, 1); this.bits.push({ kind: 'sprite', sprite: 'herz', x: p.x + 9, y: p.y - 26, vx: 5, vy: -24, g: 10, t: 0, life: 0.9, size: 0.7 }); break; }
       case 'nope': if (e.tray !== undefined) this.pop(`no-${e.tray}`); if (e.st) this.pop(`no-${e.st}`); break;
       case 'toss': if (e.tray >= 0 && play) { const p = mid(l.plates[e.tray]); for (let i = 0; i < 5; i++) this.puff(p.x, p.y); } break;
@@ -176,9 +178,9 @@ export class View {
     const cx = mode === 'play' ? l.roomX : l.portrait ? l.W / 2 : l.roomX;
     this.ox = Math.round(cx - (room.w * TILE_W) / 2 + Math.sin(this.time * 71) * this.shake); this.oy = Math.round(floorY - room.d * TILE_H + Math.cos(this.time * 83) * this.shake);
     // Morning is bright, the lamps take over in the evening.
-    const p = mode === 'play' ? clamp(day.s.time / day.s.length) : 0.42, dusk = ease.inOut(clamp((p - 0.6) / 0.4)), mood = MOOD[scene.place];
+    const late = mode === 'play' && !!day.s.night, p = late ? 0.72 : mode === 'play' ? clamp(day.s.time / day.s.length) : 0.42, dusk = late ? 1 : ease.inOut(clamp((p - 0.6) / 0.4)), mood = MOOD[scene.place];
     r.begin(0, 0);
-    this.sky(scene.place, dusk, p, mode === 'world' ? l.H - covered : this.oy - 14, mode === 'world', mode === 'play' ? day.setup.event : 'normal', mode === 'play' && !!day.setup.feast);
+    this.sky(scene.place, dusk, p, mode === 'world' ? l.H - covered : this.oy - 14, mode === 'world', mode === 'play' ? day.setup.event : 'normal', mode === 'play' && !!day.setup.feast, late);
     if (mode !== 'world') { this.building(room, scene.place, day, mode === 'play'); this.inside(scene); }
     const lamp = 0.25 + dusk * 0.75;
     if (mode !== 'world') {
@@ -189,14 +191,14 @@ export class View {
     r.onTop(() => { if (mode !== 'world') this.bubbles(scene); this.flying(dt); this.particles(dt); if (scene.hint) this.hand(scene.hint); });
     if (day.s.magic > 0 && mode === 'play') r.onTop(() => { const a = 0.05 + Math.sin(this.time * 6) * 0.02; r.rectAt(0, 0, l.W, l.H, C.gold, a); if (Math.random() < 0.4) this.bits.push({ kind: 'sprite', sprite: 'funkel', x: Math.random() * l.W, y: Math.random() * l.kitchen.y, vx: 0, vy: 14, g: 0, t: 0, life: 0.8, size: 0.9 }); }, true);
     if (this.flashMagic > 0) r.onTop(() => r.rectAt(0, 0, l.W, l.H, C.gold, this.flashMagic * 0.6), true);
-    const ambient = mix(mood.day, mood.night, mode === 'play' && day.feast?.dark ? 1 : dusk);
+    const ambient = mix(mood.day, mood.night, mode === 'play' && day.rule?.dark ? 1 : dusk);
     r.end({ ambient, vignette: 0.1 + dusk * 0.14, haze: [0.02, 0.015, 0.01] });
   }
 
-  private sky(place: PlaceId, dusk: number, p: number, horizon: number, world: boolean, event: DaySetup['event'], feast: boolean) {
+  private sky(place: PlaceId, dusk: number, p: number, horizon: number, world: boolean, event: DaySetup['event'], feast: boolean, late: boolean) {
     const { r, l } = this, m = MOOD[place], at = (i: number) => mix(rgb(m.sky[i]), rgb(m.dusk[i]), dusk), base = world ? horizon : horizon - 2, bands = 14;
     for (let i = 0; i < bands; i++) { const t = i / (bands - 1), c = t < 0.5 ? mix(at(0), at(1), t * 2) : mix(at(1), at(2), t * 2 - 1); r.rectAt(0, Math.floor((base * i) / bands), l.W, Math.ceil(base / bands) + 1, c); }
-    if (place !== 'sterne') { const sx = lerp(l.W * 0.12, l.W * 0.9, p), sy = base - 60 - Math.sin(p * Math.PI) * 50; r.disc(sx, sy, 15, 15, mix(rgb('#fff3c4'), rgb('#ffb98a'), dusk)); r.disc(sx, sy, 20, 20, rgb('#fff3c4'), 0.18); if (event === 'hitze') heat(this.air(dusk), sx, sy); }
+    if (place !== 'sterne') { const sx = lerp(l.W * 0.12, l.W * 0.9, p), sy = base - 60 - Math.sin(p * Math.PI) * 50; r.disc(sx, sy, 15, 15, late ? rgb('#f4f0ff') : mix(rgb('#fff3c4'), rgb('#ffb98a'), dusk)); r.disc(sx, sy, 20, 20, rgb('#fff3c4'), 0.18); if (late) for (const [dx, dy, q] of [[-5, -3, 3], [4, 4, 4], [5, -6, 2]]) r.disc(sx + dx, sy + dy, q, q, rgb('#d9d2f0'), 0.8); if (event === 'hitze') heat(this.air(dusk), sx, sy); }
     if (dusk > 0.3 || place === 'sterne' || place === 'stadt') for (let i = 0; i < 26; i++) if (Math.sin(this.time * 1.5 + i * 2) > -0.4) r.rectAt(Math.floor(hash2(i, 3) * l.W), Math.floor(hash2(i, 9) * base * 0.6), 1, 1, rgb('#fff0b0'), place === 'sterne' ? 0.9 : dusk);
     // Slow clouds
     if (place !== 'sterne') for (let i = 0; i < 4; i++) { const w = 26 + hash2(i, 1) * 22, x = ((hash2(i, 2) * l.W + this.time * (1.5 + i * 0.7)) % (l.W + 90)) - 45, y = 26 + hash2(i, 5) * base * 0.35, c = mix(C.white, at(2), 0.25 + dusk * 0.5); r.disc(x, y, w / 2, 5, c, 0.9); r.disc(x - w * 0.15, y - 4, w / 4, 5, c, 0.9); r.disc(x + w * 0.14, y - 3, w / 5, 4, c, 0.9); }
@@ -416,7 +418,7 @@ export class View {
       }
     }
     for (const { id, box } of a.chips) {
-      const need = day.feast?.dark ? 0 : day.missing(id), down = scene.pressed === `chip-${id}`, busy = st === 'tasse' ? !!s.cup && s.cup.dish !== id : st === 'schuessel' ? !!s.bowl : !(st === 'ofen' ? s.oven : s.iron).includes(null), z2 = this.bounce(`chip-${id}`), dy = down ? 1 : 0;
+      const need = day.rule?.dark ? 0 : day.missing(id), down = scene.pressed === `chip-${id}`, busy = st === 'tasse' ? !!s.cup && s.cup.dish !== id : st === 'schuessel' ? !!s.bowl : !(st === 'ofen' ? s.oven : s.iron).includes(null), z2 = this.bounce(`chip-${id}`), dy = down ? 1 : 0;
       this.pad(box.x, box.y + dy, box.w, box.h - 2, busy ? rgb('#e3cdb6') : need ? rgb('#fff0b8') : C.chip, busy ? rgb('#c9a98c') : need ? C.gold : C.chipLo);
       this.food(id, [], box.x + box.w / 2 - 1, box.y + dy + Math.min(box.h - 5, box.h / 2 + 9), { s: Math.min(1, z2), alpha: busy ? 0.6 : 1 });
       if (need) { this.pad(box.x + box.w - 9, box.y - 1 + dy, 10, 10, C.red, null, C.line); r.text(String(need), box.x + box.w - 3.5, box.y + 4 + dy, { shadow: null }); }

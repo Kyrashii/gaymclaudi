@@ -41,7 +41,7 @@ function campaign(skill: Skill, days: number, seed = 1) {
     const { s } = playDay(p, skill, rng), r = p.finish(s.stats, rng);
     shop(p);
     log.push({ day: i + 1, level: p.level, coins: p.data.coins, net: r.net, served: s.stats.served, angry: s.stats.angry, place: p.data.place, cosy: cosiness(p.data.room).total, perfect: s.stats.perfect });
-    if (p.next) { p.travel(p.next); p.plan(rng); }
+    if (p.next) { p.travel(p.next, rng); }
   }
   return { p, log };
 }
@@ -81,4 +81,25 @@ describe('a whole career', () => {
     const sum = (s: Skill) => campaign(s, 14, 5).log.reduce((n, l) => n + l.net, 0);
     expect(sum(SKILLS.pro)).toBeGreaterThan(sum(SKILLS.child) * 1.3);
   });
+});
+
+describe('the midnight café', () => {
+  it('lasts longer in better hands, and ends for everybody', () => {
+    const rows: string[] = [], nights = (days: number, skill: Skill) => {
+      const { p } = campaign(SKILLS.casual, days, 2);
+      return [1, 2, 3, 4, 5].map((seed) => {
+        const day = new Day({ ...p.midnight(), seed }), rng = new Rng(seed), bot = new Bot(skill, () => rng.next());
+        for (let k = 0; k < 60 * 3600 && !day.s.over; k++) { const { offer } = day.s.night!; if (offer) day.pick(rng.pick(offer)); bot.step(day, 1 / 60); day.step(1 / 60); day.events = []; }
+        expect(day.s.over).toBe(true);
+        return { round: day.s.night!.round, score: day.s.night!.score, time: day.s.time };
+      });
+    }, mean = (a: number[]) => a.reduce((x, y) => x + y) / a.length;
+    for (const days of [12, 45]) {
+      const [child, casual, pro] = [SKILLS.child, SKILLS.casual, SKILLS.pro].map((s) => nights(days, s)), r = (l: typeof child) => mean(l.map((x) => x.round));
+      rows.push(...[child, casual, pro].map((l) => `Nacht ${days}: ${l.map((x) => x.round).join(' ')}  Punkte ${Math.round(mean(l.map((x) => x.score)))}  ${Math.round(mean(l.map((x) => x.time)))} s`));
+      if (process.env.LOG) continue;
+      expect(r(child)).toBeGreaterThan(1.5); expect(r(casual)).toBeGreaterThan(r(child)); expect(r(pro)).toBeGreaterThan(r(casual) + 1);
+    }
+    if (process.env.LOG) console.log(rows.join('\n'));
+  }, 20000);
 });

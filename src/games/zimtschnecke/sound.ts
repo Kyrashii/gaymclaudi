@@ -22,7 +22,8 @@ function song(bpm: number, chords: string, tune: string, o: { swing?: number; ba
   ];
   return { bpm, swing: o.swing, tracks };
 }
-export const SONGS: Record<PlaceId | 'abend', Song> = {
+export const SONGS: Record<PlaceId | 'abend' | 'nacht', Song> = {
+  nacht: song(126, 'Dm Gm C F Bb Gm A7 Dm Dm Bb C F Gm Dm A7 Dm', 'D5 - F5 D5 A5 - - G5 | F5 - D5 - Bb4 - - - | E5 - G5 E5 C6 - - Bb5 | A5 - F5 - C5 - - - | D5 - F5 - Bb5 - A5 G5 | G5 - F5 D5 Bb4 - - - | C#5 - E5 - G5 - E5 - | D5 - - - . . A4 - | A5 - . A5 G5 F5 D5 - | F5 - . F5 D5 - Bb4 - | G5 - . G5 E5 - C5 - | F5 - A5 - C6 - - - | Bb5 - A5 G5 - F5 D5 - | A5 - F5 D5 - - A4 - | G5 - E5 C#5 - A4 - - | D5 - - - . . . .', { swing: 0.12, bass: '1.1.5.3.', pluck: '.x.x.x.x', bell: '3.1.2.1.' }),
   abend: song(84, 'F Am Dm Bb F C Dm C', 'A4 - C5 - F5 - - E5 | E5 - C5 - A4 - - - | F4 - A4 - D5 - - C5 | D5 - Bb4 - F4 - - - | A4 - C5 - A5 - - G5 | G5 - E5 - C5 - - - | D5 - F5 - E5 - D5 - | C5 - - - . . . .', { swing: 0.2 }),
   wald: song(112, 'C Am F G C A7 Dm G C Am F Fm C G C C', 'E5 - G5 E5 C5 - D5 - | E5 - C5 A4 - - . . | F5 - A5 F5 C5 - D5 - | D5 - B4 G4 - - . . | E5 - G5 E5 C5 - E5 - | G5 - E5 C#5 - - A4 - | D5 F5 - A5 - G5 F5 D5 | B4 - D5 - G4 - - - | C5 - E5 G5 - E5 C5 - | A4 - C5 E5 - - . . | F5 - A5 - C6 - A5 F5 | Ab5 - F5 C5 - - . . | G5 - E5 C5 D5 - E5 - | D5 - B4 - G4 - B4 - | C5 - - E5 - G5 - - | C5 - - - . . . .', { swing: 0.22 }),
   bucht: song(120, 'F Bb F C F Bb C F', 'C5 - A4 C5 F5 - - A5 | - G5 F5 - D5 - Bb4 - | C5 - A4 C5 F5 - A5 - | G5 - - E5 - C5 - - | A5 - A5 G5 - F5 - C5 | D5 - F5 - Bb5 - A5 - | G5 - E5 - C5 - E5 G5 | F5 - - - . . . .', { bass: '1..1.5..', pluck: '.x.x.xx.', bell: '3.2.3.1.' }),
