@@ -51,6 +51,8 @@ const create: CreateGame = (ctx) => {
     if (race && mode === 'title' && race.me.human === false) return;
     demoTrack = demoTrack < 0 ? 0 : (demoTrack + 1) % DEMO.length;
     race = new Race({ track: DEMO[demoTrack], cls: 'flott', racer: book.p.racer, body: book.p.body, mode: 'race' }); race.me.human = false; race.me.skill = 0.8; race.time = -0.05;
+    for (let i = 0; i < 420; i++) race.step(1 / 60);
+    race.events.length = 0;
     view.load(race); view.shot = 'demo';
   }
   function begin(s: Setup, from?: Snapshot) {

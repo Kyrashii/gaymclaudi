@@ -145,7 +145,7 @@ export class View {
     this.placeThings(race, dt); this.trails(race, dt); this.dots.update(dt);
     this.film(race, at, dt);
     // Nobody blocks the lens.
-    const e = this.camera.position; const star = at[this.shot === 'demo' ? race.order[0].id : 0], lx = star.x - e.x, lz = star.z - e.z, far = Math.hypot(lx, lz);
+    const e = this.camera.position; const star = at[this.shot === 'demo' ? this.lead(race).id : 0], lx = star.x - e.x, lz = star.z - e.z, far = Math.hypot(lx, lz);
     this.drivers.forEach((d, i) => { const dx = at[i].x - e.x, dz = at[i].z - e.z, along = (dx * lx + dz * lz) / far; d.root.visible = dx * dx + dz * dz > 9; if (at[i] !== star) d.fade(along < far - 1.2 && Math.abs(dx * lz - dz * lx) / far < 2.6 ? clamp((along - 2) / far, 0.12, 0.42) : 1, dt); });
     this.world!.update(this.time, e);
     if (this.flash > 0) this.flash -= dt;
@@ -170,8 +170,10 @@ export class View {
     for (const [id, o] of this.ents) if (!seen.has(id)) { this.ents.delete(id); this.stuff.remove(o); const kind = o.userData.kind as string; if (!this.spare.has(kind)) this.spare.set(kind, []); this.spare.get(kind)!.push(o); }
   }
 
+  /** The title shows the last one from behind and the first one from the front, so nobody is in the way. */
+  private lead(race: Race) { return Math.floor(this.swing / 9) % 2 ? race.order[0] : race.order.at(-1)!; }
   private film(race: Race, at: Spot[], dt: number) {
-    const c = this.camera, wide = c.aspect > 1, demo = this.shot === 'demo', k = demo ? race.order[0] : race.me, p = at[k.id], main = race.track.main, path = race.track.paths[k.path];
+    const c = this.camera, wide = c.aspect > 1, demo = this.shot === 'demo', k = demo ? this.lead(race) : race.me, p = at[k.id], main = race.track.main, path = race.track.paths[k.path];
     const bend = path.closed ? clamp(wrap(path.heading(k.s + 16) - path.heading(k.s)) * 0.3, -0.35, 0.35) : 0;
     const want = k.rescue > 0 ? main.heading(k.back) : p.a + bend + (k.drift ? k.slip * 0.6 : 0);
     this.yaw += wrap(want - this.yaw) * (1 - Math.exp(-(k.rescue > 0 ? 3 : 7) * dt)); this.high = damp(this.high, p.y, k.air > 0 ? 5 : 11, dt);
