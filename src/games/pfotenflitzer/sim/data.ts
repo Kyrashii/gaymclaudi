@@ -34,22 +34,41 @@ export const mixStats = (r: RacerId, b: BodyId): Stats => {
   return { tempo: (p.tempo + q.tempo) / 2, start: (p.start + q.start) / 2, lenk: (p.lenk + q.lenk) / 2, wucht: (p.wucht + q.wucht) / 2 };
 };
 
+export type HatId = 'party' | 'bommel' | 'blumen' | 'koch' | 'propeller' | 'pirat' | 'zauberer' | 'eis' | 'flieger' | 'heiligen' | 'krone' | 'drachen';
+/** Just for looks. Either bought or earned with a task. */
+export const HATS: Record<HatId, { name: string; line: string; cost?: number; task?: string }> = {
+  party: { name: 'Partyhut', line: 'Irgendwer hat immer Geburtstag.', cost: 40 },
+  bommel: { name: 'Bommelmütze', line: 'Der Bommel lenkt mit.', cost: 60 },
+  blumen: { name: 'Blumenkranz', line: 'Riecht bis zum Ziel nach Wiese.', cost: 90 },
+  koch: { name: 'Kochmütze', line: 'Heute gibt es Asphalt mit Soße.', cost: 130 },
+  propeller: { name: 'Propellermütze', line: 'Hebt nicht ab. Wurde getestet.', cost: 180 },
+  pirat: { name: 'Piratenhut', line: 'Alle Taler an Bord!', cost: 240 },
+  zauberer: { name: 'Zauberhut', line: 'Simsalavollgas.', cost: 320 },
+  eis: { name: 'Eistüte', line: 'War mal eine Kugel zu viel.', task: 'sammler' },
+  flieger: { name: 'Fliegerhaube', line: 'Für alle, die gern abheben.', task: 'trick' },
+  heiligen: { name: 'Heiligenschein', line: 'Hat noch nie jemanden angerempelt.', task: 'sauber' },
+  krone: { name: 'Krone', line: 'Schwer, aber das muss so.', task: 'pokale' },
+  drachen: { name: 'Drachenkappe', line: 'Die Zähne sind aus Filz.', task: 'drachen' },
+};
+export const HAT_IDS = Object.keys(HATS) as HatId[];
+
 export type ClassId = 'ruhig' | 'flott' | 'rasant' | 'spiegel';
-/** `skill` runs from the slowest to the fastest rival. */
-export const CLASSES: Record<ClassId, { name: string; line: string; speed: number; skill: [number, number]; pay: number; mirror?: boolean }> = {
-  ruhig: { name: 'Gemütlich', line: 'Zum Reinkommen', speed: 21, skill: [0.05, 0.5], pay: 1 },
-  flott: { name: 'Flott', line: 'Genau richtig', speed: 25, skill: [0.3, 0.8], pay: 1.5 },
-  rasant: { name: 'Rasant', line: 'Ohren anlegen', speed: 29, skill: [0.6, 1], pay: 2 },
-  spiegel: { name: 'Spiegel', line: 'Rasant, aber links ist rechts', speed: 29, skill: [0.7, 1], pay: 2.5, mirror: true },
+/** `skill` runs from the slowest to the fastest rival, `wait` is how much they slow down for somebody far behind. */
+export const CLASSES: Record<ClassId, { name: string; line: string; speed: number; skill: [number, number]; pay: number; wait: number; mirror?: boolean }> = {
+  ruhig: { name: 'Gemütlich', line: 'Zum Reinkommen', speed: 21, skill: [0.05, 0.5], pay: 1, wait: 0.14 },
+  flott: { name: 'Flott', line: 'Genau richtig', speed: 25, skill: [0.3, 0.8], pay: 1.5, wait: 0.1 },
+  rasant: { name: 'Rasant', line: 'Ohren anlegen', speed: 29, skill: [0.6, 1], pay: 2, wait: 0.075 },
+  spiegel: { name: 'Spiegel', line: 'Rasant, aber links ist rechts', speed: 29, skill: [0.7, 1], pay: 2.5, wait: 0.06, mirror: true },
 };
 export const CLASS_IDS = Object.keys(CLASSES) as ClassId[];
 
-export type CupId = 'wiese' | 'kueste' | 'naschi' | 'sterne';
+export type CupId = 'wiese' | 'kueste' | 'naschi' | 'sterne' | 'drachen';
 export const CUPS: Record<CupId, { name: string; tracks: string[]; color: string }> = {
   wiese: { name: 'Klee-Cup', tracks: ['butterblume', 'muehlenbach', 'pilzwald'], color: '#7cc46a' },
   kueste: { name: 'Muschel-Cup', tracks: ['muschelbucht', 'krabbenhafen', 'leuchtturm'], color: '#4fb8d6' },
   naschi: { name: 'Zucker-Cup', tracks: ['zuckerguss', 'schokofluss', 'tortenturm'], color: '#f28bb0' },
   sterne: { name: 'Sternen-Cup', tracks: ['schneekugel', 'laternenberg', 'sternenbahn'], color: '#8f86e8' },
+  drachen: { name: 'Drachen-Cup', tracks: ['kinderzimmer', 'korallenriff', 'drachenberg'], color: '#f0884a' },
 };
 export const CUP_IDS = Object.keys(CUPS) as CupId[];
 export const POINTS = [15, 12, 10, 8, 6, 4, 2, 1];
@@ -69,4 +88,4 @@ export const ITEMS: Record<ItemId, { name: string; line: string; odds: [number, 
 };
 export const ITEM_IDS = Object.keys(ITEMS) as ItemId[];
 
-export const THEME_NAMES: Record<ThemeId, string> = { wiese: 'Wiese', wald: 'Abendwald', strand: 'Strand', hafen: 'Hafen', naschi: 'Naschland', schnee: 'Winter', laternen: 'Nacht', sterne: 'Sternenhimmel' };
+export const THEME_NAMES: Record<ThemeId, string> = { wiese: 'Wiese', wald: 'Abendwald', strand: 'Strand', hafen: 'Hafen', naschi: 'Naschland', schnee: 'Winter', laternen: 'Nacht', sterne: 'Sternenhimmel', zimmer: 'Kinderzimmer', riff: 'Riff', vulkan: 'Vulkan' };

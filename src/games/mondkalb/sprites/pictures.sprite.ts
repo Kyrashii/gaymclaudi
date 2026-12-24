@@ -1,6 +1,8 @@
 import { S, THREE, seeded, sheet, star, type Kit, type Mat } from '@sprites';
 import { ICONS } from '../ui/icons';
+import { HATS } from '../hats';
 import { calf, cat, moonShape } from './calf';
+import { WEAR } from './hats';
 import figures from './figures.sprite';
 import things from './things.sprite';
 
@@ -21,6 +23,8 @@ const icons: Record<(typeof ICONS)[number], (k: Kit) => THREE.Object3D> = {
   karte: (k) => { const g = k.group(), m = k.mat('#fff3df'); for (const x of [-0.42, 0.42]) for (const y of [-0.42, 0.42]) g.add(k.sdf(S.box(x, y, 0, 0.31, 0.31, 0.18, 0.09), m, [[x - 0.4, y - 0.4, -0.3], [x + 0.4, y + 0.4, 0.3]])); return g; },
   hoch: (k) => arrow(k, k.mat('#ffd566'), 0), tief: (k) => arrow(k, k.mat('#ffd566'), PI),
   mond: (k) => { const g = k.group([0.12, 0, 0], k.cookie(moonShape(0.8), 0.22, k.mat(['#d98a2b', '#f3b23f', '#ffd566', '#ffeaa0', '#ffffff']))); g.rotation.z = 0.35; return g; },
+  hut: (k) => { const m = k.mat('#ffe09a'), r = k.mat('#ff7f9c'), g = k.group([0, -0.35, 0], k.lathe([[0.01, 0.95], [0.38, 0.92], [0.42, 0.5], [0.44, 0.4], [0.45, 0.3], [0.46, 0.2], [0.9, 0.1], [0.9, 0], [0.01, 0]], (_x, y) => (y > 0.18 && y < 0.48 ? r : m), [0, 0, 0], 28)); g.rotation.x = 0.3; return g; },
+  tag: (k) => { const w = k.mat('#fff3df'), r = k.mat('#ff7f7a'), d = k.mat('#5b4a72', { flat: true, weight: 2 }), g = k.group([0, 0, 0], k.sdf(S.box(0, 0, 0, 0.72, 0.7, 0.16, 0.12), (_x, y) => (y > 0.3 ? r : w), [[-0.95, -0.95, -0.4], [0.95, 0.95, 0.4]])); for (const x of [-0.36, 0.36]) g.add(k.box(0.13, 0.32, 0.2, d, [x, 0.72, 0.05])); g.add(k.cookie(star(5, 0.34, 0.16), 0.12, k.mat('#ffc83d'), [0, -0.2, 0.2])); return g; },
   vor: (k) => arrow(k, k.mat('#3a2546'), -PI / 2),
 };
 const iconSheet = sheet({ name: 'icons', standalone: true, scale: 12.6, canvas: 24, pitch: 0, centerY: 0, clips: { idle: { frames: ICONS.length, fps: 1 } }, build(k) { const all = ICONS.map((n) => icons[n](k)); return { root: k.group([0, 0, 0], ...all), pose: ({ frame }) => all.forEach((o, i) => (o.visible = i === frame)) }; } });
@@ -69,4 +73,10 @@ const home = sheet({ name: 'zuhause', standalone: true, scale: 24, canvas: 112, 
   return { root, pose(p) { c.pose?.({ ...p, clip: 'sleep' }); stars.forEach(({ s, i }) => s.scale.setScalar(0.65 + 0.45 * sin(p.a + i * 1.7))); } };
 } });
 
-export default [iconSheet, phases, sun, cover, home];
+/** The calf in the wardrobe, bare first, then with every hat. */
+const wardrobe = sheet({ name: 'garderobe', standalone: true, scale: 33, canvas: [56, 60], pitch: 20, centerY: 0.62, clips: { idle: { frames: HATS.length + 1, fps: 1 } }, build(k) {
+  const c = calf(k), all = HATS.map((h) => WEAR[h.id](k)); c.head.add(...all);
+  return { root: c.root, pose({ frame }) { c.pose?.({ clip: 'idle', a: 0, t: 0, frame: 0 } as Parameters<NonNullable<typeof c.pose>>[0]); all.forEach((o, i) => (o.visible = i === frame - 1)); } };
+} });
+
+export default [wardrobe, iconSheet, phases, sun, cover, home];

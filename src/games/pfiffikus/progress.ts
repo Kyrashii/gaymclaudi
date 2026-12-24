@@ -3,11 +3,16 @@ import { BY_ID, LEVELS } from './levels';
 import type { WorldId } from './sim/level';
 import { TEAS, type TeaId } from './sim/teas';
 import type { World } from './sim/world';
-import { SKINS, type SkinId } from './ui/skins';
+import { up, type Climb } from './sim/turm';
+import { SKINS, STEAMS, type SkinId, type SteamId } from './ui/skins';
 
 export interface Mark { done: boolean; spoons: number[]; clock: boolean; best: number }
-export interface ProgressData { sugar: number; levels: Record<string, Mark>; teas: TeaId[]; cup: TeaId[]; skin: SkinId; easy: boolean; at: string; told: string[] }
-export const FRESH: ProgressData = { sugar: 0, levels: {}, teas: [], cup: [], skin: 'rot', easy: false, at: 'wiese-1', told: [] };
+/** The steam tower: best climb ever, best climb of the day, and one that is still going on. */
+export interface Turm { best: number; day: number; today: number; tries: number; climb: Climb | null }
+export interface ProgressData { sugar: number; levels: Record<string, Mark>; teas: TeaId[]; cup: TeaId[]; skin: SkinId; easy: boolean; at: string; told: string[]; steams: SteamId[]; steam: SteamId; turm: Turm }
+export const FRESH: ProgressData = { sugar: 0, levels: {}, teas: [], cup: [], skin: 'rot', easy: false, at: 'wiese-1', told: [], steams: ['weiss'], steam: 'weiss', turm: { best: 0, day: 0, today: 0, tries: 0, climb: null } };
+/** The tower is built anew every day. */
+export const today = (d = new Date()) => d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate();
 
 export const WORLDS: { id: WorldId; name: string }[] = [{ id: 'wiese', name: 'Krümelwiese' }, { id: 'honig', name: 'Honigwald' }, { id: 'eis', name: 'Zuckergletscher' }, { id: 'kakao', name: 'Kakaovulkan' }];
 /** Spoons of a world that open its bonus level. */
@@ -41,7 +46,37 @@ export class Progress {
   after(id: string) { const i = LEVELS.findIndex((l) => l.id === id), list = [...LEVELS.slice(i + 1), ...LEVELS.slice(0, i)]; return list.find((l) => !this.mark(l.id).done && !this.shut(l.id))?.id ?? null; }
 
   spoon(id: string, i: number) { const m = this.edit(id); if (!m.spoons.includes(i)) { m.spoons.push(i); this.write(); } }
-  skinOpen(id: SkinId) { return this.spoons() >= SKINS.find((s) => s.id === id)!.spoons; }
+  /** How much of what a kettle needs is there. */
+  toward(id: SkinId) { const s = SKINS.find((x) => x.id === id)!; return { have: { loeffel: this.spoons(), uhr: this.clocks(), turm: this.data.turm.best }[s.need as 'loeffel' | 'uhr' | 'turm'], need: s.much }; }
+  skinOpen(id: SkinId) { const t = this.toward(id); return t.have >= t.need; }
+  /** Kettles that opened since the last look, once each. */
+  private freshSkins() {
+    const news: string[] = [], d = this.data;
+    for (const s of SKINS) if (s.much > 0 && this.skinOpen(s.id) && !d.told.includes(`kanne-${s.id}`)) { d.told.push(`kanne-${s.id}`); news.push(`Neue Kanne: ${s.name}`); }
+    return news;
+  }
+
+  /** Buys a steam or picks one that is there already. */
+  pickSteam(id: SteamId): 'gekauft' | 'drin' | 'arm' {
+    const d = this.data, own = d.steams.includes(id);
+    if (!own) { if (d.sugar < STEAMS[id].price) return 'arm'; d.sugar -= STEAMS[id].price; d.steams.push(id); }
+    d.steam = id; this.write();
+    return own ? 'drin' : 'gekauft';
+  }
+
+  turmOpen() { return this.mark('wiese-5').done; }
+  /** Starts the day's tower over at midnight. */
+  turmDay() { const t = this.data.turm, day = today(); if (t.day !== day) { t.day = day; t.today = 0; t.tries = 0; t.climb = null; this.write(); } return t; }
+  /** Metres of a climb, including the stage it is in. */
+  height(c: Climb, w: World, y: number) { return c.metres + up(w.def, w.level.h, y); }
+  /** Books the end of a climb. */
+  fall(metres: number, sugar: number): { record: boolean; day: boolean; news: string[] } {
+    const t = this.data.turm, record = metres > t.best, day = metres > t.today;
+    t.best = Math.max(t.best, metres); t.today = Math.max(t.today, metres); t.tries++; t.climb = null;
+    this.data.sugar += sugar;
+    const news = this.freshSkins(); this.write();
+    return { record, day, news };
+  }
 
   /** Buys a tea, or puts one in the kettle or takes it out. False: not enough sugar, or the kettle is full. */
   tea(id: TeaId): 'gekauft' | 'drin' | 'raus' | 'arm' | 'voll' {
@@ -69,11 +104,12 @@ export class Progress {
     if (record) m.best = w.time;
     if (freshClock) m.clock = true;
     d.sugar += sugar;
-    const now = this.spoons(), news: string[] = [], i = WORLDS.findIndex((x) => x.id === world);
+    const news: string[] = [], i = WORLDS.findIndex((x) => x.id === world);
     if (first && boss && WORLDS[i + 1]) news.push(`Neue Welt: ${WORLDS[i + 1].name}`);
     const bonus = `${world}-6`;
     if (!d.told.includes(bonus) && this.shut(bonus) === null) { d.told.push(bonus); if (id !== bonus) news.push(`Bonuslevel offen: ${BY_ID[bonus].name}`); }
-    for (const s of SKINS) if (s.spoons <= now && s.spoons > 0 && !d.told.includes(`kanne-${s.id}`)) { d.told.push(`kanne-${s.id}`); news.push(`Neue Kanne: ${s.name}`); }
+    if (first && id === 'wiese-5') news.push('Neu auf der Karte: der Dampfturm');
+    news.push(...this.freshSkins());
     this.write();
     return { spoons: [...m.spoons], fresh: m.spoons.filter((s) => !had.includes(s)), clock: m.clock, freshClock, record, sugar, news, first };
   }

@@ -1,5 +1,7 @@
 import { S, THREE, sheet, star, type Kit, type Rig } from '@sprites';
+import { HATS } from '../hats';
 import { CALF_CLIPS, calf, cat, moonShape } from './calf';
+import { WEAR } from './hats';
 
 const { sin, cos, PI, max } = Math;
 /** Light from straight above, weakly baked: the live sun adds the rest. */
@@ -117,7 +119,35 @@ const cloud = sheet({ name: 'wolke', scale: 28, canvas: 56, pitch: 30, centerY: 
 } });
 const far = (name: string, s: number, seed: number) => sheet({ name, scale: 28 * s, canvas: [Math.round(80 * s + 40), 60], pitch: 20, centerY: 0, contrast: 0.8, outline: 'none', build(k) { const m = k.mat(['#b9c4ee', '#d4dcfa', '#f3f5ff', '#ffffff', '#ffffff'], { soft: true }); return { root: k.sdf(S.melt(0.15, ...Array.from({ length: 6 }, (_, i) => S.ball((i - 2.5) * 0.32, sin(i * 2.1 + seed) * 0.1, 0, 0.22 + 0.16 * sin((i / 5) * PI)))), m, [[-1.4, -0.6, -0.6], [1.4, 0.7, 0.6]], 0.06) }; } });
 
+/** Stands diagonally like the stroke of `/` or `\\`, so its lean shows where the beam goes. */
+const crystal = (name: string, turn: number) => sheet({ name, scale: 28, canvas: [56, 64], pitch: 50, centerY: 0.4, ...SOFT, clips: { dim: { frames: 1, fps: 1 }, lit: { frames: 6, fps: 7 } }, build(k) {
+  const gold = k.mat('#e9b14c', { weight: 1.4 }), base = k.mat('#8d84b8'), glass = k.mat(['#4f7fc4', '#74aee6', '#a5dcf6', '#d4f6ff', '#ffffff'], { weight: 1.2 }), hot = k.mat(['#ffb84a', '#ffd766', '#fff0a6', '#ffffff', '#ffffff'], { glow: 1, weight: 1.2 });
+  const g = k.group([0, 0, 0], k.sdf(S.box(0, 0.07, 0, 0.5, 0.08, 0.17, 0.05), base, [[-0.65, -0.1, -0.3], [0.65, 0.25, 0.3]], 0.03));
+  const pane = (m: ReturnType<Kit['mat']>) => k.cookie([[-0.42, 0.12], [0.42, 0.12], [0.42, 0.55], [0.24, 0.78], [-0.24, 0.78], [-0.42, 0.55]], 0.09, m, [0, 0, 0], 0.02), off = pane(glass), on = pane(hot);
+  g.add(off, on); for (const s of [-1, 1]) g.add(k.ball(0.09, gold, [0.45 * s, 0.17, 0]), k.box(0.07, 0.42, 0.13, gold, [0.43 * s, 0.35, 0])); g.rotation.y = turn;
+  const spark = k.cookie(star(4, 0.17, 0.05), 0.04, k.mat('#ffffff', { glow: 1, flat: true, weight: 3 }), [0.1, 0.62, 0.3]);
+  return { root: k.group([0, 0, 0], g, spark), pose({ clip, a }) { const lit = clip === 'lit'; on.visible = spark.visible = lit; off.visible = !lit; spark.scale.setScalar(0.7 + sin(a) * 0.4); } };
+} });
+const hole = (name: string, colors: string[], dull: string) => flat(name, { shut: { frames: 1, fps: 1 }, open: { frames: 8, fps: 10 } }, (k) => {
+  const rim = k.mat('#c9c2e2'), pit = k.mat('#2a2558', { flat: true }), grey = k.mat(dull, { flat: true }), hot = k.mat(colors[0], { glow: 1, flat: true, weight: 1.6 }), core = k.mat(colors[1], { glow: 1, flat: true, weight: 1.6 }), wall = k.torus(0.36, 0.075, rim, [0, 0.02, 0]); wall.rotation.x = PI / 2;
+  const arms = (a: ReturnType<Kit['mat']>, b: ReturnType<Kit['mat']>) => { const g = k.group([0, 0.05, 0]); for (let i = 0; i < 3; i++) for (let j = 0; j < 7; j++) { const q = (i / 3) * PI * 2 + j * 0.34, r = 0.05 + j * 0.036; g.add(k.ball(0.052, j < 3 ? b : a, [cos(q) * r, 0, sin(q) * r], [1, 0.3, 1])); } return g; }, off = arms(grey, grey), on = arms(hot, core);
+  return { root: k.group([0, 0, 0], k.ball(0.35, pit, [0, 0, 0], [1, 0.06, 1]), wall, off, on), pose({ clip, t }) { off.visible = clip === 'shut'; on.visible = clip === 'open'; on.rotation.y = -t * ((PI * 2) / 3); } };
+});
+/** White, so the scene can tint it. */
+const butterfly = sheet({ name: 'falter', scale: 28, canvas: 24, pitch: 40, centerY: 0, outline: 'none', contrast: 0.4, clips: { idle: { frames: 4, fps: 12 } }, build(k) {
+  const w = k.mat('#ffffff', { flat: true }), b = k.mat('#5b4a72', { flat: true, weight: 2 }), wings = [-1, 1].map((s) => { const g = k.group([0, 0, 0], k.ball(0.13, w, [0.13 * s, 0, -0.05], [1, 0.2, 1]), k.ball(0.09, w, [0.1 * s, 0, 0.1], [1, 0.2, 1])); return g; });
+  return { root: k.group([0, 0, 0], ...wings, k.ball(0.05, b, [0, 0, 0], [0.7, 0.7, 2.6])), pose({ a }) { wings.forEach((g, i) => (g.rotation.z = (i ? 1 : -1) * (0.35 + sin(a) * 0.75))); } };
+} });
+
+/** Leaves no colour but still covers what lies behind it. */
+const hidden = new THREE.MeshBasicMaterial({ colorWrite: false, side: THREE.DoubleSide });
+/** The same calf with an unseen body, so every hat follows each frame of the head. */
+const hats = HATS.map((h) => sheet({ name: `hut-${h.id}`, scale: 27, canvas: 72, pitch: 34, centerY: 0.5, dirs: [0, 62, 180], clips: CALF_CLIPS, ...SOFT, build(k) {
+  const rig = calf(k); rig.root.traverse((o) => { if (o instanceof THREE.Mesh) { o.material = hidden; o.renderOrder = -1; } }); rig.head.add(WEAR[h.id](k)); return rig;
+} }));
+
 export default [
+  crystal('kristall-1', PI / 4), crystal('kristall-2', -PI / 4), hole('loch-1', ['#7fd0ff', '#ffffff'], '#4f7fc9'), hole('loch-2', ['#ff9fd0', '#fff2c0'], '#c0588f'), butterfly, ...hats,
   sheet({ name: 'kalb', scale: 27, canvas: 64, pitch: 34, centerY: 0.5, dirs: [0, 62, 180], clips: CALF_CLIPS, ...SOFT, build: calf }),
   sheet({ name: 'katze', scale: 28, canvas: 52, pitch: 30, centerY: 0.35, dirs: [0, 62, 180], clips: { nap: { frames: 6, fps: 4 }, sit: { frames: 6, fps: 5 }, walk: { frames: 6, fps: 13 } }, ...SOFT, build: cat }),
   sunflower, bean, crate, churn, gate, rune('mondrune', true), rune('sonnenrune', false), puddle, clover, cloud, far('fern-a', 1.1, 1), far('fern-b', 0.8, 4),
