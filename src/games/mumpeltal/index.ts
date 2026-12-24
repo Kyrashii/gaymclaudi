@@ -79,7 +79,7 @@ const create: CreateGame = async (ctx) => {
       if (scene.on) { const { biome } = world.map, l = biome.indoor ? (biome.dark ? ([0.8, 0.78, 0.95] as const) : ([0.98, 0.95, 0.95] as const)) : daylight(clock(st.d.time)); scene.draw([0.3 + l[0] * 0.7, 0.3 + l[1] * 0.7, 0.35 + l[2] * 0.65], biome.look === 'innen' || biome.look === 'hoehle' ? [] : [0, 1, 2, 3, 4, 5, 6].map((i) => biome.trees[i % biome.trees.length]), biome.indoor ? [] : [...biome.flowers, biome.tall, biome.tall]); }
       else view.draw(world, d, { stick: mode === 'play' && !world.busy && Math.hypot(stick.x, stick.y) > 0 ? stick.base : null });
     },
-    pause: () => { if (mode === 'play') { if (!scene.on && !world.busy) story.save(); else st.write(); } },
+    pause: () => { if (mode === 'play' && !scene.on && !world.busy) story.save(); /* A scene is saved as a whole, a fight after every turn. */ },
     resume: () => { if (mode === 'play' && !scene.on && !world.busy) story.song(); },
     destroy() { offView(); stick.destroy(); renderer.destroy(); ctx.ui.removeEventListener('pointerdown', anywhere); },
   };

@@ -103,6 +103,8 @@
 .mt-status { display: inline-flex; align-items: center; gap: 4px; background: #4a2c4a; color: #fff; border-radius: 7px; padding: 1px 7px 1px 3px; font-size: 0.92rem; }
 .mt-types { display: inline-flex; gap: 6px; }
 .mt-type { display: inline-flex; align-items: center; gap: 4px; background: var(--c); color: #fff; border-radius: 8px; padding: 3px 9px 3px 5px; font-size: 0.98rem; }
+.mt-sheet:has(.mt-tiles) { overflow-y: auto; overscroll-behavior: contain; }
+.mt-sheet:has(.mt-tiles), .mt-sheet:has(.mt-tiles) * { touch-action: pan-y; }
 .mt-tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 14px 0; }
 .mt-tile { min-height: 84px; border: 0; border-radius: 16px; background: #ffd98a; color: inherit; display: flex; align-items: center; gap: 7px; padding: 8px; text-align: left; box-shadow: 0 5px 0 #d99f5a; }
 .mt-tile:active, .mt-row:not(.flat, .no):active, .mt-cell:active, .mt-atk:not(.no):active { transform: translateY(2px); }
@@ -245,7 +247,14 @@ button.mt-msg { display: flex; align-items: flex-start; }
   .mt-sheet > .mt-chart { grid-area: map; height: calc(100dvh - 24px); margin: 12px 0; max-width: none; }
   .mt-town { min-width: 60px; font-size: 0.95rem; }
   .mt-town i { width: 16px; height: 16px; }
-  .mt-sheet:has(.mt-tiles) { overflow-y: auto; touch-action: pan-y; }
+}
+@media (max-width: 350px) {
+  .mt-atk strong { white-space: normal; hyphens: auto; font-size: 1rem; }
+  .mt-plate { padding: 7px 8px 8px; }
+  .mt-plate strong { font-size: 0.95rem; }
+  .mt-plate .mt-icon { --z: 0.75 !important; }
+  .mt-tile strong { font-size: 1.02rem; }
+  .mt-vals { grid-template-columns: 1fr; }
 }
 @media (min-width: 700px) and (min-height: 561px) {
   .mt-fight { left: 50%; right: auto; width: min(100%, 900px); transform: translateX(-50%); }

@@ -85,24 +85,29 @@ export class World {
   /** Breadth first over tiles; good enough for maps of this size. */
   path(tx: number, ty: number, near = false): [number, number][] | null {
     const { w, h } = this.map, g = this.ground, sx = Math.floor(this.x / TILE), sy = Math.floor(this.y / TILE), from = new Int32Array(w * h).fill(-1), q = [sy * w + sx];
-    from[q[0]] = q[0]; let hit = -1, best = 1e9;
+    from[q[0]] = q[0]; let hit = -1, best = 1e9, close = -1;
     const people = new Set(this.actors.map((a) => Math.floor(a.y / TILE) * w + Math.floor(a.x / TILE)));
     for (let i = 0; i < q.length && i < 4000; i++) {
       const p = q[i], x = p % w, y = (p / w) | 0, d = Math.abs(x - tx) + Math.abs(y - ty);
       if (d === 0 || (near && d === 1)) { hit = p; break; }
-      if (d < best) best = d;
+      if (d < best) { best = d; close = p; }
       const k = kindAt(this.map, x, y); if (p !== q[0] && (k === 'eis' || k.startsWith('strom'))) continue;
       for (const [dx, dy] of [[0, 1], [0, -1], [1, 0], [-1, 0]]) { const a = x + dx, b = y + dy, n = b * w + a; if (a < 0 || b < 0 || a >= w || b >= h || from[n] >= 0 || blocked(g, a, b) || people.has(n)) continue; from[n] = p; q.push(n); }
     }
+    // A tap into the bushes leads as close as one gets.
+    if (hit < 0 && !near && best <= 3) hit = close;
     if (hit < 0) return null;
     const out: [number, number][] = [];
     for (let p = hit; p !== q[0]; p = from[p]) out.push([(p % w) * TILE + 8, ((p / w) | 0) * TILE + 11]);
     return out.reverse();
   }
   tap(px: number, py: number) {
+    // Doors and ways out lie at the very edge of a tile, so take the last bit as well.
+    const e = this.map.exits.find((e) => px > e.x * TILE - 12 && px < (e.x + e.w) * TILE + 12 && py > e.y * TILE - 14 && py < (e.y + e.h) * TILE + 14);
     const t = this.pickAt(px, py);
-    if (t) { const [x, y] = this.spotOf(t); if (Math.hypot(x - this.x, y - this.y) < 30) { this.route = []; this.hooks.use(t); return; } this.route = this.path(Math.floor(x / TILE), Math.floor(y / TILE), true) ?? []; this.then = this.route.length ? t : null; return; }
+    if (t && !(e && t.t === 'pet')) { const [x, y] = this.spotOf(t); if (Math.hypot(x - this.x, y - this.y) < 30) { this.route = []; this.hooks.use(t); return; } this.route = this.path(Math.floor(x / TILE), Math.floor(y / TILE), true) ?? []; this.then = this.route.length ? t : null; return; }
     this.then = null; this.route = this.path(Math.floor(px / TILE), Math.floor(py / TILE)) ?? [];
+    if (e) { const [ax, ay] = this.route.at(-1) ?? [this.x, this.y], bx = clamp(ax, e.x * TILE + 2, (e.x + e.w) * TILE - 2), by = clamp(ay, e.y * TILE + 2, (e.y + e.h) * TILE - 2); if (Math.hypot(bx - ax, by - ay) < 26) this.route.push([bx, by]); return; }
     const last = this.route.at(-1); if (last && Math.floor(px / TILE) === Math.floor(last[0] / TILE)) { last[0] = clamp(px, last[0] - 3, last[0] + 3); }
   }
   spotOf(t: Target): [number, number] {

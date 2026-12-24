@@ -34,11 +34,13 @@ export class Director implements Story {
     this.world.busy = true; this.world.route = []; this.ctx.input.release();
     await f(); this.calm();
   }
-  calm() { this.world.busy = false; this.view.focus = null; this.ctx.input.release(); this.ui.showHud(true); this.song(); this.save(); }
+  calm() { for (const k of this.done.splice(0)) delete this.flags[k]; this.world.busy = false; this.view.focus = null; this.ctx.input.release(); this.ui.showHud(true); this.song(); this.save(); }
   song() { const { biome } = this.world.map; this.ctx.audio.play(this.flags.walzer && !biome.indoor && isNight(this.st.d.time) ? SONGS.schlaflied : SONGS[biome.song]); }
   save() { this.world.save(); this.st.write(); }
 
   /* ---------------------------------------------- what a script can do */
+  /** Fights won inside the running scene. */
+  private done: string[] = [];
   async say(who: string | null, name: string, ...lines: string[]) { if (lines.length) await this.ui.say(who === 'held' ? this.st.d.look : who, name, lines); }
   read(...lines: string[]) { return this.say(null, '', ...lines); }
   ask(q: string, options: string[]) { return this.ui.ask(q, options); }
@@ -82,6 +84,8 @@ export class Director implements Story {
     return r;
   }
   async fight(id: string, name: string, who: string, t: TrainerDef) {
+    // Won, but the tab was closed before the scene around it had ended: only the scene plays again.
+    const mark = `sieg:${id}`; this.done.push(mark); if (this.flags[mark]) return true;
     const again = this.st.d.fight?.id === id;
     if (!again) await this.say(who, name, ...t.before);
     const r = await this.battle({ id, kind: 'trainer', who, name, wit: t.wit, potions: t.potions, foes: () => t.team.map(([s, l]) => makeMon(this.st.rng, s, l, '', { gifts: t.boss ? [2, 2, 2, 2] : [1, 1, 1, 1], gold: undefined })), song: t.boss ? 'boss' : 'trainer' });
@@ -92,7 +96,7 @@ export class Director implements Story {
     }
     if (t.lost) await this.say(who, name, t.lost);
     this.st.d.knoepfe += t.prize; this.sfx('buy'); this.ui.toast(`${t.prize} Knöpfe gewonnen`, 'knopf'); if (id === 'rivale1') this.st.healAll();
-    return true;
+    this.flags[mark] = 1; this.save(); return true;
   }
   async trainer(a: Actor, spotted: boolean) {
     const { npc } = a, t = npc.trainer!, id = `t:${this.world.map.id}:${npc.id}`;
@@ -100,7 +104,7 @@ export class Director implements Story {
     if (!this.st.fit) { await this.say(npc.who, npc.name, 'Deine Freunde sind ja völlig erschöpft. Ruht euch erst mal aus.'); return; }
     if (spotted) { a.alert = 0.8; this.sfx('entdeckt'); this.ctx.haptic('bump'); await this.wait(0.7); const dx = this.world.x - a.x, dy = this.world.y - a.y, l = Math.hypot(dx, dy), k = Math.max(0, l - 21) / (l || 1); await this.walk(npc.id, (a.x + dx * k) / 16, (a.y + dy * k) / 16); }
     this.turnTo(a); await this.fight(id, npc.name, npc.who, t);
-    this.flags[id] = 1; await t.won?.(this); this.refresh();
+    await t.won?.(this); this.flags[id] = 1; this.refresh();
   }
   private turnTo(a: Actor) { const { world } = this; a.heading = Math.atan2(world.y - a.y, world.x - a.x); world.look(a.x, a.y); }
   /** Everybody wakes up where there was cocoa last. */

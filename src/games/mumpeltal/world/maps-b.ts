@@ -246,7 +246,7 @@ export const mapsB = (): GameMap[] => {
       if (!s.flags.leise) {
         await L('Drei Millionen vierhunderttausendundsieben …', 'Jetzt habe ich mich verzählt.'); s.face('leise', 's');
         await L('Weißt du, wie es ist, neunzehn Jahre wach zu sein? Jede Uhr, jeder Vogel, jeder Tropfen schreit.', ...(s.flags.bildchen ? ['Du warst in meinem Zimmer? Du hast das Bild gesehen? Dann weißt du ja, auf wen ich warte.'] : ['Ich hatte einmal ein Schaf. Niemand sonst konnte es sehen. Bei ihm konnte ich schlafen.']), 'Wenn es nur still genug ist, höre ich es zurückkommen. Und du wirst mir diese Stille nicht nehmen!');
-        await s.fight('leise', 'Direktorin Leise', 'leise', { team: [['sockenspuk', 35], ['quallerina', 35], ['schattenschnurr', 36], ['morphelia', 38]], prize: 2500, potions: 1, wit: 0.9, boss: true, before: [], lost: '', after: [] });
+        await s.fight('leise', 'Direktorin Leise', 'leise', { team: [['sockenspuk', 34], ['quallerina', 35], ['schattenschnurr', 35], ['morphelia', 37]], prize: 2500, potions: 1, wit: 0.85, boss: true, before: [], lost: '', after: [] });
         s.flags.leise = 1; s.save();
       }
       await L('Es ist … es ist trotzdem nicht gekommen. In all der Stille. Nie.');

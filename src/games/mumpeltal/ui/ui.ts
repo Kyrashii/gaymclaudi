@@ -45,7 +45,7 @@ export class Ui {
   showHud(on: boolean) { this.hud.hidden = !on; }
   setAct(label: string | null) { if ((label ?? '') === this.actShown) return; this.actShown = label ?? ''; this.actBtn.hidden = !label; if (label) this.actBtn.textContent = label; }
   clear() { this.layer.replaceChildren(); this.next = null; }
-  toast(text: string, ic?: Icon) { const t = el('p', 'mt-toast', ic ? icon(ic, 1.2) : null, text); this.toasts.append(t); setTimeout(() => t.classList.add('gone'), 2200); setTimeout(() => t.remove(), 2700); while (this.toasts.childElementCount > 3) this.toasts.firstChild!.remove(); }
+  toast(text: string, ic?: Icon) { const t = el('p', 'mt-toast', ic ? icon(ic, 1.2) : null, text); this.toasts.append(t); const old = [...this.toasts.querySelectorAll('.mt-toast')]; old.slice(0, -2).forEach((x) => x.remove()); setTimeout(() => t.classList.add('gone'), 2200); setTimeout(() => t.remove(), 2700); while (this.toasts.childElementCount > 3) this.toasts.firstChild!.remove(); }
   place(name: string) { this.toasts.querySelectorAll('.mt-place').forEach((p) => p.remove()); const t = el('p', 'mt-place', name); this.toasts.append(t); setTimeout(() => t.remove(), 2600); }
 
   /* ================================================ talk */

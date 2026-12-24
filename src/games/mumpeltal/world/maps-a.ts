@@ -86,15 +86,20 @@ export const mapsA = (): GameMap[] => {
     b.put('regal', 1, 3).put('regal', 3, 3).put('regal', 9, 3).put('pflanze', 11, 5).put('pflanze', 1, 6).put('tisch', 9, 8).put('fenster', 6, 1, { free: true }).put('bild', 8, 1, { free: true }).rect(4, 6, 5, 3, 'teppich');
     b.npc({ id: 'fenja', who: 'fenja', name: 'Tante Fenja', x: 6.5, y: 4.6, face: 's', talk: async (s) => {
       const F = (...l: string[]) => s.say('fenja', 'Tante Fenja', ...l);
+      // Each part stands alone, because a closed tab may cut in anywhere.
       if (!s.flags.starter) {
         await F(`${s.player}! Gut, dass du da bist.`, 'Du weißt ja: Im Mumpeltal leben die Mumpel. Kleine Wesen, große Persönlichkeit.', 'Abends singt ihnen die Spieluhr ein Schlaflied. Gestern blieb sie stumm, und jetzt sind alle ganz durcheinander.', 'Ich möchte, dass du hinaufgehst und nachsiehst, was los ist. Aber nicht allein!');
         const id = await s.starter();
         s.flags.starter = STARTERS.indexOf(id) + 1; s.refresh();
-        await s.receive(id, 5);
+        await s.receive(id, 5); s.save();
+      }
+      if (!s.flags.buch) {
         await F('Ihr zwei seht jetzt schon aus wie beste Freunde.', 'Hier sind Schleifen. Bindest du einem wilden Mumpel eine um und es behält sie an, will es mit dir gehen.');
         await s.give('schleife', 8); await s.give('beere', 3);
         await F('Und dieses Buch füllt sich von selbst mit jedem Mumpel, das du triffst. Fünfzig soll es geben. Ich habe elf gesehen.');
-        s.flags.buch = 1;
+        s.flags.buch = 1; s.save();
+      }
+      if (!s.flags.rivale1) {
         await s.say('jonte', 'Jonte', 'Warte! Ich will auch!'); await s.walk('jonte', 7.5, 6.5); s.face('jonte', 'w');
         const his = rival(s, 0);
         await s.say('jonte', 'Jonte', 'Fenja hat mir auch eins gegeben. Wir haben uns sofort verstanden. Es hat mein Brötchen gegessen.', 'Los, ein Übungskampf! Wer verliert, trägt den Proviant.');
