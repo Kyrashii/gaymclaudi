@@ -23,7 +23,7 @@ export class HoleView {
   private coins: THREE.Mesh[] = [];
   private flag = new THREE.Group(); private cloth!: THREE.Mesh; private crowd: { m: THREE.Mesh; y: number; k: number }[] = [];
   private near = 0; private party = 0; private lamps: V3[] = [];
-  private land!: Shape;
+  private land!: Shape; private keys: { patch: Patch; keys: { m: THREE.Mesh; h: number }[] }[] = [];
 
   constructor(private stage: Stage, readonly course: Course, readonly world: WorldId, seed = 1) {
     const { box } = course;
@@ -118,6 +118,7 @@ export class HoleView {
     c.patches.forEach((p: Patch) => {
       const b = new Brush(), a = 'dir' in p ? (p.dir * PI) / 180 : 0;
       if (p.kind === 'wind') { this.fan(p); return; }
+      if (p.kind === 'keys') { this.piano(p); return; }
       const inside: Shape = { d: (x, y) => { let d = Infinity; for (const k of c.decks) if (!k.def.move && !k.def.on) d = min(d, k.shape.d(x, y)); return max(d, p.shape.d(x, y), CUP - hypot(x - c.def.cup[0], y - c.def.cup[1])); }, box: p.shape.box };
       const lift = p.kind === 'sand' || p.kind === 'cream' ? 0.03 : 0.014, h = (x: number, y: number) => c.staticTop(x, y) + lift * (p.kind === 'sand' || p.kind === 'cream' ? smooth(-p.shape.d(x, y) / 0.12) + 0.3 : 1), top = (x: number, y: number) => { const v = h(x, y); return v === -Infinity ? c.floorAt(x, y) + lift : v; };
       const kind = { sand: K.sand, ice: K.ice, cream: K.cream, water: K.water, boost: K.boost, belt: K.belt }[p.kind], color = p.kind === 'boost' ? '#ff9d4a' : p.kind === 'belt' ? '#8d6a86' : T[p.kind];
@@ -126,6 +127,18 @@ export class HoleView {
       const m = this.add(b); if (m) m.userData.noShadow = true;
       if (p.kind === 'belt') { const e = new Brush(), [x0, y0, x1, y1] = p.shape.box, side = abs(cos(a)) > 0.7; for (const k of [0, 1]) { const y = k ? y1 : y0, x = k ? x1 : x0; if (side) e.box(x1 - x0, 0.03, 0.07, '#ffe3a8', { at: [mx, top(mx, my) + 0.012, -y] }); else e.box(0.07, 0.03, y1 - y0, '#ffe3a8', { at: [x + (k ? -0.04 : 0.04), top(mx, my) + 0.012, -my] }); } const q = this.add(e); if (q) q.userData.noShadow = true; }
     });
+  }
+
+  /** Light and dark keys across the lane. They dip when the ball is on them. */
+  private piano(p: Extract<Patch, { kind: 'keys' }>) {
+    const { course: c } = this, [x0, y0, x1, y1] = p.shape.box, a = (p.dir * PI) / 180, side = abs(cos(a)) > 0.7, long = side ? x1 - x0 : y1 - y0, wide = (side ? y1 - y0 : x1 - x0) - 0.06, step = long / p.n, mx = (x0 + x1) / 2, my = (y0 + y1) / 2;
+    const keys = Array.from({ length: p.n }, (_, i) => {
+      const u = (i + 0.5) * step - long / 2, x = mx + cos(a) * u, y = my + sin(a) * u, b = new Brush(), dark = [1, 3, 6].includes(i % 7), col = dark ? '#5a4668' : '#fffaf0';
+      b.pad(side ? step - 0.05 : wide, 0.05, side ? wide : step - 0.05, 0.02, col); b.box(side ? step * 0.4 : 0.16, 0.012, side ? 0.16 : step * 0.4, dark ? '#a88bf0' : ['#ff7f8f', '#ffcf4a', '#5fc9a8', '#6fb8ff'][i % 4], { at: [0, 0.028, 0] });
+      const m = this.add(b)!; m.position.set(x, c.floorAt(x, y) + 0.01, -y); m.userData.noShadow = true;
+      return { m, h: m.position.y };
+    });
+    this.keys.push({ patch: p, keys });
   }
 
   /** Something that blows, standing beside the lane. */
@@ -169,7 +182,7 @@ export class HoleView {
   private blocked(x: number, y: number, r: number) {
     for (const k of this.course.rails) for (let i = 0; i <= k.n; i += 4) if (hypot(k.pts[i * 3] - x, k.pts[i * 3 + 1] - y) < r + 0.5) return true;
     if (this.course.patches.some((p) => p.kind === 'wind' && p.shape.d(x, y) < 1.7)) return true;
-    return this.course.decks.some((d) => (d.def.move || d.def.on) && [0, 1, 2, 3, 4, 5, 6].some((t) => { const m = d.def.move?.(t) ?? {}; return d.shape.d(x - (m.x ?? 0), y - (m.y ?? 0)) < r + 0.3; })) || (this.course.def.things ?? []).some((t) => (t.kind === 'pendulum' ? hypot(t.at[0] - x, t.at[1] - y) < 2.2 + r : false));
+    return this.course.decks.some((d) => (d.def.move || d.def.on) && [0, 1, 2, 3, 4, 5, 6].some((t) => { const m = d.def.move?.(t) ?? {}; return d.shape.d(x - (m.x ?? 0), y - (m.y ?? 0)) < r + 0.3; })) || (this.course.def.things ?? []).some((t) => (t.kind === 'train' ? t.pts.some((p) => hypot(p[0] - x, p[1] - y) < 0.8 + r) : t.kind === 'pendulum' ? hypot(t.at[0] - x, t.at[1] - y) < 2.2 + r : false));
   }
   private height(x: number, y: number) {
     const g = this.course.ground, d = this.lane(x, y), e = -this.land.d(x, y);
@@ -237,13 +250,14 @@ export class HoleView {
 
   update(w: World, dt: number, alpha: number) {
     const t = (w.s.tick + alpha) / 60;
-    for (const m of this.models) m?.update?.(t, dt);
+    for (const m of this.models) m?.update?.(t, dt, w.s.flags ?? 0);
     for (const { group, deck, mat } of this.decks) {
       const [px, py] = deck.def.pivot ?? [0, 0], m = deck.def.move?.(t);
       group.position.set(px + (m?.x ?? 0), m?.h ?? 0, -py - (m?.y ?? 0)); group.rotation.y = m?.turn ?? 0;
       if (deck.def.on && mat) { const on = deck.def.on(t), last = !deck.def.on(t + 0.7), next = deck.def.on(t + 0.4); mat.uniforms.uAlpha.value = on ? (last && sin(t * 40) > 0 ? 0.6 : 1) : next ? 0.4 : 0.14; group.position.y -= on ? (last ? 0.03 : 0) : 0.22; }
     }
     this.coins.forEach((m, i) => { m.rotation.y = t * 2.4 + i; });
+    for (const { patch, keys } of this.keys) { const on = w.ball.ground && patch.shape.d(w.ball.x, w.ball.y) < 0; keys.forEach(({ m, h }, i) => { m.position.y += ((on && w.s.key === i ? h - 0.035 : h) - m.position.y) * min(1, dt * 22); }); }
     const b = w.ball, d = hypot(b.x - this.course.def.cup[0], b.y - this.course.def.cup[1]);
     this.near += ((d < 1.7 || w.s.mode === 'cup' ? 1 : 0) - this.near) * min(1, dt * 7);
     this.flag.children[0].position.y = this.near * 1.1; this.cloth.position.y = this.near * 1.1;

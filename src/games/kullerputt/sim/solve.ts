@@ -69,14 +69,17 @@ const from = (c: Course, s: State) => new World(c, { ...s, ball: { ...s.ball }, 
 
 /** Beam search for a way round the hole within par that a hand could repeat: `sure` is the share of slightly different last putts that drop too. */
 export function solve(c: Course, o: { par: number; most?: number; angles?: number; powers?: number[]; waits?: number[]; beam?: number; random?: () => number }): { shots: Shot[]; state: State; sure: number } | null {
-  const far = distances(c), { angles = 72, beam = 5, most = 6 } = o, powers = o.powers ?? [0.12, 0.2, 0.28, 0.36, 0.45, 0.55, 0.66, 0.78, 0.9, 1], waits = o.waits ?? [0], rnd = o.random ?? Math.random;
+  const way = distances(c), buttons = (c.def.things ?? []).flatMap((t) => (t.kind === 'switch' ? [t.at] : [])), need = c.colliders.reduce((m, k) => m | (k.by ?? 0), 0);
+  // First to the switches, then to the cup.
+  const far = (s: State) => { const open = buttons.filter((_, i) => need & ~(s.flags ?? 0) & (1 << i)); return open.length ? open.length * 60 + Math.min(...open.map((p) => Math.hypot(p[0] - s.ball.x, p[1] - s.ball.y))) : way(s.ball.x, s.ball.y, s.ball.h); };
+  const { angles = 72, beam = 5, most = 6 } = o, powers = o.powers ?? [0.12, 0.2, 0.28, 0.36, 0.45, 0.55, 0.66, 0.78, 0.9, 1], waits = o.waits ?? [0], rnd = o.random ?? Math.random;
   interface Node { shots: Shot[]; state: State; score: number; from: State }
   let front: Node[] = [{ shots: [], state: new World(c).s, score: Infinity, from: new World(c).s }], best: { shots: Shot[]; state: State; sure: number } | null = null;
   for (let depth = 0; depth < most && !(best && (best.sure >= 0.6 || depth >= o.par)); depth++) {
     const next: Node[] = [], wins: Node[] = [];
     for (const f of front) for (const wait of waits) for (let i = 0; i < angles; i++) for (const p0 of powers) {
       const shot = tidy([wait, ((i + rnd()) / angles) * Math.PI * 2, Math.min(1, p0 * (0.93 + rnd() * 0.14))]), w = from(c, f.state), r = putt(w, shot);
-      if (r !== 'lost') (r === 'cup' ? wins : next).push({ shots: [...f.shots, shot], state: w.s, score: far(w.ball.x, w.ball.y, w.ball.h), from: f.state });
+      if (r !== 'lost') (r === 'cup' ? wins : next).push({ shots: [...f.shots, shot], state: w.s, score: far(w.s), from: f.state });
     }
     for (const n of wins) {
       const [wait, a, p] = n.shots.at(-1)!, tries = [[0.012, 0], [-0.012, 0], [0, 0.02], [0, -0.02], [0.025, 0], [-0.025, 0], [0.01, -0.04], [-0.01, 0.04]];

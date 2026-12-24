@@ -18,8 +18,8 @@ export const FRESH: Data = {
   totals: { strokes: 0, aces: 0, holes: 0, lost: 0, bumps: 0, daily: 0 }, run: 0, daily: { day: '', strokes: 0, paid: false }, seen: false, last: 'wiese/0',
 };
 
-export const WORLD_NAMES: Record<WorldId, string> = { wiese: 'Kleewiese', zucker: 'Zuckerstadt', lagune: 'Kokosbucht', spuk: 'Spukwinkel', frost: 'Frostgipfel', sterne: 'Sternenhafen' };
-export const NEED: Record<WorldId, number> = { wiese: 0, zucker: 9, lagune: 21, spuk: 35, frost: 50, sterne: 66 };
+export const WORLD_NAMES: Record<WorldId, string> = { wiese: 'Kleewiese', zucker: 'Zuckerstadt', lagune: 'Kokosbucht', spuk: 'Spukwinkel', frost: 'Frostgipfel', sterne: 'Sternenhafen', spiel: 'Spielzimmer' };
+export const NEED: Record<WorldId, number> = { wiese: 0, zucker: 9, lagune: 21, spuk: 35, frost: 50, sterne: 66, spiel: 84 };
 export const TRAILS: Record<TrailId, { name: string; colors: string[] }> = {
   keine: { name: 'Nur Staub', colors: [] }, blueten: { name: 'Blüten', colors: ['#ffb0cf', '#ffffff', '#ff8fb3'] }, blasen: { name: 'Seifenblasen', colors: ['#bff0ff', '#ffffff', '#8fd8ff'] },
   regenbogen: { name: 'Regenbogen', colors: ['#ff6f7f', '#ffb04c', '#ffe45c', '#7fdc7a', '#6fb8ff', '#b68bff'] }, sternenstaub: { name: 'Sternenstaub', colors: ['#ffe27a', '#fff6c4', '#ffc14f'] },
