@@ -1,6 +1,7 @@
 import { Rng } from '@kit/math';
 import { BAU, DAY, GLAD_UP, GOODS, GOOD_IDS, NAMES, NEEDS, NODES, SEASONS, SEASON_DAYS, TIERS, WAYS, bau, isWay, type BauId, type Bundle, type Good, type Need, type NodeKind, type Plan, type Plant, type Season, type WayId } from './data';
-import { T, makeLand, type Land, type Place } from './maps';
+import { T, makeLand, type Land } from './maps';
+import type { Chapter, Goal, Scene } from './scenes';
 import { Paths } from './path';
 
 export const TICK = 0.1;
@@ -8,12 +9,6 @@ const LOAD = 4, OUT_FULL = 6;
 const N8 = [[0, -1], [1, 0], [0, 1], [-1, 0], [1, -1], [1, 1], [-1, 1], [-1, -1]] as const;
 const keys = <K extends string>(o: Partial<Record<K, unknown>>) => Object.keys(o) as K[];
 const sum = (o: Bundle) => { let n = 0; for (const k in o) n += o[k as Good]!; return n; };
-
-/** What a village starts with. */
-export interface Scene {
-  place: Place; stock: Bundle; knopf: number; season: Season; /** The season never changes. */ calm?: boolean; /** Building needs lamp light. */ dark?: boolean;
-  allow: Plan[]; weather?: boolean;
-}
 
 export type Step =
   | { o: 'go'; x: number; y: number }
@@ -50,16 +45,20 @@ export interface House {
 }
 export interface Node { k: NodeKind; n: number; r: number; c: number }
 export interface Deal { give: Good | 'knopf'; giveN: number; get: Good | 'knopf'; getN: number; done: boolean }
+/** A small favour one of the Wusel asks for. */
+export interface Wish { who: number; name: string; give?: Good; build?: BauId; n: number; from: number; pay: number; text: string }
 export type Weather = 'sonne' | 'regen' | 'wind';
 export interface State {
   t: number; rng: number; next: number; knopf: number; stock: Bundle; houses: House[]; folk: Wusel[]; nodes: [number, NodeKind, number, number][]; ways: [number, number][]; wear: [number, number][];
   crow: { here: boolean; t: number; deals: Deal[]; visits: number }; coming: number; weather: Weather; weatherT: number;
   made: Bundle; stats: Record<string, number>; peak: number;
+  /** Chapter of the story, bonus goals reached, whether the last chapter is done. */ step: number; bonus: boolean[]; won: boolean; wish: Wish | null; wishT: number;
 }
 export type Ev =
   | { t: 'built' | 'up' | 'placed' | 'gone' | 'removed' | 'lack'; b: House } | { t: 'made'; b: House; g: Good; n: number } | { t: 'stored'; x: number; y: number; g: Good; n: number }
   | { t: 'pick'; x: number; y: number; k: NodeKind } | { t: 'hammer'; x: number; y: number } | { t: 'born' | 'left'; w: Wusel; b: House } | { t: 'season'; s: Season } | { t: 'weather'; w: Weather }
-  | { t: 'crow'; here: boolean } | { t: 'dance'; w: Wusel } | { t: 'fund'; x: number; y: number; n: number } | { t: 'stage'; b: House; n: number };
+  | { t: 'crow'; here: boolean } | { t: 'dance'; w: Wusel } | { t: 'fund'; x: number; y: number; n: number } | { t: 'stage'; b: House; n: number }
+  | { t: 'chapter'; n: number } | { t: 'won' } | { t: 'bonus'; g: Goal } | { t: 'wish'; done: boolean; wish: Wish };
 
 const WAY_NO: Record<WayId, number> = { weg: 1, knopfweg: 2, steg: 3 };
 export const WAY_AT: (WayId | null)[] = [null, 'weg', 'knopfweg', 'steg'];
@@ -69,7 +68,7 @@ export class World {
   readonly nodes = new Map<number, Node>();
   /** House id per tile, 0 = none. */
   readonly occ: Int32Array; readonly ways: Uint8Array; readonly wear: Float32Array; readonly cost: Float32Array; readonly comp: Int16Array;
-  s: State; events: Ev[] = [];
+  s: State; events: Ev[] = []; allow: Plan[] = [];
   /** Counts up whenever roads, houses or trails changed the look of the ground. */
   version = 0; dirt = new Set<number>();
   /** Made and used per minute, a sliding average. */
@@ -88,12 +87,13 @@ export class World {
       this.remap();
     } else {
       this.rng = new Rng(scene.place.seed * 31 + 5);
-      this.s = { t: 0, rng: 0, next: 1, knopf: scene.knopf, stock: { ...scene.stock }, houses: [], folk: [], nodes: [], ways: [], wear: [], crow: { here: false, t: 25, deals: [], visits: 0 }, coming: 0, weather: 'sonne', weatherT: 70, made: {}, stats: {}, peak: 0 };
+      this.s = { t: 0, rng: 0, next: 1, knopf: scene.knopf, stock: { ...scene.stock }, houses: [], folk: [], nodes: [], ways: [], wear: [], crow: { here: false, t: 25, deals: [], visits: 0 }, coming: 0, weather: 'sonne', weatherT: 70, made: {}, stats: {}, peak: 0, step: 0, bonus: scene.bonus.map(() => false), won: false, wish: null, wishT: 60 };
       for (const [t, k] of this.land.nodes) this.nodes.set(t, { k, n: NODES[k].n, r: 0, c: 0 });
       const [x, y] = this.land.start, boot = this.put('stiefel', x, y); boot.ok = true; boot.works = null; boot.tier = 0; this.remap();
       for (let i = 0; i < 6; i++) this.born(boot, true);
       this.events = [];
     }
+    this.open();
     for (const h of this.s.houses) this.charmOf(h);
   }
 
@@ -134,9 +134,15 @@ export class World {
   affordable(p: Plan) { return isWay(p) ? keys(WAYS[p].cost).every((g) => this.stock(g) >= WAYS[p].cost[g]!) && this.s.knopf >= WAYS[p].knopf : this.s.knopf >= (bau(p).knopf ?? 0); }
   /** Goods of a plan that are not in stock yet. */
   missing(cost: Bundle) { return keys(cost).filter((g) => this.stock(g) < cost[g]!); }
-  lit(x: number, y: number) { return this.s.houses.some((h) => { const b = bau(h.k), r = h.k === 'stiefel' ? 8.5 : h.ok ? b.lamp : 0; return !!r && Math.hypot(h.x + b.w / 2 - x, h.y + b.h / 2 - y) < r; }); }
+  /** Every lamp as x, y and reach. */
+  lamps: [number, number, number][] = [];
+  private lampsNow() { this.lamps = this.s.houses.flatMap((h) => { const b = bau(h.k), r = h.k === 'stiefel' ? 8.5 : h.ok ? b.lamp ?? 0 : 0; return r ? [[h.x + b.w / 2, h.y + b.h / 2, r] as [number, number, number]] : []; }); }
+  lit(x: number, y: number) { for (const [a, b, r] of this.lamps) if ((a - x) ** 2 + (b - y) ** 2 < r * r) return true; return false; }
   door(h: House): [number, number] { const b = bau(h.k); return h.k === 'hafer' || h.k === 'minze' ? [h.x + 1.5, h.y + 2.6] : [h.x + b.w / 2, h.y + b.h - 0.12]; }
   nodesNear(k: NodeKind, x: number, y: number, r: number) { const out: number[] = [], { size } = this; for (let j = Math.floor(y - r); j <= y + r; j++) for (let i = Math.floor(x - r); i <= x + r; i++) if (this.inside(i, j) && Math.hypot(i + 0.5 - x, j + 0.5 - y) <= r && this.nodes.get(j * size + i)?.k === k) out.push(j * size + i); return out; }
+  private around = new Map<number, number[]>();
+  /** Plants a hut works on. Remembered until something is built or planted. */
+  plantsOf(h: House) { let l = this.around.get(h.id); if (!l) { const b = bau(h.k); this.around.set(h.id, (l = this.nodesNear(b.node ?? h.plant, h.x + b.w / 2, h.y + b.h / 2, b.radius!))); } return l; }
   soilOf(x: number, y: number) { let n = 0; for (let j = 0; j < 3; j++) for (let i = 0; i < 3; i++) if (this.inside(x + i, y + j) && this.land.ground[(y + j) * this.size + x + i] === T.Erde) n++; return n / 9; }
 
   /** Why a plan does not fit here, or null when it does. */
@@ -183,7 +189,7 @@ export class World {
     if (this.blocked(p, x, y) || !this.affordable(p)) return null;
     if (isWay(p)) { this.paint(p, x, y); return null; }
     const h = this.put(p, x, y); this.s.knopf -= bau(p).knopf ?? 0; this.remap();
-    if (h.k === 'gaertner') h.plant = (['busch', 'beere', 'puste', 'blume'] as const).find((k) => this.scene.allow.includes(({ busch: 'zweigler', beere: 'beerler', puste: 'puster', blume: 'hummeln' } as const)[k])) ?? 'busch';
+    if (h.k === 'gaertner') h.plant = (['busch', 'beere', 'puste', 'blume'] as const).find((k) => this.allow.includes(({ busch: 'zweigler', beere: 'beerler', puste: 'puster', blume: 'hummeln' } as const)[k])) ?? 'busch';
     this.events.push({ t: 'placed', b: h });
     return h;
   }
@@ -191,7 +197,7 @@ export class World {
   paint(p: WayId, x: number, y: number) {
     if (this.blocked(p, x, y) || !this.affordable(p)) return false;
     const t = y * this.size + x, w = WAYS[p];
-    this.erase(x, y); this.pay(w.cost); this.s.knopf -= w.knopf; this.ways[t] = WAY_NO[p]; this.wear[t] = 0; this.nodes.delete(t); this.low.delete(t); this.version++;
+    this.erase(x, y); this.pay(w.cost); this.s.knopf -= w.knopf; this.ways[t] = WAY_NO[p]; this.wear[t] = 0; this.nodes.delete(t); this.low.delete(t); this.around.clear(); this.version++;
     if (p === 'steg') this.remap(); else this.recost(t);
     if (p === 'knopfweg') for (const h of this.s.houses) this.charmOf(h);
     return true;
@@ -241,7 +247,7 @@ export class World {
     return null;
   }
   /** A tier is open when everything its homes ask for can be built. */
-  mayTier(n: number) { const a = this.scene.allow; return n <= 1 || (n === 2 ? a.includes('toaster') && a.includes('spieluhr') : n === 3 ? a.includes('strick') && a.includes('teestube') && a.includes('badetasse') : a.includes('glas') && a.includes('kerzler') && a.includes('buecherei')); }
+  mayTier(n: number) { const a = this.allow; return n <= 1 || (n === 2 ? a.includes('toaster') && a.includes('spieluhr') : n === 3 ? a.includes('strick') && a.includes('teestube') && a.includes('badetasse') : a.includes('glas') && a.includes('kerzler') && a.includes('buecherei')); }
   upgrade(h: House) {
     if (this.upBlocked(h)) return false;
     const next = TIERS[h.tier + 1]; this.s.knopf -= next.knopf ?? 0;
@@ -283,6 +289,7 @@ export class World {
     this.cost[t] = w ? 0.56 : g === T.Wasser || g === T.Dickicht ? 0 : o ? (bau(o.k).kind === 'feld' ? 1.5 : bau(o.k).w === 1 ? 2.4 : 7) : d ? (d.k === 'fels' ? 4 : 1.35) : 1 - 0.26 * Math.min(1, this.wear[t] / 40);
   }
   private remap() {
+    this.lampsNow(); this.around.clear();
     const { size, comp, cost } = this; for (let t = 0; t < size * size; t++) this.recost(t);
     comp.fill(-1); let c = 0;
     for (let t = 0; t < size * size; t++) {
@@ -324,16 +331,40 @@ export class World {
     for (const g of GOOD_IDS) { if (this.plus[g]) this.plus[g]! *= 59 / 60; if (this.minus[g]) this.minus[g]! *= 59 / 60; }
     if (Math.floor(s.t) % 10 === 0) this.wear.forEach((v, t) => { if (v > 0) { const l = this.trail(t); this.wear[t] = Math.max(0, v - 0.7); if (this.trail(t) !== l) { this.dirt.add(t); this.recost(t); } } });
     if (this.scene.weather !== false && (s.weatherT -= 1) <= 0) { const next = s.weather === 'sonne' ? (this.rng.chance(0.55) ? 'regen' : 'wind') : 'sonne'; s.weather = next; s.weatherT = next === 'sonne' ? 60 + this.rng.next() * 80 : 28 + this.rng.next() * 25; this.events.push({ t: 'weather', w: next }); }
-    this.homesSecond(); this.crowSecond();
+    this.homesSecond(); this.crowSecond(); this.story();
     if (++this.wake % 2 === 0) this.hire();
     for (const h of s.houses) {
       if (!h.ok) continue; const b = bau(h.k);
       if (b.kind === 'feld' && h.sown && h.grow < 1 && !winter) h.grow = Math.min(1, h.grow + ((1 + this.soilOf(h.x, h.y)) * (s.weather === 'regen' ? 1.4 : 1)) / b.time!);
-      const l = this.lackOf(h); if (l !== h.lack) { h.lack = l; h.seen = s.t; }
+      if ((this.wake + h.id) % 2) continue; const l = this.lackOf(h); if (l !== h.lack) { h.lack = l; h.seen = s.t; }
     }
   }
   /** 0 grass, 1 a few prints, 2 trampled path. */
   trail(t: number) { const w = this.wear[t]; return w > 34 ? 2 : w > 12 ? 1 : 0; }
+
+  /* ------------------------------------------------ the story */
+  get chapter(): Chapter { return this.scene.chapters[Math.min(this.s.step, this.scene.chapters.length - 1)]; }
+  private open() { this.allow = [...new Set([...this.scene.allow, ...this.scene.chapters.slice(0, this.s.step + 1).flatMap((c) => c.open ?? [])])]; }
+  private story() {
+    const s = this.s;
+    this.scene.bonus.forEach((g, i) => { if (!s.bonus[i] && g.read(this) >= g.n) { s.bonus[i] = true; this.events.push({ t: 'bonus', g }); } });
+    if (!s.won && this.chapter.goals.every((g) => g.read(this) >= g.n)) {
+      if (s.step >= this.scene.chapters.length - 1) { s.won = true; this.events.push({ t: 'won' }); }
+      else { s.step++; this.open(); const g = this.chapter.gift; if (g) { s.knopf += g.knopf ?? 0; if (g.stock) this.refund(g.stock); } this.events.push({ t: 'chapter', n: s.step }); }
+    }
+    if (!s.wish) { if ((s.wishT -= 1) <= 0 && s.folk.length >= 10) this.wishFor(); return; }
+    if (s.wish.build && this.count(s.wish.build) >= s.wish.from + s.wish.n) this.grant();
+  }
+  private wishFor() {
+    const r = this.rng, w = r.pick(this.s.folk), goods = GOOD_IDS.filter((g) => this.knows(g) && !['zweige', 'bretter', 'kiesel', 'hafer', 'mehl', 'minze', 'flausch', 'papier', 'garn'].includes(g) && ((this.s.made[g] ?? 0) > 5)), deco = this.allow.filter((p): p is BauId => !isWay(p) && bau(p).kind === 'schmuck');
+    if (deco.length && (!goods.length || r.chance(0.35))) { const b = r.pick(deco), n = bau(b).w > 1 ? 1 : 2; this.s.wish = { who: w.id, name: w.name, build: b, n, from: this.count(b), pay: Math.round((bau(b).knopf ?? 0) * n * 2 + 15), text: r.pick(['Hier fehlt noch etwas Hübsches!', 'Davon habe ich heute Nacht geträumt.', 'Das würde so gut zu meinem Fenster passen.']) }; }
+    else if (goods.length) { const g = r.pick(goods), n = GOODS[g].price > 6 ? r.int(3, 6) : r.int(6, 14); this.s.wish = { who: w.id, name: w.name, give: g, n, from: 0, pay: Math.round(n * GOODS[g].price * 2.2 + 8), text: r.pick(['Ich mache heute ein Picknick!', 'Meine Oma hat Geburtstag.', 'Ich übe für den Wettbewerb im Vielessen.', 'Bitte, bitte, bitte!', 'Das ist für eine Überraschung. Pssst!']) }; }
+    if (this.s.wish) this.events.push({ t: 'wish', done: false, wish: this.s.wish }); else this.s.wishT = 30;
+  }
+  private grant() { const w = this.s.wish!; this.s.knopf += w.pay; this.s.wish = null; this.s.wishT = 75; this.stat('wunsch'); const h = this.house(this.s.folk.find((q) => q.id === w.who)?.home ?? 0); if (h) for (const k in h.mood) h.mood[k as Need] = 1; this.events.push({ t: 'wish', done: true, wish: w }); }
+  /** Hands over the goods somebody wished for. */
+  giveWish() { const w = this.s.wish; if (!w?.give || this.stock(w.give) < w.n) return false; this.pay({ [w.give]: w.n }); this.grant(); return true; }
+  dropWish() { this.s.wish = null; this.s.wishT = 75; }
 
   private homesSecond() {
     const s = this.s, live = new Map<number, number>(); for (const w of s.folk) live.set(w.home, (live.get(w.home) ?? 0) + 1);
@@ -350,7 +381,7 @@ export class World {
       if (n && h.glad < 0.22 && s.folk.length > 6) { if ((h.sad += 1) > 75) { h.sad = 20; const w = s.folk.find((q) => q.home === h.id)!; this.cancel(w); s.folk.splice(s.folk.indexOf(w), 1); this.events.push({ t: 'left', w, b: h }); } } else h.sad = Math.max(0, h.sad - 2);
     }
     // Word gets around: content villages grow faster.
-    if (best && beds > 0 && fed >= Math.min(12, s.folk.length * 0.25) && this.glad > 0.4) { s.coming += 0.5 + this.glad; if (s.coming > 11) { s.coming = 0; this.born(best, false); } }
+    if (best && beds > 0 && s.folk.length < 170 && fed >= Math.min(12, s.folk.length * 0.25) && this.glad > 0.4) { s.coming += 0.5 + this.glad; if (s.coming > 11) { s.coming = 0; this.born(best, false); } }
     s.peak = Math.max(s.peak, s.folk.length);
   }
   private born(h: House, first: boolean) {
@@ -380,16 +411,22 @@ export class World {
     return out;
   }
   /** Goods this village can make or has ever had. */
-  knows(g: Good) { return this.scene.allow.some((p) => !isWay(p) && bau(p).makes === g) || this.stock(g) > 0; }
+  knows(g: Good) { return this.allow.some((p) => !isWay(p) && bau(p).makes === g) || this.stock(g) > 0; }
 
   /** Free Wusel take up work: the emptiest workshop first, whoever lives closest. */
   private hire() {
     const s = this.s, crew = new Map<number, number>(); for (const w of s.folk) if (w.job) crew.set(w.job, (crew.get(w.job) ?? 0) + 1);
     for (const w of s.folk) if (w.job) { const h = this.house(w.job); if (!h || h.off || !h.ok || crew.get(h.id)! > h.crew) { crew.set(w.job, crew.get(w.job)! - 1); w.job = 0; this.cancel(w); } }
+    // Whoever works for a full store moves to a workshop that stands empty.
+    if (this.wake % 8 === 0) {
+      const idle = (h: House) => { const m = bau(h.k).makes; return h.lack === 'voll' || h.lack === 'winter' || h.lack === 'leer' || (!!m && this.stock(m) > this.cap() * 0.7); };
+      const open = s.houses.find((h) => h.ok && !h.off && h.crew && !crew.get(h.id) && !idle(h)), w = open && s.folk.find((q) => { const h = q.job ? this.house(q.job) : undefined; return !!h && idle(h) && this.reach(q, open); });
+      if (open && w) { crew.set(w.job, crew.get(w.job)! - 1); this.cancel(w); w.job = open.id; crew.set(open.id, 1); }
+    }
     const keep = Math.max(1, Math.min(8, Math.floor(s.folk.length * 0.17))); let free = s.folk.filter((w) => !w.job);
     while (free.length > keep) {
       let best: House | null = null, q = Infinity;
-      for (const h of s.houses) { if (!h.ok || h.off || !h.crew) continue; const n = crew.get(h.id) ?? 0; if (n >= h.crew) continue; const b = bau(h.k), v = n * 3 + (b.makes === 'beeren' || b.makes === 'fisch' || b.makes === 'tau' || b.makes === 'zweige' ? 0 : 1); if (v < q) { q = v; best = h; } }
+      for (const h of s.houses) { if (!h.ok || h.off || !h.crew) continue; const n = crew.get(h.id) ?? 0; if (n >= h.crew) continue; const b = bau(h.k), v = n * 3 + (b.makes === 'beeren' || b.makes === 'fisch' || b.makes === 'tau' || b.makes === 'zweige' ? 0 : 1) + (b.makes ? Math.min(4, (this.stock(b.makes) / this.cap()) * 5) : 0) + (h.lack && h.lack !== 'niemand' ? 2 : 0); if (v < q) { q = v; best = h; } }
       if (!best) return;
       const h = best, able = free.filter((w) => this.reach(w, h)); if (!able.length) { crew.set(h.id, 99); continue; }
       const w = able.reduce((a, b) => (Math.hypot(a.x - h.x, a.y - h.y) <= Math.hypot(b.x - h.x, b.y - h.y) ? a : b));
@@ -403,9 +440,9 @@ export class World {
     if (!this.s.folk.some((w) => w.job === h.id)) return 'niemand';
     if (b.makes && (h.out[b.makes] ?? 0) >= OUT_FULL && this.stock(b.makes) >= this.cap()) return 'voll';
     if (this.winter && (b.kind === 'feld' || b.node === 'blume')) return 'winter';
-    for (const g of keys(b.takes ?? {})) if ((h.in[g] ?? 0) < b.takes![g]! && !h.due[g] && h.hum <= 0 && this.stock(g) < 1) return g;
+    for (const g of keys(b.takes ?? {})) if ((h.in[g] ?? 0) < b.takes![g]! && !h.due[g] && h.hum <= 0 && this.stock(g) < 1 + this.kept(g)) return g;
     if (b.uses && (h.in[b.uses] ?? 0) < 0.2 && this.stock(b.uses) < 1 && !h.due[b.uses]) return b.uses;
-    if (b.node && !this.nodesNear(b.node, h.x + 1, h.y + 1, b.radius!).some((t) => b.node === 'fels' || this.nodes.get(t)!.n > 0)) return 'leer';
+    if (b.node && !this.plantsOf(h).some((t) => b.node === 'fels' || (this.nodes.get(t)?.n ?? 0) > 0)) return 'leer';
     return '';
   }
 
@@ -443,12 +480,12 @@ export class World {
     if (w.t < st.s) return;
     switch (st.o) {
       case 'pick': {
-        const d = this.nodes.get(st.tile), g = bau(h!.k).makes!; if (d) { d.c = 0; if (NODES[d.k].n) { d.n--; if (d.n <= 0) { d.r = NODES[d.k].back; this.low.add(st.tile); } } w.hold = { g, n: 1 }; this.note(g, 1); this.events.push({ t: 'made', b: h!, g, n: 1 }); }
+        const d = this.nodes.get(st.tile), g = d && NODES[d.k].good; if (d && g) { d.c = 0; if (NODES[d.k].n) { d.n--; if (d.n <= 0) { d.r = NODES[d.k].back; this.low.add(st.tile); } } w.hold = { g, n: 1 }; this.note(g, 1); this.events.push({ t: 'made', b: h!, g, n: 1 }); }
         w.node = -1; break;
       }
       case 'make': { const b = bau(h!.k), g = b.makes!; h!.out[g] = (h!.out[g] ?? 0) + b.n!; this.note(g, b.n!); this.events.push({ t: 'made', b: h!, g, n: b.n! }); break; }
       case 'field': if (h!.sown) { const b = bau(h!.k), g = b.makes!; h!.sown = false; h!.grow = 0; h!.out[g] = (h!.out[g] ?? 0) + b.n!; this.note(g, b.n!); this.events.push({ t: 'made', b: h!, g, n: b.n! }); } else { h!.sown = true; h!.grow = 0; } break;
-      case 'plant': { const t = st.tile; if (!this.occ[t] && !this.ways[t] && !this.nodes.has(t)) { this.nodes.set(t, { k: h!.plant, n: 0, r: 26, c: 0 }); this.low.add(t); this.recost(t); this.stat('gepflanzt'); } w.node = -1; break; }
+      case 'plant': { const t = st.tile; if (!this.occ[t] && !this.ways[t] && !this.nodes.has(t)) { this.nodes.set(t, { k: h!.plant, n: 0, r: 26, c: 0 }); this.low.add(t); this.recost(t); this.around.clear(); this.stat('gepflanzt'); } w.node = -1; break; }
       case 'visit': { const home = w.errand && this.house(w.errand.b), b = bau(h!.k); if (b.uses) { h!.in[b.uses] = Math.max(0, (h!.in[b.uses] ?? 0) - (b.uses === 'buecher' ? 0.12 : 0.34)); } if (home) home.larder[st.k] = (home.larder[st.k] ?? 0) + st.s / 6 * NEEDS[st.k].worth; w.errand = null; this.stat(h!.k); break; }
     }
     this.next(w);
@@ -460,7 +497,7 @@ export class World {
     const up = h.works!.up; h.works = null; h.due = {};
     if (up) { h.tier++; for (const k of TIERS[h.tier].needs) if (h.mood[k] === undefined) { h.mood[k] = 0.5; h.larder[k] = 45 * TIERS[h.tier].beds; } this.events.push({ t: 'up', b: h }); }
     else { h.ok = true; if (bau(h.k).stages) h.tier = bau(h.k).stages! + 1; this.stat('gebaut'); this.events.push({ t: 'built', b: h }); }
-    for (const o of this.s.houses) this.charmOf(o);
+    this.lampsNow(); for (const o of this.s.houses) this.charmOf(o);
   }
 
   private walk(w: Wusel, x: number, y: number) {
@@ -523,9 +560,11 @@ export class World {
     }
     return false;
   }
+  /** Workshops leave a few twigs for ovens and building sites, and whatever the story asks us to save up. */
+  private kept(g: Good) { const goal = this.s.won ? undefined : this.chapter.goals.find((q) => q.save === g); return Math.max(goal?.n ?? 0, g === 'zweige' ? (this.winter ? 16 : 6) : 0); }
   private supply(w: Wusel, h: House): boolean {
     const b = bau(h.k), takes: Bundle = b.uses ? { [b.uses]: 1 } : b.takes ?? {}; let g: Good | null = null, low = Infinity;
-    for (const q of keys(takes)) { const have = ((h.in[q] ?? 0) + (h.due[q] ?? 0)) / takes[q]!; if (have < (b.uses ? 2 : 3) && this.stock(q) >= 1 && have < low) { low = have; g = q; } }
+    for (const q of keys(takes)) { const have = ((h.in[q] ?? 0) + (h.due[q] ?? 0)) / takes[q]!; if (have < (b.uses ? 2 : 3) && this.stock(q) >= 1 + this.kept(q) && have < low) { low = have; g = q; } }
     if (!g) return false;
     const s = this.storeNear(w); if (!s) return false;
     const n = Math.min(LOAD, Math.floor(this.stock(g)), b.uses === 'buecher' ? 1 : LOAD); this.reserve(w, g, n); h.due[g] = (h.due[g] ?? 0) + n; w.due = { b: h.id, g, n };
@@ -559,7 +598,7 @@ export class World {
     if (b.node) {
       if (this.winter && b.node === 'blume') return false;
       let best = -1, d = Infinity;
-      for (const t of this.nodesNear(b.node, h.x + 1, h.y + 1, b.radius!)) { const q = this.nodes.get(t)!; if (q.c || (NODES[q.k].n && q.n <= 0) || !this.canStand(t, w)) continue; const e = Math.hypot((t % this.size) + 0.5 - dx, Math.floor(t / this.size) + 0.5 - dy) + ((t * 7 + w.id) % 5) * 0.3; if (e < d) { d = e; best = t; } }
+      for (const t of this.plantsOf(h)) { const q = this.nodes.get(t); if (!q || q.c || (NODES[q.k].n && q.n <= 0) || !this.canStand(t, w)) continue; const e = Math.hypot((t % this.size) + 0.5 - dx, Math.floor(t / this.size) + 0.5 - dy) + ((t * 7 + w.id) % 5) * 0.3; if (e < d) { d = e; best = t; } }
       if (best < 0) return out > 0 && this.haul(w, h, 1);
       this.nodes.get(best)!.c = w.id; w.node = best; const x = (best % this.size) + 0.5, y = Math.floor(best / this.size) + 0.5;
       w.steps = [{ o: 'go', x: x + (x < dx ? 0.42 : -0.42), y: y + 0.3 }, { o: 'pick', b: h.id, tile: best, s: NODES[b.node].work }, { o: 'go', x: dx, y: dy }, { o: 'drop', b: h.id }];

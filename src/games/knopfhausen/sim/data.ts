@@ -17,7 +17,7 @@ export const NODES = {
   beere: { good: 'beeren', n: 5, back: 62, work: 2.4, name: 'Erdbeerpflanze' },
   puste: { good: 'flausch', n: 4, back: 60, work: 2.6, name: 'Pusteblume' },
   fels: { good: 'kiesel', n: 0, back: 0, work: 5, name: 'Kieselhaufen' },
-  blume: { good: 'honig', n: 0, back: 0, work: 3, name: 'Gänseblümchen' },
+  blume: { good: 'honig', n: 5, back: 42, work: 3, name: 'Gänseblümchen' },
   fund: { good: null, n: 1, back: 0, work: 0, name: 'Fundstück' },
 } as const;
 export type NodeKind = keyof typeof NODES;
@@ -41,11 +41,11 @@ export type Need = keyof typeof NEEDS;
 export interface Tier { name: string; beds: number; needs: Need[]; rent: number; up?: Bundle; knopf?: number }
 /** Homes grow in place, from an acorn to a cuckoo clock. */
 export const TIERS: Tier[] = [
-  { name: 'Der alte Stiefel', beds: 6, needs: ['essen', 'tau'], rent: 0.6 },
-  { name: 'Eichelhaus', beds: 3, needs: ['essen', 'tau'], rent: 1.5 },
-  { name: 'Pilzhaus', beds: 4, needs: ['essen', 'tau', 'brot', 'musik'], rent: 2.4, up: { bretter: 4, kiesel: 2 }, knopf: 15 },
-  { name: 'Teekannenhaus', beds: 6, needs: ['essen', 'tau', 'brot', 'musik', 'muetze', 'tee', 'bad'], rent: 3.4, up: { bretter: 6, kiesel: 6 }, knopf: 50 },
-  { name: 'Kuckucksuhr', beds: 8, needs: ['essen', 'tau', 'brot', 'musik', 'muetze', 'tee', 'bad', 'marmelade', 'kerzen', 'lesen'], rent: 5, up: { bretter: 12, kiesel: 10 }, knopf: 120 },
+  { name: 'Der alte Stiefel', beds: 6, needs: ['essen', 'tau'], rent: 0.4 },
+  { name: 'Eichelhaus', beds: 3, needs: ['essen', 'tau'], rent: 0.6 },
+  { name: 'Pilzhaus', beds: 4, needs: ['essen', 'tau', 'brot', 'musik'], rent: 1, up: { bretter: 4, kiesel: 2 }, knopf: 10 },
+  { name: 'Teekannenhaus', beds: 6, needs: ['essen', 'tau', 'brot', 'musik', 'muetze', 'tee', 'bad'], rent: 1.6, up: { bretter: 6, kiesel: 6 }, knopf: 35 },
+  { name: 'Kuckucksuhr', beds: 8, needs: ['essen', 'tau', 'brot', 'musik', 'muetze', 'tee', 'bad', 'marmelade', 'kerzen', 'lesen'], rent: 2.5, up: { bretter: 12, kiesel: 10 }, knopf: 90 },
 ];
 /** How content a home must be before it may grow. */
 export const GLAD_UP = 0.72;
@@ -79,7 +79,7 @@ export const BAU = {
   spitzer: { name: 'Bleistiftspitzer', tab: 'handwerk', kind: 'werk', w: 2, h: 2, cost: { zweige: 10 }, build: 9, jobs: 2, makes: 'bretter', n: 1, takes: { zweige: 2 }, time: 7, text: 'Spitzt Zweige zu Brettern.' },
   muehle: { name: 'Windradmühle', tab: 'handwerk', kind: 'werk', w: 2, h: 2, cost: { bretter: 8, kiesel: 4 }, build: 12, jobs: 1, makes: 'mehl', n: 1, takes: { hafer: 1 }, time: 4.4, text: 'Mahlt Hafer zu Mehl.' },
   toaster: { name: 'Toasterbäckerei', tab: 'handwerk', kind: 'werk', w: 2, h: 2, cost: { bretter: 6, kiesel: 8 }, build: 13, jobs: 2, makes: 'brot', n: 2, takes: { mehl: 1, tau: 1 }, time: 9, text: 'Backt aus Mehl und Tau knusprigen Toast.' },
-  spule: { name: 'Garnrolle', tab: 'handwerk', kind: 'werk', w: 2, h: 2, cost: { bretter: 8, kiesel: 3 }, build: 11, jobs: 2, makes: 'garn', n: 1, takes: { flausch: 2 }, time: 8, text: 'Spinnt Flausch zu Garn.' },
+  spule: { name: 'Garnrolle', tab: 'handwerk', kind: 'werk', w: 2, h: 2, cost: { bretter: 8, kiesel: 3 }, build: 11, jobs: 2, makes: 'garn', n: 2, takes: { flausch: 2 }, time: 8, text: 'Spinnt Flausch zu Garn.' },
   strick: { name: 'Bommelstube', tab: 'handwerk', kind: 'werk', w: 2, h: 2, cost: { bretter: 10, garn: 3 }, build: 13, jobs: 2, makes: 'muetzen', n: 1, takes: { garn: 1 }, time: 11, text: 'Strickt aus Garn die wärmsten Mützen.' },
   teestube: { name: 'Teestube', tab: 'handwerk', kind: 'werk', w: 2, h: 2, cost: { bretter: 8, kiesel: 8 }, build: 13, jobs: 2, makes: 'tee', n: 2, takes: { minze: 2, tau: 1 }, time: 9, text: 'Kocht aus Minze und Tau duftenden Tee.' },
   glas: { name: 'Marmeladenglas', tab: 'handwerk', kind: 'werk', w: 2, h: 2, cost: { bretter: 10, kiesel: 10 }, build: 15, jobs: 2, makes: 'marmelade', n: 2, takes: { beeren: 2, honig: 1 }, time: 12, text: 'Kocht Beeren und Honig zu Marmelade.' },
@@ -93,7 +93,7 @@ export const BAU = {
   post: { name: 'Krähenpost', tab: 'freude', kind: 'post', w: 2, h: 2, cost: { bretter: 8, kiesel: 4 }, knopf: 10, build: 12, text: 'Krähe Kora landet hier regelmäßig und handelt mit Knöpfen.' },
   leuchtturm: { name: 'Taschenlampenturm', tab: 'freude', kind: 'wunder', w: 3, h: 3, cost: { bretter: 60, kiesel: 80, kerzen: 12 }, knopf: 200, build: 90, stages: 3, charm: 6, lamp: 12, text: 'Ein Leuchtturm aus einer Taschenlampe. Man sieht ihn bis hinter die Pfütze.' },
   ballon: { name: 'Luftballonreise', tab: 'freude', kind: 'wunder', w: 3, h: 3, cost: { bretter: 50, garn: 50, papier: 40 }, knopf: 250, build: 90, stages: 3, charm: 6, text: 'Ein roter Luftballon mit Fingerhutkorb. Fliegt jeden Abend eine Runde.' },
-  lichterbaum: { name: 'Lichterbaum', tab: 'freude', kind: 'wunder', w: 3, h: 3, cost: { zweige: 80, muetzen: 20, kerzen: 40 }, knopf: 300, build: 90, stages: 3, charm: 8, lamp: 8, text: 'Ein Tannenzweig voller Kerzen, Knöpfe und Bommeln. Der schönste Platz im Dorf.' },
+  lichterbaum: { name: 'Lichterbaum', tab: 'freude', kind: 'wunder', w: 3, h: 3, cost: { zweige: 80, muetzen: 16, kerzen: 32 }, knopf: 300, build: 90, stages: 3, charm: 8, lamp: 8, text: 'Ein Tannenzweig voller Kerzen, Knöpfe und Bommeln. Der schönste Platz im Dorf.' },
 
   blumen: { name: 'Eierbecherblumen', tab: 'schmuck', kind: 'schmuck', w: 1, h: 1, cost: { zweige: 1 }, knopf: 3, build: 2, charm: 1, text: 'Ein Eierbecher voller Blumen.' },
   laterne: { name: 'Glühwürmchenglas', tab: 'schmuck', kind: 'schmuck', w: 1, h: 1, cost: { zweige: 2 }, knopf: 6, build: 2, charm: 1, lamp: 5.5, text: 'Leuchtet nachts ganz von allein.' },
