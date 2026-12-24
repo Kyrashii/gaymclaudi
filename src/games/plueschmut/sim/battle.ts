@@ -417,7 +417,7 @@ export class Battle {
     if (!o || this.over) return null;
     if (!stay) s.sheep.shift();
     for (let i = 0; i < times && !this.over; i++) {
-      this.ev.push({ t: 'jump', k: o.k });
+      this.ev.push({ t: 'jump', k: o.k, again: i > 0 });
       if (o.k === 'woll') this.shield(s.hero, this.count('woll', true));
       else if (o.k === 'bock') this.ram(this.count('bock', true));
       else if (o.k === 'traum') this.puste(2);
