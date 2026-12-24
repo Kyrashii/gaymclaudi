@@ -1,0 +1,68 @@
+import { describe, expect, it } from 'vitest';
+import { Rng } from '@kit/math';
+import { openSave } from '@kit/save';
+import { FRESH, Progress, type Data } from '../progress';
+import { Bot, SKILLS, type Skill } from './bot';
+import { DISH_IDS, FURNITURE_IDS, HELPER_IDS, PLACE_ORDER, TOPPING_IDS, dish, furniture, type PlaceId, type UpgradeId } from './data';
+import { Day } from './day';
+import { cosiness, freeSpot } from './room';
+
+const playDay = (p: Progress, skill: Skill, rng: Rng) => {
+  const day = new Day(p.setup()), bot = new Bot(skill, () => rng.next());
+  for (let i = 0; i < 60 * 400 && !day.s.over; i++) { bot.step(day, 1 / 60); day.step(1 / 60); day.events = []; }
+  expect(day.s.over, `day ${p.data.day} never ends`).toBe(true);
+  return day;
+};
+/** Shops like a sensible player: kitchen first, then chairs, then pretty things. */
+function shop(p: Progress) {
+  const keep = 15, can = (n: number) => p.data.coins - keep >= n;
+  for (const u of ['karte', 'eisen', 'schuessel', 'raum', 'tablett', 'ofen', 'glut', 'team', 'platte', 'kanne', 'besen', 'zauber'] as UpgradeId[]) { const s = p.nextStep(u); if (s && can(s.cost)) p.upgrade(u); }
+  for (const t of TOPPING_IDS) if (can(60)) p.buyTopping(t);
+  const worth = (d: (typeof DISH_IDS)[number]) => dish(d).price + (dish(d).tags.includes(({ wald: 'warm', bucht: 'kalt', stadt: 'creme', berg: 'warm', sterne: 'zauber', blueten: 'frucht' } as const)[p.data.place]) ? 6 : 0);
+  for (const d of DISH_IDS) if (can(dish(d).cost)) p.learn(d);
+  // Best menu that uses every station.
+  const best = [...p.data.recipes].sort((a, b) => worth(b) - worth(a)), menu: typeof best = [];
+  for (const pass of [1, 2]) for (const d of best) if (!menu.includes(d) && menu.length < p.k.menu && menu.filter((m) => dish(m).station === dish(d).station).length < pass) menu.push(d);
+  p.data.menu = menu;
+  for (const h of HELPER_IDS) { const c = p.helperCost(h); if (c !== null && can(c * 1.5)) p.hire(h); }
+  const put = (id: (typeof FURNITURE_IDS)[number]) => { const at = freeSpot(p.data.room, id); if (!at || !p.data.store[id]) return false; p.data.room.items.push(at); p.data.store[id]!--; return true; };
+  for (const id of FURNITURE_IDS) if (p.data.store[id]) put(id);
+  const seats = p.data.room.items.reduce((n, i) => n + (furniture(i.id).seats?.length ?? 0), 0), want = Math.min(12, 3 + p.level * 0.7);
+  if (seats < want && freeSpot(p.data.room, 'tisch_wald') && can(45) && p.buy('tisch_wald')) put('tisch_wald');
+  for (const id of [...FURNITURE_IDS].reverse()) { const f = furniture(id); if (!f.seats && !f.gift && can(f.cost * 1.6) && !p.data.room.items.some((i) => i.id === id) && freeSpot(p.data.room, id) && p.buy(id)) put(id); }
+  p.keepGoals();
+}
+function campaign(skill: Skill, days: number, seed = 1) {
+  const p = new Progress(openSave<Data>('t', FRESH, {}, null)), rng = new Rng(seed), log: { day: number; level: number; coins: number; net: number; served: number; angry: number; place: PlaceId; cosy: number; perfect: number }[] = [];
+  for (let i = 0; i < days; i++) {
+    const { s } = playDay(p, skill, rng), r = p.finish(s.stats, rng);
+    shop(p);
+    log.push({ day: i + 1, level: p.level, coins: p.data.coins, net: r.net, served: s.stats.served, angry: s.stats.angry, place: p.data.place, cosy: cosiness(p.data.room).total, perfect: s.stats.perfect });
+    if (p.next) { p.travel(p.next); p.plan(rng); }
+  }
+  return { p, log };
+}
+
+describe('a whole career', () => {
+  it('lets a relaxed player see every place, but not in one evening', () => {
+    const { p, log } = campaign(SKILLS.casual, 75);
+    if (process.env.LOG) console.table(log);
+    const reach = (pl: PlaceId) => log.findIndex((l) => l.place === pl) + 1;
+    expect(p.data.far).toBe('blueten');
+    expect(reach('bucht')).toBeGreaterThan(4);
+    expect(reach('bucht')).toBeLessThan(13);
+    expect(reach('sterne')).toBeGreaterThan(25);
+    expect(PLACE_ORDER.every((pl) => pl === 'wald' || reach(pl) > 0)).toBe(true);
+  });
+  it('never strands a beginner without money or guests', () => {
+    const { log } = campaign(SKILLS.child, 16, 3);
+    if (process.env.LOG) console.table(log);
+    expect(log.filter((l) => l.net <= 0).length).toBeLessThan(2);
+    expect(log.at(-1)!.level).toBeGreaterThan(3);
+    expect(log[0].angry).toBe(0);
+  });
+  it('rewards skill', () => {
+    const sum = (s: Skill) => campaign(s, 14, 5).log.reduce((n, l) => n + l.net, 0);
+    expect(sum(SKILLS.pro)).toBeGreaterThan(sum(SKILLS.child) * 1.3);
+  });
+});

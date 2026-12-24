@@ -85,6 +85,15 @@ export class Audio {
     if (this.wanted && !this.song) this.play(this.wanted);
   }
 
+  /**
+   * The context and both buses, for games that make or time their own sound. The buses follow the
+   * sound settings, and the context stops during a pause. null where the browser has no Web Audio.
+   */
+  open(): { context: AudioContext; music: AudioNode; effects: AudioNode } | null {
+    if (!this.ctx) this.build();
+    return this.ctx && { context: this.ctx, music: this.mus, effects: this.fx };
+  }
+
   private build() {
     const AC = window.AudioContext ?? (window as any).webkitAudioContext;
     if (!AC) return;

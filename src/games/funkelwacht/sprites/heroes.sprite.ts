@@ -153,6 +153,31 @@ const looks: Look[] = [
     },
     plain: true,
   },
+  {
+    // The typecase's own cat, awake for once.
+    name: 'cat', fur: '#f0d9bd', belly: '#fff4e4', scarf: '#8a6fd0', paws: '#c9814f',
+    mask: (x, y, z, m) => (y < 0.0 && z > 0.2 && Math.abs(x) < 0.36 ? m.belly : Math.hypot(x - 0.42, y - 0.36, z - 0.1) < 0.4 || Math.hypot(x + 0.3, y - 0.2, z + 0.5) < 0.42 ? m.dark : m.fur),
+    dress(k, m, head, body) {
+      for (const s of [-1, 1]) head.add(k.group([0.34 * s, 0.5, -0.02], k.sdf(S.limb([0, 0, 0], [0.09 * s, 0.32, 0], 0.22, 0.05), (_x, y, z) => (z > 0.1 && y < 0.24 ? m.pink : m.dark), [[-0.45, -0.3, -0.35], [0.45, 0.5, 0.35]], 0.04)));
+      const tail = k.group([0, -0.2, -0.3], k.sdf(S.melt(0.1, S.limb([0, 0, 0], [0.12, 0.18, -0.42], 0.1, 0.1), S.limb([0.12, 0.18, -0.42], [0.02, 0.72, -0.48], 0.1, 0.12)), (_x, y) => (y > 0.5 || (y > 0.12 && y < 0.3) ? m.dark : m.fur), [[-0.4, -0.3, -0.8], [0.45, 1, 0.25]], 0.045));
+      body.add(tail);
+      return ({ a, clip }) => tail.rotation.set(clip === 'run' ? -0.3 : 0, Math.sin(a) * 0.3, Math.sin(a) * (clip === 'run' ? 0.3 : 0.18));
+    },
+  },
+  {
+    name: 'owl', fur: '#a9765a', belly: '#ffe9c9', scarf: '#6a7fd6', paws: '#f0a637',
+    plain: true,
+    mask: (x, y, z, m) => (z > 0.24 && Math.hypot(Math.abs(x) - 0.25, y - 0.1) < 0.3 ? m.belly : m.fur),
+    dress(k, m, head, body) {
+      const eye = k.mat('#2b1d33', { flat: true, weight: 3, soft: true }), gold = k.mat('#ffc94f', { weight: 1.6 }), shine = k.mat('#ffffff', { flat: true, weight: 9, soft: true }), beak = k.mat('#f0a637', { weight: 2 }), wing = k.mat('#7d5248');
+      const lids = [-1, 1].map((s) => { const e = k.group([0.25 * s, 0.1, 0.46], k.ball(0.19, gold, [0, 0, 0], [1, 1, 0.45]), k.ball(0.125, eye, [0, 0, 0.07], [1, 1.1, 0.4]), k.ball(0.03, shine, [-0.04, 0.07, 0.13])); head.add(e); return e; });
+      const b = k.tube(0.09, 0.01, 0.2, beak, [0, -0.04, 0.58], 9); b.rotation.x = Math.PI * 0.86; head.add(b);
+      for (const s of [-1, 1]) head.add(k.sdf(S.limb([0.3 * s, 0.5, 0], [0.56 * s, 0.86, -0.05], 0.17, 0.03), (_x, y) => (y > 0.68 ? wing : m.fur), [[-0.8, 0.2, -0.3], [0.8, 1, 0.3]], 0.045));
+      const wings = [-1, 1].map((s) => { const w = k.group([0.34 * s, 0.12, -0.08], k.ball(0.32, wing, [0.06 * s, -0.16, 0], [0.4, 1.05, 0.75])); body.add(w); return w; });
+      body.add(k.ball(0.2, wing, [0, -0.2, -0.38], [1, 0.4, 1.2]));
+      return ({ a, frame, clip }) => { lids.forEach((l) => l.scale.set(1, clip === 'idle' && frame === 4 ? 0.2 : 1, 1)); wings.forEach((w, i) => (w.rotation.z = (i ? 1 : -1) * (clip === 'run' ? 0.55 + Math.sin(a * 2) * 0.4 : 0.12))); };
+    },
+  },
 ];
 
 export default looks.flatMap((l) => [hero(l), hero(l, true)]);
