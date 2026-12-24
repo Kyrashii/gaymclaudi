@@ -167,3 +167,5 @@
 - Purzelwerk: puzzles are found backwards by tools/build.mjs from tools/recipes.json: let Purzel run, hang a piece in his way, repeat. Each keeps its known way, the tests replay it and the hint shows it.
 - Purzelwerk: berries add up over several runs, so nobody has to catch all three at once.
 - Purzelwerk: KINDS, the letters in sim/share.ts and days.json only grow at the end. Shared links and the calendar depend on their order.
+- Otterglück: a piece of hotel furniture is bought once and may stand on every floor, so decorating stays play and the purse only decides what is new.
+- Otterglück: cups lend everybody the same rod per sea, so medals measure hands and not upgrades. Catches count for the logbook but are let go.

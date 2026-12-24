@@ -39,9 +39,23 @@ export default async ({ page, check, drag }) => {
   await until("d.done.includes('h1')", 'Walburga does not take the first catch');
   const pearls = await g('d.pearls');
 
+  // The hotel: the first pineapple is free and stays where it was put.
+  await g("(d.done.push('h2', 'h3', 'h4', 'h5', 'kropf1'), d.guests.silberling = 1, d.bucket = [], g.room('hotel'), 0)");
+  await page.getByText('Einrichten').tap(); await page.locator('.og-mark').nth(1).tap(); await page.locator('.og-thing', { hasText: 'Ananas' }).tap();
+  check((await g("d.rooms.heimat?.[1]")) === 'ananas' && (await g('d.pearls')) === pearls, 'the free pineapple does not end up in the middle');
+  await page.getByText('Fertig', { exact: true }).tap(); await page.locator('.og-back').tap();
+
+  // The cup: a fish caught in time counts, the end shows the table, and the tub stays as it was.
+  await page.locator('.og-door', { hasText: 'Pokal' }).tap(); await page.getByText('Los geht’s').tap();
+  await until("g.cup && g.deep?.phase === 'sink'", 'the cup does not begin'); await g('(g.bot(true), 0)');
+  await until('g.cup?.points > 0', 'a catch in the cup brings no points', 20000); await g('(g.cup.left = 0.2, 0)');
+  await page.locator('.og-cupcard').waitFor({ timeout: 15000 }).catch(() => check(false, 'the cup never ends'));
+  check((await g('d.cups.heimat?.best')) > 0 && (await g('d.bucket.length')) === 0, 'the result is not kept, or the cup fills the tub');
+  await page.getByText('Zum Hafen').tap(); await page.locator('.og-doors').waitFor();
+
   await page.setViewportSize({ width: 320, height: 568 }); await page.waitForTimeout(200);
   check(await page.evaluate(() => [...document.querySelectorAll('[class*=og-] .key')].every((e) => { const r = e.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth && r.bottom <= innerHeight; })), 'a button hangs off a small screen');
   await page.reload();
   await page.locator('.og-main').waitFor();
-  check((await g("d.done.includes('h1') && d.pearls")) === pearls && (await g('Object.keys(d.log).length')) === 1, 'a reload loses the trip');
+  check((await g("d.done.includes('h1') && d.pearls")) === pearls && (await g("d.rooms.heimat?.[1]")) === 'ananas', 'a reload loses the trip');
 };

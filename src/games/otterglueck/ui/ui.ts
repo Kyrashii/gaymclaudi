@@ -3,18 +3,21 @@ import { STAR_GIFTS, type Progress } from '../progress';
 import { CREATURES, GATES, GEAR, GEAR_IDS, GUARDIANS, ISLANDS, LURES, LURE_IDS, PEOPLE, RARITY, REGIONS, REGION_IDS, TEMPERS, TROPHY, WHEN, WORLD, creature, harborOf, island, ofRegion, type Island, type LureId, type PersonId, type RegionId } from '../sim/data';
 import { isTrophy, type Catch } from '../sim/deep';
 import { goalCount, goalText, homeOf, type Line, type Quest } from '../sim/quests';
+import { PLAY, SLOTS, THINGS, THING_IDS, loved, type ThingId } from '../sim/moebel';
+import { CUPS, MEDALS, MEDAL_NAMES, TIME, prize, type Medal, type Pokal } from '../sim/pokal';
 import { rainAt } from '../sim/sea';
 import type { Sound } from '../sound';
 import { CHART, SCALE, chart, type Fog } from './map';
 import { Pictures, el, type Kid } from './dom';
 
-export type Room = 'hafen' | 'hotel' | 'werkstatt' | 'schlafen' | 'post';
+export type Room = 'hafen' | 'hotel' | 'werkstatt' | 'schlafen' | 'post' | 'pokal';
 export interface Host {
   sound(s: Sound, pitch?: number): void; tick(): void;
   start(): void; act(): void; reel(): void; again(): void; sail(): void;
   map(): void; book(r?: RegionId): void; quests(): void; lure(id: LureId): void;
   talk(who: PersonId): void; room(r: Room): void; floor(r: RegionId): void;
   sleep(days: number): void; fly(r: RegionId): void; gift(): void; tips(): void; reset(): void;
+  furnish(slot: number, id: ThingId | null): boolean; places(): { x: number; y: number }[]; cup(): void;
 }
 export type Act = 'angeln' | 'anlegen' | 'einholen';
 const ICON: Record<Act, [string, string]> = { angeln: ['i-haken', 'Angeln'], anlegen: ['i-anker', 'Anlegen'], einholen: ['i-ruder', 'Einholen'] };
@@ -23,7 +26,7 @@ const nf = (n: number) => n.toLocaleString('de');
 
 export class Ui {
   private screen: HTMLElement | null = null; private hudEl = el('div', 'og-hud'); private toasts = el('div', 'og-toasts'); private tipEl = el('div', 'og-tip'); private bannerEl: HTMLElement | null = null;
-  private pearls = el('b'); private tub = el('b'); private hour = el('span'); private quest = el('button', 'og-quest'); private act = el('button', 'og-act'); private bait = el('button', 'og-round og-bait'); private depth = el('div', 'og-depth'); private tubPill: HTMLElement; private nav: HTMLElement;
+  private pearls = el('b'); private tub = el('b'); private hour = el('span'); private quest = el('button', 'og-quest'); private act = el('button', 'og-act'); private bait = el('button', 'og-round og-bait'); private depth = el('div', 'og-depth'); private clock = el('div', 'og-clock'); private tubPill: HTMLElement; private nav: HTMLElement;
   private last: Record<string, unknown> = {}; private typing = 0;
   onBack: (() => void) | null = null;
 
@@ -32,7 +35,7 @@ export class Ui {
     const pill = el('div', 'og-top', el('span', 'og-pill', pics.pic('perle', 2, { box: 20 }), this.pearls), this.tubPill, el('span', 'og-pill og-hour', this.hour));
     this.nav = el('div', 'og-nav', this.round('i-karte', 'Karte', () => host.map()), this.round('i-buch', 'Logbuch', () => host.book()));
     this.quest.onclick = () => { host.sound('tap'); host.quests(); }; this.act.onclick = () => { host.tick(); host.act(); }; this.bait.onclick = () => { host.sound('tap'); this.baits(); };
-    this.hudEl.append(pill, this.quest, this.depth, this.nav, this.bait, this.act); this.hudEl.hidden = true; this.tipEl.hidden = true;
+    this.hudEl.append(pill, this.quest, this.depth, this.clock, this.nav, this.bait, this.act); this.hudEl.hidden = true; this.tipEl.hidden = true;
     root.append(this.hudEl, this.tipEl, this.toasts);
   }
   tick(dt: number) { this.pics.tick(dt); }
@@ -64,7 +67,7 @@ export class Ui {
   }
 
   /* ------------------------------------------------ signs over the water */
-  hud(kind: 'sea' | 'deep' | null) { this.hudEl.hidden = !kind; if (!kind) this.tip(null); this.hudEl.dataset.kind = kind ?? ''; this.last = {}; this.tipEl.hidden = true; }
+  hud(kind: 'sea' | 'deep' | 'pokal' | null) { this.hudEl.hidden = !kind; if (!kind) this.tip(null); this.hudEl.dataset.kind = kind ?? ''; this.last = {}; this.tipEl.hidden = true; }
   values(o: { pearls: number; tub: number; room: number; icon: string; part: string }) {
     if (this.set('pearls', o.pearls)) { this.pearls.textContent = nf(o.pearls); }
     if (this.set('tub', `${o.tub}/${o.room}`)) { this.tub.textContent = `${o.tub}/${o.room}`; this.tubPill.classList.toggle('full', o.tub >= o.room); }
@@ -75,6 +78,11 @@ export class Ui {
   deep(o: { m: number; line: number; lure: LureId; calm: boolean }) {
     if (this.set('m', `${o.m}/${o.line}`)) this.depth.replaceChildren(el('strong', '', `${o.m} m`), el('span', '', `Schnur ${o.line} m`));
     if (this.set('lure', `${o.lure}${o.calm}`)) { this.bait.hidden = !o.calm || this.p.data.lures.length < 2; this.bait.replaceChildren(this.pics.pic(LURE_ICON(o.lure), 2.5, { box: 40 })); this.bait.setAttribute('aria-label', 'Köder wechseln'); }
+  }
+  cupHud(c: Pokal) {
+    const s = Math.ceil(c.left); if (!this.set('cup', `${s}/${c.points}/${c.now}/${c.combo}`)) return;
+    const old = Number(this.clock.dataset.points ?? 0), bar = el('i'); bar.style.width = `${(c.left / TIME) * 100}%`; this.clock.dataset.points = String(c.points); this.clock.classList.toggle('late', s <= 10);
+    const points = el('strong', c.points > old ? 'up' : '', nf(c.points)); this.clock.replaceChildren(el('div', 'og-time', bar, el('b', '', s ? `${s} s` : 'Letzter Fisch!')), el('div', 'og-score', points, el('span', '', `${c.now}. Platz`), c.combo ? el('span', 'og-combo', `×${c.factor.toLocaleString('de')}`) : null));
   }
   private baits() {
     const { p, host } = this, close = () => { this.close(); };
@@ -126,6 +134,7 @@ export class Ui {
       doors.push(door(this.pics.pic('i-hammer', 2, { box: 52 }), 'Werkstatt', 'Boot, Rute und Köder', () => host.room('werkstatt'), badge('flint') ?? (GEAR_IDS.some((g) => { const c = p.cost(g); return c !== null && c <= p.data.pearls; }) ? el('span', 'og-badge can', '+') : null)));
       doors.push(door(this.pics.pic('i-bett', 2, { box: 52 }), 'Schlafen', 'Tageszeit abwarten', () => host.room('schlafen')));
       if (p.harbors.length > 1) doors.push(door(this.pics.pic('moewe', 2, { box: 52 }), 'Möwenpost', 'In einen anderen Hafen', () => host.room('post')));
+      if (p.cupOpen(i.region)) { const c = p.data.cups[i.region], next = CUPS[i.region].rivals[c?.medal ?? 0]; doors.push(door(this.pics.pic(`pokal-${MEDALS[c?.medal || 3]}`, 1.5, { box: 52, cls: c?.medal ? '' : 'dark' }), CUPS[i.region].name, next ? `${MEDAL_NAMES[(c?.medal ?? 0) + 1]} ab ${next[1]} Punkten` : `Rekord: ${nf(c!.best)} Punkte`, () => host.room('pokal'), c ? null : el('span', 'og-badge can', '!'))); }
       const g = p.starGift; if (g && p.stars >= g[0]) doors.unshift(door(this.pics.pic('stern', 2, { box: 52 }), 'Sternprämie', `${g[0]} Sterne! ${nf(g[1])} Perlen`, () => host.gift(), el('span', 'og-badge end', '!'), 'gold'));
     }
     const away = this.key('Ablegen', leave, 'og-main');
@@ -153,9 +162,39 @@ export class Ui {
   }
   hotel(region: RegionId, back: () => void) {
     const { p, host } = this, tabs = el('div', 'og-tabs', ...REGION_IDS.map((r) => { const open = p.reached(r), b = el('button', r === region ? 'on' : '', open ? REGIONS[r].name : '?'); b.disabled = !open; b.onclick = () => { host.sound('tap'); host.floor(r); }; return b; }));
-    const n = ofRegion(region).filter((c) => c.rarity < 4 && p.data.guests[c.id]).length, tips = p.tips, b = this.key(tips ? el('span', '', 'Trinkgeld ', this.money(tips)) : 'Noch kein Trinkgeld', () => host.tips(), 'og-tipkey'); b.disabled = !tips;
+    const n = ofRegion(region).filter((c) => c.rarity < 4 && p.data.guests[c.id]).length, tips = p.tips, b = this.key(tips ? el('span', '', '+', this.money(tips)) : 'Kein Trinkgeld', () => host.tips(), 'og-tipkey'); b.disabled = !tips;
     const out = el('button', 'og-back', '‹'); out.setAttribute('aria-label', 'Zurück'); out.onclick = () => { host.sound('back'); back(); };
-    this.open(el('div', 'og-hotel', el('header', '', out, el('h2', '', 'Fischhotel Kropf')), el('div', 'og-desk', tabs, el('p', '', `${n} von 11 Zimmern belegt. ${n ? `Zusammen ${nf(p.tipsPerDay)} Perlen Trinkgeld am Tag.` : 'Hier wohnt noch niemand.'}`), b)), back);
+    this.open(el('div', 'og-hotel', el('header', '', out, el('h2', '', 'Fischhotel Kropf')), el('div', 'og-desk', tabs, el('p', '', `${n} von 11 Zimmern belegt. ${n ? `Alle zusammen geben ${nf(p.tipsPerDay)} Perlen Trinkgeld am Tag.` : 'Hier wohnt noch niemand.'}`), el('div', 'og-two', this.key('Einrichten', () => { host.sound('tap'); this.furnish(region, () => host.floor(region)); }, 'quiet'), b))), back);
+  }
+  /** The house keeps shop on the shelf below, while the places light up in the tank above. */
+  furnish(region: RegionId, back: () => void, slot = Math.max(0, this.p.floor(region).indexOf(null))) {
+    const { p, host } = this, shelf = el('div', 'og-shelf'), marks = el('div', 'og-marks'), title = el('strong'), sub = el('small'), purse = el('span'), live = p.residents(region);
+    const fill = () => {
+      const floor = p.floor(region), full = floor.filter(Boolean).length, now = floor[slot], { hangs } = SLOTS[slot];
+      title.textContent = now ? THINGS[now].name : hangs ? 'Etwas zum Aufhängen' : 'Etwas zum Hinstellen'; sub.textContent = now ? `${PLAY[THINGS[now].play].text}${loved(now, live) ? ', hier heiß geliebt' : ''}` : `${full} von 5 Plätzen eingerichtet`; purse.replaceChildren(this.money(p.data.pearls));
+      marks.replaceChildren(...host.places().map((at, i) => { const b = el('button', `og-mark ${i === slot ? 'on' : ''} ${floor[i] ? 'full' : ''}`, floor[i] ? '' : '+'); b.style.left = `${at.x}px`; b.style.top = `${at.y + (SLOTS[i].hangs ? 30 : -30)}px`; b.setAttribute('aria-label', `Platz ${i + 1}`); b.onclick = () => { host.sound('tap'); slot = i; fill(); }; return b; }));
+      const at = shelf.scrollLeft, list = THING_IDS.filter((id) => !!THINGS[id].hangs === hangs).sort((a, b) => Number(p.data.things.includes(b)) - Number(p.data.things.includes(a)) || THINGS[a].cost - THINGS[b].cost);
+      const cards = list.map((id) => {
+        const t = THINGS[id], own = p.data.things.includes(id), open = p.reached(t.region), here = floor.indexOf(id), b = el('button', `og-thing ${here === slot ? 'on' : ''} ${open || own ? '' : 'no'}`, this.pics.pic(`h-${id}`, 1.5, { box: 76, cls: open || own ? '' : 'dark' }), el('strong', '', open || own ? t.name : '???'), own ? el('small', '', here === slot ? 'Steht hier' : here >= 0 ? 'Umstellen' : PLAY[t.play].text) : open ? this.money(t.cost, t.cost > p.data.pearls ? 'poor' : '') : el('small', '', REGIONS[t.region].name), loved(id, live) && (open || own) ? el('span', 'og-heart', this.pics.pic('herz', 1.5)) : null);
+        b.onclick = () => { if (here === slot) return void host.sound('tap'); if (!open && !own) { host.sound('nope'); return this.toast(`Gibt es ab: ${REGIONS[t.region].name}`); } if (!own && t.cost > p.data.pearls) { host.sound('nope'); return this.toast(`Es fehlen noch ${nf(t.cost - p.data.pearls)} Perlen`); } if (host.furnish(slot, id)) { host.sound(own ? 'land' : 'buy'); this.host.tick(); fill(); } }; return b;
+      });
+      if (now) { const b = el('button', 'og-thing free', el('span', 'og-box big', '×'), el('strong', '', 'Freiräumen')); b.onclick = () => { host.furnish(slot, null); host.sound('back'); fill(); }; cards.push(b); }
+      shelf.replaceChildren(...cards); shelf.scrollLeft = at;
+    };
+    const out = el('button', 'og-back', '‹'); out.setAttribute('aria-label', 'Zurück'); const leave = () => { host.sound('back'); back(); }; out.onclick = leave;
+    this.open(el('div', 'og-hotel', el('header', '', out, el('h2', '', REGIONS[region].name), purse), marks, el('div', 'og-desk', el('div', 'og-what', title, sub), shelf, this.key('Fertig', leave, 'og-main'))), leave); fill(); requestAnimationFrame(() => requestAnimationFrame(fill));
+  }
+
+  /* ------------------------------------------------ cups */
+  cup(region: RegionId, back: () => void) {
+    const { p, host } = this, c = p.data.cups[region], cup = CUPS[region];
+    const rows = [...cup.rivals].reverse().map(([who, n], i) => { const m = (3 - i) as Medal, won = (c?.medal ?? 0) >= m; return el('div', `og-row flat ${won ? 'won' : ''}`, this.pics.pic(`pokal-${MEDALS[m]}`, 1.5, { box: 44, cls: won ? '' : 'dark' }), el('span', 'og-what', el('strong', '', `${MEDAL_NAMES[m]}: ${n} Punkte`), el('small', '', `Schlage ${PEOPLE[who].name}`)), won ? el('span', 'og-tag mint', 'Geschafft') : this.money(prize(region, m))); });
+    this.open(this.sheet(cup.name, [el('p', 'og-rules', `${TIME} Sekunden, eine Leihangel für alle. Fänge in Folge zählen mehr, der goldene Fisch zählt doppelt.`), el('div', 'og-list', ...rows), c ? el('p', 'og-sum', `Dein Rekord: ${nf(c.best)} Punkte`) : null], back, this.key('Los geht’s', () => host.cup(), 'og-main')), back);
+  }
+  cupEnd(c: Pokal, o: { won: number; record: boolean }, back: () => void) {
+    const { host } = this, m = c.medal, all: [PersonId, number][] = [...CUPS[c.region].rivals, ['pelle', c.points] as [PersonId, number]].sort((a, b) => b[1] - a[1] || (a[0] === 'pelle' ? -1 : 1));
+    const rows = all.map(([who, n], i) => { const e = el('div', `og-row flat pop ${who === 'pelle' ? 'on' : ''}`, el('b', 'og-rank', `${i + 1}.`), this.pics.pic(`p-${who}`, 1.5, { box: 40 }), el('span', 'og-what', el('strong', '', PEOPLE[who].name)), el('b', '', nf(n))); e.style.setProperty('--i', String(3 - i)); return e; });
+    this.open(el('div', 'og-mid', el('section', `og-card og-cupcard ${m === 3 ? 'r4' : ''}`, m ? el('span', 'og-rays') : null, el('em', '', o.record ? 'Neuer Rekord' : CUPS[c.region].name), m ? el('div', 'og-prize flat', this.pics.pic(`pokal-${MEDALS[m]}`, 3)) : null, el('h2', '', m ? `${MEDAL_NAMES[m]}!` : 'Knapp daneben'), el('div', 'og-list wide', ...rows), o.won ? el('p', 'og-after', 'Preisgeld ', this.money(o.won)) : el('p', 'og-after', `${c.n} Fänge, der beste brachte ${c.best} Punkte`), el('div', 'og-two', this.key('Nochmal', () => host.cup()), this.key('Zum Hafen', back, 'quiet')))), back);
   }
   bed(clock: number, back: () => void) {
     const now = clock % 1, go = (at: number) => { const d = (at - now + 1) % 1; return d < 0.02 ? 1 : d; }, opts: [string, string, number, string][] = [['i-sonne', 'Morgen', 0.03, 'Zeit der Scheuen'], ['i-abend', 'Abend', 11 / 24 + 0.01, 'Die Dämmerung lockt'], ['i-mond', 'Nacht', 14 / 24 + 0.01, 'Alles, was leuchtet']];

@@ -7,7 +7,9 @@ import { ISLANDS, PEOPLE, REGIONS, harborOf, island, ofRegion, type Island, type
 import { Angler, SKILLS } from './sim/bot';
 import { Deep, type DeepEvent, type Spot } from './sim/deep';
 import { GOLD } from './sim/fight';
+import { C } from './view/palette';
 import { CHAT, rumour } from './sim/plausch';
+import { CUPS, Pokal, lent, water } from './sim/pokal';
 import { goalCount, goalSpot, goalText, homeOf, quest, type Quest } from './sim/quests';
 import { Sea, type SeaEvent } from './sim/sea';
 import { SONGS, play, type SongId, type Sound } from './sound';
@@ -28,17 +30,21 @@ const create: CreateGame = async (ctx) => {
   const sound = (s: Sound, pitch = 0) => play(audio, s, pitch);
 
   let mode: 'title' | 'sea' | 'deep' | 'menu' | 'hotel' = 'title', deep: Deep | null = null, spot: (Spot & { x: number; y: number }) | null = null, here: Island | null = null, floor: RegionId = 'heimat';
-  let offer: Act | null = null, saveIn = 8, busy = false, shown = false, sailed = 0, idle = 0, reelIn = 0, chats = 0, bot: Angler | null = null; const told = new Set<string>();
+  let cup: Pokal | null = null, golden = false, offer: Act | null = null, saveIn = 8, busy = false, shown = false, sailed = 0, idle = 0, reelIn = 0, chats = 0, bot: Angler | null = null; const told = new Set<string>();
 
   const ui = new Ui(ctx.ui, {
     sound, tick: () => haptic('tick'), start, act, again, sail, reel: () => deep?.reelIn(), talk, room, sleep, fly,
     map: () => menu(() => ui.map(fog, sea.s, target(), sail)), book: () => menu(() => ui.book(sea.region, sail)), quests: () => menu(() => ui.quests(mode === 'deep' ? () => ui.close() : sail)),
     lure(id: LureId) { p.data.lure = id; p.write(); if (deep) deep.refit(kit(deep.spot)); if (deep?.phase === 'sink') deep.reelIn(); sound('plop'); },
-    floor(to) { floor = to; hotelView.enter(to, p.data.guests, !!p.data.log[guardian(to)]); ui.hotel(to, harbour); },
+    floor(to) { floor = to; enter(to); ui.hotel(to, harbour); },
+    furnish(slot, id) { if (!p.furnish(floor, slot, id)) return false; hotelView.furnish(p.floor(floor)); done(); return true; },
+    places: () => [0, 1, 2, 3, 4].map((i) => { const at = hotelView.place(i); return { x: at.x * ctx.view.css, y: at.y * ctx.view.css }; }),
+    cup: startCup,
     tips() { const n = p.takeTips(); if (n) { sound('buy'); haptic('cheer'); ui.toast(`${n.toLocaleString('de')} Perlen Trinkgeld`, 'perle'); } ui.hotel(floor, harbour); },
     gift() { const n = p.takeStarGift(); if (n) { sound('chest'); haptic('cheer'); ui.toast(`Prämie: ${n.toLocaleString('de')} Perlen`, 'stern'); } harbour(); },
     reset() { p.reset(); location.reload(); },
   }, new Pictures(atlasJson as AtlasJson, colorUrl), p);
+  const enter = (to: RegionId) => hotelView.enter(to, p.data.guests, !!p.data.log[guardian(to)], p.floor(to));
   const guardian = (q: RegionId) => ofRegion(q).find((c) => c.rarity === 4)!.id;
 
   /* ------------------------------------------------ music follows the place */
@@ -126,10 +132,27 @@ const create: CreateGame = async (ctx) => {
     if (who && t && !(to === 'hotel' && t.part === 'start' && t.quest.id !== 'h2')) { const { bucket } = p.data; if (!(to === 'hotel' && bucket.length && t.part === 'end')) return talk(who); }
     if (to === 'werkstatt') { sound('bell'); return ui.workshop(() => { done(); harbour(); }); }
     if (to === 'schlafen') return ui.bed(sea.s.clock, harbour);
+    if (to === 'pokal') return ui.cup(here!.region, harbour);
     if (to === 'post') return ui.post(here!.region, harbour);
-    sound('bell'); const { bucket } = p.data, last = bucket[bucket.length - 1], open = () => { mode = 'hotel'; floor = last ? ofRegionOf(last.id) : here!.region; hotelView.enter(floor, p.data.guests, !!p.data.log[guardian(floor)]); ui.hotel(floor, harbour); done(); };
+    sound('bell'); const { bucket } = p.data, last = bucket[bucket.length - 1], open = () => { mode = 'hotel'; floor = last ? ofRegionOf(last.id) : here!.region; enter(floor); ui.hotel(floor, harbour); done(); };
     if (!bucket.length) return open();
     const list = [...bucket], { sum, fresh } = p.checkIn(); done(); ui.checkin(list, sum, fresh, () => { ui.close(); const q = p.talk('kropf', here!.region); if (q?.part === 'end') talk('kropf'); else open(); });
+  }
+  /* ------------------------------------------------ the fishing cup */
+  function startCup() {
+    if (busy || !here) return; const { region } = here; busy = true; ui.close(); input.release(); sound('bell');
+    ui.wave(() => { busy = false; mode = 'deep'; cup = new Pokal(region); golden = false; const at = water(region, Math.floor(Math.random() * 1e9)); deep = new Deep(at, lent(region), sea.when); deepView.enter(deep); ui.hud('pokal'); ctx.pausable(true); music(region, 1, 1, 1); ui.banner(CUPS[region].name, `Schlage ${PEOPLE[CUPS[region].rivals[Math.min(2, p.data.cups[region]?.medal ?? 0)][0]].name}!`); });
+  }
+  function endCup() {
+    const c = cup!; cup = null; deep = null; mode = 'menu'; ui.hud(null); ctx.pausable(false); input.release(); const o = p.noteCup(c.region, c.points, c.medal); done(); store(); sound(c.medal === 3 ? 'fresh' : c.medal ? 'quest' : 'miss'); haptic('cheer');
+    music('hafen', 1); ui.cupEnd(c, o, harbour);
+  }
+  /** One step of the cup; true when it is over. */
+  function runCup(c: Pokal, d: Deep, dt: number) {
+    c.tick(dt, d); ui.cupHud(c); ui.tip(c.left > 68 ? 'Los! Der goldene Fisch zählt doppelt' : null, true);
+    if (d.phase === 'leap' && d.t > 0.95) { if (c.over) { endCup(); return true; } d.again(); sound('cast'); }
+    if (c.over && d.phase !== 'fight' && d.phase !== 'leap') { endCup(); return true; }
+    return false;
   }
   const ofRegionOf = (id: string) => (Object.keys(REGIONS) as RegionId[]).find((q) => ofRegion(q).some((c) => c.id === id))!;
   function sleep(days: number) { sound('sleep'); ui.wave(() => { sea.s.clock += days; sea.tick(0); sea.events = []; for (const k in sea.s.empty) if (sea.s.empty[k] < sea.s.clock) delete sea.s.empty[k]; store(); harbour(); ui.toast(`${sea.part}. ${sea.rain ? 'Es regnet.' : 'Klarer Himmel.'}`, sky()); }, true); }
@@ -162,10 +185,11 @@ const create: CreateGame = async (ctx) => {
       case 'notice': sound('notice'); break;
       case 'nibble': sound('nibble'); haptic('tick'); break;
       case 'bite': sound('bite'); haptic('cheer'); break;
+      case 'hook': golden = !!cup && e.fish.id === cup.gold; break;
       case 'set': sound('set'); haptic('thud'); audio.layer('kampf', 1); break;
       case 'miss': sound('miss'); break;
       case 'flee': sound('flee'); break;
-      case 'pearl': p.earn(e.worth); sound('pearl'); haptic('tick'); break;
+      case 'pearl': if (!cup) p.earn(e.worth); sound('pearl'); haptic('tick'); break;
       case 'grab': sound('floor'); haptic('thud'); break;
       case 'warn': sound('warn'); haptic('bump'); break;
       case 'dash': sound('dash'); break;
@@ -173,8 +197,10 @@ const create: CreateGame = async (ctx) => {
       case 'tired': sound('tired'); haptic('bump'); break;
       case 'zap': sound('zap'); haptic('thud'); break;
       case 'special': sound('special'); haptic('thud'); break;
-      case 'lost': sound(e.how === 'snapped' ? 'snap' : 'slip'); haptic('thud'); audio.layer('kampf', 0); if (d.spot.kind === 'waechter') { const id = guardian(d.spot.region); p.data.tries[id] = (p.data.tries[id] ?? 0) + 1; d.refit(kit(d.spot)); } break;
-      case 'landed': sound('splash'); haptic('cheer'); audio.layer('kampf', 0); shown = false; break;
+      case 'lost': sound(e.how === 'snapped' ? 'snap' : 'slip'); haptic('thud'); if (cup) cup.lose(); else audio.layer('kampf', 0); if (d.spot.kind === 'waechter') { const id = guardian(d.spot.region); p.data.tries[id] = (p.data.tries[id] ?? 0) + 1; d.refit(kit(d.spot)); } break;
+      case 'landed':
+        sound('splash'); haptic('cheer'); shown = false; if (!cup) { audio.layer('kampf', 0); break; }
+        if (e.catch) { const n = cup.land(e.catch, golden); p.see(e.catch); deepView.text(`+${n}`, d.hook.x + 26, -64, golden ? C.gold : C.white, 1.3); sound('star', Math.min(4, cup.combo) * 2); } break;
       case 'end': if (d.spot.charge <= 0 && spot) { sea.drain(spot.key); ui.toast('Hier ist erst mal Ruhe'); sail(); } else { d.again(); sound('cast'); } break;
     }
   }
@@ -213,7 +239,7 @@ const create: CreateGame = async (ctx) => {
     return null;
   }
 
-  ctx.pauseAction('Zurück zum Titel', () => { if (mode === 'sea' || mode === 'deep') { ui.hud(null); deep = null; store(); ui.wave(title); } });
+  ctx.pauseAction('Zurück zum Titel', () => { if (mode === 'sea' || mode === 'deep') { ui.hud(null); deep = null; cup = null; store(); ui.wave(title); } });
   title();
 
   const game: Game & { debug?: unknown } = {
@@ -233,6 +259,7 @@ const create: CreateGame = async (ctx) => {
         const list = d.events; d.events = []; for (const e of list) { hearDeep(e, d); if (deep !== d) return; }
         if (before === 'sink' && d.phase === 'up') sound('reel');
         const f = d.fight; if (f && d.phase === 'fight') { if (held && f.phase !== 'rush' && (reelIn -= dt) < 0) { reelIn = f.phase === 'tired' ? 0.055 : 0.09; sound('reel', f.tension * 7); } if (f.strain > 0) { sound('strain', f.strain * 8); } }
+        if (cup) { if (!runCup(cup, d, dt)) { ui.action(null); if (axis.x || axis.y) idle = 0; } return; }
         if (d.phase === 'leap' && d.t > 1.3 && !shown) return present(d);
         ui.deep({ m: Math.max(0, Math.round(d.hook.y / 8)), line: Math.round(d.reach / 8), lure: p.data.lure, calm: d.phase === 'sink' }); ui.action(d.phase === 'sink' ? 'einholen' : null); ui.tip(lesson(), true);
       }
@@ -240,16 +267,16 @@ const create: CreateGame = async (ctx) => {
     },
     render(_alpha, frame) {
       const dt = Math.min(frame, 0.05), { css } = ctx.view, H = ctx.view.height; ui.tick(dt);
-      if (mode === 'deep' && deep) return deepView.draw(deep, dt, { tier: tier(), light: p.gear('laterne'), lure: p.data.lure, known: (id) => !!p.data.log[id], dark: sea.dark, dusk: clamp(1 - Math.abs(sea.dark - 0.4) / 0.4) * (sea.region === 'stern' ? 0 : 1), rain: sea.rain, lean: stick.read().x, stick: stick.base, css });
-      if (mode === 'hotel') return hotelView.draw(dt, ctx.view.safe.top + 54 / css, (ctx.ui.querySelector<HTMLElement>('.og-desk')?.offsetHeight ?? 0) / css);
+      if (mode === 'deep' && deep) return deepView.draw(deep, dt, { tier: tier(), light: cup ? 100 : p.gear('laterne'), lure: cup ? 'krume' : p.data.lure, known: (id) => !!p.data.log[id], dark: sea.dark, dusk: clamp(1 - Math.abs(sea.dark - 0.4) / 0.4) * (sea.region === 'stern' ? 0 : 1), rain: sea.rain, gold: cup?.gold ?? null, lean: stick.read().x, stick: stick.base, css });
       const wide = ctx.view.width > ctx.view.height;
+      if (mode === 'hotel') { const desk = ctx.ui.querySelector<HTMLElement>('.og-desk'); return hotelView.draw(dt, ctx.view.safe.top + 54 / css, wide ? 0 : (desk?.offsetHeight ?? 0) / css, wide ? (desk?.offsetWidth ?? 0) / css : 0); }
       seaView.draw(sea, dt, { tier: tier(), light: p.gear('laterne'), target: mode === 'sea' ? target() : null, covered: wide ? 0 : clamp(ui.covered / css / H, 0, 0.7), zoomTo: mode === 'title' ? island('ottersruh') : here, stick: mode === 'sea' ? stick.base : null, css });
     },
     pause: store,
     destroy() { offs.forEach((f) => f()); stick.destroy(); r.destroy(); },
   };
   const tier = () => (p.data.gear.segel >= 3 ? 2 : p.data.gear.segel >= 1 ? 1 : 0);
-  if (ctx.debug) Object.assign(game, { debug: { p, sea, ui, fog, stick, seaView, deepView, get deep() { return deep; }, get mode() { return mode; }, get offer() { return offer; }, bot: (on: boolean) => { bot = on ? new Angler(SKILLS.geuebt) : null; }, dive, land, sail, finish, title, fly, target, room, floor: (to: RegionId) => { mode = 'hotel'; floor = to; hotelView.enter(to, p.data.guests, false); ui.hotel(to, harbour); } } });
+  if (ctx.debug) Object.assign(game, { debug: { p, sea, ui, fog, stick, seaView, deepView, get deep() { return deep; }, get mode() { return mode; }, get cup() { return cup; }, get offer() { return offer; }, bot: (on: boolean) => { bot = on ? new Angler(SKILLS.geuebt) : null; }, dive, land, sail, finish, title, fly, target, room, floor: (to: RegionId) => { mode = 'hotel'; floor = to; enter(to); ui.hotel(to, harbour); } } });
   return game;
 };
 export default create;

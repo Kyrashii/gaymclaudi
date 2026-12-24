@@ -14,7 +14,7 @@ const TIP: Record<string, [number, number][]> = {
 };
 const LAMP: Rgb = [1, 0.84, 0.56], EDGE = 62, WALL = 96;
 
-export interface DeepLook { tier: number; light: number; lure: LureId; known(id: string): boolean; dark: number; dusk: number; rain: boolean; lean: number; stick: FloatingStick['base']; css: number }
+export interface DeepLook { tier: number; light: number; lure: LureId; known(id: string): boolean; dark: number; dusk: number; rain: boolean; gold: number | null; lean: number; stick: FloatingStick['base']; css: number }
 
 export class DeepView {
   time = 0; private camX = 0; private camY = 0; private shake = 0; private bits: Bit[] = []; private region: RegionId = 'heimat'; private height = 0; private act = 0; private actT = 0; private tension = 0; private bubbleIn = 0; private flash = 0; private gloom = 0;
@@ -158,6 +158,7 @@ export class DeepView {
     const shadow = mix(mix(rgb(LOOK[this.region].deep[2]), C.dark, 0.55), mix(rgb(LOOK[this.region].deep[0]), C.white, 0.12), clamp(this.gloom * 1.3 - 0.35));
     r.sprite(frame, x, y, { flip: f.dir < 0, rot, sx: s, sy: s, tint: seen ? shadow : f.shiny ? [1.15, 1, 0.62] : C.white, flash: seen, alpha: seen > 0.4 ? 0.88 : 1, glow: f.shiny ? 0.5 : 0 });
     if (f.shiny) { r.light(x, y, 40, C.gold, 0.6); for (let i = 0; i < 3; i++) if (Math.sin(t * 4 + i * 2) > 0.2) r.sprite(this.f('funkel'), x + Math.cos(t + i * 2.1) * half, y + Math.sin(t * 1.3 + i * 2.1) * half * 0.7, { tint: C.gold }); }
+    if (o.gold === f.id) { r.light(x, y, 58, C.gold, 0.85); r.ring(x, y, half + 7 + Math.sin(t * 5) * 1.5, (half + 7) * 0.8 + Math.sin(t * 5), C.gold, 0.8, 1); r.sprite(this.f('stern'), x, y - half * 0.6 - 15 + Math.sin(t * 4) * 2, { sx: 0.7, sy: 0.7 }); }
     if (big && f.c.id === 'luma') { if (d.phase !== 'leap' && !o.known('luma')) r.sprite(this.f('netz'), x, y + 48, { flip: f.dir < 0, rot, alpha: 0.9 }); r.light(x, y, 150, [0.7, 0.75, 1], 0.55 + Math.sin(t * 2) * 0.1); }
     if (seen && f.c.rarity === 3) r.light(x, y, 24, [0.8, 0.7, 1], 0.4);
   }
@@ -180,7 +181,7 @@ export class DeepView {
   /** What a guardian does when it gets its second wind. */
   private specials(d: Deep, x0: number, y0: number, W: number, H: number, t: number, dt: number) {
     if (!this.act) return; this.actT += dt; const { r } = this, k = clamp(Math.min(this.actT * 3, (3.4 - this.actT) * 1.2)); if (this.actT > 3.4) { this.act = 0; return; }
-    if (this.region === 'koralle') r.onTop(() => { for (let i = 0; i < 16; i++) { const x = x0 + hash2(i, 1) * W + Math.sin(t + i) * 8, y = y0 + H * 0.2 + hash2(i, 2) * H * 0.55, q = 20 + hash2(i, 3) * 26; if (y > q && Math.hypot(x - d.hook.x, y - d.hook.y) > q + 24) r.disc(x, y, q * k, q * 0.8 * k, [0.3, 0.13, 0.4], 0.62); } });
+    if (this.region === 'koralle') r.onTop(() => { for (let i = 0; i < 16; i++) { const x = x0 + hash2(i, 1) * W + Math.sin(t + i) * 8, y = y0 + H * 0.2 + hash2(i, 2) * H * 0.55, q = 20 + hash2(i, 3) * 26; if (y > q && Math.hypot(x - d.hook.x, y - d.hook.y) > q + 24) for (let n = 0; n < 4; n++) { const a = i + n * 1.7 + t * 0.25, far = n ? q * 0.55 : 0, s = (n ? 0.62 : 0.9) * q * k; r.disc(x + Math.cos(a) * far, y + Math.sin(a) * far * 0.7, s, s * 0.8, [0.3, 0.13, 0.4], 0.34); } } });
     if (this.region === 'eis') r.onTop(() => { for (let i = 0; i < 18; i++) { const y = y0 + mod(hash2(i, 2) * H + this.actT * 150, H + 40) - 20, x = x0 + hash2(i, 1) * W; r.rect(x, y, 5 + (i % 3) * 3, 5 + (i % 3) * 3, i % 2 ? C.white : [0.7, 0.88, 1], 0.85 * k, t * 2 + i); } });
     if (this.region === 'glut' || this.region === 'heimat') { if (this.region === 'glut') r.light(d.hook.x, d.hook.y + 40, 180, [1, 0.42, 0.2], k * (0.7 + Math.sin(t * 20) * 0.15)); for (let i = 0; i < 26; i++) { const y = y0 + H - mod(hash2(i, 2) * H + this.actT * (120 + (i % 4) * 30), H + 40), x = x0 + hash2(i, 1) * W + Math.sin(t * 3 + i) * 5; r.ring(x, y, 3 + (i % 4) * 2, 3 + (i % 4) * 2, this.region === 'glut' ? C.orange : C.foam, 0.8 * k, 1); } }
     if (this.region === 'stern') for (let i = 0; i < 4; i++) { const q = mod(this.actT * 0.7 + i / 4, 1); r.ring(d.hook.x, d.hook.y + 30, q * 200, q * 200, [0.8, 0.8, 1], (1 - q) * k, 2); }

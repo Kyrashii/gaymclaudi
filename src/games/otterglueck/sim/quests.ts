@@ -12,6 +12,8 @@ export type Goal =
   | { t: 'perfect'; n: number }
   | { t: 'gear'; id: GearId; level: number }
   | { t: 'trophy'; id: string; cm: number }
+  | { t: 'things'; n: number }
+  | { t: 'medals'; n: number }
   | { t: 'guardian'; r: RegionId };
 export type Line = [who: PersonId, text: string];
 export interface Quest {
@@ -127,6 +129,15 @@ export const QUESTS: Quest[] = [
   { id: 'methusa2', name: 'Regentanz', who: 'methusa', region: 'heimat', after: 'methusa1', goal: { t: 'caught', id: 'regenforelle', n: 1 }, pearls: 300,
     start: [['methusa', 'Wenn es regnet … steigt die Regenbogenforelle. Ich will sie … noch einmal sehen. Ich habe es … nicht eilig.']],
     end: [['methusa', 'So viele Farben. Und ich dachte … ich hätte schon alles gesehen. Danke, … kleiner Otter.']] },
+  { id: 'kropf1', name: 'Es fehlt an Gemütlichkeit', who: 'kropf', region: 'heimat', after: 'h3', goal: { t: 'things', n: 2 }, pearls: 120,
+    start: [['kropf', 'Ein Gast hat sich beschwert. Das Zimmer sei „sehr nass und sonst nichts“. Unverschämt! Und leider wahr.'], ['kropf', 'Im Keller stehen noch eine Ananas und eine Wimpelkette. Stell sie irgendwo hin, wo es nach Absicht aussieht.']],
+    end: [['kropf', 'Die Ananas ist schon ausgebucht! Und fröhliche Gäste geben mehr Trinkgeld. Ich hätte das vor zwanzig Jahren tun sollen.']] },
+  { id: 'kropf2', name: 'Der vierte Stern', who: 'kropf', region: 'heimat', after: 'kropf1', goal: { t: 'things', n: 9 }, pearls: 900,
+    start: [['kropf', 'Der Hoteltester kommt! Wann, weiß ich nicht. Wer, weiß ich nicht. Ob, weiß ich eigentlich auch nicht.'], ['kropf', 'Aber wenn er kommt, sollen neun Möbel dastehen. Schüchterne verstecken sich gern, Träge liegen gern, Verspielte tanzen.']],
+    end: [['kropf', 'Er war da! Es war der Gurkenaal! Er hat „gurkig“ in das Gästebuch geschrieben. Ich nehme das als Stern.']] },
+  { id: 'kropf3', name: 'Grandhotel Kropf', who: 'kropf', region: 'heimat', after: 'kropf2', goal: { t: 'things', n: 24 }, pearls: 9000,
+    start: [['kropf', 'Ich träume groß, Pelle. Ich träume von einem Haus, in dem auf jeder Etage gelacht wird. Vierundzwanzig Möbel. Und ein Teppich, aber der weicht auf.']],
+    end: [['kropf', 'Schau es dir an. Fünf Sterne. Nur einer davon ist noch ein Seestern, und der hat jetzt eine eigene Suite.'], ['pelle', 'Weinst du?'], ['kropf', 'Wir sind unter Wasser. Das kann niemand beweisen.']] },
   { id: 'flint1', name: 'Alles, was glänzt', who: 'flint', region: 'heimat', after: 'h4', goal: { t: 'chests', n: 2 }, pearls: 140,
     start: [['flint', 'Unter glitzernden Stellen liegen Truhen am Grund. Zwei davon sind meine. Rein statistisch.']],
     end: [['flint', 'Die Truhen kannst du behalten. Mir ging es um die Scharniere. Schöne Scharniere.']] },
@@ -136,6 +147,12 @@ export const QUESTS: Quest[] = [
   { id: 'kiki1', name: 'Hörerwunsch', who: 'kiki', region: 'koralle', after: 'k2', goal: { t: 'caught', id: 'abendrotfisch', n: 1 }, pearls: 480,
     start: [['kiki', 'Hörerin M. aus der Mühle wünscht sich den Abendrotfisch! Morgens oder abends, ganz nah an der Oberfläche! Kannst du das Interview übernehmen?']],
     end: [['kiki', 'Er hat nichts gesagt, aber wie er dabei aussah! Radiogold!']] },
+  { id: 'kiki2', name: 'Live vom Pokal', who: 'kiki', region: 'koralle', after: 'kiki1', goal: { t: 'medals', n: 4 }, pearls: 900,
+    start: [['kiki', 'In jedem Hafen gibt es einen Angelpokal, und wer berichtet live? Ich! Und wer gewinnt? Weiß ich nicht, das macht es ja spannend!'], ['kiki', 'Hol dir vier Medaillen, dann mache ich eine Sondersendung nur über deinen Hut!']],
+    end: [['kiki', 'Drei Stunden Hut! Die Leitungen glühen! Eine Hörerin hat vor Rührung ihre Mütze gegessen!']] },
+  { id: 'ottilie2', name: 'Alles Gold', who: 'ottilie', region: 'stern', after: 's3', goal: { t: 'medals', n: 18 }, pearls: 20000,
+    start: [['ottilie', 'Früher habe ich jeden Pokal gewonnen. Jeden! Dann kam das Alter. Und dann kamst du. Zeig mir sechsmal Gold, mein Schatz.']],
+    end: [['ottilie', 'Achtzehn Medaillen. Ich habe meine alten daneben gelegt. Sie sehen genau gleich aus, bis auf den Kaffeefleck.']] },
   { id: 'motte1', name: 'Lesebrille gesucht', who: 'motte', region: 'nebel', after: 'n3', goal: { t: 'caught', id: 'brillenwels', n: 2 }, pearls: 700,
     start: [['motte', 'Ich gründe einen Lesekreis. Zwei Brillenwelse würden das Niveau heben. Tagsüber sind sie ansprechbar.']],
     end: [['motte', 'Sie haben beide dasselbe Buch zerrissen, aber mit guten Argumenten.']] },
@@ -177,6 +194,8 @@ export function goalText(g: Goal): string {
     case 'perfect': return `${g.n} perfekte Fänge`;
     case 'gear': return g.id === 'schnur' ? 'Längere Schnur kaufen' : 'Ausrüstung verbessern';
     case 'trophy': return `${creature(g.id).name} ab ${g.cm} cm`;
+    case 'things': return `${g.n} Möbel im Fischhotel aufstellen`;
+    case 'medals': return `${g.n} Pokalmedaillen gewinnen`;
     case 'guardian': return `${creature(GUARDIANS[g.r]).name} ${g.r === 'stern' ? 'befreien' : 'an die Angel locken'}`;
   }
 }
@@ -185,7 +204,7 @@ export const goalCount = (g: Goal) => ('n' in g ? g.n : 1);
 export function goalSpot(g: Goal): { x: number; y: number } | null {
   if (g.t === 'guardian') { const [x, y] = LAIRS[g.r]; return { x: REGIONS[g.r].x + x, y: REGIONS[g.r].y + y }; }
   if (g.t === 'land') return island(g.id);
-  if (g.t === 'gear' || g.t === 'guests') return null;
+  if (g.t === 'things' || g.t === 'medals' || g.t === 'gear' || g.t === 'guests') return null;
   const r = g.t === 'species' || g.t === 'islands' ? g.r : g.t === 'caught' || g.t === 'trophy' ? creature(g.id).region : null;
   return r ? REGIONS[r] : null;
 }
