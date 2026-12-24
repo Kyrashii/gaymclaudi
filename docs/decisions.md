@@ -111,6 +111,11 @@
 - Kullerputt: own holes are a 5 by 8 board with one byte per tile, so a whole hole fits into the hash of a link. No server, nothing to moderate; names are cut to 20 characters and shown as plain text. Append to `PIECES`, never reorder.
 - Kullerputt: an own hole can be sent only after its builder has holed it, so every shared hole is possible. Any change to it clears the record.
 - The page ignores `popstate` while the address has a hash, because following a link inside the open tab fires it too and looked like the back gesture.
+- Pfützenpolka renders each song sample by sample in a worker into two recordings, band and tune. A miss lowers only the tune, and nothing depends on timers while a song plays.
+- Pfützenpolka judges the time stamp of the touch against the audio clock, minus the output delay the browser reports and a personal offset. The picture runs ahead by its own offset.
+- Until somebody calibrates in Pfützenpolka, every hit pulls the offset a little towards the player, so nobody has to open a settings screen first.
+- After a pause Pfützenpolka starts three beats earlier and counts in; drops before the pause are not judged twice. A song in progress is not saved, it lasts two minutes at most.
+- Failing a song in Pfützenpolka is impossible without a charm; one star (55 %) opens the next song on any level.
 - Mumpeltal: wild creatures walk about in the open and one bumps into them. There are no random fights, so on a phone every fight is a choice.
 - Mumpeltal: a team has four creatures and everyone learns from every fight. Six would not fit on a phone and would need grinding.
 - Mumpeltal: a ring closes on every hit; tapping on the beat strengthens one's own hits and softens the others'. "Takt-Hilfe" in the menu does it alone.
