@@ -7,18 +7,18 @@ x=2..
 ..*..
 .3...
 ` },
-  { name: 'Mondschlüssel', sun: 'e', par: 2, tip: 'Die Mondrune will Schatten.', map: `
-*..3.
-.....
-.3m@2
-..3=x
+  { name: 'Mondschlüssel', sun: 'n', par: 2, tip: 'Die Mondrune will Schatten.', map: `
+..3..
+*.x2m
+3..=.
+..2@.
 ` },
-  { name: 'Licht aus, Tor auf', sun: 'w', par: 3, map: `
+  { name: 'Licht aus, Tor auf', sun: 's', par: 3, map: `
+.2...
+3.=@.
+..x2m
 .....
-.3x..
-2@=2s
-..2..
-.. *.
+.*3..
 ` },
   { name: 'Steinalt', sun: 'n', par: 4, map: `
 ...3..
@@ -26,30 +26,29 @@ x..=3.
 2.1@..
 ..s2.*
 ` },
-  { name: 'Tür und Tor', sun: 'e', par: 5, map: `
-.*2x.
+  { name: 'Tür und Tor', sun: 's', par: 5, map: `
+xs2..
+..=3.
+.1..@
+..2..
 .....
-2=..3
-.@~3.
-s3...
+.*..3
+` },
+  { name: 'Runenrätsel', sun: 'e', par: 6, map: `
+.@2..
+3...*
+..=1.
+.3.m3
+..2x.
 .....
 ` },
-  { name: 'Runenrätsel', sun: 's', par: 6, map: `
+  { name: 'Zwei Meinungen', sun: 'w', par: 7, map: `
+..2.@2
+.m2=3*
+.2....
+...2..
+....2.
 ...x..
-..=.2.
-*~.3@.
-.3s.=.
-..3.2.
-......
-` },
-  { name: 'Zwei Meinungen', sun: 'n', par: 8, map: `
-...x..
-....s2
-3.*1.3
-..=3..
-@2..2.
- .2...
-......
 ` },
   { name: 'Wackelstein', sun: 's', par: 7, map: `
  @m.x
@@ -59,14 +58,13 @@ s3...
 .a...
 .....
 ` },
-  { name: 'Torschlusspanik', sun: 'n', par: 9, map: `
-m2*2..
-2.....
-..2@..
-..=2..
-.1....
-..2.x.
-......
+  { name: 'Torschlusspanik', sun: 'w', par: 8, map: `
+.s2*.
+...x2
+2.=2@
+..~..
+.2...
+f.f..
 ` },
   { name: 'Runde Sache', sun: 'e', par: 8, map: `
 ......
@@ -77,14 +75,14 @@ m2*2..
 .. ...
 ..2x=*
 ` },
-  { name: 'Schwellenangst', sun: 'w', par: 9, map: `
-1@..2..
-.13...*
-...2.3.
-..x2=.3
-....~..
-..2...2
-....3.s
+  { name: 'Schwellenangst', sun: 'e', par: 10, map: `
+*3.@.2
+..32..
+.....2
+...22.
+.2=.s.
+..2~..
+...2.x
 ` },
   { name: 'Der letzte Riegel', sun: 's', par: 13, map: `
 .......
