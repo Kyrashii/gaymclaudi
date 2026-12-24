@@ -52,3 +52,6 @@
 - Pfotenflitzer's steering help only acts when a kart is about to leave the road, so good lines and drifts stay as fast as without it.
 - Pfotenflitzer's mirror class still asks for gold in the first four cups only, so nobody lost it when the fifth cup arrived.
 - Pfotenflitzer's hats change nothing but looks. Some are bought, some belong to a task and also turn up for tasks done long ago.
+- Pfiffikus' steam tower is built from the date, so everybody climbs the same one for a day and can learn it. It starts without teas from the shelf, so every record is comparable.
+- Every storey of the tower starts and ends on a full floor. The solver checks each one alone, and any order is climbable.
+- A visit to a Pfiffikus level is only recorded as a ghost when it began at the start. Six letters per tenth of a second keep all ghosts under 100 KB.
