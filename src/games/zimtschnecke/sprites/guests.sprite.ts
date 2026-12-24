@@ -1,10 +1,10 @@
-import { S, sheet, type SheetDef } from '@sprites';
+import { S, sheet, type Kit, type Pose, type SheetDef } from '@sprites';
 import { critter, wear, type Look } from './parts';
 import type { HelperId, Kind } from '../sim/data';
 
 const { abs } = Math;
 /** `friend` dresses the regular of the species. */
-export const LOOKS: Record<Kind, Look & { friend: Look['wear'] }> = {
+export const LOOKS: Record<Exclude<Kind, 'schnecki'>, Look & { friend: Look['wear'] }> = {
   maus: { fur: '#b9aeb8', belly: '#f4ecee', dark: '#e3a7a9', ears: 'round', snout: 'short', tail: 'thin', size: 0.86, friend: (k, b, h) => { wear.cap(k, h, '#4f7fc4', '#2f4f8f'); const bag = k.box(0.34, 0.3, 0.16, k.mat('#a5673f'), [0.36, -0.1, 0.2]); b.add(bag); } },
   hase: { fur: '#e9c9a4', belly: '#fff4e2', dark: '#b98a68', ears: 'long', snout: 'short', tail: 'ball', size: 0.92, friend: (k, b, h) => { wear.scarf(k, b, '#e2604f'); h.add(wear.bow(k, [0, 0.62, 0.2], '#e2604f', 0.8)); } },
   igel: { fur: '#e8bd90', belly: '#fbe8c8', dark: '#8a5a4a', ears: 'none', snout: 'long', spikes: true, size: 0.9, friend: (k, b, h) => { wear.apron(k, b, '#5d9c62', '#3f7b50'); wear.hat(k, h, '#e8c877', '#5d9c62'); } },
@@ -31,15 +31,40 @@ export const NELKE: Look = {
   wear: (k, b, h, m) => { wear.apron(k, b, '#c9573f', '#fff3dd', 1.15); for (const s of [-1, 1]) h.add(k.ball(0.27, m.belly, [0.4 * s, -0.12, 0.24])); wear.chef(k, h, '#fffaf0', '#c9573f'); },
 };
 
+/** One of Zimta's many nieces: no feet, so she glides, and her shell is still a small bun. */
+function snailKid(k: Kit, friend: boolean) {
+  const skin = k.mat(friend ? '#ffdfc0' : '#f3e2b4'), belly = k.mat('#fff3dd'), bun = k.mat(friend ? '#f28bb0' : '#e8a863'), line = k.mat(friend ? '#b8486f' : '#a3532f', { soft: true }), ice = k.mat('#fff4e2'), eye = k.mat('#2b1d33', { flat: true, weight: 4, soft: true }), shine = k.mat('#ffffff', { flat: true, weight: 9, soft: true }), pink = k.mat('#f58f98', { weight: 1.5 });
+  const { sin, cos, PI, hypot, atan2 } = Math;
+  const foot = k.sdf(S.melt(0.16, S.egg(0, 0.14, 0.05, 0.36, 0.16, 0.6), S.limb([0, 0.2, 0.3], [0, 0.72, 0.34], 0.24, 0.24)), (_x, y, z) => (y < 0.1 || z > 0.48 ? belly : skin), [[-0.6, -0.1, -0.8], [0.6, 1.1, 0.9]], 0.05);
+  const shell = k.group([0, 0.62, -0.2], k.sdf((x, y, z) => hypot(x * 0.95, y, z) - 0.5, (x, y, z) => { const d = hypot(y, z), q = atan2(y, z) / (PI * 2) * (x > 0 ? 1 : -1); return y > 0.24 + sin(atan2(z, x) * 5) * 0.06 ? ice : abs((((d / 0.5) * 2 - q) % 1 + 1) % 1 - 0.5) < 0.14 ? line : bun; }, [[-0.6, -0.6, -0.6], [0.6, 0.6, 0.6]], 0.045));
+  const head = k.group([0, 1.02, 0.38], k.ball(0.42, skin, [0, 0, 0], [1.08, 0.94, 0.95]));
+  const lids = [-1, 1].map((s) => { const e = k.ball(0.1, eye, [0.19 * s, 0.03, 0.36], [0.9, 1.4, 0.5]); head.add(e, k.ball(0.08, pink, [0.31 * s, -0.12, 0.29], [1, 0.6, 0.5]), k.ball(0.03, shine, [0.19 * s - 0.03, 0.09, 0.42])); return e; });
+  const stalks = [-1, 1].map((s) => { const e = k.group([0.18 * s, 0.32, 0], k.sdf(S.limb([0, -0.05, 0], [0.06 * s, 0.34, 0], 0.065, 0.05), skin, [[-0.3, -0.2, -0.2], [0.3, 0.6, 0.2]], 0.035), k.ball(0.1, skin, [0.07 * s, 0.4, 0])); head.add(e); return e; });
+  if (friend) head.add(wear.bow(k, [0.02, 0.42, 0.16], '#5fa394', 1.05));
+  const inner = k.group([0, 0, 0], foot, shell, head), root = k.group([0, 0, 0], inner); root.scale.setScalar(0.94);
+  const pose = ({ a, clip, frame }: Pose) => {
+    const s = sin(a), c = cos(a); inner.position.y = 0; inner.scale.set(1, 1, 1); shell.rotation.set(0, 0, 0); head.position.set(0, 1.02, 0.38); head.rotation.set(0, 0, 0);
+    stalks.forEach((e, i) => { e.rotation.z = (i ? -1 : 1) * (0.06 + sin(a + i) * 0.14); }); lids.forEach((l) => { l.scale.y = 0.14; });
+    if (clip === 'walk') { inner.scale.set(1 - s * 0.04, 1 - s * 0.05, 1 + s * 0.1); head.position.z = 0.38 + s * 0.06; shell.rotation.z = c * 0.07; return; }
+    inner.position.y = 0.16;
+    if (clip === 'sit') { head.position.y = 1.02 + s * 0.03; head.rotation.z = c * 0.05; if (frame === 3) lids.forEach((l) => { l.scale.y = 0.025; }); }
+    if (clip === 'eat') { head.rotation.x = 0.2 + s * 0.2; head.position.y = 0.98 + s * 0.04; if (frame % 2) lids.forEach((l) => { l.scale.y = 0.025; }); }
+    if (clip === 'joy') { inner.position.y = 0.16 + abs(s) * 0.2; inner.scale.y = 1 + abs(s) * 0.08; head.rotation.z = s * 0.2; shell.rotation.z = -s * 0.15; lids.forEach((l) => { l.scale.y = 0.025; }); }
+  };
+  return { root, pose };
+}
+
 const SCALE = 11.6, base = { scale: SCALE, canvas: 56, pitch: 24, centerY: 1, contrast: 0.9 } as const;
 const walk = { frames: 6, fps: 11 };
-const guest = (name: string, look: Look): SheetDef[] => [
-  sheet({ ...base, name, dirs: [0, 60, 180], clips: { walk }, build: (k) => critter(k, look) }),
-  sheet({ ...base, name: `${name}-s`, dirs: [0, 55], clips: { sit: { frames: 4, fps: 3 }, eat: { frames: 4, fps: 7 }, joy: { frames: 4, fps: 9 } }, build: (k) => critter(k, look) }),
+const guest = (name: string, look: Look) => family(name, (k) => critter(k, look));
+const family = (name: string, build: SheetDef['build']): SheetDef[] => [
+  sheet({ ...base, name, dirs: [0, 60, 180], clips: { walk }, build }),
+  sheet({ ...base, name: `${name}-s`, dirs: [0, 55], clips: { sit: { frames: 4, fps: 3 }, eat: { frames: 4, fps: 7 }, joy: { frames: 4, fps: 9 } }, build }),
 ];
 
 export default [
-  ...(Object.keys(LOOKS) as Kind[]).flatMap((kind) => { const { friend, ...l } = LOOKS[kind]; return [...guest(kind, l), ...guest(`${kind}-f`, { ...l, wear: friend })]; }),
+  ...(Object.keys(LOOKS) as (keyof typeof LOOKS)[]).flatMap((kind) => { const { friend, ...l } = LOOKS[kind]; return [...guest(kind, l), ...guest(`${kind}-f`, { ...l, wear: friend })]; }),
+  ...[false, true].flatMap((f) => family(`schnecki${f ? '-f' : ''}`, (k) => snailKid(k, f))),
   sheet({ ...base, name: 'kellner', dirs: [0, 60, 180], clips: { walk, idle: { frames: 4, fps: 3 } }, build: (k) => critter(k, HELP.kellner) }),
   ...(['baecker', 'barista', 'konditor', 'musik'] as const).map((id) => sheet({ ...base, name: id, clips: { idle: { frames: 4, fps: 3 }, work: { frames: 4, fps: 8 } }, build: (k) => critter(k, HELP[id]) })),
   sheet({ ...base, name: 'nelke', scale: 14.5, canvas: 64, clips: { idle: { frames: 4, fps: 3 }, work: { frames: 4, fps: 9 }, joy: { frames: 4, fps: 9 } }, build: (k) => critter(k, NELKE) }),
