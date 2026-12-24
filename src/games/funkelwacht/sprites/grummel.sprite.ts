@@ -1,8 +1,5 @@
-import { S, THREE, sheet, star, type Kit, type Pose, type Rig } from '@sprites';
-import { DIRS, face, squash } from './parts';
-
-const foe = (name: string, build: (k: Kit) => Rig, o: { frames?: number; fps?: number; scale?: number; canvas?: number; centerY?: number } = {}) =>
-  sheet({ name, scale: o.scale ?? 14, canvas: o.canvas ?? 64, pitch: 30, centerY: o.centerY ?? 0.6, dirs: DIRS, contrast: 0.9, clips: { move: { frames: o.frames ?? 6, fps: o.fps ?? 9 } }, build });
+import { S, THREE, star } from '@sprites';
+import { boss, face, foe, squash } from './parts';
 
 const { sin, cos, abs, max } = Math;
 
@@ -139,12 +136,50 @@ const yeti = foe('yeti', (k) => {
   return { root: k.group([0, 0, 0], g, ...feet), pose: ({ a }) => { g.rotation.z = sin(a) * 0.09; g.position.y = abs(cos(a)) * 0.08; arms.forEach((m, i) => (m.rotation.x = sin(a + i * Math.PI) * 0.6)); feet.forEach((f, i) => { f.position.y = 0.12 + max(0, sin(a + i * Math.PI)) * 0.16; f.position.z = 0.08 + cos(a + i * Math.PI) * 0.18; }); } };
 }, { centerY: 0.8 });
 
-/* ------------------------------------------------ Bosses */
-const boss = (name: string, build: (k: Kit) => Rig, frames = 8, fps = 9) => sheet({
-  name, scale: 22, canvas: [150, 130], pitch: 28, centerY: 1.4, dirs: [0, 45, 90, 135, 180], contrast: 0.95,
-  clips: { move: { frames, fps }, cast: { frames: 4, fps: 8 } }, build,
+/** Pops out of the ground, blinks into the light and dives again. */
+const maulwurf = foe('maulwurf', (k) => {
+  const fur = k.mat('#6b5a86'), belly = k.mat('#9d86b0'), pink = k.mat('#f4a3a8', { weight: 1.8 }), helmet = k.mat('#e8b13f'), lamp = k.mat('#fff3b8', { glow: 1, weight: 1.6 });
+  const g = k.group(), hands: THREE.Group[] = [];
+  g.add(k.sdf(S.melt(0.18, S.egg(0, 0.42, 0, 0.46, 0.46, 0.42), S.limb([0, 0.52, 0.3], [0, 0.46, 0.62], 0.2, 0.09)), (_x, y, z) => (z > 0.24 && y < 0.36 ? belly : fur), [[-0.65, -0.15, -0.6], [0.65, 1.05, 0.85]]));
+  g.add(k.ball(0.1, pink, [0, 0.48, 0.72]), face(k, { x: 0.2, y: 0.62, z: 0.38, r: 0.075, blush: '#f0a0a8' }));
+  for (const s of [-1, 1]) { const m = k.group([0.42 * s, 0.4, 0.2], k.ball(0.2, pink, [0.08 * s, 0, 0.05], [0.6, 1, 0.8])); g.add(m); hands.push(m); }
+  const hat = k.group([0, 0.82, -0.02], k.lathe([[0.4, 0], [0.38, 0.08], [0.32, 0.2], [0.18, 0.3], [0.01, 0.34]], helmet), k.ball(0.11, lamp, [0, 0.12, 0.34])); hat.rotation.x = -0.12; g.add(hat);
+  return { root: k.group([0, 0, 0], g), pose: ({ a }) => { squash(g, 1 + sin(a) * 0.09); hands.forEach((m, i) => (m.rotation.x = sin(a + i * Math.PI) * 0.7)); hat.rotation.z = cos(a) * 0.1; } };
 });
 
+/** A small toad that only ever moves by jumping. */
+const unke = foe('unke', (k) => {
+  const skin = k.mat('#7a7f4a'), belly = k.mat('#f2a04c'), dot = k.mat('#4d5636', { weight: 1.4 }), white = k.mat('#fff6d8', { weight: 1.6 }), dark = k.mat('#2b1d33', { flat: true, weight: 4 });
+  const g = k.group();
+  g.add(k.sdf(S.melt(0.14, S.egg(0, 0.3, 0, 0.5, 0.3, 0.42), S.egg(0, 0.44, 0.2, 0.4, 0.22, 0.3), S.ball(-0.42, 0.18, -0.12, 0.2), S.ball(0.42, 0.18, -0.12, 0.2)), (x, y, z) => (z > 0.2 && y < 0.36 ? belly : sin(x * 11) * sin(z * 10 + 1) > 0.5 ? dot : skin), [[-0.8, -0.1, -0.65], [0.8, 0.85, 0.7]]));
+  for (const s of [-1, 1]) g.add(k.ball(0.16, skin, [0.23 * s, 0.68, 0.2]), k.ball(0.125, white, [0.23 * s, 0.7, 0.27]), k.ball(0.07, dark, [0.23 * s, 0.7, 0.38], [1, 1.2, 0.5]));
+  return { root: k.group([0, 0, 0], g), pose: ({ a }) => squash(g, 1 + sin(a) * 0.1) };
+}, { fps: 7 });
+
+/** A snowball that found out it can roll. */
+const lawinchen = foe('lawinchen', (k) => {
+  const snow = k.mat('#eaf4ff'), blue = k.mat('#a9c6ec'), twig = k.mat('#7a5562', { weight: 1.5 });
+  const g = k.group([0, 0.5, 0]);
+  g.add(k.sdf(S.melt(0.1, S.ball(0, 0, 0, 0.44), S.ball(0.25, 0.22, -0.12, 0.2), S.ball(-0.28, -0.1, -0.2, 0.2), S.ball(0.05, -0.28, 0.12, 0.2)), (x, y, z) => (sin(x * 8 + y * 5) * cos(z * 7) > 0.45 ? blue : snow), [[-0.7, -0.7, -0.7], [0.7, 0.7, 0.7]]));
+  g.add(face(k, { x: 0.15, y: 0.06, z: 0.41, r: 0.1, blush: '#f0a9bb' }));
+  for (const s of [-1, 1]) { const t = k.sdf(S.limb([0, 0, 0], [0.3 * s, 0.2, 0], 0.04, 0.03), twig, [[-0.4, -0.1, -0.1], [0.4, 0.35, 0.1]], 0.03); t.position.set(0.4 * s, 0.05, 0); g.add(t); }
+  return { root: k.group([0, 0, 0], g), pose: ({ a }) => { g.position.y = 0.5 + abs(sin(a)) * 0.14; g.rotation.z = sin(a) * 0.35; g.rotation.x = cos(a) * 0.18; } };
+}, { fps: 12 });
+
+/** The thief: a raccoon with a sack of other people's stardust. */
+const stibitz = foe('stibitz', (k) => {
+  const fur = k.mat('#8f8aa6'), dark = k.mat('#3d3558'), pale = k.mat('#efe6e6'), sack = k.mat('#d9a45c'), rope = k.mat('#a8513f', { weight: 1.5 }), gold = k.mat('#ffd76e', { glow: 0.8, weight: 1.8 });
+  const g = k.group([0, 0.12, 0]), bag = k.group([0.05, 0.5, -0.5]), tail = k.group([0, 0.2, -0.3]);
+  g.add(k.sdf(S.melt(0.14, S.egg(0, 0.3, 0, 0.34, 0.32, 0.3), S.egg(0, 0.74, 0.08, 0.42, 0.34, 0.34), S.limb([0, 0.66, 0.3], [0, 0.62, 0.48], 0.14, 0.08)), (x, y, z) => (y > 0.68 && y < 0.88 && z > 0.12 ? dark : z > 0.26 && y < 0.7 || (y >= 0.88 && y < 0.98 && z > 0.2 && abs(x) > 0.08) ? pale : fur), [[-0.6, -0.15, -0.5], [0.6, 1.25, 0.7]], 0.04));
+  g.add(face(k, { x: 0.17, y: 0.78, z: 0.41, r: 0.055, color: '#fff2b0', glow: 0.6 }), k.ball(0.06, k.mat('#2b1d33', { flat: true, weight: 3 }), [0, 0.68, 0.56]));
+  for (const s of [-1, 1]) g.add(k.ball(0.14, (_x, _y, z) => (z > 0.3 ? pale : dark), [0.3 * s, 1.04, 0.02], [1, 1, 0.6]));
+  bag.add(k.sdf(S.melt(0.1, S.ball(0, 0, 0, 0.32), S.limb([0, 0.2, 0], [0, 0.36, 0], 0.13, 0.15)), sack, [[-0.55, -0.55, -0.55], [0.55, 0.8, 0.55]]), k.torus(0.15, 0.05, rope, [0, 0.27, 0]), k.ball(0.08, gold, [0.1, 0.4, 0.05]), k.ball(0.07, gold, [-0.08, 0.42, 0.02])); g.add(bag);
+  tail.add(k.sdf(S.limb([0, 0, 0], [0.32, 0.1, -0.42], 0.12, 0.16), (_x, _y, z) => (((z * 7) % 1) + 1) % 1 < 0.5 ? dark : fur, [[-0.3, -0.3, -0.8], [0.65, 0.45, 0.3]], 0.04)); g.add(tail);
+  const feet = [-1, 1].map((s) => k.ball(0.13, dark, [0.17 * s, 0.08, 0.06], [0.9, 0.7, 1.3]));
+  return { root: k.group([0, 0, 0], g, ...feet), pose: ({ a }) => { g.position.y = 0.12 + abs(sin(a)) * 0.13; g.rotation.x = 0.16; bag.rotation.z = cos(a) * 0.2; bag.position.y = 0.5 + abs(cos(a)) * 0.08; feet.forEach((f, i) => { f.position.z = 0.06 + sin(a + i * Math.PI) * 0.26; f.position.y = 0.08 + max(0, cos(a + i * Math.PI)) * 0.18; }); } };
+}, { fps: 14, centerY: 0.7 });
+
+/* ------------------------------------------------ Bosses */
 const queen = boss('mottenkoenigin', (k) => {
   const fuzz = k.mat('#f4e6d4'), wing = k.mat('#8c5fa8'), rim = k.mat('#5b3f86'), spot = k.mat('#ffd76e', { glow: 0.6, weight: 1.4 }), gold = k.mat('#f5b942', { glow: 0.25, weight: 1.5 }), dark = k.mat('#5b3f56');
   const g = k.group([0, 1.5, 0]);
@@ -189,4 +224,4 @@ const bear = boss('nachtbaer', (k) => {
   return { root: k.group([0, 0, 0], g, ...feet), pose: ({ a, clip }) => { const c = clip === 'cast'; g.rotation.z = c ? 0 : sin(a) * 0.07; g.position.y = c ? 0.05 : abs(cos(a)) * 0.07; g.rotation.x = c ? -0.12 : 0; arms.forEach((m, i) => { m.rotation.x = c ? -2.3 + sin(a) * 0.15 : sin(a + i * Math.PI) * 0.5; m.rotation.z = c ? (i ? 0.35 : -0.35) : 0; }); feet.forEach((f, i) => { f.position.y = 0.2 + (c ? 0 : max(0, sin(a + i * Math.PI)) * 0.2); }); hat.rotation.z = -sin(a) * 0.06; } };
 });
 
-export default [grummel, motte, pilz, kastanie, geist, schnecke, irrlicht, kraehe, schneeling('schneeling', 14), schneeling('schneechen', 10), pinguin, zapfen, yeti, queen, toad, bear];
+export default [grummel, motte, pilz, kastanie, geist, schnecke, irrlicht, kraehe, schneeling('schneeling', 14), schneeling('schneechen', 10), pinguin, zapfen, yeti, maulwurf, unke, lawinchen, stibitz, queen, toad, bear];
