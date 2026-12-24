@@ -25,6 +25,8 @@ export interface LevelDef {
   boss?: BossKind;
   /** Opens with spoons instead of the level before it. */
   bonus?: boolean;
+  /** A stage of the steam tower, see turm.ts. */
+  tower?: boolean;
 }
 
 export interface Spot { x: number; y: number }
