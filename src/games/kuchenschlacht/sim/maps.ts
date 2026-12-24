@@ -1,13 +1,14 @@
 import type { GuestId, TowerId } from './data';
 
-export type WorldId = 'wiese' | 'strand' | 'fest' | 'winter';
+export type WorldId = 'wiese' | 'strand' | 'fest' | 'winter' | 'stube';
 export const WORLDS: Record<WorldId, { name: string; tab: string; line: string }> = {
   wiese: { name: 'Picknickwiese', tab: 'Wiese', line: 'Decke raus, Torte drauf. Was soll schon passieren?' },
   strand: { name: 'Muschelbucht', tab: 'Strand', line: 'Sand im Kuchen ist das kleinste Problem.' },
   fest: { name: 'Lampionfest', tab: 'Fest', line: 'Wenn es dunkel wird, kommen die mit den Masken.' },
   winter: { name: 'Plätzchenwinter', tab: 'Winter', line: 'Es schneit Puderzucker. Alle haben Hunger.' },
+  stube: { name: 'Nachtbackstube', tab: 'Stube', line: 'Das Fließband läuft noch. Leider in Richtung Torte.' },
 };
-export const WORLD_ORDER: WorldId[] = ['wiese', 'strand', 'fest', 'winter'];
+export const WORLD_ORDER: WorldId[] = ['wiese', 'strand', 'fest', 'winter', 'stube'];
 
 type P = [number, number];
 type Rect = [c: number, r: number, w: number, h: number];
@@ -20,6 +21,8 @@ export interface Route {
   sky?: P;
   /** Index of the corner where an ice slide starts. */
   ice?: number[];
+  /** Index of the corners where a conveyor belt starts. */
+  belt?: number[];
 }
 export interface MapDef {
   id: string; world: WorldId; name: string;
@@ -30,6 +33,8 @@ export interface MapDef {
   rocks?: P[];
   /** Nothing can stand here. */
   water?: Rect[];
+  /** Turns every belt around for a while. */
+  lever?: P;
   coins: number;
   /** Multiplies the hunger of every guest. */
   hunger: number;
@@ -42,8 +47,8 @@ export interface MapDef {
   hint?: string;
 }
 export const LETTERS: Record<string, GuestId> = {
-  a: 'ameise', k: 'kaefer', s: 'schnecke', w: 'wespe', m: 'maus', r: 'raupe', c: 'krebs', v: 'moewe', f: 'frosch', i: 'igel', b: 'waschbaer', l: 'fledermaus', p: 'pinguin', e: 'elch',
-  D: 'dachs', K: 'krebsbaron', L: 'langfinger', B: 'brummbaer',
+  a: 'ameise', k: 'kaefer', s: 'schnecke', w: 'wespe', m: 'maus', r: 'raupe', c: 'krebs', v: 'moewe', f: 'frosch', i: 'igel', b: 'waschbaer', l: 'fledermaus', p: 'pinguin', e: 'elch', h: 'hamster', q: 'ente', g: 'gespenst',
+  D: 'dachs', K: 'krebsbaron', L: 'langfinger', B: 'brummbaer', Q: 'koenigin',
 };
 
 export const MAPS: MapDef[] = [
@@ -113,7 +118,7 @@ export const MAPS: MapDef[] = [
     without: ['toaster', 'honig', 'tee'],
   },
   {
-    id: 's5', world: 'strand', name: 'Hof des Barons', coins: 310, hunger: 2.2,
+    id: 's5', world: 'strand', name: 'Hof des Barons', coins: 310, hunger: 2.2, gift: 'pudding',
     routes: [{ at: [[7, -1], [7, 2], [1, 2], [1, 5], [7, 5], [7, 8], [1, 8], [1, 11], [6, 11]] }],
     doilies: [[4, 3], [4, 7]], rocks: [[2, 3], [6, 6], [2, 9]], water: [[0, 0, 5, 1], [4, 9, 5, 1], [8, 10, 1, 3]],
     waves: ['f10', 'c8 +a14', 'v5 k8', 'm24', 's10 +w8', 'c12', 'r14', 'v8 +f10', 'k16 +m12', 'c10 v6 s8', 'K1 c6 +f12 v6'],
@@ -128,7 +133,7 @@ export const MAPS: MapDef[] = [
     without: ['toaster', 'tee', 'dose'],
   },
   {
-    id: 'f2', world: 'fest', name: 'Wimpelgasse', coins: 330, hunger: 2.2,
+    id: 'f2', world: 'fest', name: 'Wimpelgasse', coins: 330, hunger: 2.2, gift: 'popcorn',
     routes: [{ at: [[-1, 3], [4, 3], [4, 1], [7, 1], [7, 6], [1, 6], [1, 10], [6, 10]] }],
     doilies: [[5, 4], [3, 8]], rocks: [[2, 4], [6, 7], [5, 8]],
     waves: ['l10', 'i6 +a12', 'b5', 'm26', 'k12 +w10', 'i8 l8', 'r16', 'b6 +s8', 'l18', 'i10 +m16', 'f16 +k10', 'b10 l12'],
@@ -149,7 +154,7 @@ export const MAPS: MapDef[] = [
     without: ['eis', 'dose', 'muffin'],
   },
   {
-    id: 'f5', world: 'fest', name: 'Der große Coup', coins: 460, hunger: 2.4,
+    id: 'f5', world: 'fest', name: 'Der große Coup', coins: 460, hunger: 2.3,
     routes: [{ at: [[-1, 1], [7, 1], [7, 4], [1, 4], [1, 7], [4, 7], [4, 10], [7, 10]] }, { at: [[-1, 10], [1, 10], [1, 7], [4, 7], [4, 10], [7, 10]] }],
     doilies: [[4, 5], [5, 8]], rocks: [[2, 5], [6, 5], [2, 9]],
     waves: ['m24@0', 'i10@0', 'l12 +b4@0', 'k18@0', 'b8@0 +a14@1', 's14@0', 'l20', 'r14@0 +m10@1', 'i14@0', 'b12@0 +l8', 'm24@0 +k10@1', 'L1@0 b6@0 +l12 m12@1'],
@@ -190,6 +195,42 @@ export const MAPS: MapDef[] = [
     doilies: [[4, 3], [4, 6], [5, 10]], rocks: [[2, 3], [6, 6], [2, 9]],
     waves: ['p12@0', 'k18@0', 'l16', 'm20@0 +a14@1', 'e2@0', 'b10@0', 'i14@0 +p6@1', 's18@0', 'v9 +w12', 'e4@0', 'r18@0 +m14@1', 'p20@0 +l12 i8@1', 'e4@0 b8@0', 'B1@0 e3@0 +l14 p14@0 m16@1'],
     without: ['tee', 'dose', 'pfeffer'],
+  },
+  /* ---------------------------------------------- Nachtbackstube */
+  {
+    id: 'b1', world: 'stube', name: 'Fließband', coins: 640, hunger: 3.3, lever: [4, 7],
+    routes: [{ at: [[1, -1], [1, 2], [7, 2], [7, 5], [1, 5], [1, 9], [7, 9], [7, 11], [4, 11]], belt: [1, 5] }],
+    doilies: [[4, 3], [3, 7]], rocks: [[2, 3], [6, 7], [5, 7]],
+    waves: ['h6', 'a34', 'g8 +m10', 'k22', 'q2 a14', 'h12', 'l14 +g6', 'q3 +m14', 'i16', 'e3 +h10', 'g16 +w14', 'q5 h14 b8'],
+    without: ['eis', 'toaster', 'pudding'],
+  },
+  {
+    id: 'b2', world: 'stube', name: 'Mehlstaub', coins: 660, hunger: 3.25, lever: [2, 5],
+    routes: [{ at: [[-1, 2], [4, 2], [4, 7], [7, 7], [7, 11], [4, 11]], belt: [1] }, { at: [[9, 4], [7, 4], [4, 4], [4, 7], [1, 7], [1, 11], [4, 11]], belt: [2] }],
+    doilies: [[5, 5], [3, 5], [4, 9]], rocks: [[2, 3], [6, 9], [2, 9]],
+    waves: ['g8@0', 'a20@0 +a16@1', 'h12', 'k14@0 +c8@1', 'q3', 'l16', 'e2@0 +g8@1', 'm36', 'q3@0 +h12@1', 's16 +v6', 'e3@1 b10@0', 'g18 +r12', 'q4 e3@0 h16'],
+    without: ['tee', 'honig', 'popcorn'],
+  },
+  {
+    id: 'b3', world: 'stube', name: 'Heiße Bleche', coins: 700, hunger: 3.6, lever: [4, 6],
+    routes: [{ sky: [-1, -1], at: [[7, -1], [7, 1], [1, 1], [1, 4], [7, 4], [7, 8], [1, 8], [1, 11], [5, 11]], belt: [1, 3, 5], }],
+    doilies: [[4, 2], [3, 6], [4, 9]], rocks: [[2, 5], [6, 6], [7, 10]],
+    waves: ['m30', 'h12 +a16', 'e2', 'g14', 'q4', 'k26 +l6', 'b14', 'h20', 'p20 +g10', 'q4 +e2', 'i22', 'v12 +w16', 'e4 h16 q3'],
+    without: ['muffin', 'nuss', 'eis'],
+  },
+  {
+    id: 'b4', world: 'stube', name: 'Doppelschicht', coins: 740, hunger: 3.35, lever: [4, 3],
+    routes: [{ at: [[2, -1], [2, 5], [6, 5], [6, 8], [1, 8], [1, 11], [4, 11]], belt: [0, 3] }, { at: [[6, -1], [6, 2], [6, 5], [6, 8], [1, 8], [1, 11], [4, 11]], belt: [0, 3] }],
+    doilies: [[4, 6], [4, 9]], rocks: [[4, 1], [3, 3], [7, 6]],
+    waves: ['h14', 'g10 +a20', 'k30', 'q4', 'l13 +w8', 'e4', 'm44', 'h18 +g10', 'q5 +b8', 'c18 +r10', 'e4 +l14', 'g22', 'i18 +h16', 'q5 e5 v10'],
+    without: ['pfeffer', 'dose', 'toaster'],
+  },
+  {
+    id: 'b5', world: 'stube', name: 'Ihre Majestät', coins: 800, hunger: 3.5, lever: [4, 6],
+    routes: [{ at: [[1, -1], [1, 2], [7, 2], [7, 5], [1, 5], [1, 8], [7, 8], [7, 11], [4, 11]], belt: [1, 5] }, { sky: [-1, 0], at: [[9, 5], [7, 5], [1, 5], [1, 8], [7, 8], [7, 11], [4, 11]], belt: [4] }],
+    doilies: [[4, 3], [3, 6], [5, 9]], rocks: [[2, 3], [6, 6], [2, 10]],
+    waves: ['a44@0', 'h14@0', 'g12@0 +a16@1', 'q4@0', 'l17', 'e4@0', 'k24@0 +m14@1', 'b16@0', 'q4@0 +h10@1', 'g18@0 +w14', 'i20@0', 'e5@0 +l14', 'h24@0 +q2@1', 'v14 +m20@1', 'Q1@0 a30@1 +q3@0 h14@0 g10@1'],
+    without: ['tee', 'honig', 'nuss'],
   },
 ];
 export const mapById = (id: string) => MAPS.find((m) => m.id === id)!;

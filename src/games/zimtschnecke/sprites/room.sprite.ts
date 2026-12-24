@@ -17,6 +17,7 @@ const WALL: Record<WallId, P> = {
   lack: panel((x, y) => { const u = mod(x, 24) - 12, v = mod(y, 16) - 14, a = hypot(u, v), b = hypot(mod(x + 12, 24) - 12, mod(y + 8, 16) - 14), c = b < 10 && mod(y + 8, 16) < 14 ? b : a; return floor(c) % 4 === 0 ? '#e8a04c' : '#b8434a'; }, ['#4a2233', '#7d2f3f', '#a8464f']),
   holz: (x, y) => (y > 42 ? '#5b3a30' : y < 2 ? '#5b3a30' : y % 8 === 0 ? '#7a4d38' : y % 8 === 1 ? '#c98f63' : noise(floor(x / 5), floor(y / 8) * 3 + (y % 8 > 4 ? 1 : 0)) > 0.82 && y % 8 > 2 ? '#a06a48' : '#b57b53'),
   nacht: panel((x, y) => { const n = noise(floor(x / 3), floor(y / 3)); return n > 0.965 && x % 3 === 1 && y % 3 === 1 ? '#ffe9a0' : n > 0.92 && x % 3 === 1 && y % 3 === 1 ? '#a9a6ee' : y > 20 + sin((x / 48) * PI * 2) * 3 ? '#4a4596' : '#37347a'; }, ['#2a2560', '#6a62c9', '#938bea']),
+  ranken: panel((x, y) => { const v = 24 + sin((y / 30) * PI * 2) * 5, d = abs(mod(x, 48) - v), u = mod(x + floor(y / 10) * 17, 24) - 12, w = mod(y, 10) - 5, r = hypot(u, w); return r < 1.1 ? '#ffe08a' : r < 2.9 ? (floor(y / 10) % 2 ? '#ff9dbd' : '#fff0f4') : r < 4.2 && u > 0 && w > 0 ? '#7cb86a' : d < 0.8 ? '#8fc47a' : '#e6f4dc'; }, ['#6f9a62', '#f4f7ea', '#ffffff']),
 };
 const FLOOR: Record<FloorId, P> = {
   dielen: (x, y) => { const r = floor(y / 6), s = mod(x + r * 17, 48); return y % 6 === 5 ? '#b0764a' : s === 0 ? '#b0764a' : noise(floor(s / 7), r * 7 + (y % 3)) > 0.86 ? '#cf9560' : r % 2 ? '#dda56e' : '#e3ae78'; },
@@ -25,6 +26,7 @@ const FLOOR: Record<FloorId, P> = {
   matte: (x, y) => { const mx = x % 24, b = floor(x / 24) % 2; return mx < 1 || mx > 22 ? '#5f7a4a' : y % 18 === 0 && b ? '#a9a566' : (x + y * (b ? 1 : 0)) % 2 ? '#d6cf8c' : '#cbc47e'; },
   stein: (x, y) => { const r = floor(y / 9), s = mod(x + (r % 2) * 9, 16), id = noise(floor((x + (r % 2) * 9) / 16) % 3, r % 4); return y % 9 === 0 || s === 0 ? '#7a7488' : y % 9 === 1 || s === 1 ? '#bdb7c6' : id > 0.6 ? '#a49eb0' : id > 0.3 ? '#aca6b8' : '#9a94a8'; },
   mond: (x, y) => { const a = floor(x / 24) + floor(y / 18), u = mod(x, 24) - 12, v = (mod(y, 18) - 9) * 1.3; return x % 24 === 0 || y % 18 === 0 ? '#8d88cc' : abs(u) + abs(v) < 2.2 ? '#ffe9a0' : a % 2 ? '#c9c4f2' : '#d8d4fa'; },
+  wiese: (x, y) => { const n = noise(floor(x / 2), floor(y / 2)), a = mod(x + floor(y / 12) * 19, 24), b = mod(y, 12), d = abs(a - 9) + abs(b - 6); return d === 0 ? '#ffe08a' : d === 1 ? (floor((x + floor(y / 12) * 19) / 24) % 2 ? '#ffffff' : '#ffb3cb') : n > 0.86 ? '#a5d98a' : n < 0.12 ? '#7cc070' : '#8fce7c'; },
 };
 const tiles = [
   ...[0, 1].flatMap((n) => [
@@ -32,7 +34,7 @@ const tiles = [
     ...(Object.keys(FLOOR) as FloorId[]).map((id) => pixels(`b-${id}-${n}`, 24, 36, (x, y) => FLOOR[id](x + n * 24, y))),
   ]),
 ];
-const AWN: [string, string, string, string][] = [['#d9573f', '#b8432f', '#fff3df', '#e2cdb4'], ['#3f9fb4', '#2f7f94', '#fffaf0', '#d5e2dc'], ['#8a3f8f', '#6b2f78', '#ffd58a', '#e0ad62'], ['#4f7fc4', '#3a62a0', '#ffffff', '#cddcf0'], ['#5a52b8', '#443d96', '#ffe9b0', '#d9bd86']];
+const AWN: [string, string, string, string][] = [['#d9573f', '#b8432f', '#fff3df', '#e2cdb4'], ['#3f9fb4', '#2f7f94', '#fffaf0', '#d5e2dc'], ['#8a3f8f', '#6b2f78', '#ffd58a', '#e0ad62'], ['#4f7fc4', '#3a62a0', '#ffffff', '#cddcf0'], ['#5a52b8', '#443d96', '#ffe9b0', '#d9bd86'], ['#f28bb0', '#d06a92', '#f4fbe8', '#cfe3bd']];
 const awnings = AWN.flatMap(([a, a2, b, b2], i) => [true, false].map((l) => pixels(`awn-${i}-${l ? 0 : 1}`, 8, 13, (u, y) => { return y > 10 && (u === 0 || u === 7) ? null : y > 11 && (u < 2 || u > 5) ? null : y < 2 ? '#7a4a38' : y > 8 ? (l ? a2 : b2) : l ? a : b; })));
 
 /* ------------------------------------------------ door */
@@ -99,6 +101,26 @@ const things = [
     if (n === 'koffer') return [round(k, 0.84, 0.56, 0.28, m, [0, -0.08, 0]), k.box(0.1, 0.58, 0.3, w, [-0.22, -0.08, 0]), k.box(0.1, 0.58, 0.3, w, [0.22, -0.08, 0]), k.sdf(S.melt(0.03, S.limb([-0.13, 0.2, 0], [-0.13, 0.34, 0], 0.045), S.limb([-0.13, 0.34, 0], [0.13, 0.34, 0], 0.045), S.limb([0.13, 0.34, 0], [0.13, 0.2, 0], 0.045)), w, [[-0.3, 0, -0.1], [0.3, 0.5, 0.1]], 0.03)];
     const h = k.group([0, 0, 0], k.box(0.12, 0.7, 0.1, w, [0, -0.08, 0]), round(k, 0.52, 0.24, 0.2, m, [0, 0.3, 0], 0.05)); h.rotation.z = -0.6; return [h];
   }); }),
+  // Post and visitors
+  sheet({ name: 'paket', scale: 22, canvas: [60, 48], pitch: 34, centerY: 0.3, build: (k) => { const c = k.mat('#dba36a'), i = k.mat('#a8713f'), t = k.mat('#c98a52'); const flap = (x: number, z: number, rx: number, rz: number, w: number, d: number) => { const g = k.group([x, 0.6, z], k.box(w, 0.05, d, t, [Math.sign(x) * w * 0.45, 0, Math.sign(z) * d * 0.45])); g.rotation.set(rx, 0, rz); return g; }; return { root: k.group([0, 0, 0], k.box(1.7, 0.6, 0.07, c, [0, 0.3, 0.5]), k.box(1.7, 0.6, 0.07, i, [0, 0.3, -0.5]), k.box(0.07, 0.6, 1, i, [-0.82, 0.3, 0]), k.box(0.07, 0.6, 1, i, [0.82, 0.3, 0]), k.box(1.6, 0.06, 1, i, [0, 0.03, 0]), flap(-0.85, 0, 0, 0.5, 0.4, 0.96), flap(0.85, 0, 0, -0.5, 0.4, 0.96), k.cookie(heartPts(0.17), 0.03, k.mat('#e2604f', { weight: 2 }), [0, 0.28, 0.55], 0.01)) }; } }),
+  sheet({ name: 'paketzu', scale: 16, canvas: 40, pitch: 28, centerY: 0.4, build: (k) => { const c = k.mat('#dba36a'), r = k.mat('#e2604f', { weight: 1.5 }); return { root: k.group([0, 0, 0], k.box(1.3, 0.8, 0.95, c, [0, 0.4, 0]), k.box(0.2, 0.83, 0.98, r, [0, 0.4, 0]), k.box(1.33, 0.83, 0.2, r, [0, 0.4, 0]), k.ball(0.2, r, [-0.2, 0.92, 0], [1.2, 0.7, 0.6]), k.ball(0.2, r, [0.2, 0.92, 0], [1.2, 0.7, 0.6])) }; } }),
+  sheet({ name: 'taube', scale: 16, canvas: 48, pitch: 12, centerY: 0, clips: { idle: { frames: 4, fps: 12 } }, build(k) {
+    const w = k.mat('#f4f6ff'), g = k.mat('#c3cbe6'), wing = [-1, 1].map((s) => k.group([0, 0.12, 0.1 * s], k.sdf(S.limb([0, 0, 0], [-0.2, 0.06, 0.62 * s], 0.2, 0.08), g, [[-0.6, -0.3, -0.9], [0.4, 0.4, 0.9]], 0.05)));
+    const cap = k.ball(0.17, k.mat('#4f7fc4'), [0.46, 0.44, 0], [1.1, 0.5, 1]), beak = k.tube(0.07, 0.01, 0.2, k.mat('#f5a13d', { weight: 2 }), [0.62, 0.26, 0.02], 10); beak.rotation.z = -PI / 2;
+    const root = k.group([0, 0, 0], k.sdf(S.melt(0.14, S.egg(0, 0, 0, 0.46, 0.27, 0.27), S.ball(0.42, 0.26, 0, 0.23), S.limb([-0.4, 0.02, 0], [-0.8, 0.1, 0], 0.12, 0.16)), w, [[-1.1, -0.4, -0.5], [0.8, 0.7, 0.5]], 0.045), ...wing, cap, beak, k.ball(0.05, k.mat('#2b1d33', { flat: true, weight: 6 }), [0.5, 0.3, 0.2]));
+    return { root, pose: ({ a }) => { wing.forEach((m, i) => { m.rotation.x = (i ? -1 : 1) * sin(a) * 0.9; }); root.position.y = -sin(a) * 0.05; } };
+  } }),
+  sheet({ name: 'moewe', scale: 13, canvas: 40, pitch: 8, centerY: 0, clips: { idle: { frames: 4, fps: 6 } }, build(k) {
+    const w = k.mat('#ffffff'), g = k.mat('#a9b8cc'), wing = [-1, 1].map((s) => k.group([0.05, 0.08, 0.05 * s], k.sdf(S.limb([0, 0, 0], [-0.1, 0.03, 0.85 * s], 0.15, 0.05), (_x, _y, z) => (abs(z) > 0.6 ? k.mats[1] : g), [[-0.5, -0.3, -1.1], [0.4, 0.4, 1.1]], 0.05)));
+    const root = k.group([0, 0, 0], k.sdf(S.melt(0.1, S.egg(0, 0, 0, 0.4, 0.16, 0.17), S.ball(0.38, 0.1, 0, 0.15)), w, [[-0.7, -0.3, -0.4], [0.7, 0.4, 0.4]], 0.04), ...wing, k.ball(0.06, k.mat('#f5a13d', { weight: 3 }), [0.55, 0.07, 0], [1.6, 0.7, 0.7])); root.rotation.y = 0.3;
+    return { root, pose: ({ a }) => wing.forEach((m, i) => { m.rotation.x = (i ? -1 : 1) * (0.25 + sin(a) * 0.5); }) };
+  } }),
+  ...[['#ff9dbd', '#e8638f'], ['#8fc4ff', '#5a8fe0'], ['#ffd35e', '#f0973c']].map(([a1, b1], i) => sheet({ name: `falter-${i}`, scale: 12, canvas: 20, pitch: 30, centerY: 0, clips: { idle: { frames: 4, fps: 11 } }, build(k) {
+    const wing = [-1, 1].map((s) => k.group([0, 0, 0], k.ball(0.3, k.mat(a1), [0.28 * s, 0.14, 0], [1, 0.9, 0.2]), k.ball(0.2, k.mat(b1), [0.22 * s, -0.16, 0], [1, 0.9, 0.2])));
+    return { root: k.group([0, 0, 0], ...wing, k.box(0.07, 0.5, 0.07, k.mat('#4a3245', { weight: 2 }))), pose: ({ a }) => wing.forEach((m, j) => { m.rotation.y = (j ? 1 : -1) * (0.5 + sin(a) * 0.65); }) };
+  } })),
+  ...['#ff7f92', '#ffc93d', '#6fb8f0'].map((c, i) => sheet({ name: `ballon-${i}`, scale: 16, canvas: [24, 44], pitch: 4, centerY: 0.3, build: (k) => ({ root: k.group([0, 0, 0], k.ball(0.4, k.mat(c), [0, 1, 0], [1, 1.2, 1]), k.ball(0.09, k.mat('#ffffff', { flat: true, weight: 3 }), [-0.14, 1.2, 0.36]), k.box(0.05, 1.3, 0.05, k.mat('#fff3df', { flat: true, weight: 2 }), [0, -0.1, 0])) }) })),
+  tiny('ic-album', (k) => [round(k, 0.76, 0.84, 0.18, k.mat('#5fa394'), [0, 0, 0], 0.05), k.box(0.08, 0.8, 0.2, k.mat('#fff3df'), [0.36, 0, -0.01]), k.cookie(star(5, 0.24, 0.12), 0.05, k.mat('#ffd35e'), [-0.04, 0.02, 0.1], 0.02)]),
   tiny('ic-freunde', (k) => { const m = k.mat('#e58aa6'), p = k.mat('#fff3df'); return [round(k, 0.7, 0.84, 0.16, m, [0, 0, 0], 0.05), k.box(0.06, 0.8, 0.18, p, [0.33, 0, -0.01]), k.cookie(heartPts(0.17), 0.04, p, [-0.03, 0.02, 0.1], 0.02)]; }),
 ];
 export default [...tiles, ...awnings, door(false), door(true), ...kitchen, ...things];

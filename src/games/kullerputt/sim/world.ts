@@ -10,7 +10,7 @@ const GRIP: Record<Floor | 'water', [stop: number, drag: number]> = { grass: [1.
 export type SimEvent =
   | { t: 'putt'; power: number } | { t: 'wall'; speed: number; x: number; y: number; h: number } | { t: 'land'; speed: number }
   | { t: 'bump'; thing: Thing; x: number; y: number; h: number } | { t: 'hit'; thing: Thing; speed: number } | { t: 'boost' } | { t: 'jump'; thing: Thing } | { t: 'portal'; from: P3; to: P3 }
-  | { t: 'rail'; rail: Rail } | { t: 'load' } | { t: 'boom'; thing: Thing } | { t: 'coin'; i: number; x: number; y: number; h: number } | { t: 'lip' } | { t: 'cup'; speed: number } | { t: 'out'; water: boolean; x: number; y: number; h: number } | { t: 'back' } | { t: 'rest' };
+  | { t: 'rail'; rail: Rail } | { t: 'load' } | { t: 'boom'; thing: Thing } | { t: 'coin'; i: number; x: number; y: number; h: number } | { t: 'lip' } | { t: 'switch'; thing: Thing; open: boolean } | { t: 'note'; n: number } | { t: 'cup'; speed: number } | { t: 'out'; water: boolean; x: number; y: number; h: number } | { t: 'back' } | { t: 'rest' };
 
 export interface Ball { x: number; y: number; h: number; vx: number; vy: number; vh: number; ground: boolean }
 /** Everything that changes, as plain numbers, so the search can copy it cheaply. */
@@ -18,6 +18,10 @@ export interface State {
   ball: Ball; tick: number; strokes: number; mode: 'play' | 'rail' | 'load' | 'out' | 'cup'; timer: number;
   rail: number; s: number; vs: number; side: number;
   still: number; moving: number; safe: P3; coins: number; lipped: boolean; busy: number; lost: boolean;
+  /** Switches that are down, and what the ball has touched on this hole. Older saved rounds lack these. */
+  flags?: number; walls?: number; bumps?: number; key?: number;
+  /** Curbs touched by the current putt, and the tick of the first putt. */
+  banks?: number; since?: number;
 }
 
 export const powerToSpeed = (p: number) => 0.55 + (TOP_SPEED - 0.55) * p ** 1.35;
@@ -43,7 +47,7 @@ export class World {
     if (!this.ready) return false;
     const { s } = this, b = s.ball, v = powerToSpeed(min(1, max(0, power)));
     b.vx += cos(angle) * v; b.vy += sin(angle) * v;
-    s.strokes++; s.still = 0; s.moving = 0; s.lipped = false; s.lost = false;
+    s.strokes++; s.still = 0; s.moving = 0; s.lipped = false; s.lost = false; s.banks = 0; s.since ??= s.tick;
     const d = this.deckAt(b.x, b.y, b.h, this.time);
     if (d && !d.def.move && !d.def.on) s.safe = [b.x, b.y, b.h];
     this.emit({ t: 'putt', power });
@@ -156,8 +160,8 @@ export class World {
     }
     // Walls of every deck, then everything that moves.
     for (const d of c.decks) if (!d.def.on || d.def.on(t)) this.walls(d, t);
-    if (this.live) for (const k of c.colliders) { const at = k.at(t + DT); if (at) this.bodies(at, k.at(t), k.thing, k.kick); }
-    else for (const k of c.colliders) if (k.thing.kind === 'post' || k.thing.kind === 'block' || k.thing.kind === 'bumper' || k.thing.kind === 'well' || k.thing.kind === 'windmill') { const at = k.at(0); if (at && k.at(0.37)?.x === at.x) this.bodies(at, at, k.thing, k.kick); }
+    if (this.live) for (const k of c.colliders) { if (k.by && ((s.flags ?? 0) & k.by) === k.by) continue; const at = k.at(t + DT); if (at) this.bodies(at, k.at(t), k.thing, k.kick); }
+    else for (const k of c.colliders) if (k.thing.kind === 'post' || k.thing.kind === 'block' || k.thing.kind === 'bumper' || k.thing.kind === 'well' || k.thing.kind === 'windmill' || k.thing.kind === 'gate') { const at = k.at(0); if (at && k.at(0.37)?.x === at.x && !(k.by && ((s.flags ?? 0) & k.by) === k.by)) this.bodies(at, at, k.thing, k.kick); }
 
     if (cd < CUP && b.ground) {
       const v = hypot(b.vx, b.vy), most = 4.6 * (1 - 0.55 * (cd / CUP) ** 2);
@@ -174,6 +178,7 @@ export class World {
     const { s, c } = this, b = s.ball;
     let kind: Floor | 'water' = deck.floor, sx = dx, sy = dy, grip = 1;
     for (const p of c.patches) if (p.kind !== 'wind' && p.shape.d(b.x, b.y) < 0) {
+      if (p.kind === 'keys') { const a = rad(p.dir), [x0, y0, x1, y1] = p.shape.box, long = abs(cos(a)) * (x1 - x0) + abs(sin(a)) * (y1 - y0), n = Math.floor((((b.x - (x0 + x1) / 2) * cos(a) + (b.y - (y0 + y1) / 2) * sin(a)) / long + 0.5) * p.n); if (n !== s.key) { s.key = n; if (hypot(b.vx, b.vy) > 0.15) this.emit({ t: 'note', n }); } continue; }
       if (p.kind === 'water') { this.lose(true); return true; }
       if (p.kind === 'belt') { const a = rad(p.dir); sx += cos(a) * p.speed; sy += sin(a) * p.speed; grip = 3.2; }
       else if (p.kind === 'boost') {
@@ -217,7 +222,8 @@ export class World {
     if (best < 1e-6) return;
     if (turn) { const c = cos(turn), n = sin(turn), a = nx; nx = a * c - ny * n; ny = a * n + ny * c; }
     b.x += nx * (BALL - best); b.y += ny * (BALL - best);
-    const [wx, wy] = this.drift(d, b.x, b.y, t), hit = this.bounce(nx, ny, wx, wy, 0.74, 0);
+    const [wx, wy] = this.drift(d, b.x, b.y, t), hit = this.bounce(nx, ny, wx, wy, this.c.def.bounce ?? 0.74, 0);
+    if (hit > 0.5) { this.s.walls = (this.s.walls ?? 0) + 1; this.s.banks = (this.s.banks ?? 0) + 1; }
     if (hit > 0.5) this.emit({ t: 'wall', speed: hit, x: b.x - nx * BALL, y: b.y - ny * BALL, h: b.h });
   }
 
@@ -237,6 +243,7 @@ export class World {
     if (was && was !== a) { const q = a.turn - was.turn, w = abs(q) > 1 ? 0 : q / DT, rx = pu * c - pv * n, ry = pu * n + pv * c; wx = (a.x - was.x) / DT - w * ry; wy = (a.y - was.y) / DT + w * rx; }
     b.x += nx * push; b.y += ny * push;
     const hit = this.bounce(nx, ny, wx, wy, 0.62, kick);
+    if (kick && hit > 0) this.s.bumps = (this.s.bumps ?? 0) + 1;
     if (kick && hit > 0) this.emit({ t: 'bump', thing, x: a.x, y: a.y, h: b.h });
     else if (hit > 0.4) this.emit({ t: 'hit', thing, speed: hit });
   }
@@ -245,6 +252,7 @@ export class World {
 
   private gadgets() {
     const { s, c } = this, b = s.ball;
+    if (b.ground) { let i = -1; for (const w of c.def.things ?? []) if (w.kind === 'switch') { i++; if (!((s.flags ?? 0) & (1 << i)) && hypot(b.x - w.at[0], b.y - w.at[1]) < (w.r ?? 0.42)) { const was = s.flags ?? 0; s.flags = was | (1 << i); const now = s.flags; this.emit({ t: 'switch', thing: w, open: c.colliders.some((k) => k.by && (now & k.by) === k.by && (was & k.by) !== k.by) }); } } }
     if (s.busy > 0) return;
     for (const w of c.def.things ?? []) {
       if (w.kind === 'jump' && b.ground && hypot(b.x - w.at[0], b.y - w.at[1]) < (w.r ?? 0.4)) { b.vh = w.up; if (w.push) { b.vx += w.push[0]; b.vy += w.push[1]; } b.ground = false; b.h += 0.02; s.busy = 60; this.emit({ t: 'jump', thing: w }); return; }

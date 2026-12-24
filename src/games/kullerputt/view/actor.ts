@@ -16,7 +16,7 @@ export class Actor {
   private last = new THREE.Vector3(); private ghost: THREE.Mesh; private mat: THREE.ShaderMaterial;
   private tuck = 1; private blink = 2; private squash = 0; private squashV = 0; private dir = new THREE.Vector3(0, 0, -1); private flash = 0; private clock = 0;
   /** 0..1 while the player pulls back, and the direction of the shot. */
-  pull = 0; aim = 0; happy = 0;
+  pull = 0; aim = 0; happy = 0; /** Shakes its head for this long. */ sad = 0;
   skin: SkinId = 'kuller';
 
   constructor(private stage: Stage, skin: SkinId) {
@@ -57,8 +57,8 @@ export class Actor {
     const flat = new THREE.Vector3(step.x, 0, step.z), l = flat.length();
     if (l > 1e-5) this.dir.copy(flat).divideScalar(l);
     if (v > 0.35) { const roll = s.mode === 'rail' ? step.length() : l; if (roll > 1e-5) this.spin.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3().crossVectors(UP, this.dir).normalize(), roll / R)); }
-    else { const look = new THREE.Quaternion().setFromAxisAngle(UP, facing + this.aimTurn()).multiply(new THREE.Quaternion().setFromAxisAngle(SIDE, -0.72)); if (this.happy > 0) look.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), 0.2 * sin(this.clock * 9))); this.spin.quaternion.slerp(look, 1 - exp(-dt * 11)); }
-    this.happy = max(0, this.happy - dt);
+    else { const look = new THREE.Quaternion().setFromAxisAngle(UP, facing + this.aimTurn()).multiply(new THREE.Quaternion().setFromAxisAngle(SIDE, -0.72)); if (this.sad > 0) look.multiply(new THREE.Quaternion().setFromAxisAngle(UP, 0.45 * sin(this.clock * 13) * min(1, this.sad * 2))); if (this.happy > 0) look.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), 0.2 * sin(this.clock * 9))); this.spin.quaternion.slerp(look, 1 - exp(-dt * 11)); }
+    this.happy = max(0, this.happy - dt); if (v < 0.35) this.sad = max(0, this.sad - dt);
     // Ears fold away while it rolls and pop out again.
     this.tuck += ((v > 0.35 ? 0.25 : 1) - this.tuck) * (1 - exp(-dt * (v > 0.35 ? 18 : 9)));
     this.ears.scale.setScalar(this.tuck); this.ears.visible = this.tuck > 0.3;
@@ -67,7 +67,7 @@ export class Actor {
     this.press.scale.set(x * BIG, y * BIG, x * BIG); this.press.position.y = -R * (1 - y * BIG);
     if (this.pull > 0) { const j = this.pull * this.pull * 0.012; this.press.position.x = sin(this.clock * 70) * j; } else this.press.position.x = 0;
     this.blink -= dt; if (this.blink < -0.13) this.blink = 1.6 + ((this.clock * 7.3) % 2.4);
-    const closed = this.blink < 0 || this.happy > 0 || this.pull > 0.82 || (v > 5 && s.mode === 'play');
+    const closed = this.blink < 0 || this.sad > 0 || this.happy > 0 || this.pull > 0.82 || (v > 5 && s.mode === 'play');
     if (this.open && this.shut) { this.open.visible = !closed; this.shut.visible = closed; }
     this.flash = max(0, this.flash - dt * 4); this.mat.uniforms.uFlash.value.x = this.flash * 0.8;
     this.ghost.visible = s.mode !== 'cup' && s.mode !== 'out';

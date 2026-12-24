@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { FRESH, GOALS, HEARTS, NEED, Progress, TIGHT, advance, dailyHoles, keyOf, runHearts, runPar, startRun, unkey, type Key } from './progress';
+import { FRESH, GOALS, HEARTS, NEED, PRESENT, Progress, TIGHT, advance, dailyHoles, keyOf, ranking, runHearts, runPar, scored, startParty, startRun, turnOf, unkey, type Key } from './progress';
 import { ALL, HOLES, WORLDS } from './sim/holes';
+import { TRICKS } from './sim/tricks';
 
 const fresh = () => new Progress({ data: structuredClone(FRESH), write() {} } as never);
 
@@ -24,7 +25,7 @@ describe('tour', () => {
   it('hands out every goal figure to someone who does everything', () => {
     const p = fresh();
     for (const mirror of [false, true]) for (const id of ALL) p.finish(keyOf(id, mirror), 1, 7);
-    Object.assign(p.data.totals, { bumps: 9999, lost: 9999, daily: 99 }); p.data.run = 99; p.goals();
+    Object.assign(p.data.totals, { bumps: 9999, lost: 9999, daily: 99, parties: 1 }); p.data.run = 99; TRICKS.forEach((_, i) => p.medal(i));
     for (const g of GOALS) expect(p.data.skins, g.text).toContain(g.skin);
     p.data.buttons = 9999;
     while (p.left().length) expect(p.pull()).not.toBeNull();
@@ -50,5 +51,19 @@ describe('rounds', () => {
     expect(seen.size).toBe(9);
     const hard = { ...r, n: TIGHT, key: ALL.find((id) => unkey(id).def.par > 2)! };
     expect(runPar(hard)).toBeLessThan(unkey(hard.key).def.par);
+  });
+  it('lets everyone play every hole once, whoever begins, and ranks ties together', () => {
+    let r = startParty(fresh(), ['kuller', 'kueken', 'ferkel'], 6); const first = new Set<number>(), turns: string[] = [];
+    for (let t = turnOf(r); t; t = turnOf(r)) { if (r.scores.every((s) => s.length === t!.hole)) first.add(t.player); turns.push(`${t.hole}/${t.player}`); r = scored(r, t.player, t.player === 0 ? 4 : 2); }
+    expect(new Set(turns).size).toBe(18);
+    expect(first.size).toBe(3);
+    expect(ranking(r).map((x) => [x.player, x.place])).toEqual([[1, 1], [2, 1], [0, 3]]);
+  });
+  it('gives the winter present once per winter, also after New Year', () => {
+    const p = fresh();
+    expect(p.unwrap(new Date(2026, 10, 30))).toBeNull();
+    expect(p.unwrap(new Date(2026, 11, 24))?.skin).toBe(PRESENT);
+    expect(p.unwrap(new Date(2027, 0, 5))).toBeNull();
+    expect(p.unwrap(new Date(2027, 11, 26))).toMatchObject({ skin: null });
   });
 });
