@@ -1,13 +1,12 @@
 /** What a phone does to an adventure: two thumbs at once, pictures that must be tapped away, a killed tab. */
 export default async ({ page, check, drag }) => {
   const game = (f) => page.evaluate(`(() => { const g = __game.debug, w = g.world, s = g.state; return ${f}; })()`);
-  const skip = async () => { for (let i = 0; i < 60 && (await game('g.mode')) !== 'play'; i++) { await page.mouse.click(120, 260); await page.waitForTimeout(150); } };
+  /** Taps through scenes until Mirle has been free for a while. */
+  const skip = async () => { for (let i = 0, calm = 0; i < 150 && calm < 8; i++) { if ((await game('g.mode')) === 'play') calm++; else { calm = 0; await page.mouse.click(120, 260); } await page.waitForTimeout(150); } };
 
   // From the first tap through the opening to Mirle standing in the room.
   await page.getByText('Aufwachen').tap();
   await page.waitForTimeout(1300);
-  await skip();
-  await page.waitForTimeout(900);
   await skip();
   check((await game('g.mode')) === 'play' && (await game('w.area.id')) === 'innen', 'the opening does not lead into the house');
 
@@ -47,7 +46,7 @@ export default async ({ page, check, drag }) => {
   const at = await game('[w.hero.x, w.hero.y]');
   await page.reload();
   await page.waitForSelector('[data-ready]');
-  await page.getByText('Weiterspielen').tap();
+  await page.locator('.mh-bottom .key').first().tap();
   await page.waitForFunction(() => __game.debug.mode === 'play');
   const now = await game('[w.hero.x, w.hero.y]');
   check((await game('s.coins')) === 77 && Math.hypot(now[0] - at[0], now[1] - at[1]) < 40, 'the walk does not go on where it stopped');
