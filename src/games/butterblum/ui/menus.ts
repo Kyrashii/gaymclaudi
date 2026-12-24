@@ -1,7 +1,8 @@
-import { ALBUM, ANIMALS, BUILDS, CROPS, CROP_IDS, DECOR, FEASTS, FEAST_DAY, FISH, ITEMS, KIND_NAME, MACHINES, MEALS, SEASON_DAYS, SEASON_NAME, SKILLS, SKILL_STEPS, TOOLS, WILD, WISH_IDS, animal, build, crop, decor, meal, wish, type AnimalId, type BuildId, type CropId, type DecorId, type Kind, type MachineId, type MealId, type Season, type SkillId, type ToolId, type WildId, type FishId, type WishId } from '../sim/data';
+import { ALBUM, ANIMALS, BUILDS, CROPS, CROP_IDS, DECOR, FEASTS, FRUITS, GEAR, LAYERS, ORES, TREASURES, FEAST_DAY, FISH, ITEMS, KIND_NAME, MACHINES, MEALS, SEASON_DAYS, SEASON_NAME, SKILLS, SKILL_STEPS, TOOLS, WILD, WISH_IDS, animal, build, crop, decor, meal, wish, type AnimalId, type BuildId, type CropId, type DecorId, type Kind, type MachineId, type MealId, type Season, type SkillId, type ToolId, type WildId, type FishId, type FruitId, type GearId, type OreId, type TreasureId, type WishId } from '../sim/data';
 import { GOALS } from '../sim/goals';
 import { H, SITES, W, type FieldId } from '../sim/map';
 import { HEARTS, PERSON_IDS, person, type PersonId } from '../sim/people';
+import { PARTIES } from '../sim/party';
 import { GROWN, HOUR, type Report, type World } from '../sim/world';
 import type { Sound } from '../sound';
 import { bar, counted, el, face, gifts, hearts, icon, nameOf, nice, thing, type Kid } from './dom';
@@ -15,13 +16,18 @@ export interface Host {
   closed(): void;
   sleep(): void;
   place(id: DecorId | null): void;
+  travel(id: string): void;
+  /** Into the mine, or out of it with 0. */
+  /** Starts a feast game. */
+  party(kind: Season): void;
+  mine(floor: number): void;
   toast(text: string, sign?: string): void;
   wished(id: WishId): void;
   map(): HTMLCanvasElement;
   voice(kind: AnimalId, young: boolean): void;
 }
 const SKY_NAME = { sonne: 'Sonne', regen: 'Regen', wind: 'Wind', schnee: 'Schnee' };
-const BAG_ORDER: Kind[] = ['ernte', 'hof', 'glas', 'gericht', 'fisch', 'wild', 'saat', 'stoff', 'deko'];
+const BAG_ORDER: Kind[] = ['ernte', 'obst', 'hof', 'glas', 'gericht', 'fisch', 'wild', 'berg', 'schatz', 'saat', 'stoff', 'deko'];
 type Draw = () => HTMLElement;
 type BookTab = 'ziele' | 'freunde' | 'album' | 'koennen' | 'karte';
 
@@ -167,9 +173,11 @@ export class Menus {
   private pageAlbum(pick: string | null, set: (id: string | null) => void): Kid[] {
     const w = this.w, all = Object.keys(ITEMS).filter((i) => ALBUM.includes(ITEMS[i].kind)), have = all.filter((i) => w.s.album[i]);
     const hint = (id: string) => { const k = ITEMS[id].kind, list = (s?: readonly string[]) => (s && s.length < 4 ? s.map((x) => SEASON_NAME[x as Season]).join(', ') : 'Das ganze Jahr');
+      if (k === 'obst') return `Vom ${FRUITS[id as FruitId].tree}, im ${SEASON_NAME[FRUITS[id as FruitId].season]}. Wilma verkauft junge Bäume.`;
+      if (k === 'berg') return id === 'leuchtpilz' ? 'Leuchtet überall im Stollen.' : `Im Stollen, ab Etage ${ORES[id as OreId].from}.`; if (k === 'schatz') return `In einer Truhe im Stollen, ${LAYERS[TREASURES[id as TreasureId].layer]} oder tiefer.${w.s.album[id] ? ` ${TREASURES[id as TreasureId].text}` : ''}`;
       if (k === 'ernte') return `Wächst im ${SEASON_NAME[crop(id as CropId).season]}.`; if (k === 'wild') { const x = WILD[id as WildId]; return `${x.where === 'wald' ? 'Im Wald' : 'Am Strand'}. ${list(x.seasons)}.`; }
       if (k === 'fisch') { const x = FISH[id as FishId] as { where: readonly string[]; seasons?: readonly string[]; night?: boolean; day?: boolean; rain?: boolean }; return `${x.where.map((q) => ({ fluss: 'Fluss', teich: 'Teich', meer: 'Meer' })[q]).join(' und ')}. ${list(x.seasons)}${x.night ? ', nur nachts' : ''}${x.rain ? ', nur bei Regen' : ''}${x.day ? ', nur am Tag' : ''}.`; }
-      if (k === 'gericht') { const m = meal(id as MealId); return w.s.recipes.includes(id as MealId) ? 'Koch es an deinem Herd.' : `Das Rezept kennt ${m.from}.`; } if (k === 'glas') return 'Aus der Einmachküche.'; return Object.values(ANIMALS).some((a) => a.gives === id) ? 'Von einem Tier.' : id === 'honig' ? 'Aus dem Bienenstock.' : 'Aus Hofküche oder Webstuhl.'; };
+      if (k === 'gericht') { const m = meal(id as MealId); return w.s.recipes.includes(id as MealId) ? 'Koch es an deinem Herd.' : m.idea ? `Die Idee dazu kommt dir, wenn du zum ersten Mal ${ITEMS[m.idea].name} in der Pfote hast.` : `Das Rezept kennt ${m.from}.`; } if (k === 'glas') return 'Aus der Einmachküche.'; return Object.values(ANIMALS).some((a) => a.gives === id) ? 'Von einem Tier.' : id === 'honig' ? 'Aus dem Bienenstock.' : 'Aus Hofküche oder Webstuhl.'; };
     return [el('p', 'bb-note', `${have.length} von ${all.length} entdeckt.`), bar(have.length / all.length), ...ALBUM.flatMap((k) => { const ids = all.filter((i) => ITEMS[i].kind === k); return [el('h3', '', `${KIND_NAME[k]} ${ids.filter((i) => w.s.album[i]).length}/${ids.length}`),
       pick && ITEMS[pick].kind === k ? el('div', 'bb-item', el('div', '', w.s.album[pick] ? thing(pick, 2) : (() => { const t = thing(pick, 2); t.classList.add('dark'); return t; })(), el('div', 'bb-text', el('strong', '', w.s.album[pick] ? ITEMS[pick].name : '???'), el('small', '', `${hint(pick)}${w.s.album[pick] ? ` Bisher ${nice(w.s.album[pick])} Stück.` : ''}`)))) : null,
       el('div', 'bb-grid', ...ids.map((i) => { const b = this.tile(i, null, () => set(pick === i ? null : i), { on: pick === i }); if (!w.s.album[i]) { b.firstElementChild!.classList.add('dark'); b.ariaLabel = 'Noch unbekannt'; } return b; }))]; })];
@@ -178,13 +186,14 @@ export class Menus {
     const w = this.w, signs: Record<SkillId, string> = { garten: 'schere', tiere: 'pfote', natur: 'axt', angeln: 'angel' };
     return [...(Object.keys(SKILLS) as SkillId[]).map((k) => { const l = w.level(k), a = l ? SKILL_STEPS[l - 1] : 0, b = SKILL_STEPS[l]; return this.row(icon(signs[k], 1.5), `${SKILLS[k].name}, Stufe ${l}`, [`Vorteil: ${SKILLS[k].perk}.`, b ? bar((w.s.skills[k] - a) / (b - a)) : 'Besser geht es nicht.'], null); }),
       el('h3', '', 'Werkzeug'), ...(Object.keys(TOOLS) as ToolId[]).map((t) => { const l = TOOLS[t].levels[w.s.tools[t]]; return this.row(icon(t, 1.5), l.name, l.text, null); }),
-      el('h3', '', 'Bisher im Tal'), el('div', 'bb-tally', ...([['Tage', w.s.day + 1], ['Taler verdient', w.s.stats.earned], ['Geerntet', w.s.stats.harvested], ['Fische', w.s.stats.fished], ['Gefunden', w.s.stats.foraged], ['Gekocht', w.s.stats.cooked], ['Bitten erfüllt', w.s.stats.requests]] as [string, number | undefined][]).map(([a, b]) => el('div', '', el('span'), el('span', '', a), el('b', '', nice(b ?? 0)))))];
+      ...(Object.keys(w.s.gear) as GearId[]).map((g) => this.row(icon(g, 1.5), GEAR[g].name, GEAR[g].text, null)),
+      el('h3', '', 'Bisher im Tal'), el('div', 'bb-tally', ...([['Tage', w.s.day + 1], ['Taler verdient', w.s.stats.earned], ['Geerntet', w.s.stats.harvested], ['Fische', w.s.stats.fished], ['Gefunden', w.s.stats.foraged], ['Gekocht', w.s.stats.cooked], ['Bitten erfüllt', w.s.stats.requests], ['Tiefste Etage', w.s.deep], ['Truhen geöffnet', w.s.stats.chests]] as [string, number | undefined][]).map(([a, b]) => el('div', '', el('span'), el('span', '', a), el('b', '', nice(b ?? 0)))))];
   }
   private pageMap(): Kid[] {
-    const w = this.w, at = (e: HTMLElement, x: number, y: number) => { e.style.left = `${(x / W) * 100}%`; e.style.top = `${(y / H) * 100}%`; return e; }, SIGN: Record<string, string> = { haus: 'haus', laden: 'tuete', baeckerei: 'radieschenbrot', werkstatt: 'hammer', gehege: 'pfote', hoehle: 'axt', fischerhuette: 'angel', turm: 'buch', baum: 'butterblume' }, you = at(face('pip'), w.s.x, w.s.y - 1);
+    const w = this.w, at = (e: HTMLElement, x: number, y: number) => { e.style.left = `${(x / W) * 100}%`; e.style.top = `${(y / H) * 100}%`; return e; }, SIGN: Record<string, string> = { haus: 'haus', laden: 'tuete', baeckerei: 'radieschenbrot', werkstatt: 'hammer', gehege: 'pfote', hoehle: 'axt', fischerhuette: 'angel', turm: 'buch', baum: 'butterblume' }, you = at(face('pip'), w.s.x, w.s.y - 1), run = (id: string) => { this.close(true); this.host.travel(id); };
     you.className = 'bb-face you'; you.style.cssText += ';width:44px;background-color:transparent';
-    return [el('div', 'bb-map', this.host.map(), ...SITES.filter((s) => SIGN[s.id]).map((s) => at(icon(SIGN[s.id], 0.95), s.x, s.y - 1.5)), you), el('p', 'bb-note', 'Westen: dein Hof. Osten: das Dorf rund um den Baum. Norden: Wald, Teich und Steinbruch. Süden: das Meer.'),
-      el('div', 'bb-needs', ...[['tuete', 'Laden'], ['radieschenbrot', 'Bäcker'], ['hammer', 'Bauen'], ['pfote', 'Tiere'], ['axt', 'Schmied'], ['angel', 'Fischerin'], ['buch', 'Eulalia']].map(([i, t]) => el('span', '', icon(i, 0.85), ` ${t}`)))];
+    return [el('div', 'bb-map', this.host.map(), ...SITES.filter((s) => SIGN[s.id]).map((s) => { const b = this.btn(icon(SIGN[s.id], 0.95), 'bb-pin', () => run(s.id), null); b.ariaLabel = `Zu: ${s.label}`; return at(b, s.x, s.y - 1.5); }), you), el('p', 'bb-note', 'Tipp auf ein Ziel, und Pip flitzt hin.'),
+      el('div', 'bb-ways', ...[['haus', 'Dein Haus'], ['baum', 'Großer Baum'], ['laden', 'Laden'], ['baeckerei', 'Backstube'], ['werkstatt', 'Baumeister'], ['hoehle', 'Schmiede'], ['gehege', 'Tiere'], ['fischerhuette', 'Fischerin'], ['turm', 'Eulalia']].map(([id, t]) => this.btn([icon(SIGN[id], 0.85), t], 'bb-btn plain', () => run(id), null)))];
   }
 
   /* ------------------------------------------------ talking */
@@ -231,14 +240,15 @@ export class Menus {
   shop(id: 'laden' | 'bau' | 'werkzeug' | 'tiere' | 'backstube' | 'fisch') { ({ laden: () => this.store(), bau: () => this.builder(), werkzeug: () => this.smith(), tiere: () => this.beasts(), backstube: () => this.bakery(), fisch: () => this.fishBox() })[id](); }
   private ware(id: string, price: number, sub: string, many: number[]) {
     const w = this.w, have = w.has(id), buy = (n: number) => this.btn([n > 1 ? `${n}×` : '', icon('taler', 0.7), nice(price * n)], `bb-btn${n > 1 ? ' plain' : ''}`, () => { if (!w.buy(id, price, n)) return false; if (id.startsWith('saat-') && (!w.s.seed || !w.has(`saat-${w.s.seed}`) || crop(w.s.seed).season !== w.season)) w.s.seed = id.slice(5) as CropId; this.redraw(); }, 'buy', w.s.money < price * n);
-    return this.row(el('div', 'bb-pic', thing(id, 1.4), have > 0 && el('em', '', have)), ITEMS[id].name.replace('samen', ''), sub, el('div', 'bb-btns', ...many.map(buy)));
+    return this.row(el('div', 'bb-pic', thing(id, 1.4), have > 0 && el('em', '', have)), ITEMS[ITEMS[id].of ?? id].name, sub, el('div', 'bb-btns', ...many.map(buy)));
   }
   private store() {
     this.open(() => {
       const w = this.w, glass = !!w.s.built.glasgarten, left = SEASON_DAYS - w.date, seedRow = (c: CropId) => { const x = crop(c), late = !glass && x.season === w.season && x.days > left; return this.ware(`saat-${c}`, x.seed, late ? 'Wird vor der neuen Jahreszeit nicht mehr reif.' : `${x.days} Tage${x.again ? `, dann alle ${x.again}` : ''}. Bringt ${x.sell}.`, [1, 5]); };
       return this.sheet('Wilmas Laden', { money: true }, el('h3', '', `Samen für den ${SEASON_NAME[w.season]}`), ...CROP_IDS.filter((c) => CROPS[c].season === w.season).map(seedRow), glass && el('h3', '', 'Für den Glasgarten'), ...(glass ? CROP_IDS.filter((c) => CROPS[c].season !== w.season).map(seedRow) : []),
         el('h3', '', 'Für den Hof'), this.ware('kompost', 14, 'Verdoppelt oft die Ernte.', [1, 5]), this.ware('heu', 10, 'Für Regen und Winter.', [1, 10]),
-        el('h3', '', 'Hübsches'), ...(Object.keys(DECOR) as DecorId[]).filter((k) => decor(k).cost).map((k) => this.ware(k, decor(k).cost!, decor(k).text, k === 'zaun' || k === 'trittstein' ? [1, 5] : [1])));
+        el('h3', '', 'Junge Obstbäume'), ...(Object.keys(DECOR) as DecorId[]).filter((k) => decor(k).fruit).map((k) => this.ware(k, decor(k).cost!, decor(k).text, [1])),
+        el('h3', '', 'Hübsches'), ...(Object.keys(DECOR) as DecorId[]).filter((k) => decor(k).cost && !decor(k).fruit).map((k) => this.ware(k, decor(k).cost!, decor(k).text, k === 'zaun' || k === 'trittstein' ? [1, 5] : [1])));
     });
   }
   private bakery() {
@@ -259,7 +269,8 @@ export class Menus {
   private smith() {
     this.open(() => {
       const w = this.w;
-      return this.sheet('Grabos Schmiede', { money: true }, ...(Object.keys(TOOLS) as ToolId[]).map((t) => { const n = w.s.tools[t], now = TOOLS[t].levels[n], next = TOOLS[t].levels[n + 1]; return this.row(icon(t, 1.5), next ? next.name : now.name, next ? [`${next.text} Bisher: ${now.name}.`, this.needs(next.needs)] : `${now.text} Mehr geht nicht.`, next && this.btn([icon('taler', 0.7), nice(next.cost)], 'bb-btn', () => { if (!w.improve(t)) return false; this.host.haptic('bump'); this.host.toast(`${next.name} ist fertig!`, t); this.redraw(); }, 'clink', !w.canPay(next.needs, next.cost)), next ? '' : 'done'); }));
+      return this.sheet('Grabos Schmiede', { money: true }, ...(Object.keys(TOOLS) as ToolId[]).map((t) => { const n = w.s.tools[t], now = TOOLS[t].levels[n], next = TOOLS[t].levels[n + 1]; return this.row(icon(t, 1.5), next ? next.name : now.name, next ? [`${next.text} Bisher: ${now.name}.`, this.needs(next.needs)] : `${now.text} Mehr geht nicht.`, next && this.btn([icon('taler', 0.7), nice(next.cost)], 'bb-btn', () => { if (!w.improve(t)) return false; this.host.haptic('bump'); this.host.toast(`${next.name} ist fertig!`, t); this.redraw(); }, 'clink', !w.canPay(next.needs, next.cost)), next ? '' : 'done'); }),
+        el('h3', '', 'Aus Erz, zum Anziehen'), el('p', 'bb-note', 'Erz steckt im alten Stollen, gleich hinter der Schmiede.'), ...(Object.keys(GEAR) as GearId[]).sort((a, b) => (w.s.gear[a] ?? 0) - (w.s.gear[b] ?? 0)).map((g) => { const x = GEAR[g], mine = !!w.s.gear[g]; return this.row(icon(g, 1.5), x.name, mine ? `${x.text} Gehört dir.` : [x.text, this.needs(x.needs)], !mine && this.btn([icon('taler', 0.7), nice(x.cost)], 'bb-btn', () => { if (!w.forge(g)) return false; this.host.haptic('cheer'); this.host.toast(`${x.name} ist fertig!`, g); this.redraw(); }, 'clink', !w.canPay(x.needs, x.cost)), mine ? 'done' : ''); }));
     });
   }
   private beasts() {
@@ -267,6 +278,11 @@ export class Menus {
       const w = this.w;
       return this.sheet('Gerlindes Tiere', { money: true }, el('p', 'bb-note', 'Die Kleinen brauchen zwei Tage, bis sie groß sind. Streicheln hilft immer.'), ...(Object.keys(ANIMALS) as AnimalId[]).map((k) => { const a = animal(k), there = !!w.s.built[a.home], room = w.room(a.home); return this.row(thing(a.gives, 1.4), a.name, [a.text, there ? (room ? `Noch ${room} ${room === 1 ? 'Platz' : 'Plätze'} im Stall.` : 'Der Stall ist voll.') : `Braucht: ${build(a.home).name}`], this.btn([icon('taler', 0.7), nice(a.cost)], 'bb-btn', () => { const p = w.adopt(k); if (!p) return false; this.host.voice(k, true); this.host.haptic('cheer'); this.host.toast(`${p.name} zieht bei dir ein!`, 'herz'); this.redraw(); }, 'heart', room < 1 || w.s.money < a.cost), there ? '' : 'done'); }));
     });
+  }
+
+  kruemel() {
+    this.host.sound('miau');
+    this.open(() => this.card('', el('div', 'bb-portrait', face('katze')), el('h2', '', 'Miau?'), el('p', '', 'Die kleine Katze schnuppert an deiner Pfote, niest und setzt sich auf deinen Schwanz. Am Halsband steht „Krümel“.'), el('p', '', 'Sie läuft dir jetzt nach. Unterwegs hat sie eine gute Nase. Wenn sie buddelt, sieh nach!'), this.go('Komm mit, Krümel', () => this.close(true))), null);
   }
 
   /* ------------------------------------------------ places */
@@ -287,9 +303,21 @@ export class Menus {
       case 'bienenstock': if (w.takeHoney()) host.sound('ernten'); else host.toast(w.season === 'winter' ? 'Die Bienen kuscheln bis zum Frühling.' : 'Summ. Alle zwei Tage gibt es neuen Honig.', 'honig'); break;
       case 'muehle': if (!w.wished('muehle')) host.toast('Die Flügel stehen still. Der Baum im Dorf träumt davon, dass sie sich drehen.', 'butterblume'); else if (w.flour()) host.sound('buy'); else host.toast('Morgen ist neues Mehl da.', 'mehl'); break;
       case 'brunnen': if (!w.wished('brunnen')) host.toast('Ganz trocken. Der Baum im Dorf wünscht sich, dass er wieder plätschert.', 'butterblume'); else { const t = w.coin(); host.sound(t ? 'splash' : 'nope'); host.toast(t ?? (w.s.money < 1 ? 'Dir fehlt ein Taler zum Werfen.' : 'Ein Wunsch am Tag genügt.'), 'taler'); } break;
+      case 'stollen': this.mine(); break;
       case 'geroell': host.toast('Hier kommt keine Maus durch. Vielleicht weiß der große Baum Rat.', 'butterblume'); break;
       case 'absperrung': host.toast('Die Brücke ans Meer ist kaputt. Der große Baum im Dorf erinnert sich an sie.', 'butterblume'); break;
     }
+  }
+  private mine() {
+    this.open(() => {
+      const w = this.w, go = (n: number) => this.btn(n === 1 ? 'Ganz oben anfangen' : [icon('leiter', 0.85), `Etage ${n}`], `bb-btn${n === 1 ? ' wide' : ' plain'}`, () => { this.close(true); this.host.mine(n); }, null);
+      return this.sheet('Der alte Stollen', {}, el('p', 'bb-note', w.s.deep ? `Du warst schon auf Etage ${w.s.deep}. Der Aufzug hält an jedem Lagerfeuer.` : 'Unter einem der Steine auf jeder Etage steckt eine Leiter nach unten. Alle fünf Etagen brennt ein Lagerfeuer, und dort hält auch der Aufzug.'),
+        el('p', 'bb-note', w.s.energy < 20 ? 'Mit so wenig Puste kommst du nicht weit. Iss vorher etwas.' : w.s.cat ? 'Krümel riecht die Leiter, wenn du ihr einen Moment Zeit gibst.' : 'Wer hier unten kullert oder flattert, ist nicht böse, nur kitzlig.'), el('div', 'bb-ways', go(1), ...w.lifts().map(go)));
+    });
+  }
+  /** The ladder up. */
+  leave() {
+    this.open(() => this.card('', el('div', 'bb-stars', icon('leiter', 3)), el('h2', '', 'Zurück ans Licht?'), el('p', '', this.w.cave?.camp ? 'Von hier fährt später auch der Aufzug wieder herunter.' : 'Der Aufzug hält nur an den Lagerfeuern, alle fünf Etagen.'), this.go('Hinauf', () => { this.close(true); this.host.mine(0); }), this.go('Noch bleiben', () => this.close(true), 'key quiet')));
   }
   private tower() {
     const w = this.w;
@@ -307,13 +335,13 @@ export class Menus {
   private kitchen() {
     this.open(() => {
       const w = this.w, left = Object.keys(MEALS).length - w.s.recipes.length, ok = (m: MealId) => w.canPay(meal(m).needs);
-      return this.sheet('Am Herd', { back: () => this.home() }, ...[...w.s.recipes].sort((a, b) => Number(ok(b)) - Number(ok(a))).map((m) => this.row(thing(m, 1.5), meal(m).name, [`${meal(m).energy} Puste, bringt ${nice(w.price(m))} Taler`, this.needs(meal(m).needs)], this.btn('Kochen', 'bb-btn', () => { if (!w.cook(m)) return false; this.host.haptic('bump'); this.host.toast(`${meal(m).name} ist fertig`, m); this.redraw(); }, 'cook', !ok(m)), ok(m) ? 'hot' : '')), left > 0 && el('p', 'bb-note', `${left} Rezepte kennen deine Nachbarn. Unter Freunden werden sie verraten.`));
+      return this.sheet('Am Herd', { back: () => this.home() }, ...[...w.s.recipes].sort((a, b) => Number(ok(b)) - Number(ok(a))).map((m) => this.row(thing(m, 1.5), meal(m).name, [`${meal(m).energy} Puste, bringt ${nice(w.price(m))} Taler`, this.needs(meal(m).needs)], this.btn('Kochen', 'bb-btn', () => { if (!w.cook(m)) return false; this.host.haptic('bump'); this.host.toast(`${meal(m).name} ist fertig`, m); this.redraw(); }, 'cook', !ok(m)), ok(m) ? 'hot' : '')), left > 0 && el('p', 'bb-note', `${left} Rezepte fehlen noch. Manche verraten dir Freunde, auf andere bringt dich eine neue Zutat.`));
     }, () => this.home());
   }
   private box() {
     let pick: string | null = null;
     this.open(() => {
-      const w = this.w, bag = Object.fromEntries(Object.entries(w.s.bag).filter(([i]) => ITEMS[i].sell > 0)), sum = Object.entries(w.s.bin).reduce((n, [i, k]) => n + w.price(i) * k, 0), crops = Object.keys(bag).filter((i) => ['ernte', 'hof', 'glas'].includes(ITEMS[i].kind));
+      const w = this.w, bag = Object.fromEntries(Object.entries(w.s.bag).filter(([i]) => ITEMS[i].sell > 0)), sum = Object.entries(w.s.bin).reduce((n, [i, k]) => n + w.price(i) * k, 0), crops = Object.keys(bag).filter((i) => ['ernte', 'obst', 'hof', 'glas'].includes(ITEMS[i].kind));
       if (pick && !bag[pick]) pick = null; const p = pick;
       return this.sheet('Verkaufskiste', { money: true, foot: p ? [el('div', 'bb-item', el('div', '', thing(p, 1.8), el('div', 'bb-text', el('strong', '', ITEMS[p].name), el('small', '', `${nice(w.price(p))} Taler pro Stück`))), el('div', 'bb-btns', ...[1, 5].filter((n) => bag[p] > n).map((n) => this.btn(`${n} hinein`, 'bb-btn plain', () => { w.toBin(p, n); this.redraw(); }, 'drop')), this.btn([bag[p] > 1 ? `Alle ${bag[p]}` : 'Hinein damit', icon('taler', 0.7), nice(w.price(p) * bag[p])], 'bb-btn', () => { w.toBin(p, bag[p]); this.redraw(); }, 'drop')))] : undefined },
         el('p', 'bb-note', sum ? `Heute Nacht gibt es dafür ${nice(sum)} Taler. Antippen holt etwas zurück.` : 'Was hier liegt, wird nachts abgeholt und bezahlt.'),
@@ -336,7 +364,7 @@ export class Menus {
         const k = animal(a.kind), young = a.age < GROWN;
         return this.row(a.ready ? thing(k.gives, 1.4) : icon('pfote', 1.4), a.name, [`${k.name}${young ? ', noch klein' : ''}. ${a.love > 70 ? 'Liebt dich sehr.' : a.love > 35 ? 'Mag dich.' : 'Noch etwas schüchtern.'}`, bar(a.love / 100), el('div', 'bb-btns', this.btn('Anderer Name', 'bb-btn plain', () => { const n = k.names.filter((q) => !w.s.animals.some((b) => b.name === q)); if (!n.length) return false; a.name = n[Math.floor(Math.random() * n.length)]; this.redraw(); }))],
           this.btn(a.ready ? 'Holen' : a.petted ? 'Schnurrt' : 'Streicheln', 'bb-btn leaf', () => { w.cuddle(a.id); this.host.voice(a.kind, young); this.host.haptic('bump'); this.redraw(); }, null, !!a.petted && !a.ready), a.ready ? 'hot' : '');
-      }), !all.length && el('p', 'bb-note', 'Noch wohnt hier niemand. Gerlinde im Dorf vermittelt Tiere.'));
+      }), w.s.gear.glocke && all.length > 0 && this.btn([icon('glocke', 0.9), w.s.daily.glocke ? 'Heute schon geläutet' : 'Glocke läuten'], 'bb-btn wide', () => { if (!w.ring()) return false; this.host.sound('glocke'); this.host.haptic('cheer'); this.redraw(); }, null, !!w.s.daily.glocke), !all.length && el('p', 'bb-note', 'Noch wohnt hier niemand. Gerlinde im Dorf vermittelt Tiere.'));
     });
   }
   private tree() {
@@ -353,7 +381,7 @@ export class Menus {
       const w = this.w, f = FEASTS[w.season], first = w.s.day - w.date + 1;
       return this.sheet('Zettelbrett', {}, el('h3', '', `${SEASON_NAME[w.season]}, Jahr ${w.year}`), el('div', 'bb-days', ...Array.from({ length: SEASON_DAYS }, (_, i) => el('span', `${i + 1 === w.date ? 'now ' : ''}${i + 1 < w.date ? 'past ' : ''}${i + 1 === FEAST_DAY ? 'fest' : ''}`, i + 1))),
         this.row(icon('stern', 1.4), `${f.name} am ${FEAST_DAY}.`, f.text, null), this.row(icon(w.s.sky[1], 1.4), `Morgen: ${SKY_NAME[w.s.sky[1]]}`, first + SEASON_DAYS - 1 === w.s.day ? 'Und es beginnt eine neue Jahreszeit.' : w.s.sky[1] === 'regen' ? 'Da musst du nicht gießen.' : w.wished('sterne') ? 'Mehr weiß Eulalia in ihrem Turm.' : '', null),
-        el('h3', '', 'Bitten der Nachbarn'), ...w.s.requests.map((r) => this.requestRow(r.who)), !w.s.requests.length && el('p', 'bb-note', 'Gerade hängt hier nichts. Schau morgen wieder vorbei.'));
+        ...(w.feastOpen || !w.games().length ? [] : [el('h3', '', 'Festspiele üben'), ...w.games().map((k) => this.game(k))]), el('h3', '', 'Bitten der Nachbarn'), ...w.s.requests.map((r) => this.requestRow(r.who)), !w.s.requests.length && el('p', 'bb-note', 'Gerade hängt hier nichts. Schau morgen wieder vorbei.'));
     });
   }
   private feast() {
@@ -361,10 +389,20 @@ export class Menus {
     this.open(() => {
       const w = this.w, f = FEASTS[w.season], bag = Object.fromEntries(Object.entries(w.s.bag).filter(([i]) => ALBUM.includes(ITEMS[i].kind)));
       if (!w.feastOpen) return this.sheet(f.name, {}, el('p', 'bb-note', w.hour < 10 ? 'Die Tafel wird gerade gedeckt. Ab 10 Uhr geht es los.' : 'Das Fest ist vorbei. Schön war’s.'));
-      if (w.s.feasts[String(w.s.day)]) return this.sheet(f.name, {}, el('p', 'bb-note', 'Deine Sachen stehen auf der Tafel, und alle greifen zu. Misch dich unter die Leute!'));
+      if (w.s.feasts[String(w.s.day)]) return this.sheet(f.name, {}, this.game(w.season), el('p', 'bb-note', 'Deine Sachen stehen auf der Tafel, und alle greifen zu. Misch dich unter die Leute!'));
       const slots = [0, 1, 2].map((k) => { const i = pick[k]; if (!i) { const e = el('div', 'bb-tile off', icon('frage', 1.3)); return e; } return this.tile(i, null, () => { pick.splice(k, 1); this.redraw(); }, { on: true }); }), kinds = new Set(pick.map((i) => ITEMS[i].kind)).size;
-      return this.sheet(f.name, { foot: [this.btn(pick.length ? 'Auf die Tafel damit' : 'Such etwas aus', 'key', () => { const r = w.celebrate(pick); if (!r) return false; this.feastResult(r); }, null, !pick.length)] }, el('p', 'bb-note', f.text), el('div', 'bb-grid', ...slots), pick.length > 1 && el('p', 'bb-note', kinds === pick.length ? 'Schön bunt gemischt!' : 'Etwas mehr Abwechslung wäre noch besser.'), ...this.groups(bag, ALBUM, (i, n) => { const used = pick.filter((x) => x === i).length; return this.tile(i, n - used, () => { if (pick.length < 3 && used < n) { pick.push(i); this.redraw(); } }, { off: used >= n }); }), !Object.keys(bag).length && el('p', 'bb-note', 'Dein Rucksack ist leer. Bis 21 Uhr ist noch Zeit, etwas zu holen.'));
+      return this.sheet(f.name, { foot: [this.btn(pick.length ? 'Auf die Tafel damit' : 'Such etwas aus', 'key', () => { const r = w.celebrate(pick); if (!r) return false; this.feastResult(r); }, null, !pick.length)] }, this.game(w.season), el('h3', '', 'Die Festtafel'), el('p', 'bb-note', f.text), el('div', 'bb-grid', ...slots), pick.length > 1 && el('p', 'bb-note', kinds === pick.length ? 'Schön bunt gemischt!' : 'Etwas mehr Abwechslung wäre noch besser.'), ...this.groups(bag, ALBUM, (i, n) => { const used = pick.filter((x) => x === i).length; return this.tile(i, n - used, () => { if (pick.length < 3 && used < n) { pick.push(i); this.redraw(); } }, { off: used >= n }); }), !Object.keys(bag).length && el('p', 'bb-note', 'Dein Rucksack ist leer. Bis 21 Uhr ist noch Zeit, etwas zu holen.'));
     });
+  }
+  /** One feast game with its button. */
+  private game(kind: Season) {
+    const g = PARTIES[kind], best = this.w.s.party[kind], rank = best === undefined ? 0 : g.goals.filter((n) => best >= n).length;
+    return this.row(icon(g.icon, 1.6), g.name, best === undefined ? g.how : `${g.how} Rekord: ${best} ${g.what[best === 1 ? 0 : 1]}${rank ? `, ${['', 'Bronze', 'Silber', 'Gold'][rank]}` : ''}.`, this.btn('Spielen', 'bb-btn', () => { this.close(true); this.host.party(kind); }, 'open'), 'hot');
+  }
+  /** After the whistle. */
+  partyOver(r: ReturnType<World['prize']>, again: () => void) {
+    const g = PARTIES[r.kind], next = g.goals[r.rank]; this.host.sound(r.rank === 3 ? 'wish' : r.rank ? 'landed' : 'lost'); this.host.haptic('cheer');
+    this.open(() => this.card('', el('div', 'bb-stars', ...[0, 1, 2].map((i) => { const s = icon(i < r.rank ? 'stern' : 'herz-leer', 2.5); s.style.setProperty('--d', String(i)); return s; })), el('h2', '', `${r.score} ${g.what[r.score === 1 ? 0 : 1]}`), el('p', '', r.record ? `Neuer Rekord! Vorher waren es ${r.best}.` : r.rank === 3 ? 'Gold! Das ganze Dorf jubelt dir zu.' : next ? `Für ${['Bronze', 'Silber', 'Gold'][r.rank]} brauchst du ${next}.` : ''), (r.money > 0 || Object.keys(r.gift).length > 0) && gifts(r.gift, r.money), this.go('Nochmal', () => { this.close(true); again(); }), this.go('Genug gespielt', () => this.close(true), 'key quiet')), null);
   }
   private feastResult(r: { rank: 1 | 2 | 3; gift: Record<string, number>; money: number }) {
     this.host.sound(r.rank === 3 ? 'wish' : 'landed'); this.host.haptic('cheer');

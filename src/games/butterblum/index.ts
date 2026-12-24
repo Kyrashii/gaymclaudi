@@ -2,7 +2,7 @@ import { Atlas, FloatingStick, Renderer, pixelFont, type AtlasJson, type CreateG
 import atlasJson from './art/atlas.json';
 import normalUrl from './art/atlas.n.png?url';
 import colorUrl from './art/atlas.png?url';
-import { ITEMS, SEASON_NAME, SKILLS, WISH_IDS, type DecorId, type WishId } from './sim/data';
+import { ITEMS, LAYERS, SEASON_NAME, SKILLS, WISH_IDS, type DecorId, type Season, type WishId } from './sim/data';
 import { T, W, at, isYard, terrain } from './sim/map';
 import { PERSON_IDS, person } from './sim/people';
 import { DAWN, World, type Ev, type State, type Target, type Work } from './sim/world';
@@ -30,6 +30,9 @@ const create: CreateGame = async (ctx) => {
     opened() { if (mode === 'play') mode = 'menu'; input.release(); held = false; brush = null; },
     closed() { if (mode === 'menu') mode = 'play'; input.release(); goals(); },
     sleep: () => sleep(false), toast: (t, s) => ui.toast(t, s),
+    travel(id) { mode = 'play'; const deep = !!world.cave, go = () => { world.travel(id); view.prepare(world); view.jump(); tune(); }; if (deep) dive(go); else go(); sound('open'); },
+    mine(n) { mode = 'play'; sound('leiter'); dive(() => (n ? world.descend(n) : world.surface())); },
+    party,
     place(id) { mode = 'place'; ghost = { id, tile: at(world.s.x, world.s.y + 1) }; hud.root.hidden = true; bar(); },
     wished(id) { const last = world.wishes() === WISH_IDS.length; view.prepare(world); store(); mode = 'menu'; view.sparkle(55, 28, 26); menus.wishDone(id, last, () => { if (last && !world.s.seenEnd) { world.s.seenEnd = 1; menus.ending(store); } }); },
   });
@@ -39,10 +42,14 @@ const create: CreateGame = async (ctx) => {
     bag: () => { if (mode === 'play') { sound('page'); menus.bag(); } }, book: () => { if (mode === 'play') { sound('page'); seen = news(); menus.book(); } }, seeds: () => { if (mode === 'play') { sound('page'); menus.seeds(null, () => {}); } },
   });
   /** Only field work goes on while the button is down, and only the same kind. */
-  const kindOf = (t: Target | null) => (t?.kind === 'beet' && t.work !== 'saatwahl' ? t.work : t?.kind === 'node' || t?.kind === 'wild' ? 'natur' : null);
+  const kindOf = (t: Target | null) => (t?.kind === 'beet' && t.work !== 'saatwahl' ? t.work : t?.kind === 'node' || t?.kind === 'wild' || (t?.kind === 'stollen' && (t.what === 'fels' || t.what === 'pilz')) ? 'natur' : null);
   const news = () => world.s.requests.length * 100 + world.s.recipes.length;
 
   function bar() { if (ghost) ui.placing(ghost.id, ghost.id ? world.has(ghost.id) : 0, put, () => { ghost = null; ui.show(null); hud.root.hidden = false; mode = 'play'; input.release(); store(); }); }
+  /** A short dip into the dark between two floors. */
+  let dip: { t: number; run: (() => void) | null } | null = null;
+  function dive(run: () => void) { if (!dip) { dip = { t: 0, run }; input.release(); held = false; brush = null; } }
+  function party(kind: Season) { mode = 'play'; dive(() => { world.startParty(kind); }); }
   function put() {
     if (!ghost?.id) return;
     if (!world.place(ghost.id, ghost.tile)) { sound('nope'); ui.toast(isYard(ghost.tile % W, Math.floor(ghost.tile / W)) ? 'Hier ist kein Platz dafür.' : 'Das gehört auf deinen Hof.', 'haus'); return; }
@@ -73,8 +80,8 @@ const create: CreateGame = async (ctx) => {
       mode = 'play'; tune(); menus.report(r, () => { if (world.feast) ui.toast('Heute wird gefeiert!', 'stern'); });
     });
   }
-  function tune() { audio.play(SONGS[world.feastOpen ? 'fest' : world.hour >= 20 ? 'nacht' : world.season]); }
-  function goals() { for (const g of world.checkGoals()) { ui.prize(g.text, 'haken', g.gift, g.money); sound('goal'); view.on({ t: 'goal' }, world); } }
+  function tune() { audio.play(SONGS[world.cave ? 'stollen' : world.party || world.feastOpen ? 'fest' : world.hour >= 20 ? 'nacht' : world.season]); }
+  function goals() { if (world.party) return; for (const g of world.checkGoals()) { ui.prize(g.text, 'haken', g.gift, g.money); sound('goal'); view.on({ t: 'goal' }, world); } }
 
   /* ------------------------------------------------ what happens */
   function hear(e: Ev) {
@@ -87,16 +94,31 @@ const create: CreateGame = async (ctx) => {
       case 'cast': sound('cast'); break; case 'bite': sound('bite'); haptic('thud'); break; case 'splash': sound('splash'); break; case 'reel': sound('reel'); break;
       case 'lost': sound('lost'); ui.toast('Entwischt! Halten hebt den Kescher, loslassen senkt ihn.', 'angel'); break;
       case 'landed': sound('landed'); haptic('cheer'); if (world.s.album[e.id!] === 1) ui.toast(`Neu im Album: ${ITEMS[e.id!].name}!`, e.id); break;
+      case 'riese': sound('hauruck'); haptic(e.down ? 'cheer' : 'thud'); if (e.down) sound('wish'); break;
+      case 'miau': sound('miau'); break;
+      case 'fang': sound(e.gold ? 'fund' : 'gain', Math.min(12, e.chain - 1)); if (e.game === 'herbst') call(audio, 'schwein', true); haptic(e.gold ? 'cheer' : 'bump'); break;
+      case 'zaehl': if (e.n === 0) { sound('glocke'); haptic('thud'); } else { sound('tap', e.n === 9 ? 7 : 0); haptic('tick'); } break;
+      case 'schnurr': sound('schnurr'); haptic('bump'); break;
+      case 'idee': sound('idee'); ui.toast(`Eine Idee für den Herd: ${ITEMS[e.id].name}!`, e.id, 4); break;
+      case 'klopf': sound(!e.down ? 'clink' : e.id === 'stein' ? 'crumble' : 'erz', e.down ? 0 : 2); haptic(e.down ? 'bump' : 'tick'); break;
+      case 'leiter': sound('fund'); haptic('cheer'); ui.toast('Da ist die Leiter nach unten!', 'leiter', 2.2); break;
+      case 'kitzel': sound('kichern'); haptic('bump'); break;
+      case 'kracks': sound('kracks'); haptic('thud'); ui.toast('Das Erz hat Beine!', 'pfote', 2); break;
+      case 'aua': sound('aua'); haptic('thud'); break;
+      case 'truhe': sound('truhe'); haptic('cheer'); break;
+      case 'feuer': sound('eat'); sound('heart'); ui.toast('Schön warm. Du hast wieder Puste.', 'puste', 2.2); break;
+      case 'etage': if (e.n % 10 === 1) ui.toast(LAYERS[world.cave!.layer], 'leiter', 2.4); else if (e.n === 30 && !world.s.stats.herz) ui.toast('Hörst du das? Hier schlägt etwas.', 'herz', 4); break;
+      case 'gerettet': dive(() => { world.surface(); world.s.energy = Math.max(world.s.energy, 8); ui.toast('Grabo hat dich ans Licht getragen. Iss etwas oder ruh dich aus.', 'puste', 5); }); break;
       case 'level': sound('level'); ui.toast(`${SKILLS[e.skill].name}: Stufe ${e.n}! Vorteil: ${SKILLS[e.skill].perk}.`, 'stern', 4); break;
       case 'heart': sound('heart'); haptic('cheer'); ui.toast(`${person(e.id).name} mag dich: ${e.n} ${e.n === 1 ? 'Herz' : 'Herzen'}`, 'herz'); break;
       case 'say': ui.toast(e.text, 'puste', 4); break;
-      case 'step': { const t = terrain[at(world.s.x, world.s.y)]; sound(t === T.Steg ? 'plank' : world.season === 'winter' ? 'snow' : 'step'); break; }
-      case 'open': if (e.what === 'site') menus.site(e.id); else if (e.what === 'person') { sound('open'); menus.talk(e.id as never); } else { sound('page'); menus.seeds(Number(e.id) as never, () => { const t = world.look(); if (t?.kind === 'beet' && t.work === 'saeen') world.press(); }); } break;
+      case 'step': { const t = terrain[at(world.s.x, world.s.y)]; sound(world.cave ? 'step' : t === T.Steg ? 'plank' : world.season === 'winter' ? 'snow' : 'step'); break; }
+      case 'open': if (e.what === 'site') menus.site(e.id); else if (e.what === 'person') { sound('open'); menus.talk(e.id as never); } else if (e.what === 'katze') menus.kruemel(); else if (e.what === 'party') { mode = 'menu'; input.release(); const r = world.prize(); tune(); store(); menus.partyOver(r, () => party(r.kind)); if (r.rank) view.on({ t: 'goal' }, world); } else if (e.what === 'aufzug') { if (e.id) { sound('leiter'); dive(() => world.descend(world.cave!.floor + 1)); } else menus.leave(); } else { sound('page'); menus.seeds(Number(e.id) as never, () => { const t = world.look(); if (t?.kind === 'beet' && t.work === 'saeen') world.press(); }); } break;
     }
   }
   function drain(loud: boolean) {
     const list = world.events; world.events = [];
-    for (const e of list) { if (e.t === 'sleepy') { if (mode === 'play') sleep(true); return; } view.on(e, world); if (loud) hear(e); else if (e.t === 'heart' || e.t === 'level') hear(e); }
+    for (const e of list) { if (e.t === 'sleepy') { if (mode === 'play') sleep(true); return; } view.on(e, world); if (loud) hear(e); else if (e.t === 'heart' || e.t === 'level' || e.t === 'idee') hear(e); }
     if (list.length && loud) goals();
   }
 
@@ -118,7 +140,7 @@ const create: CreateGame = async (ctx) => {
     }),
     input.on('key', (k) => {
       if (menus.isOpen) { if (k === 'Backspace') menus.onBack?.(); return; }
-      if (mode !== 'play') return;
+      if (mode !== 'play' || world.party) return;
       if (k === 'Space' || k === 'KeyE' || k === 'Enter') { const t = world.look(); heldWork = kindOf(t); if (world.line) world.hook(); else world.press(); }
       if (k === 'KeyI' || k === 'KeyB') menus.bag(); if (k === 'KeyN' || k === 'KeyM') menus.book(k === 'KeyM' ? 'karte' : 'ziele'); if (k === 'KeyQ') menus.seeds(null, () => {});
     }),
@@ -130,6 +152,7 @@ const create: CreateGame = async (ctx) => {
   /** Birds in the morning, crickets at night, rain on the leaves, the sea in the south. */
   function ambience(dt: number) {
     const w = world, often = (per: number) => Math.random() < dt * per;
+    if (w.cave) { if (often(0.5)) sound('tropf'); return; }
     if (w.weather === 'regen') { if (often(16)) sound('rain'); } else if (w.season !== 'winter') { if (w.hour < 12 && often(0.32)) sound('bird'); if (w.hour >= 20 && often(0.9)) sound('cricket'); }
     if (w.weather === 'wind' && often(0.3)) sound('wind'); if (w.s.y > 50 && often(0.35)) sound('wave');
   }
@@ -138,6 +161,13 @@ const create: CreateGame = async (ctx) => {
   const game: Game & { debug?: unknown } = {
     update(dt) {
       clock += dt;
+      view.curtain = 0;
+      if (dip) {
+        dip.t += dt; view.curtain = dip.t < 0.26 ? dip.t / 0.26 : Math.max(0, 1 - (dip.t - 0.26) / 0.3);
+        if (dip.run && dip.t >= 0.26) { dip.run(); dip.run = null; view.prepare(world); view.jump(); tune(); drain(true); hud.tick(world, null, false); if (!world.cave) store(); }
+        if (dip.t > 0.56) dip = null;
+        return;
+      }
       if (mode === 'title') {
         // A slow flight over the valley while the neighbours go about their day.
         const a = clock * 0.075 + 2.6; view.look = [32 + Math.cos(a) * 23, 31 + Math.sin(a * 2) * 5];
@@ -161,7 +191,7 @@ const create: CreateGame = async (ctx) => {
       drain(true); if (mode !== 'play') return;
       hud.tick(world, target, news() !== seen && news() > seen);
       if (Math.floor(clock) !== Math.floor(clock - dt)) { tune(); view.prepare(world); }
-      ambience(dt);
+      if (!world.party) ambience(dt);
       if ((saveIn -= dt) < 0) store();
     },
     render(_alpha, dt) {

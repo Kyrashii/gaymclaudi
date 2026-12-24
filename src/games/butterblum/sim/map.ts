@@ -74,6 +74,7 @@ export const SITES: Site[] = [
   { id: 'brunnen', sheet: 'brunnen', x: 59, y: 34.9, w: 2, d: 1, label: 'Wunschbrunnen' },
   { id: 'muehle', sheet: 'muehle', x: 69, y: 22.5, w: 3, d: 2, label: 'Windmühle' },
   { id: 'geroell', sheet: 'geroell', x: 61.5, y: 15.9, w: 3, d: 1, until: 'steinbruch', label: 'Geröll' },
+  { id: 'stollen', sheet: 'stollen', x: 58.5, y: 18, w: 3, d: 2, label: 'Der alte Stollen' },
   { id: 'absperrung', sheet: 'absperrung', x: 54.5, y: 47.2, w: 3, d: 1, until: 'bruecke', label: 'Kaputte Brücke' },
   { id: 'tafel', sheet: 'tafel', x: 55, y: 34.6, w: 4, d: 1, label: 'Festtafel' },
 ];
