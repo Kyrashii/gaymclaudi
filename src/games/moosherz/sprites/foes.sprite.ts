@@ -101,4 +101,33 @@ const wicht = foe('wicht', (k) => {
   return { root: k.group([0, 0, 0], g), pose: ({ a, clip }) => { const leap = clip === 'leap'; hands.forEach((h, i) => { h.rotation.set(leap ? 1.4 : 0.6, 0, (i ? -1 : 1) * (0.4 + sin(a) * 0.2)); h.position.y = leap ? 0.1 : -0.12 + sin(a + i * PI) * 0.05; }); feet.forEach((f, i) => (f.position.z = 0.05 + sin(a + i * PI) * 0.16)); g.rotation.set(leap ? 0.5 : 0.05, 0, sin(a) * 0.08); } };
 }, { clips: { move: { frames: 6, fps: 12 }, leap: { frames: 1, fps: 1 } } });
 
-export default [tropf, distel, kaefer, blume, fledder, krabbe, assel, flocke, wicht];
+/** A cloud that thinks it is a sheep, or the other way round. */
+const schaf = foe('schaf', (k) => {
+  const wool = k.mat(['#a9b6e4', '#cfd8f6', '#eef2ff', '#ffffff', '#ffffff']), face = k.mat('#6b5f92'), pink = k.mat('#ffa5bd', { weight: 1.5 }), mouth = k.mat('#4a3566', { flat: true, weight: 2 }), g = k.group([0, 0.58, 0]);
+  const curls = Array.from({ length: 13 }, (_, i) => { const y = 1 - ((i + 0.5) / 13) * 2, q = Math.sqrt(1 - y * y), a = i * 2.4; return S.ball(cos(a) * q * 0.38, y * 0.3, sin(a) * q * 0.36 - 0.06, 0.24); });
+  const body = k.sdf(S.melt(0.05, S.egg(0, 0, -0.06, 0.44, 0.38, 0.42), ...curls), wool, [[-0.8, -0.7, -0.85], [0.8, 0.7, 0.7]], 0.05); g.add(body);
+  const head = k.group([0, 0.02, 0.4], k.ball(0.27, face, [0, 0, 0], [1, 0.95, 0.85]), k.ball(0.2, wool, [0, 0.24, -0.02], [1.3, 0.75, 0.9]), eyes(k, { x: 0.12, y: 0.03, z: 0.19, r: 0.075, color: '#ffffff', weight: 3 })), lips = k.ball(0.07, mouth, [0, -0.12, 0.23], [1, 1, 0.5]); head.add(lips);
+  for (const s of [-1, 1]) { const e = k.ball(0.12, face, [0.3 * s, 0.08, -0.02], [1.4, 0.6, 0.5]); e.rotation.z = -0.4 * s; head.add(e, k.ball(0.055, pink, [0.2 * s, -0.08, 0.17], [1, 0.7, 0.5])); } g.add(head);
+  const feet = [[-0.2, 0.2], [0.2, 0.2], [-0.2, -0.25], [0.2, -0.25]].map(([x, z]) => { const f = k.ball(0.085, face, [x, -0.44, z], [0.9, 1.3, 0.9]); g.add(f); return f; });
+  return { root: k.group([0, 0, 0], g), pose: ({ clip, a, t }) => { const breath = clip === 'luft', blow = clip === 'pusten'; body.scale.setScalar(breath ? 1.05 + t * 0.22 : blow ? 0.92 + sin(a * 2) * 0.03 : 1 + sin(a) * 0.02); head.position.z = blow ? 0.5 : 0.4 + (breath ? 0.05 : 0); head.rotation.x = breath ? -0.35 : 0; lips.scale.setScalar(blow ? 0.11 : breath ? 0.09 : 0.05); feet.forEach((f, i) => (f.position.z = [0.2, 0.2, -0.25, -0.25][i] + sin(a + i * 1.6) * 0.06)); g.position.y = 0.58 + sin(a) * 0.03; } };
+}, { clips: { move: { frames: 6, fps: 7 }, luft: { frames: 4, fps: 6, loop: false }, pusten: { frames: 4, fps: 14 } } });
+
+/** Small, dark, easily upset. */
+const donner = foe('donner', (k) => {
+  const dark = k.mat(['#3a3768', '#57538e', '#7a77b4', '#a5a4d8', '#d6d8f6']), bolt = k.mat(['#e8a020', '#ffd24a', '#fff08a', '#ffffff', '#ffffff'], { glow: 0.9, weight: 1.5 }), blush = k.mat('#ff9dc0', { weight: 1.4 }), g = k.group([0, 0.55, 0]);
+  g.add(k.sdf(S.melt(0.1, S.egg(0, -0.05, 0, 0.52, 0.27, 0.36), S.ball(-0.22, 0.17, 0, 0.27), S.ball(0.14, 0.26, 0, 0.32), S.ball(0.4, 0.02, 0, 0.2)), dark, [[-0.8, -0.5, -0.6], [0.8, 0.8, 0.6]], 0.05));
+  g.add(eyes(k, { x: 0.16, y: 0.02, z: 0.33, r: 0.085, color: '#fff6b8', lid: dark, tilt: 0.5, glow: 0.5 }), k.ball(0.06, blush, [0.32, -0.1, 0.28]), k.ball(0.06, blush, [-0.32, -0.1, 0.28]));
+  const z = k.cookie([[0.02, 0], [0.16, 0], [0.06, -0.18], [0.17, -0.18], [-0.08, -0.52], [-0.01, -0.27], [-0.13, -0.27]], 0.08, bolt, [0, -0.28, 0.1], 0.02); g.add(z);
+  return { root: k.group([0, 0, 0], g), pose: ({ clip, a }) => { const mad = clip === 'laden'; squash(g, 1 + sin(a * (mad ? 2 : 1)) * (mad ? 0.1 : 0.04)); z.scale.setScalar(mad ? 1.35 + sin(a) * 0.2 : 0.75); g.rotation.z = sin(a) * (mad ? 0.05 : 0.1); } };
+}, { dirs: [0], clips: { move: { frames: 6, fps: 7 }, laden: { frames: 4, fps: 16 } } });
+
+/** A shy bit of fog with a bow, always about to fall apart. */
+const nebel = foe('nebel', (k) => {
+  const fog = k.mat(['#8fb8c8', '#b2dbdf', '#d6f3ec', '#f4fffa', '#ffffff']), bow = k.mat('#ff9a6a', { weight: 1.4 }), g = k.group([0, 0.5, 0]);
+  g.add(k.sdf(S.melt(0.16, S.ball(-0.2, 0.08, 0, 0.33), S.ball(0.22, 0.02, 0, 0.31), S.ball(0, 0.26, 0, 0.27), S.egg(0, -0.16, 0, 0.48, 0.2, 0.34)), fog, [[-0.75, -0.55, -0.6], [0.75, 0.75, 0.6]], 0.05), eyes(k, { x: 0.17, y: 0.06, z: 0.34, r: 0.085, shine: true }), k.ball(0.055, k.mat('#ffb0c4', { weight: 1.5 }), [0.33, -0.07, 0.3]), k.ball(0.055, k.mat('#ffb0c4', { weight: 1.5 }), [-0.33, -0.07, 0.3]));
+  for (const s of [-1, 1]) { const b = k.ball(0.13, bow, [0.13 * s + 0.05, 0.52, 0.12], [1.1, 0.75, 0.5]); b.rotation.z = 0.35 * s; g.add(b); } g.add(k.ball(0.07, bow, [0.05, 0.52, 0.17]));
+  const wisps = [-1, 1].map((s) => { const w = k.ball(0.15, fog, [0.42 * s, -0.24, -0.05], [1.5, 0.6, 0.8]); g.add(w); return w; });
+  return { root: k.group([0, 0, 0], g), pose: ({ a }) => { g.scale.set(1 + sin(a) * 0.09, 1 - sin(a) * 0.07, 1); wisps.forEach((w, i) => (w.position.x = (i ? 1 : -1) * (0.42 + sin(a + i * 2) * 0.09))); g.rotation.z = cos(a) * 0.08; } };
+}, { clips: { move: { frames: 6, fps: 7 } } });
+
+export default [schaf, donner, nebel, tropf, distel, kaefer, blume, fledder, krabbe, assel, flocke, wicht];

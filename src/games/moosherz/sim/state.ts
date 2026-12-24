@@ -18,7 +18,7 @@ export const FRESH = {
 };
 export type State = typeof FRESH;
 
-export const HEARTS_FULL = 22, MOOS_ALL = 26;
+export const HEARTS_FULL = 24, MOOS_ALL = 26;
 export const ITEM_ORDER: ItemId[] = ['ahorn', 'nuss', 'ranke', 'glut'];
 
 export const GIFTS: Record<string, { name: string; text: string }> = {
@@ -35,6 +35,7 @@ export const GIFTS: Record<string, { name: string; text: string }> = {
   honig: { name: 'Ein Glas Honig', text: 'Wenn dir die Kraft ausgeht, hilft es dir von selbst wieder auf die Beine.' },
   kreisel: { name: 'Ein bunter Kreisel', text: 'Stups steht drauf. Da vermisst ihn bestimmt jemand.' },
   hut: { name: 'Ein nasser Hut', text: 'Riecht nach Teich. Gehört vermutlich einem Frosch.' },
+  schirm: { name: 'Die Pusteblume', text: 'Rolle über eine Kante, und sie trägt dich. Drei Felder weit, und so weit der Wind weht.' },
   taler: { name: 'Samentaler', text: 'Glänzen wie neu.' },
   ...Object.fromEntries(PINS.map((p) => [`pin:${p}`, { name: PIN_TEXT[p].name, text: PIN_TEXT[p].text }])),
 };
@@ -51,13 +52,15 @@ export function receive(s: State, g: Gift, area: string) {
     case 'herzblatt': if (++s.leaves >= 4) { s.leaves = 0; s.max = Math.min(HEARTS_FULL, s.max + 2); s.hp = s.max; } break;
     case 'herz': s.max = Math.min(HEARTS_FULL, s.max + 2); s.hp = s.max; break;
     case 'honig': s.honey = Math.min(3, s.honey + 1); break;
-    case 'kreisel': case 'hut': s.flags[g] = 1; break;
+    case 'kreisel': case 'hut': case 'schirm': s.flags[g] = 1; break;
     default: s.items[g as ItemId] = true;
   }
 }
 
 /** The nine small foes of the beetle book, in the order they show up. */
 export const BOOK = ['tropf', 'distel', 'kaefer', 'blume', 'fledder', 'krabbe', 'assel', 'flocke', 'wicht'] as const;
+/** Three more live above the clouds. They get a page, but the professor does not wait for them. */
+export const SKY = ['schaf', 'donner', 'nebel'] as const;
 export const bookFull = (s: State) => BOOK.every((k) => flag(s, `foe:${k}`) > 0);
 export const POST = { meister: 'Meister Borstel', buddel: 'Buddel', frosch: 'Quentin', uhu: 'Professor Uhlenspiegel' };
 /** Small things people hope for, shown on the note in the bag. */
@@ -80,5 +83,7 @@ export function goal(s: State): { text: string; link: string | null; who?: strin
   if (!f('boss:d2')) return { text: 'Spreng den Weg nach Osten frei. Auf dem Spiegelsee steht die alte Tropfenmühle.', link: 'd2' };
   if (!f('boss:d3')) return { text: 'Zieh dich über die Schlucht im Norden. Hinter dem Schnee liegt die Frostkammer.', link: 'd3' };
   if (!f('boss:d4')) return { text: 'Verbrenne die Dornen um die alte Linde und bring ihr das Moosherz zurück.', link: 'd4' };
+  if (f('ende') && !f('ranke')) return { text: 'Besuch Dornling auf der Lindenwiese. Seine Blüte lässt den Kopf hängen.', link: 'd5', who: 'dornkind' };
+  if (f('ende') && !f('boss:d5')) return { text: 'Kletter an Dornlings Ranke hinauf ins Wolkennest und hol den Regen zurück.', link: 'd5' };
   return { text: s.moos < MOOS_ALL ? 'Das Tal blüht. Ein paar Moosmännchen sind noch unterwegs.' : 'Das Tal blüht. Alle sind zu Hause.', link: null };
 }
