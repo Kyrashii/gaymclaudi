@@ -190,6 +190,8 @@ export interface Track {
   boxes: { s: number; lat: number }[];
   coins: { path: number; s: number; lat: number }[];
   critters: Critter[];
+  /** Rain on the road. */
+  wet?: boolean;
 }
 
 export function buildTrack(def: TrackDef, mirror = false): Track {

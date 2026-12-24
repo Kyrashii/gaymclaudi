@@ -5,6 +5,8 @@ import { FRESH, Progress, type Data } from '../progress';
 import { Bot, SKILLS, type Skill } from './bot';
 import { DISH_IDS, FURNITURE_IDS, HELPER_IDS, PLACE_ORDER, TOPPING_IDS, dish, furniture, type PlaceId, type UpgradeId } from './data';
 import { Day } from './day';
+import { FEASTS, MEDALS } from './feste';
+import { ownsPart, partKeys, partOf } from './haus';
 import { cosiness, freeSpot } from './room';
 
 const playDay = (p: Progress, skill: Skill, rng: Rng) => {
@@ -24,6 +26,7 @@ function shop(p: Progress) {
   const best = [...p.data.recipes].sort((a, b) => worth(b) - worth(a)), menu: typeof best = [];
   for (const pass of [1, 2]) for (const d of best) if (!menu.includes(d) && menu.length < p.k.menu && menu.filter((m) => dish(m).station === dish(d).station).length < pass) menu.push(d);
   p.data.menu = menu;
+  if (p.data.recipes.includes('haus')) for (const k of ['form', 'glaze', 'deco'] as const) for (const id of partKeys(k)) if (!ownsPart(p.data.house, k, id) && can(partOf(k, id).cost * 1.8)) { p.part(k, id); break; }
   for (const h of HELPER_IDS) { const c = p.helperCost(h); if (c !== null && can(c * 1.5)) p.hire(h); }
   const put = (id: (typeof FURNITURE_IDS)[number]) => { const at = freeSpot(p.data.room, id); if (!at || !p.data.store[id]) return false; p.data.room.items.push(at); p.data.store[id]!--; return true; };
   for (const id of FURNITURE_IDS) if (p.data.store[id]) put(id);
@@ -60,6 +63,19 @@ describe('a whole career', () => {
     expect(log.filter((l) => l.net <= 0).length).toBeLessThan(2);
     expect(log.at(-1)!.level).toBeGreaterThan(3);
     expect(log[0].angry).toBe(0);
+  });
+  it('gives feasts that a child survives and only care turns to gold', () => {
+    for (const [i, place] of PLACE_ORDER.entries()) {
+      const { p } = campaign(SKILLS.casual, [9, 16, 24, 32, 42, 60][i], 2), medals = (skill: Skill) => [1, 2, 3, 4, 5].map((seed) => {
+        Object.assign(p.data, { place }); p.data.tomorrow.seed = seed;
+        const day = new Day({ ...p.setup(), event: 'normal', feast: true }), rng = new Rng(seed), bot = new Bot(skill, () => rng.next());
+        for (let k = 0; k < 60 * 400 && !day.s.over; k++) { bot.step(day, 1 / 60); day.step(1 / 60); day.events = []; }
+        expect(day.s.over, place).toBe(true);
+        return (day.s.stats.points ?? 0) / (4 * day.s.stats.due!);
+      }), mean = (a: number[]) => a.reduce((x, y) => x + y) / a.length, [child, casual, pro] = [SKILLS.child, SKILLS.casual, SKILLS.pro].map((s) => mean(medals(s)));
+      expect(child, place).toBeLessThan(casual); expect(casual, place).toBeGreaterThan(MEDALS[0]); expect(child, place).toBeLessThan(MEDALS[2]); expect(pro, place).toBeGreaterThan(MEDALS[2]);
+      if (process.env.LOG) console.log(FEASTS[place].name, p.level, child.toFixed(2), casual.toFixed(2), pro.toFixed(2));
+    }
   });
   it('rewards skill', () => {
     const sum = (s: Skill) => campaign(s, 14, 5).log.reduce((n, l) => n + l.net, 0);
