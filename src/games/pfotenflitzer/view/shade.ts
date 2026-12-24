@@ -4,7 +4,7 @@ import { Color, DoubleSide, FrontSide, ShaderMaterial, Vector3, type IUniform } 
 export const world: Record<string, IUniform> = {
   uTime: { value: 0 }, uBend: { value: 0.00075 }, uSun: { value: new Vector3(0.45, 0.8, 0.35).normalize() },
   uLight: { value: new Color('#fff6e4') }, uShade: { value: new Color('#a8a2d4') }, uBounce: { value: new Color('#34302c') }, uRim: { value: new Color('#ffffff') },
-  uFog: { value: new Color('#cdeaf2') }, uFogFar: { value: 260 }, uFogNear: { value: 60 }, uGain: { value: 1 },
+  uFog: { value: new Color('#cdeaf2') }, uFogFar: { value: 260 }, uFogNear: { value: 60 }, uGain: { value: 1 }, uWet: { value: 0 },
 };
 export const setColor = (u: IUniform, hex: string) => (u.value as Color).setStyle(hex, '');
 
