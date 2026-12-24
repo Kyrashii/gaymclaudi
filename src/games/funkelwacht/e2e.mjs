@@ -11,6 +11,8 @@ export default async ({ page, check, drag }) => {
   await page.waitForTimeout(150);
   check((await world('w.nova')) < 45, 'the light button ignores a second finger while the first one steers');
   await thumb.up();
+  // Fips' light burst carries him on for half a second by itself.
+  await page.waitForFunction(() => !__game.debug.world.power);
   const x = await world('w.hero.x');
   await page.waitForTimeout(400);
   check(Math.abs((await world('w.hero.x')) - x) < 6, 'Fips keeps running after the thumb is gone');
