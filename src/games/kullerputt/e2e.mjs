@@ -66,8 +66,9 @@ export default async ({ page, check, drag }) => {
   await page.getByText('Loslegen').tap();
   await page.getByText('Bereit!').tap();
   await wait('d.mode === "play" && !d.camera.flying');
-  await game('d.putt(d.solve()[0][1], d.solve()[0][2])');
-  for (let i = 1; i < 6 && !(await page.getByText('Bereit!').isVisible()); i++) { await wait('w.ready || d.mode === "done"').catch(() => {}); if ((await game('d.mode')) !== 'play') break; if (await game('w.ready && !!d.solve()[' + i + ']')) await game(`d.putt(d.solve()[${i}][1], d.solve()[${i}][2])`); }
+  // The holes are drawn by lot, so tap it in from right in front of the cup.
+  await wait('w.ready');
+  for (let i = 0; i < 6 && (await game('d.mode')) === 'play' && (await game('s.mode')) !== 'cup'; i++) { await game('(b.x = w.c.def.cup[0], b.y = w.c.def.cup[1] - 0.6, b.h = w.c.floorAt(b.x, b.y) + 0.2, d.putt(Math.PI / 2, 0.12))'); await wait('w.ready || s.mode === "cup" || d.mode !== "play"'); }
   await page.getByText('Bereit!').waitFor({ timeout: 60000 });
   const turn = await game('d.round.party.scores.length');
   await page.reload();

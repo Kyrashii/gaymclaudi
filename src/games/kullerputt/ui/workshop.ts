@@ -31,6 +31,7 @@ function climb(g: CanvasRenderingContext2D, dir: number) { g.save(); g.translate
 /** A small arrow at the edge, or three gusts across the tile. */
 function point(g: CanvasRenderingContext2D, dir: number, gusts: boolean) { g.save(); g.translate(PX / 2, PX); g.rotate((dir * Math.PI) / 2); for (const [x, y] of gusts ? [[-9, 3], [0, -3], [9, 3]] : [[0, -11]]) { if (gusts) { g.fillStyle = '#ffffffc0'; g.fillRect(x - 1, y - 2, 2, 11); } g.fillStyle = '#4a2f52'; g.beginPath(); g.moveTo(x, y - 6); g.lineTo(x + 6, y + 2); g.lineTo(x - 6, y + 2); g.fill(); g.fillStyle = '#ffffff'; g.beginPath(); g.moveTo(x, y - 4); g.lineTo(x + 4, y + 1); g.lineTo(x - 4, y + 1); g.fill(); } g.restore(); }
 function flag(g: CanvasRenderingContext2D, c: string) { g.clearRect(0, 0, PX, PX / 2); g.fillStyle = '#4a2f52'; g.fillRect(PX / 2 - 1, 9, 4, PX - 9); g.fillRect(PX / 2 + 2, 9, 12, 11); g.fillStyle = '#ffffff'; g.fillRect(PX / 2, 10, 2, PX - 10); g.fillStyle = c; g.fillRect(PX / 2 + 2, 10, 11, 9); }
+function button(g: CanvasRenderingContext2D) { const x = PX / 2, y = PX; for (const [r, c] of [[7, '#4a2f52'], [6, '#ffcf4a'], [4, '#ffe58a']] as const) { g.fillStyle = c; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); } g.fillStyle = '#a8643f'; for (const [a, b] of [[-2, -2], [1, -2], [-2, 1], [1, 1]]) g.fillRect(x + a, y + b, 1, 1); }
 function ball(g: CanvasRenderingContext2D) { const x = PX / 2, y = PX - 1; for (const [r, c] of [[7, '#4a2f52'], [6, '#fff6e8']] as const) { g.fillStyle = c; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); } g.fillStyle = '#33213f'; g.fillRect(x - 3, y - 2, 2, 3); g.fillRect(x + 1, y - 2, 2, 3); g.fillStyle = '#7ecb5c'; g.fillRect(x - 3, y - 9, 6, 2); }
 
 export interface Site { play(code: string, slot: number): void; /** This place of the collection is empty now, the ones behind it move up. */ gone(slot: number): void }
@@ -53,7 +54,7 @@ export class Workshop {
     const big = this.stage.chart(view.root, [x0, y0, x0 + cols * SIZE, y0 + rows * SIZE], unit), out = new Map<string, HTMLCanvasElement>();
     view.dispose();
     // Each picture keeps a strip above the tile for whatever is tall.
-    all.forEach(({ q, dir }, i) => { const s = spot(i), c = document.createElement('canvas'), g = c.getContext('2d')!; c.width = PX; c.height = PX * 1.5; g.drawImage(big, (s % cols) * PX, (rows - 1 - Math.floor(s / cols)) * PX - PX / 2, PX, PX * 1.5, 0, 0, PX, PX * 1.5); if (q === 'rampe') climb(g, dir); if (q === 'kanone' || q === 'looping' || q === 'wind') point(g, dir, q === 'wind'); if (q === 'loch') flag(g, T.flag); if (q === 'start') ball(g); out.set(q + dir, c); });
+    all.forEach(({ q, dir }, i) => { const s = spot(i), c = document.createElement('canvas'), g = c.getContext('2d')!; c.width = PX; c.height = PX * 1.5; g.drawImage(big, (s % cols) * PX, (rows - 1 - Math.floor(s / cols)) * PX - PX / 2, PX, PX * 1.5, 0, 0, PX, PX * 1.5); if (q === 'rampe') climb(g, dir); if (q === 'kanone' || q === 'looping' || q === 'wind') point(g, dir, q === 'wind'); if (q === 'loch') flag(g, T.flag); if (q === 'start') ball(g); if (q === 'knopf') button(g); out.set(q + dir, c); });
     this.sheets.set(w, out);
     return out;
   }
