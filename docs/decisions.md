@@ -106,6 +106,10 @@
 - Plüschmut: a small card shows only its key number, the full text stands in a strip above the hand. Full card text is unreadable at 84 px.
 - Plüschmut: aimed cards can be dragged onto a foe or tapped and then the foe tapped; both ways do the same on every phone.
 - Plüschmut: balance is held by a bot that looks one card ahead; it should win some runs, but less than half.
+- Kissenburg: the forecast is the real rule run on a copy of the battle, so it can never promise something else than what happens.
+- Kissenburg: no dice at all, and undo is free within a round. Losing offers to go back two rounds, because a lost quarter of an hour helps nobody.
+- Kissenburg: a bot plays the whole campaign in the tests; it wins every mission, but not always with three stars.
+- Kissenburg: experience stays after a loss, and whoever sits on the bench catches up with the mission level.
 - Otterglück: fishing is one thumb in three beats: steer the bait, touch at the "!", hold to reel and lean against dashes. Nothing asks for a second finger.
 - Otterglück: nobody is eaten. The catch moves into a fish hotel that pays a finder's fee and daily tips, which is the whole economy.
 - Otterglück: every lost guardian fight makes the rod a little stronger for the next try against that guardian, so nobody gets stuck. It is not announced.
