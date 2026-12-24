@@ -5,7 +5,7 @@ import { Book, cupOrder, cupPlace, Tape, type CupRun, type Kind, type Outcome } 
 import { CUPS, ITEMS, RACERS } from './sim/data';
 import { Race, type RaceEvent, type Setup, type Snapshot } from './sim/race';
 import { TRACKS } from './sim/tracks';
-import { hurry, play, songOf, SONGS, type Sound } from './sound';
+import { Engine, hurry, play, songOf, SONGS, type Sound } from './sound';
 import { UI, type App } from './ui/ui';
 import { View } from './view/view';
 
@@ -14,7 +14,8 @@ const DEMO = ['butterblume', 'zuckerguss', 'muschelbucht', 'laternenberg'];
 const create: CreateGame = (ctx) => {
   const book = new Book(ctx), controls = new Controls(ctx.input, ctx.view), view = new View(ctx.canvas, ctx.view), sound = (n: Sound, pitch = 0) => play(ctx.audio, n, pitch);
   let race: Race | null = null, mode: 'title' | 'garage' | 'load' | 'race' | 'over' | 'podium' = 'title', kind: Kind = 'single', cup: CupRun | null = null, setup: Setup | null = null, out: Outcome | null = null;
-  let tape = new Tape(), after = 0, clock = 0, putt = 0, saved = 0, freeze = 0, wasPlace = 0, rolled = -1, best: { t: number; at: number } = { t: 0, at: 0 }, load: (() => void) | null = null, loadWait = 0, taught = '';
+  let tape = new Tape(), after = 0, clock = 0, saved = 0, freeze = 0, wasPlace = 0, rolled = -1, best: { t: number; at: number } = { t: 0, at: 0 }, load: (() => void) | null = null, loadWait = 0, taught = '';
+  const engine = new Engine(ctx.audio);
   let removeActions: (() => void)[] = [];
 
   /* ------------------------------------------------ getting around */
@@ -44,7 +45,7 @@ const create: CreateGame = (ctx) => {
   };
   const ui = new UI(ctx, book, app, controls);
 
-  function leave() { ctx.pausable(false); controls.on = false; controls.release(); ui.stopHud(); removeActions.forEach((f) => f()); removeActions = []; view.standAt = 0.29; }
+  function leave() { engine.run(0, 0, false); ctx.pausable(false); controls.on = false; controls.release(); ui.stopHud(); removeActions.forEach((f) => f()); removeActions = []; view.standAt = 0.29; }
   let demoTrack = -1;
   function demo() {
     if (race && mode === 'title' && race.me.human === false) return;
@@ -133,7 +134,7 @@ const create: CreateGame = (ctx) => {
       if (mode === 'load' || !race) return;
       clock += dt;
       if (mode === 'garage' || mode === 'podium') return;
-      if (freeze > 0) { freeze -= dt; if (freeze <= 0) ui.shout('Weiter!'); return; }
+      if (freeze > 0) { engine.run(0, 0, false); freeze -= dt; if (freeze <= 0) ui.shout('Weiter!'); return; }
       if (mode === 'race') { controls.feed(race, dt); teach(race); }
       race.step(dt); view.keep(race);
       if (mode === 'title') { for (const e of race.events) view.on(e, race); race.events.length = 0; if (race.me.finish > 0) { demo(); } return; }
@@ -148,8 +149,7 @@ const create: CreateGame = (ctx) => {
         if (k.lost > 1.2 && k.lost < 1.2 + dt * 1.5) ui.toast('Andersrum!', 'bad');
         if ((saved += dt) > 6) { saved = 0; if (race.time > 0) store(); }
       }
-      // The engine is a quick row of little puffs.
-      const speed = clamp(k.v / race.base, 0, 1.5); putt -= dt * (6 + speed * 13); if (putt <= 0) { putt += 1; if (k.rescue <= 0 && mode === 'race') sound('putt', speed * 9 + (k.boost > 0 ? 3 : 0) + (k.drift ? 1.5 : 0)); }
+      engine.run(clamp(k.v / race.base, 0, 1.6), k.boost > 0 || k.rocket > 0 ? 1 : 0, mode === 'race' && k.rescue <= 0);
       if (mode === 'over' && !ui.open && (after -= dt) <= 0) { ui.stopHud(); ui.result(race, kind, cup, out!); }
     },
     render(alpha, dt) {
@@ -159,7 +159,7 @@ const create: CreateGame = (ctx) => {
     },
     pause() { store(); book.write(); },
     resume() { if (mode === 'race' && race && race.time > 0) { freeze = 0.9; ui.shout('Bereit?'); } },
-    destroy() { window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', drop); window.removeEventListener('pointercancel', drop); controls.destroy(); view.destroy(); },
+    destroy() { window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', drop); window.removeEventListener('pointercancel', drop); engine.destroy(); controls.destroy(); view.destroy(); },
     ...(ctx.debug && { debug: { get race() { return race; }, get mode() { return mode; }, book, view, ui, app, controls } }),
   };
 };

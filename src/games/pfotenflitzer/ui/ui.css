@@ -109,7 +109,7 @@
 .two .pf-stick::before { width: 124px; left: -62px; background: #fff3dc1f; }
 .pf-stick i { position: absolute; width: 40px; height: 40px; margin: -20px; border-radius: 50%; background: var(--t, #fff3dc); box-shadow: 0 3px 0 #2b1d3366; opacity: 0.85; }
 .pf-stick[data-t]:not([data-t=''])::before { border-color: var(--t); }
-.pf-shout { left: 0; right: 0; top: max(27%, 186px); text-align: center; font-size: clamp(3.4rem, 20vw, 6.5rem); line-height: 1; color: var(--sun); opacity: 0; text-shadow: 0 5px 0 #d9506e, 0 9px 0 #2b1d33; } .pf-shout.go { animation: pf-shout 0.95s; } .pf-shout.long.go { animation-duration: 2.4s; font-size: clamp(2.6rem, 14vw, 5rem); }
+.pf-shout { left: 0; right: 0; top: max(27%, 186px); text-align: center; font-size: clamp(3.4rem, 20vw, 6.5rem); line-height: 1; color: var(--sun); opacity: 0; text-shadow: 0 5px 0 #d9506e, 0 9px 0 #2b1d33; } .pf-shout.go { animation: pf-shout 0.95s; } .pf-shout.long.go { animation-duration: 2.4s; font-size: clamp(2.4rem, 12vw, 5rem); }
 @keyframes pf-shout { 0% { transform: scale(2); opacity: 0; } 18% { transform: scale(1); opacity: 1; } 75% { transform: scale(1); opacity: 1; } 100% { transform: scale(0.8); opacity: 0; } }
 .pf-toast { left: 0; right: 0; top: calc(env(safe-area-inset-top) + 152px); text-align: center; font-size: 1.45rem; opacity: 0; } .pf-toast.go { animation: pf-toast 1.5s; } .pf-toast.good { color: var(--sun); } .pf-toast.bad { color: #ffb4b4; }
 @keyframes pf-toast { 0% { transform: translateY(14px); opacity: 0; } 12%, 78% { transform: none; opacity: 1; } 100% { transform: translateY(-10px); opacity: 0; } }

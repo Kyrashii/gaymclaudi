@@ -24,8 +24,7 @@ export class Thumb {
   rest() { this.steer = 0; this.drift = 0; this.spent = false; }
 }
 
-/** `since` is real time: a slow frame must not turn a tap into something else. */
-type Finger = Touch & { far?: number; since?: number };
+type Finger = Touch & { far?: number; /** Real time, a slow frame must not turn a tap into something else. */ since?: number };
 /** Thumbs, keys and pads in, one set of wishes for the kart out. */
 export class Controls {
   readonly thumb = new Thumb();
@@ -40,7 +39,7 @@ export class Controls {
 
   constructor(private input: Input, view: Viewport) {
     this.off = [
-      input.on('down', (t: Finger) => { if (!this.on || t.owner) return; t.far = 0; t.since = performance.now(); if (!this.steerer) { t.owner = this; this.steerer = t; this.base = { x: t.x * view.css, y: t.y * view.css, k: 0 }; } }),
+      input.on('down', (t: Finger) => { if (!this.on || t.owner) return; t.far = 0; t.since = t.time; if (!this.steerer) { t.owner = this; this.steerer = t; this.base = { x: t.x * view.css, y: t.y * view.css, k: 0 }; } }),
       input.on('move', (t: Finger) => {
         t.far = Math.max(t.far ?? 0, Math.hypot(t.x - t.startX, t.y - t.startY) * view.css);
         if (t !== this.steerer || !this.base) return;
@@ -49,7 +48,7 @@ export class Controls {
         this.base.y = t.y * view.css; this.base.k = d; this.thumb.move(d, !this.two);
       }),
       input.on('up', (t: Finger) => {
-        const age = (performance.now() - (t.since ?? 0)) / 1000, quick = age < 0.3, dy = (t.y - t.startY) * view.css, dx = Math.abs(t.x - t.startX) * view.css;
+        const age = (t.time - (t.since ?? t.time)) / 1000, quick = age < 0.3, dy = (t.y - t.startY) * view.css, dx = Math.abs(t.x - t.startX) * view.css;
         if (t === this.steerer) { this.steerer = null; this.base = null; this.thumb.rest(); }
         if (!this.on) return;
         if (quick && (t.far ?? 0) < 11) this.use(false); else if (age < 0.45 && dy > 34 && dy > dx * 1.6) this.use(true); else if (age < 0.45 && dy < -34 && -dy > dx * 1.6) this.use(false);

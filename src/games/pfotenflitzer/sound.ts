@@ -72,7 +72,6 @@ export const SFX = s({
   back: { wave: 'triangle', from: 520, to: 340, time: 0.09, gain: 0.22 },
   nope: { wave: 'square', from: 180, to: 140, time: 0.13, gain: 0.09, soft: 900 },
   buy: { wave: 'triangle', from: 523, time: 0.45, gain: 0.25, arp: [0, 4, 7, 12, 16], echo: 0.5 },
-  putt: { wave: 'triangle', from: 74, to: 52, time: 0.055, gain: 0.13, soft: 520, gap: 0.03, vary: 0.4, and: { wave: 'noise', from: 340, to: 180, time: 0.03, gain: 0.035, gap: 0.03 } },
   screech: { wave: 'noise', from: 2500, to: 2200, time: 0.12, gain: 0.05, attack: 0.03, gap: 0.09, vary: 1 },
   hop: { wave: 'sine', from: 300, to: 520, time: 0.09, gain: 0.16 },
   tier: { wave: 'triangle', from: 660, to: 990, time: 0.13, gain: 0.2, echo: 0.3 },
@@ -113,5 +112,27 @@ export const SFX = s({
   sigh: { wave: 'triangle', from: 440, time: 0.8, gain: 0.22, arp: [0, -2, -4, -7], echo: 0.5 },
   task: { wave: 'triangle', from: 587, time: 0.6, gain: 0.24, arp: [0, 7, 12, 19], echo: 0.6 },
 });
+/** A toy motor: a soft growl that putters slowly at rest and purrs at speed. */
+export class Engine {
+  private parts: { a: OscillatorNode; b: OscillatorNode; beat: OscillatorNode; tone: BiquadFilterNode; out: GainNode } | null = null;
+  constructor(private audio: Audio) {}
+  /** `speed` 0..1.6, `push` while a turbo burns; `on` false fades it out. */
+  run(speed: number, push: number, on: boolean) {
+    if (!this.parts) { if (!on) return; this.build(); }
+    const p = this.parts; if (!p) return;
+    const t = p.out.context.currentTime, hz = 46 + speed * 62 + push * 16;
+    p.a.frequency.setTargetAtTime(hz, t, 0.07); p.b.frequency.setTargetAtTime(hz * 2.01, t, 0.07); p.beat.frequency.setTargetAtTime(9 + speed * 15, t, 0.1);
+    p.tone.frequency.setTargetAtTime(260 + speed * 420 + push * 500, t, 0.08); p.out.gain.setTargetAtTime(on ? 0.05 + speed * 0.02 : 0, t, 0.08);
+  }
+  private build() {
+    const o = this.audio.open(); if (!o) return;
+    const c = o.context, a = c.createOscillator(), b = c.createOscillator(), beat = c.createOscillator(), depth = c.createGain(), putt = c.createGain(), soft = c.createGain(), tone = c.createBiquadFilter(), out = c.createGain();
+    a.type = 'sawtooth'; b.type = 'triangle'; beat.type = 'sine'; tone.type = 'lowpass'; tone.Q.value = 1.5; depth.gain.value = 0.42; putt.gain.value = 0.58; soft.gain.value = 0.7; out.gain.value = 0;
+    a.connect(tone); b.connect(soft); soft.connect(tone); tone.connect(putt); beat.connect(depth); depth.connect(putt.gain); putt.connect(out); out.connect(o.effects);
+    a.start(); b.start(); beat.start(); this.parts = { a, b, beat, tone, out };
+  }
+  destroy() { if (this.parts) { this.parts.a.stop(); this.parts.b.stop(); this.parts.beat.stop(); this.parts.out.disconnect(); this.parts = null; } }
+}
+
 export type Sound = keyof typeof SFX;
 export const play = (audio: Audio, name: Sound, pitch = 0) => audio.sfx(SFX[name], pitch);

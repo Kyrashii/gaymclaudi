@@ -28,3 +28,8 @@
 - Café Zimtschnecke saves the whole day as plain data every few seconds, so a killed tab resumes mid-order.
 - Café Zimtschnecke allows two dishes per station, so every dish button stays big enough for a thumb.
 - Café Zimtschnecke is balanced by a bot that plays 75 days; its casual run decides goals and prices.
+- Pfotenflitzer is live 3D with three.js. Every model is built in code from painted clay shapes, so there are no model files to load.
+- Pfotenflitzer accelerates by itself. One thumb steers, pulls far out to drift and taps for items; buttons for a second thumb are optional.
+- Pfotenflitzer lowers its resolution by itself when frames get slow, before anything stutters.
+- Pfotenflitzer's rivals wait a little when far ahead and hurry a little when far behind, so there is always somebody to race.
+- Pfotenflitzer saves a running race every few seconds. Time trials start over instead, because their ghost would have a gap.
