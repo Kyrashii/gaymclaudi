@@ -110,6 +110,8 @@
 - Kissenburg: no dice at all, and undo is free within a round. Losing offers to go back two rounds, because a lost quarter of an hour helps nobody.
 - Kissenburg: a bot plays the whole campaign in the tests; it wins every mission, but not always with three stars.
 - Kissenburg: experience stays after a loss, and whoever sits on the bench catches up with the mission level.
+- Plüschmut: Pim's Schwung is one counter that helps every blow and bursts at ten, so both hoarding and overwinding are worth a deck. The numbers live in `SPRING` and the texts read them.
+- Plüschmut: odd dreams (Wunderträume) are data in `sim/wonders.ts`, give a medal per floor reached and never open an Albtraum. The daily dream moved into the same list to keep the title at three buttons.
 - Kullerputt: cup rivals replay rounds recorded offline (`tools/rivals.mjs`) on a course of their own, tick by tick with the player. No thinking on the phone, and a test proves that every round still ends in the cup.
 - Kullerputt: a lost match only repeats that match, not the whole cup.
 - Kullerputt: own holes are a 5 by 8 board with one byte per tile, so a whole hole fits into the hash of a link. No server, nothing to moderate; names are cut to 20 characters and shown as plain text. Append to `PIECES`, never reorder.
