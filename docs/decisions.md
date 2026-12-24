@@ -85,6 +85,9 @@
 - Butterblum's house is a real room now. It borrows a corner of the valley's grid like the mine, so walking, tapping and path finding stay the same code.
 - Furniture may stand anywhere as long as the door and every usable piece can still be reached; the game checks this instead of the player finding out later.
 - Cosiness counts each kind of piece once, so variety pays and ten chairs do not. It gives a little breath per level and lets neighbours visit in the afternoon.
+- The house cake of Café Zimtschnecke is drawn from two layers (glazed body and crown), so 384 cakes need 112 small pictures. Its parts are where coins go late in the game.
+- Café feasts replace a normal day and cost a fee. Wishes rest on that day, since some of them cannot come true there. Bots with different skill set the medals.
+- Quick plates in a row (café combos) only add tips, so careful slow players lose nothing.
 - The exams in Pfotenflitzer look the same every time (fixed seed), so they can be learned. Star limits come from bots that aim well and badly.
 - Whoever loses a duel in Pfotenflitzer joins the player for free, and the price in the garage stays as the other way.
 - Night and rain in Pfotenflitzer recolour a world instead of being new ones. Rain only makes drifts charge faster, and best times in the rain are kept apart.

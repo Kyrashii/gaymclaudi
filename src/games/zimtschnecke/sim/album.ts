@@ -3,6 +3,7 @@ import type { Rng } from '@kit/math';
 import type { Progress } from '../progress';
 import { DISH_IDS, KINDS, PLACE_ORDER, TAGS, dish, furniture, rankOf, type DishId, type FurnitureId, type PlaceId, type Tag, type ToppingId } from './data';
 import type { DayStats } from './day';
+import { PART_COUNT } from './haus';
 
 export type WishKey = 'served' | 'calm' | 'perfect' | 'streak' | 'tops' | 'magic' | 'parcels' | 'greeted' | 'dish' | 'tag';
 export interface Wish { key: WishKey; n: number; dish?: DishId; tag?: Tag; pay: number }
@@ -52,8 +53,11 @@ export const STICKERS: Sticker[] = [
   st('freund1', 'maus-f-s', 'Beste Freunde', 'Ein Stammgast mit vier Herzen', 1, (p) => KINDS.filter((k) => p.hearts(k) >= 4).length, 300), st('freund2', 'baer-f-s', 'Große Familie', 'Acht Stammgäste mit vier Herzen', 8, (p) => KINDS.filter((k) => p.hearts(k) >= 4).length, 3500),
   st('buch1', 'ic-karte', 'Kochbuch', '12 Rezepte gelernt', 12, (p) => p.data.recipes.length, 300), st('buch2', 'd-kirsch', 'Dickes Kochbuch', 'Alle Rezepte gelernt', DISH_IDS.length, (p) => p.data.recipes.length, 8000),
   st('meister1', 'd-schnecke', 'Meisterwerk', 'Ein Rezept mit fünf Sternen', 1, masters, 800), st('meister2', 'd-galaxie', 'Meisterküche', 'Fünf Rezepte mit fünf Sternen', 5, masters, 5000),
+  st('haus1', 'd-haus', 'Hauskonditorei', '30-mal deine Haustorte', 30, (p) => p.data.served.haus ?? 0, 400), st('haus2', 'nelke', 'Meisterstück', 'Alle Zutaten für die Haustorte', PART_COUNT, (p) => p.data.house.own.length, 15000),
+  st('fest1', 'i-pokal_wald', 'Festlich', 'Eine Medaille bei einem Fest', 1, (p) => Object.values(p.data.medals).filter((m) => m! > 0).length, 300), st('fest2', 'i-pokal_sterne', 'Goldkehlchen', 'Gold bei allen sechs Festen', 6, (p) => Object.values(p.data.medals).filter((m) => m === 3).length, 12000),
+  st('schwung', 'kellner', 'Fünf auf einen Streich', 'Fünf Teller in einem Schwung', 5, (p) => p.data.best.combo, 500),
   st('kasse', 'talerberg', 'Klingeling', '3.000 Taler an einem Tag', 3000, (p) => p.data.best.coins, 1000), st('heim', 'i-sofa', 'Wohlfühlort', '100 Gemütlichkeit', 100, (p) => p.cosy, 800),
 ];
 /** Stickers needed for each present. */
-export const TROPHIES: [n: number, gift: FurnitureId][] = [[8, 'globus'], [20, 'karussell'], [STICKERS.length, 'zuckerturm']];
+export const TROPHIES: [n: number, gift: FurnitureId][] = [[8, 'globus'], [20, 'karussell'], [36, 'zuckerturm']];
 export const trophyName = (id: FurnitureId) => furniture(id).name;
