@@ -1,6 +1,6 @@
 /* Numbers and texts. No drawing, no rules. */
 
-export type HeroId = 'oskar' | 'lotte' | 'rums' | 'bolle' | 'luna' | 'quietsch' | 'kiri' | 'hotte';
+export type HeroId = 'oskar' | 'lotte' | 'rums' | 'bolle' | 'luna' | 'quietsch' | 'kiri' | 'hotte' | 'schnuffel';
 export type FoeId = 'wollmaus' | 'socke' | 'stift' | 'motte' | 'klammer' | 'spinne' | 'geist' | 'kreisel' | 'brocken' | 'wecker' | 'fussel' | 'krake' | 'tacker' | 'sauger' | 'stecker';
 export type AllyId = 'spieluhr' | 'zug';
 export type Kind = HeroId | FoeId | AllyId;
@@ -87,6 +87,11 @@ const LIST: Skill[] = [
   skill({ id: 'anlauf', name: 'Anlauf', text: 'Galoppiert geradeaus auf einen Gegner zu. Jedes Feld Anlauf macht den Stoß stärker.', icon: 'galopp', range: [2, 6], mult: 0.75, push: 1, extra: 'dash', cd: 2, level: 1 }),
   skill({ id: 'hinterhuf', name: 'Hinterhuf', text: 'Schlägt aus und befördert einen Gegner 3 Felder weit weg.', icon: 'hufeisen', mult: 1.25, push: 3, cd: 3, level: 3 }),
   skill({ id: 'ritt', name: 'Wilder Ritt', text: 'Mitten hindurch: trifft alle auf einer Linie und landet am Ende.', icon: 'ritt', range: [2, 6], shape: 'line', on: 'tile', mult: 1.2, extra: 'through', cd: 4, level: 6 }),
+
+  skill({ id: 'stupser', name: 'Nasenstupser', text: 'Ganz sanft, aber mit Anlauf aus den Ohren.', icon: 'tatze', mult: 1 }),
+  skill({ id: 'umarmung', name: 'Umarmung', text: 'Flickt ein bisschen und macht mutig. Wer mag das nicht?', icon: 'herz', range: [1, 3], on: 'friend', heal: 0.9, fx: { mut: 2 }, cd: 2, level: 1, look: 'stern' }),
+  skill({ id: 'haken', name: 'Hakenschlag', text: 'Hüpft bis zu 5 Felder weit, auch über Gegner. Die Landung trifft alle daneben.', icon: 'sprung', range: [1, 5], shape: 'cross', on: 'tile', mult: 0.75, extra: 'leap', cd: 2, level: 3, look: 'ring' }),
+  skill({ id: 'schlacht', name: 'Kissenschlacht', text: 'Kissen auf ein Quadrat aus 9 Feldern. Schiebt alle 1 Feld weit und schüchtert sie ein.', icon: 'watte', range: [2, 4], shape: 'square', on: 'tile', mult: 0.9, push: 1, fx: { schwach: 1 }, cd: 4, level: 6, look: 'papier' }),
 
   /* the other side */
   skill({ id: 'knabbern', name: 'Knabbern', text: '', icon: 'biss', mult: 1 }),
@@ -195,6 +200,15 @@ export const HEROES: Record<HeroId, HeroDef> = {
       [T('Eichenholz', '2 Fell mehr', { def: 2 }), T('Neue Hufeisen', '2 Kraft mehr', { atk: 2 })],
       [T('Ausbrecher', 'Anlauf geht jede Runde', { tune: { anlauf: { cd: -1 } } }), T('Sprungpferd', 'Kommt 2 Stufen auf einmal hoch', { jump: 2, hp: 4 })],
       [T('Holzkopf', 'Kann nicht geschoben werden und kontert mit voller Kraft', { p: ['stark', 'konter'] }), T('Stampede', 'Der Wilde Ritt geht 1 Runde früher wieder und trifft härter', { tune: { ritt: { cd: -1, mult: 0.2 } } })],
+    ],
+  },
+  schnuffel: {
+    name: 'Schnuffel', what: 'Hase', role: 'Glücksbringer', about: 'Der, um den sich alles drehte. Möchte beim nächsten Mal bitte selbst mitretten.', color: '#b7c4e6',
+    hp: 26, atk: 11, def: 2, move: 5, jump: 2, grow: { hp: 3.7, atk: 1.7, def: 0.4 }, skills: ['stupser', 'umarmung', 'haken', 'schlacht'],
+    talents: [
+      [T('Hasenfuß', '1 Schritt mehr', { move: 1 }), T('Lange Löffel', '2 Kraft mehr', { atk: 2 })],
+      [T('Kuschelprofi', 'Umarmung geht jede Runde', { tune: { umarmung: { cd: -1 } } }), T('Doppelhaken', 'Hakenschlag trifft viel härter', { tune: { haken: { mult: 0.3 } } })],
+      [T('Nie mehr allein', 'Freunde direkt daneben bekommen 20 % weniger Schaden', { p: ['aura'] }), T('Daunensturm', 'Kissenschlacht geht 1 Runde früher wieder und trifft härter', { tune: { schlacht: { cd: -1, mult: 0.2 } } })],
     ],
   },
 };

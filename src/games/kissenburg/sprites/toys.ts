@@ -160,7 +160,6 @@ const hotte: Build = (k) => {
   const r = rig(root, { body, head, tail, bounce: 0.05, lean: 0.3 });
   return { root, pose(p) { r.pose(p); const w = root.children[0]; w.rotation.x += p.clip === 'walk' ? sin(p.a) * 0.24 - 0.1 : p.clip === 'idle' ? sin(p.a) * 0.06 : 0; w.position.y += abs(w.rotation.x) * 0.15; } };
 };
-export const HEROES: Record<string, Build> = { oskar, lotte, rums, bolle, luna, quietsch, kiri, hotte };
 
 /* ---------------------------------------------------------------- foes */
 
@@ -336,7 +335,7 @@ const zug: Build = (k) => {
 export const ALLIES: Record<string, Build> = { spieluhr, zug };
 
 /** The one they are all looking for. */
-export const schnuffel: Build = (k) => {
+const schnuffel: Build = (k) => {
   const fur = k.mat('#cfd9ee'), belly = k.mat('#ffffff'), pink = k.mat('#f7b0bf'), scarf = k.mat('#7a6fd0');
   const body = k.group([0, 0.5, 0], k.sdf(S.egg(0, 0, 0, 0.38, 0.42, 0.34), (_x, y, z) => (z > 0.16 && y < 0.2 ? belly : fur), [[-0.55, -0.55, -0.5], [0.55, 0.55, 0.5]])), collar = k.torus(0.28, 0.1, scarf, [0, 0.33, 0]); collar.rotation.x = PI / 2; body.add(collar);
   const head = k.group([0, 1.16, 0.03], k.sdf(S.melt(0.1, S.egg(0, 0, 0, 0.52, 0.46, 0.44), S.egg(0, -0.12, 0.3, 0.2, 0.13, 0.17)), (_x, y, z) => (z > 0.34 && y < 0 ? belly : fur), [[-0.7, -0.6, -0.6], [0.7, 0.6, 0.65]])); eyes(k, head, { x: 0.21, y: 0.05, z: 0.4 }); head.add(k.ball(0.055, pink, [0, -0.05, 0.48]));
@@ -344,3 +343,4 @@ export const schnuffel: Build = (k) => {
   const feet = [foot(k, belly, -0.18), foot(k, belly, 0.18)], arms = [-1, 1].map((s) => k.group([0.32 * s, 0.76, 0.05], k.ball(0.13, fur, [0.07 * s, -0.17, 0.06], [0.9, 1.4, 0.9])));
   return rig(k.group([0, 0, 0], body, head, ...feet, ...arms), { body, head, feet, arms, extra: ({ a }) => ears.forEach((e, i) => { e.rotation.z = (i ? -1 : 1) * sin(a) * 0.05; }) });
 };
+export const HEROES: Record<string, Build> = { oskar, lotte, rums, bolle, luna, quietsch, kiri, hotte, schnuffel };

@@ -62,6 +62,7 @@ const make: Record<Icon, (k: Kit) => THREE.Object3D> = {
   turm: (k) => { const a = k.mat(C.violet), b = k.mat('#ffe08a', { weight: 2 }), g = G(k, k.box(0.95, 1.5, 0.5, a, [0, -0.2, 0])); for (const x of [-0.5, 0, 0.5]) g.add(k.box(0.32, 0.4, 0.5, a, [x, 0.75, 0])); g.add(k.box(0.26, 0.36, 0.1, b, [0, 0.1, 0.27]), k.box(0.36, 0.45, 0.1, k.mat(C.dark), [0, -0.72, 0.27])); return g; },
   buch: (k) => { const c = k.mat('#e0637a'), p = k.mat(C.paper), y = k.mat(C.gold, { weight: 1.5 }); return rot(G(k, k.box(1.3, 1.7, 0.4, c, [0, 0, 0]), k.box(0.12, 1.6, 0.42, p, [0.66, 0, 0]), k.box(0.22, 1.7, 0.44, k.mat('#a83f5c'), [-0.6, 0, 0]), k.cookie(star(5, 0.4, 0.18), 0.05, y, [0.08, 0.15, 0.24], 0.02)), -0.12); },
   krone: (k) => { const g = k.mat(C.gold); return G(k, k.cookie([[-0.9, -0.55], [0.9, -0.55], [0.95, 0.6], [0.42, 0.05], [0, 0.85], [-0.42, 0.05], [-0.95, 0.6]], 0.25, g, [0, 0, 0], 0.05), k.ball(0.15, k.mat(C.red, { weight: 2 }), [0, -0.25, 0.25])); },
+  nuss: (k) => { const n = k.mat('#d9964f'), d = k.mat('#a8652f'), h = k.mat('#7d4a33'); return rot(G(k, k.sdf(S.melt(0.1, S.egg(0, -0.25, 0, 0.68, 0.62, 0.5), S.ball(0, -0.85, 0, 0.12)), n, [[-0.85, -1.15, -0.6], [0.85, 0.5, 0.6]]), k.ball(0.8, d, [0, 0.32, 0], [1, 0.5, 0.75]), L(k, h, [0, 0.6], [0.12, 0.95], 0.13), k.ball(0.13, k.mat('#ffe2b0', { flat: true, weight: 2 }), [-0.28, -0.2, 0.5], [0.8, 1.4, 0.4])), -0.2); },
 };
 export default sheet({
   name: 'icons', standalone: true, scale: 9.2, canvas: 22, pitch: 0, centerY: 0, clips: { idle: { frames: ICONS.length, fps: 1 } },

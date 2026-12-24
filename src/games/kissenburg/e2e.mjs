@@ -31,4 +31,24 @@ export default async ({ page, check }) => {
   await page.getByText('Weiter', { exact: true }).tap();
   check(await page.getByRole('heading', { name: 'Dino in der Kiste' }).isVisible(), 'the next mission is not offered');
   check((await get('d.state.data.stars.z1')) >= 1 && !(await get('d.state.run?.state')), 'the win was not booked');
+
+  // Two friends with a foe between them strike together, and the forecast knows.
+  await get("(d.unlock(20), d.progress.data.bonds['oskar+schnuffel'] = 60, d.start('z1', false, ['oskar', 'schnuffel'], true), 0)"); await page.waitForTimeout(400);
+  await get('(b.foes.forEach((f) => { f.hp = f.max = 60; }), 0)'); await tap(await get('b.i(4, 8)')); await tap(await get('b.i(3, 5)')); await calm();
+  await tap(await get('b.i(3, 8)')); await tap(await get('b.i(3, 6)'));
+  check(await page.getByText('Zu zweit!').isVisible(), 'two friends do not team up');
+
+  // A riddle, cracked with nothing but its hints.
+  await get('(d.home(), d.nut(1), 0)'); await page.waitForTimeout(400);
+  const way = await get('d.way');
+  for (const [who, skill, tile] of way) {
+    await page.getByLabel('Tipp').tap();
+    check((await page.locator('.kb-tip span').count()) === 1, 'a riddle gives no hint');
+    const h = await get(`(() => { const u = d.team[${who}]; return { at: b.i(u.c, u.r), skills: u.skills, on: d.state.plan?.id === u.id, kind: u.kind }; })()`);
+    if (!h.on) await tap(h.at);
+    if (skill) { if (skill !== h.skills[0]) await page.locator('.kb-skill').nth(h.skills.indexOf(skill)).tap(); if (await get('d.state.plan?.to == null')) await tap(tile); await page.locator('.kb-main .big').tap(); } else await tap(tile);
+    await calm();
+  }
+  await page.getByText('Geknackt!').waitFor({ timeout: 6000 });
+  check((await get('d.state.data.nuts')).includes('n1'), 'the riddle was not booked');
 };

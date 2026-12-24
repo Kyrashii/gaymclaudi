@@ -16,8 +16,8 @@ export const CHAPTERS: Record<ChapterId, { name: string; text: string }> = {
 };
 export const CHAPTER_ORDER = Object.keys(CHAPTERS) as ChapterId[];
 
-/** Who speaks, and what. `emma` sleeps through most of it. */
-export type Line = [who: Kind | 'schnuffel' | 'alle', text: string];
+/** Who speaks, and what. */
+export type Line = [who: Kind | 'alle', text: string];
 export interface Story { chapter: ChapterId; about: string; before: Line[]; after: Line[]; joins?: HeroId; tip?: string }
 export type Chapter = Mission & Story;
 
@@ -404,7 +404,7 @@ export const MISSIONS: Chapter[] = [
     waves: [{ round: 1, foes: [['kreisel'], ['spinne']], at: [[0, 1], [7, 1]] }, { round: 3, foes: [['socke'], ['motte'], ['motte']], at: [[3, 0], [0, 4], [7, 4]] }],
   },
   {
-    id: 'd4', chapter: 'dach', name: 'Der Staubsauger', level: 11, goal: { t: 'boss', kind: 'sauger' }, squad: 5, par: 12,
+    id: 'd4', chapter: 'dach', name: 'Der Staubsauger', level: 11, goal: { t: 'boss', kind: 'sauger' }, squad: 5, par: 12, joins: 'schnuffel',
     about: 'Erst den Stecker ziehen, dann angreifen. Hinter Hindernissen kann er dich nicht ansaugen.',
     before: [['sauger', 'WROOOM! NICHT NÄHER KOMMEN! WROOOOM!'], ['schnuffel', 'Leute! Er ist gar nicht böse, er hat nur furchtbare Angst im Dunkeln! Aber er hört mich nicht, er ist zu laut!'], ['bolle', 'Lösung: Stecker ziehen. Dort hinten.'], ['oskar', 'Alle zusammen. Für Schnuffel!']],
     after: [['sauger', 'Es ist so still. Ihr seid ja noch da.'], ['schnuffel', 'Er hat mich mitgenommen, weil er nachts nicht allein sein wollte. Er hätte nur fragen müssen.'], ['luna', 'Ich stehe jede Nacht neben Emmas Bett und leuchte. Neben mir ist noch Platz.'], ['sauger', 'Wirklich? Ich kann auch ganz leise. Hört mal: wrm.'], ['lotte', 'Dann ab nach unten, alle miteinander. Es ist fünf vor sieben!'], ['schnuffel', 'Und in Emmas Arm war es warm, und niemand hat etwas gemerkt. Außer der Katze.']],

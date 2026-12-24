@@ -167,3 +167,6 @@
 - Purzelwerk: puzzles are found backwards by tools/build.mjs from tools/recipes.json: let Purzel run, hang a piece in his way, repeat. Each keeps its known way, the tests replay it and the hint shows it.
 - Purzelwerk: berries add up over several runs, so nobody has to catch all three at once.
 - Purzelwerk: KINDS, the letters in sim/share.ts and days.json only grow at the end. Shared links and the calendar depend on their order.
+- Kissenburg: friends join in only on plain blows with a foe between them, so friendship rewards good positions instead of making everything stronger.
+- Kissenburg: riddles came from a search that plays random boards, sets the watte of foes to what the found way takes off, and drops boards with more than five ways. Only the boards and one way each are stored; a test walks every way.
+- Kissenburg: riddles are not saved midway and never touch a battle that waits; they need everybody in the crew who appears in them.
