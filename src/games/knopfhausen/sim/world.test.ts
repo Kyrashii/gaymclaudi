@@ -15,6 +15,8 @@ test('a village saved in the middle of its work comes back whole and goes on', (
   const back = new World(scene('toast'), JSON.parse(JSON.stringify(w.snapshot())));
   for (const g of GOOD_IDS) expect(all(back, g), g).toBeCloseTo(all(w, g), 5);
   expect([back.pop, back.s.houses.length, back.s.step, back.season]).toEqual([w.pop, w.s.houses.length, w.s.step, w.season]);
+  // The ground below a house stays taken: it can be tapped, and nothing else fits there.
+  for (const h of back.s.houses) { expect(back.house(back.occ[back.at(h.x, h.y)])?.k).toBe(h.k); expect(back.blocked('haus', h.x, h.y)).toBeTruthy(); }
   play(back, 20); expect(back.s.won).toBe(true);
 });
 

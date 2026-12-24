@@ -1,5 +1,6 @@
 import type { ItemId } from '../data/items';
 import type { SpeciesId } from '../data/species';
+import type { Icon } from '../ui/icons';
 import type { Mon } from '../sim/mon';
 import type { Face, Flags, TrainerDef } from './builder';
 
@@ -13,6 +14,12 @@ export interface Story {
   read(...lines: string[]): Promise<void>;
   ask(question: string, options: string[]): Promise<number>;
   give(item: ItemId | 'knoepfe', n?: number): Promise<void>;
+  /** Shows something that is not for the bag. */
+  find(icon: Icon, title: string, text: string): Promise<void>;
+  /** Moves a wish on: 1 heard of it, 2 ready to tell, 9 granted. */
+  wish(id: string, step: 1 | 2 | 9): Promise<void>;
+  /** Lets yarn appear on the meadow, picks it up, or gets the very first one. */
+  yarn(what: 'look' | 'take' | 'first' | 'gold'): Promise<boolean>;
   take(item: ItemId, n?: number): boolean;
   count(item: ItemId): number;
   has(id: SpeciesId): boolean;

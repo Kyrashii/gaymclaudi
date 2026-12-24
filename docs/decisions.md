@@ -6,6 +6,7 @@
 - The shared kit has no engine or entity system. Games differ too much; it only covers what every phone game needs.
 - Sprites are rendered with three.js in Chromium instead of Blender: same language as the games, nothing extra to install.
 - Rendered art is committed, so Vercel builds without a browser.
+- Vercel deploys `main` only, no previews for `claude/**` branches: they used up the daily deployment limit and blocked the live site.
 - Normals are stored next to the colours, so lamps can light sprites live.
 - All sound is synthesised, which keeps games small and free of licences.
 - Text uses Jersey 15. Pixelify Sans is only for logos, its 5 looks like an S.
@@ -106,6 +107,10 @@
 - Plüschmut: a small card shows only its key number, the full text stands in a strip above the hand. Full card text is unreadable at 84 px.
 - Plüschmut: aimed cards can be dragged onto a foe or tapped and then the foe tapped; both ways do the same on every phone.
 - Plüschmut: balance is held by a bot that looks one card ahead; it should win some runs, but less than half.
+- Dachs & Daune: a case is only data (faelle/*.ts). The hint button and the test that plays every case ask the same `next()`, so a case that cannot be solved fails the test.
+- Dachs & Daune: wrong accusations cost biscuits, never the game; clues that point the right way cost nothing and get an answer of their own.
+- Dachs & Daune: rooms are pictures of 480x288 with a second layer that is drawn over the figures; portraits, rooms and turnable things stay out of the atlas and load when needed.
+- Dachs & Daune: the small puzzles are searched completely before they are shown, so each has exactly one answer; the puzzle of the day follows the local date.
 - Kissenburg: the forecast is the real rule run on a copy of the battle, so it can never promise something else than what happens.
 - Kissenburg: no dice at all, and undo is free within a round. Losing offers to go back two rounds, because a lost quarter of an hour helps nobody.
 - Kissenburg: a bot plays the whole campaign in the tests; it wins every mission, but not always with three stars.
@@ -145,9 +150,23 @@
 - Sternputzer: a flight can go on from the last section after the hearts run out, but such a patched flight wins no medal.
 - Sternputzer: medal thresholds come from what a bot scores, and tests hold that every ship can win every stage and every star piece can be won.
 - Sternputzer: the daily flight ignores shelf upgrades, so its scores compare fairly between days.
+- Kugelritter: the table is three floors of 208×300 px and the camera rests on the floor of the lowest ball, so its flippers never leave the thumbs. Resolution is picked so that one whole floor always fits the height.
+- Kugelritter: walls, wires and shadows are painted from the same lines the physics uses, so a table is one file with coordinates and nothing to keep in sync.
+- Kugelritter: finished errands stay finished between games, so the boss is in reach for beginners too; three of them open the fight.
+- Kugelritter: a ball that rests for 2.5 s gets a push instead of a tilt rule, and a swipe nudges a limited number of times.
+- Mumpeltal: fights move the camera by scaling the canvas with CSS, so the renderer needs no zoom and pixels stay cheap on phones.
+- Mumpeltal: wishes of the people are flags (`w:<id>`: 1 heard, 2 ready, 9 granted) described in one list; the diary and the heart bubbles read the same list.
+- Mumpeltal: golden buttons are placed by a rule (quiet, reachable, off the path), not by hand; a test walks to every one of them.
+- Mumpeltal: breeding is a ball of yarn that unrolls by walking. One at a time, and one cannot buy it, so it stays a small gift instead of a grind.
+- Mumpeltal: affection has a use now: from 60 on a friend may hold on with one point of strength, once in a fight.
 - The midnight café counts points instead of coins and costs no day, so it can be played endlessly without upsetting the balance. Presents come once, for the round reached.
 - At midnight the helpers sleep. The charms decide how the kitchen plays, and records stay comparable.
 - Café stories after closing time come at most one per evening and never on an evening with a new friendship heart.
 - Sternputzer: every world has one kind of thing that floats through and changes the rules (fluff, milk, scrap, glass, ice, whirl). Friendly ones are aqua, and none of them has open eyes, so nobody takes them for a foe.
 - Sternputzer: the endless flight stops every third section for one of three finds. Its danger keeps growing past the point where the finds run out.
 - Sternputzer: hints sit right under the hearts, because the middle of the screen belongs to the foes.
+- Purzelwerk: its own small physics at 240 steps a second with its own sine, so a machine runs the same on every phone and stored solutions stay true.
+- Purzelwerk: the 3D models are drawn live at low resolution with the sprite pipeline's ramps, because every piece turns freely. Sheets for all angles would be far larger.
+- Purzelwerk: puzzles are found backwards by tools/build.mjs from tools/recipes.json: let Purzel run, hang a piece in his way, repeat. Each keeps its known way, the tests replay it and the hint shows it.
+- Purzelwerk: berries add up over several runs, so nobody has to catch all three at once.
+- Purzelwerk: KINDS, the letters in sim/share.ts and days.json only grow at the end. Shared links and the calendar depend on their order.
