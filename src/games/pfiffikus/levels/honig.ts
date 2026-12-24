@@ -2,7 +2,7 @@ import type { LevelDef } from '../sim/level';
 
 export const HONIG: LevelDef[] = [
   {
-    id: 'honig-1', world: 'honig', name: 'Honigtau', par: 55,
+    id: 'honig-1', world: 'honig', name: 'Honigtau', par: 45,
     signs: ['Honig klebt! An Honigwänden bleibst du fast hängen'],
     maps: [`
 ...............................G
@@ -133,7 +133,7 @@ export const HONIG: LevelDef[] = [
 ...........................................#########`],
   },
   {
-    id: 'honig-3', world: 'honig', name: 'Das Wabenlabyrinth', par: 95, dark: true,
+    id: 'honig-3', world: 'honig', name: 'Das Wabenlabyrinth', par: 65, dark: true,
     signs: ['Zwei Zangen, zwei Schlösser. Schau dich gut um'],
     maps: [`
 ##################################################
@@ -190,7 +190,7 @@ export const HONIG: LevelDef[] = [
 ######~~~~~~~~~~~~~~~~~~~~~~~~~~~~#################`],
   },
   {
-    id: 'honig-4', world: 'honig', name: 'Die Sirupfälle', par: 80,
+    id: 'honig-4', world: 'honig', name: 'Die Sirupfälle', par: 45,
     signs: ['Der Dampf aus dem Waldboden trägt dich nach oben', 'Achtung, von oben tropft Honig'],
     maps: [`
 .................................................oo
@@ -257,7 +257,7 @@ export const HONIG: LevelDef[] = [
 #####################`],
   },
   {
-    id: 'honig-6', world: 'honig', name: 'Königliche Vorratskammer', par: 80, bonus: true,
+    id: 'honig-6', world: 'honig', name: 'Königliche Vorratskammer', par: 55, bonus: true,
     signs: ['Wer klebt, der kommt voran'],
     maps: [`
 ......................................##########

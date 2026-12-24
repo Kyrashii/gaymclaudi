@@ -53,13 +53,13 @@ export class Level {
     for (const p of parts) {
       this.last = x0;
       // A cave has a closed top row. Its rock goes on upwards; a hill that touches the top row does not.
-      const cave = p.rows[0].length === p.w && /^[#IH]+$/.test(p.rows[0]);
+      const cave = p.rows[0].length > p.w * 0.6 && /^[#IH]+$/.test(p.rows[0]);
       for (let x = 0; x < p.w; x++) {
-        const at = (r: number) => p.rows[r]?.[x] ?? '.', top = this.h - p.lift - p.rows.length;
+        const at = (r: number) => p.rows[r]?.[x] ?? (cave && r === 0 ? '#' : '.'), top = this.h - p.lift - p.rows.length;
         for (let y = 0; y < this.h; y++) {
           const r = y - top;
           // Rock and liquid continue below their map.
-          grid[y][x0 + x] = r < 0 ? (cave ? at(0) : '.') : r >= p.rows.length ? ('#IH~'.includes(at(p.rows.length - 1)) ? (at(p.rows.length - 1) === '~' ? '~' : '#') : '.') : at(r);
+          grid[y][x0 + x] = r < 0 ? (cave ? at(0) : '.') : r >= p.rows.length ? ('#IH^~'.includes(at(p.rows.length - 1)) ? (at(p.rows.length - 1) === '~' ? '~' : '#') : '.') : at(r);
         }
       }
       x0 += p.w;
@@ -106,7 +106,7 @@ export class Level {
   at(tx: number, ty: number): Cell {
     if (tx < 0) tx = 0; else if (tx >= this.w) tx = this.w - 1;
     if (ty < 0) { const c = this.cells[tx]; return c >= Cell.Solid && c <= Cell.Honey ? c : Cell.Air; }
-    if (ty >= this.h) { const c = this.cells[(this.h - 1) * this.w + tx]; return c === Cell.Liquid ? c : c >= Cell.Solid && c <= Cell.Honey ? Cell.Solid : Cell.Air; }
+    if (ty >= this.h) { const c = this.cells[(this.h - 1) * this.w + tx]; return c === Cell.Liquid ? c : c === Cell.Spike || (c >= Cell.Solid && c <= Cell.Honey) ? Cell.Solid : Cell.Air; }
     return this.cells[ty * this.w + tx];
   }
 }

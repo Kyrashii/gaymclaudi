@@ -146,6 +146,8 @@ export class World {
     const h = this.hero;
     // A jet only stings, the rest swallows the kettle.
     if (kind === 'jet') { this.hurt(h.x + h.face * 4); return; }
+    // Rising cocoa throws it back up; there is no dry floor to return to.
+    if (kind === 'liquid' && h.y > this.terrain.flood) { this.hurt(h.x); if (this.phase === 'play') bounce(h, 400, this.skills); return; }
     if (!this.has('salbei')) { this.hp--; this.hits++; }
     this.falls++;
     if (this.hp <= 0) { this.phase = 'dead'; this.since = 0; this.say('ouch', h.x, h.y); this.say('dead', h.x, h.y); return; }

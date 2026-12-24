@@ -2,7 +2,7 @@ import type { LevelDef } from '../sim/level';
 
 export const EIS: LevelDef[] = [
   {
-    id: 'eis-1', world: 'eis', name: 'Puderzuckerpiste', par: 55,
+    id: 'eis-1', world: 'eis', name: 'Puderzuckerpiste', par: 45,
     signs: ['Vorsicht, glatt! Bremsen braucht hier Anlauf'],
     maps: [`
 ..................................oo........%%%%##
@@ -46,7 +46,7 @@ IIIIIIIIII...........IIIIIIIIIIIIIII.....##########
 ##########~~~~~~~~~~~###############~~~~~##########`],
   },
   {
-    id: 'eis-2', world: 'eis', name: 'Die Gondelbahn', par: 80,
+    id: 'eis-2', world: 'eis', name: 'Die Gondelbahn', par: 90,
     signs: ['Blau und Rosa wechseln sich im Takt ab'],
     maps: [`
 .......................................oo
@@ -105,7 +105,7 @@ o
 .##.........................................####`],
   },
   {
-    id: 'eis-3', world: 'eis', name: 'Die Eisgrotte', par: 95, dark: true,
+    id: 'eis-3', world: 'eis', name: 'Die Eisgrotte', par: 50, dark: true,
     signs: ['Eiszapfen fallen, sobald du darunter stehst', 'Teebeutelgespenster sind schüchtern. Schau sie an!'],
     maps: [`
 ##################################################
@@ -153,7 +153,7 @@ IIIIIII...IIIIII.....IIIIII......z
 #######################################^^#########`],
   },
   {
-    id: 'eis-4', world: 'eis', name: 'Im Schneesturm', par: 90,
+    id: 'eis-4', world: 'eis', name: 'Im Schneesturm', par: 50,
     signs: ['Zitronen rollen los, wenn sie dich sehen. Drüberspringen!'],
     maps: [`
 ............................................G
@@ -220,7 +220,7 @@ IIIIIII...IIIIII.....IIIIII......z
 #####################`],
   },
   {
-    id: 'eis-6', world: 'eis', name: 'Nordlichtträume', par: 90, bonus: true,
+    id: 'eis-6', world: 'eis', name: 'Nordlichtträume', par: 55, bonus: true,
     signs: ['Dampf, Blase, Dampf, Blase …'],
     maps: [`
 ........................................G

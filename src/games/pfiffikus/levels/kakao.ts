@@ -2,7 +2,7 @@ import type { LevelDef } from '../sim/level';
 
 export const KAKAO: LevelDef[] = [
   {
-    id: 'kakao-1', world: 'kakao', name: 'Heiße Schokolade', par: 60,
+    id: 'kakao-1', world: 'kakao', name: 'Heiße Schokolade', par: 45,
     signs: ['Heiße Düsen fauchen im Takt. Erst gucken, dann rennen'],
     maps: [`
 ...............................G
@@ -45,7 +45,7 @@ export const KAKAO: LevelDef[] = [
 ######~~###########################~~~~############`],
   },
   {
-    id: 'kakao-2', world: 'kakao', name: 'Das Fließband', par: 75,
+    id: 'kakao-2', world: 'kakao', name: 'Das Fließband', par: 45,
     signs: ['Das Band zieht dich mit. Oder gegen dich'],
     maps: [`
 ................................oo
@@ -88,7 +88,7 @@ export const KAKAO: LevelDef[] = [
 ######~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~########`],
   },
   {
-    id: 'kakao-3', world: 'kakao', name: 'Im großen Kessel', par: 110, dark: true,
+    id: 'kakao-3', world: 'kakao', name: 'Im großen Kessel', par: 65, dark: true,
     signs: ['Hier geht es steil nach oben'],
     maps: [`
 ###############################################
@@ -153,7 +153,7 @@ export const KAKAO: LevelDef[] = [
 ######~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~############`],
   },
   {
-    id: 'kakao-4', world: 'kakao', name: 'Die Espressoburg', par: 110,
+    id: 'kakao-4', world: 'kakao', name: 'Die Espressoburg', par: 55,
     signs: ['Gleich bist du da. Zeig, was du kannst!'],
     maps: [`
 ........................o........................G
@@ -198,7 +198,7 @@ export const KAKAO: LevelDef[] = [
 #######~~~~~~~~~~~~~################~~~~~~~~~~~#####`],
   },
   {
-    id: 'kakao-5', world: 'kakao', name: 'Graf Espresso', par: 120, boss: 'espresso',
+    id: 'kakao-5', world: 'kakao', name: 'Graf Espresso', par: 90, boss: 'espresso',
     signs: ['Seine Klappe geht nur kurz auf. Und wenn der Kakao steigt: nach oben!'],
     maps: [`
 ..........oo
@@ -217,7 +217,7 @@ export const KAKAO: LevelDef[] = [
 #####################`],
   },
   {
-    id: 'kakao-6', world: 'kakao', name: 'Mitternachtskakao', par: 110, bonus: true,
+    id: 'kakao-6', world: 'kakao', name: 'Mitternachtskakao', par: 60, bonus: true,
     signs: ['Das hier ist nur für echte Dampfprofis'],
     maps: [`
 ..............................................G

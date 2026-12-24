@@ -70,17 +70,20 @@ function unroll(n: Node, last: number) {
   return { pads };
 }
 
+/** A goal and the inputs that lead to it from tea light `from` (0 = start). */
+export interface Way { name: string; from: number; pads: Pad[] }
+
 /** Checks a whole level: every lamp, spoon and the exit, each from the tea light before it. */
 export function survey(l: Level, skills: Skills, log?: (s: string) => void) {
   const stops: Spot[] = [l.start, ...l.lamps], bad: string[] = [], fresh = (s: Spot): From => ({ hero: { ...newHero(s.x, s.y), dashes: skills.dashes }, terrain: new Terrain(l) });
-  const route: Pad[][] = [];
+  const route: Pad[][] = [], ways: Way[] = [];
   const goals = [...l.lamps.map((s, i) => ({ s, name: `lamp ${i + 1}`, from: [i] })), { s: l.exit ?? { x: (l.last + 3) * T, y: l.boss?.y ?? 0 }, name: 'exit', from: [stops.length - 1] }];
   for (const g of goals) {
     // Without tricks first: the main road must not need them.
     const start = fresh(stops[g.from[0]]);
     let r = solve(l, start, g.s, { ...skills, tricks: false });
     if (!r && l.keys.length) r = viaKeys(l, start, g.s, { ...skills, tricks: false });
-    if (r) route.push(r.pads); else bad.push(g.name);
+    if (r) { route.push(r.pads); ways.push({ name: g.name, from: g.from[0], pads: r.pads }); } else bad.push(g.name);
     log?.(`${g.name}: ${r ? `${(r.pads.length / 60).toFixed(1)} s, ${r.tried} tried` : 'NO WAY'}`);
   }
   l.spoons.forEach((s, i) => {
@@ -88,10 +91,10 @@ export function survey(l: Level, skills: Skills, log?: (s: string) => void) {
     const order = stops.map((p, k) => ({ k, d: Math.hypot(p.x - s.x, p.y - s.y) + (p.x > s.x ? 60 : 0) })).sort((a, b) => a.d - b.d).slice(0, 3);
     let r: Found | null = null, k = 0;
     for (const o of order) { const st = fresh(stops[o.k]); r = solve(l, st, s, skills, 40000, [13, 12]) ?? (l.keys.length ? viaKeys(l, st, s, skills) : null); k = o.k; if (r) break; }
-    if (!r) bad.push(`spoon ${i + 1}`);
+    if (r) ways.push({ name: `spoon ${i + 1}`, from: k, pads: r.pads }); else bad.push(`spoon ${i + 1}`);
     log?.(`spoon ${i + 1} at ${Math.floor(s.x / T)}: ${r ? `from stop ${k}, ${(r.pads.length / 60).toFixed(1)} s, ${r.tried} tried` : 'NO WAY'}`);
   });
-  return { bad, route };
+  return { bad, route, ways };
 }
 function viaKeys(l: Level, start: From, goal: Spot, skills: Skills): Found | null {
   let at: From = start, pads: Pad[] = [], tried = 0;

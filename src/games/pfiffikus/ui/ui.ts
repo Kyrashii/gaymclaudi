@@ -89,7 +89,7 @@ export class Ui {
     const go = this.button(shut ? [icon('schloss'), 'Noch zu'] : m.done ? 'Noch einmal' : 'Los!', 'key', () => (shut ? this.toast(shut) : this.act.start(id)), shut ? 'nope' : null);
     const turn = (by: number, name: string, sign: string) => { const b = this.button(sign, 'pf-turn', () => this.act.move(by), null); b.ariaLabel = name; return b; };
     const card = el('div', 'pf-card',
-      el('div', 'pf-worlds', ...WORLDS.map((w, i) => { const open = p.worldOpen(w.id), b = this.button([open ? null : icon('schloss', 0.7), open ? w.name : String(i + 1)], `pf-world${w.id === world ? ' on' : ''}${open ? '' : ' shut'}`, () => (open ? this.act.world(w.id) : this.toast(p.shut(`${w.id}-1`)!))); b.setAttribute('aria-pressed', String(w.id === world)); return b; })),
+      el('div', 'pf-worlds', ...WORLDS.map((w, i) => { const open = p.worldOpen(w.id), b = this.button([open ? null : icon('schloss', 0.7), w.id === world ? w.name : String(i + 1)], `pf-world${w.id === world ? ' on' : ''}${open ? '' : ' shut'}`, () => (open ? this.act.world(w.id) : this.toast(p.shut(`${w.id}-1`)!))); b.setAttribute('aria-pressed', String(w.id === world)); b.ariaLabel = w.name; return b; })),
       el('div', 'pf-level', turn(-1, 'Level davor', '‹'), el('div', '', el('small', '', label(id)), el('h3', '', shut && n === '6' ? 'Geheimes Level' : def.name),
         shut ? el('p', 'pf-why', shut) : el('div', 'pf-marks', ...[0, 1, 2].map((i) => icon(m.spoons.includes(i) ? 'loeffel' : 'loeffel-leer')), n === '5' ? null : icon(m.clock ? 'uhr' : 'uhr-leer'), el('small', '', m.best ? clock(m.best) : `Ziel ${clock(def.par).slice(0, -2)}`))), turn(1, 'Nächstes Level', '›')),
       go,

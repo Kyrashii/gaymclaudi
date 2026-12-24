@@ -14,12 +14,13 @@ export abstract class Boss {
   awake = false; open = false;
   /** Flashes after a hit. */
   hurt = 0; dying = 0;
+  /** Touching it does no harm while it is open and for a moment after, so nobody gets bitten by surprise. */
+  private mild = 0;
   abstract w: number; abstract tall: number;
   constructor(readonly kind: BossKind, public x: number, public y: number, readonly arena: Arena, readonly maxHp: number) { this.hp = maxHp; }
   /** 0, 1, 2: they speed up twice. */
   get rage() { return this.hp > (this.maxHp * 2) / 3 ? 0 : this.hp > this.maxHp / 3 ? 1 : 2; }
   protected go(mode: string) { this.mode = mode; this.t = 0; this.open = false; }
-  protected get bites() { return true; }
 
   step(w: World, dt: number) {
     this.age += dt; this.t += dt; this.hurt -= dt;
@@ -28,7 +29,8 @@ export abstract class Boss {
     if (this.mode === 'auf') { this.rise(dt); if (this.t > 1.5) this.next(w); return; }
     if (w.phase !== 'play') return;
     this.act(w, dt);
-    if (this.hurt <= 0 && w.strike(this, this.open, this.bites)) {
+    this.mild = this.open ? 0.6 : this.mild - dt;
+    if (this.hurt <= 0 && w.strike(this, this.open, this.mild <= 0)) {
       this.hp--; this.hurt = 0.7; this.open = false;
       w.tell('bosshit', this.x, this.y - this.tall / 2, this.hp);
       if (this.hp <= 0) { this.dying = 0.001; w.shots = []; w.jets = []; w.puddles = []; w.terrain.flood = Infinity; w.safe = 9; w.tell('bossdown', this.x, this.y - this.tall / 2); return; }
@@ -51,7 +53,7 @@ class Toaster extends Boss {
   protected act(w: World, dt: number) {
     const r = this.rage;
     if (this.mode === 'duck') { this.look(w); if (this.t > 0.5 - r * 0.1) { this.go('hop'); this.vy = -300; this.vx = clamp((w.hero.x - this.x) / 0.74, -120 - r * 20, 120 + r * 20); } }
-    else if (this.mode === 'hop') { if (this.drop(dt)) { w.tell('bossland', this.x, this.y); for (const d of [-1, 1]) w.shoot('welle', this.x + d * 20, this.y, d * (105 + r * 15), 0, { r: 6, life: 2.4 }); if (++this.n > 1 + (r > 1 ? 1 : 0)) { this.slices = 3 + r; this.go('glut'); w.tell('bosscast', this.x, this.y); } else this.go('duck'); } }
+    else if (this.mode === 'hop') { if (this.drop(dt)) { w.tell('bossland', this.x, this.y); for (const d of [-1, 1]) w.shoot('welle', this.x + d * 20, this.y, d * (92 + r * 12), 0, { r: 6, life: 2.6 }); if (++this.n > 1 + (r > 1 ? 1 : 0)) { this.slices = 3 + r; this.go('glut'); w.tell('bosscast', this.x, this.y); } else this.go('duck'); } }
     else if (this.mode === 'glut') { if (this.t > 0.9) { this.go('werfen'); this.n = 0; } }
     else if (this.mode === 'werfen') {
       if (this.t > this.n * 0.26 && this.n < this.slices) {

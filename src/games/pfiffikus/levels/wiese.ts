@@ -49,7 +49,7 @@ export const WIESE: LevelDef[] = [
 ######~~~~~~~~~~~~#####~~~~####################`],
   },
   {
-    id: 'wiese-2', world: 'wiese', name: 'Brotzeit am Hang', par: 55,
+    id: 'wiese-2', world: 'wiese', name: 'Brotzeit am Hang', par: 45,
     signs: ['An Wänden rutschst du langsam. Spring dich von Wand zu Wand hoch!', 'Oben halten und dampfen: Raketenstoß!', 'Unten halten und dampfen: Plumps!'],
     maps: [`
 ................................oo....#########
@@ -99,7 +99,7 @@ export const WIESE: LevelDef[] = [
 ######~~~~~~~~~~~~~~~~~~~~########~~###########`],
   },
   {
-    id: 'wiese-3', world: 'wiese', name: 'Tief im Brotlaib', par: 70, dark: true,
+    id: 'wiese-3', world: 'wiese', name: 'Tief im Brotlaib', par: 65, dark: true,
     signs: ['Hier drin leuchtet nur dein eigenes Feuer', 'Waffeln halten nicht lange. Nicht trödeln!', 'Die Zuckerzange öffnet das blaue Schloss'],
     maps: [`
 #################################################
@@ -149,7 +149,7 @@ export const WIESE: LevelDef[] = [
 ##################################################`],
   },
   {
-    id: 'wiese-4', world: 'wiese', name: 'Picknick mit Hindernissen', par: 70,
+    id: 'wiese-4', world: 'wiese', name: 'Picknick mit Hindernissen', par: 55,
     signs: ['Pfeffermühlen niesen. Dampf durch den Pfeffer oder spring drüber', 'Seifenblasen? Nein, Dampfblasen! Sie füllen deinen Dampf auf'],
     maps: [`
 ..........................................ooo
@@ -215,7 +215,7 @@ export const WIESE: LevelDef[] = [
 #####################`],
   },
   {
-    id: 'wiese-6', world: 'wiese', name: 'Der Kekshimmel', par: 60, bonus: true,
+    id: 'wiese-6', world: 'wiese', name: 'Der Kekshimmel', par: 50, bonus: true,
     signs: ['Ganz schön hoch hier. Dampfblasen zeigen den Weg!'],
     maps: [`
 ..............................................G
