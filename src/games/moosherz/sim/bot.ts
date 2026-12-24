@@ -1,10 +1,10 @@
 import { talk, type Scene } from '../data/talk';
 import { T, type ItemId, type Thing } from './area';
-import { DORNLING, KLAPP, KNURZ, WIDDER } from './bosses';
+import { DORNLING, GANS, KLAPP, KNURZ, WIDDER } from './bosses';
 import { flag } from './state';
 import type { World } from './world';
 
-type Step = { do: 'walk' | 'hook' | 'flip'; x: number; y: number; thing?: Thing };
+type Step = { do: 'walk' | 'hook' | 'flip' | 'glide' | 'ride'; x: number; y: number; thing?: Thing; dir?: readonly [number, number]; /** Where to jump off the wind, and which way. */ hop?: { x: number; y: number; dir: readonly [number, number] } | null };
 interface Goal { name: string; run: () => void }
 const DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1]] as const;
 const DT = 1 / 60;
@@ -41,7 +41,7 @@ export class Bot {
     }
   }
   private listen(c: Scene) {
-    c.then?.(this.s);
+    c.then?.(this.s); this.w.sprout();
     if (c.give) { this.w.give(c.give, 'talk'); return; }
     const a = c.ask?.[0];
     if (a?.scene && this.s.coins >= (a.cost ?? 0) && a.label !== 'Ein Glas') { this.s.coins -= a.cost ?? 0; this.listen(a.scene); }
@@ -79,7 +79,7 @@ export class Bot {
   /** Can a tile be walked, clearing what the bag can clear? */
   private pass(x: number, y: number, flip: boolean) {
     const a = this.w.area, i = this.s.items;
-    if (a.wall(x, y) || a.water(x, y) || a.pit(x, y)) return false;
+    if (a.wall(x, y) || a.water(x, y) || (a.pit(x, y) && a.at(x, y)?.k !== 'puff')) return false;
     const t = a.at(x, y);
     if (!t) return true;
     switch (t.s.k) {
@@ -109,6 +109,7 @@ export class Bot {
         if (g && !((this.failed.get(g.name) ?? 0) > 3)) { const path: Step[] = []; for (let k = me, p; (p = from.get(k)); k = p[0]) path.unshift(p[1]); return { path, goal: g }; }
         const add = (nx: number, ny: number, nf: boolean, s: Step) => { const k = key(nx, ny, nf); if (!from.has(k)) { from.set(k, [me, s]); next.push([nx, ny, nf]); } };
         for (const [dx, dy] of DIRS) if (this.pass(x + dx, y + dy, f)) add(x + dx, y + dy, f, { do: 'walk', x: x + dx, y: y + dy });
+        if (flag(this.s, 'schirm') && !(a.at(x, y)?.k === 'peg')) this.flights(x, y, f, (nx, ny, s) => add(nx, ny, f, s));
         const px = x * T + 8, py = y * T + 8, room = a.room(x, y);
         for (const p of posts) if (p.room === room) { const d = Math.hypot(p.x - px, p.y - py); if (d > 34 && this.sees(px, py, p, 136) && !((this.failed.get(`hook ${p.id} ${x},${y}`) ?? 0) > 3)) { const l = this.landing(p, x, y, f); if (l) add(l[0], l[1], f, { do: 'hook', x: l[0], y: l[1], thing: p }); } }
         for (const s of switches) if (s.room === room && (Math.abs(s.tx - x) + Math.abs(s.ty - y) === 1 || (this.s.items.ahorn && this.sees(px, py, s, 90))) && !(a.at(x, y)?.k === 'peg')) add(x, y, !f, { do: 'flip', x, y, thing: s });
@@ -116,6 +117,40 @@ export class Bot {
       edge = next;
     }
     return null;
+  }
+
+  /** Where the dandelion could carry her from here: across a gap, or along a wind and off it again. */
+  private flights(x: number, y: number, flip: boolean, add: (x: number, y: number, s: Step) => void) {
+    const a = this.w.area, open = (nx: number, ny: number) => a.water(nx, ny) || (a.pit(nx, ny) && a.at(nx, ny)?.k !== 'puff'), land = (nx: number, ny: number) => this.pass(nx, ny, flip) && !a.at(nx, ny)?.solid && a.at(nx, ny)?.k !== 'puff' && a.room(nx, ny) === a.room(x, y);
+    const over = (fx: number, fy: number, d: readonly [number, number], most: number) => { for (let n = 1; n <= most + 1; n++) { const nx = fx + d[0] * n, ny = fy + d[1] * n; if (!open(nx, ny)) return n > 1 && land(nx, ny) ? ([nx, ny] as const) : null; if (a.stream(nx, ny) && (fx !== nx || fy !== ny)) return null; } return null; };
+    if (a.at(x, y)?.k === 'puff') return;
+    for (const dir of DIRS) {
+      const l = over(x, y, dir, 3); if (l) add(l[0], l[1], { do: 'glide', x: l[0], y: l[1], dir });
+      let sx = x + dir[0], sy = y + dir[1]; for (let n = 0; n < 2 && open(sx, sy) && !a.stream(sx, sy); n++) { sx += dir[0]; sy += dir[1]; }
+      const known = new Set<number>();
+      while (a.stream(sx, sy) && !known.has(sy * a.w + sx)) {
+        known.add(sy * a.w + sx);
+        for (const hop of DIRS) { const at = over(sx, sy, hop, 2); if (at) add(at[0], at[1], { do: 'ride', x: at[0], y: at[1], dir, hop: { x: sx, y: sy, dir: hop } }); }
+        const [dx, dy] = a.stream(sx, sy); sx += dx; sy += dy;
+      }
+      if (known.size && land(sx, sy)) add(sx, sy, { do: 'ride', x: sx, y: sy, dir, hop: null });
+    }
+  }
+  private fly(s: Step) {
+    const { w } = this, [dx, dy] = s.dir!; let hop = s.hop;
+    this.go(this.tx() * T + 8, this.ty() * T + 8, 1.5);
+    for (let i = 0; i < 90 && w.rollRest > 0; i++) this.tick();
+    const next = w.area.stream(this.tx() + dx, this.ty() + dy);
+    if (!next) { this.tick(dx * 0.09, dy * 0.09); w.roll(); }
+    for (let i = 0; i < 60 * 14; i++) {
+      const on = hop && this.tx() === hop.x && this.ty() === hop.y && Math.abs(this.h.x - hop.x * T - 8) + Math.abs(this.h.y - hop.y * T - 6) < 5;
+      if (on && w.rollRest <= 0) { this.tick(hop!.dir[0], hop!.dir[1]); if (w.roll()) hop = null; continue; }
+      if (this.h.act === 'free' && (i > 40 || !next) && !hop) break;
+      if (this.h.act === 'fall') { this.ready(); return false; }
+      const calm = this.h.act === 'glide' || (this.h.act === 'free' && !next); this.tick(calm ? 0 : dx, calm ? 0 : dy);
+      if (this.h.act === 'free' && !hop && i > 8 && (this.tx() !== s.x || this.ty() !== s.y) === false) break;
+    }
+    return Math.abs(this.tx() - s.x) + Math.abs(this.ty() - s.y) <= 2 && !w.gap(this.tx(), this.ty());
   }
 
   /** Clears whatever stands on the next tile. */
@@ -137,6 +172,7 @@ export class Bot {
       this.ready();
       if (this.w.area !== area) return false;
       if (s.do === 'walk') { if (!this.clear(s.x, s.y) || !this.go(s.x * T + 8, s.y * T + 8)) return false; }
+      else if (s.do === 'glide' || s.do === 'ride') { if (!this.fly(s)) { this.log.push(`fell on the way to ${s.x},${s.y} by ${s.do} ${s.dir} ${JSON.stringify(s.hop)} at ${this.tx()},${this.ty()}`); return false; } if (this.tx() !== s.x || this.ty() !== s.y) { this.moved = true; return false; } }
       else if (s.do === 'hook') { const t = s.thing!, k = `hook ${t.id} ${this.tx()},${this.ty()}`; this.fight(6, 110); if (k !== `hook ${t.id} ${this.tx()},${this.ty()}`) { this.moved = true; return false; } this.go(this.tx() * T + 8, this.ty() * T + 8, 1.2); this.face(t.x, t.y); this.use('ranke'); this.wait(0.1); this.ready(); if (Math.hypot(this.h.x - (s.x * T + 8), this.h.y - (s.y * T + 8)) > 20) { this.failed.set(k, (this.failed.get(k) ?? 0) + 1); this.log.push(`missed ${k}`); return false; } }
       else { const t = s.thing!, was = this.w.flipped; this.wait(0.5); this.face(t.x, t.y); if (Math.abs(t.tx - this.tx()) + Math.abs(t.ty - this.ty()) === 1) this.w.attack(); else this.use('ahorn'); for (let i = 0; i < 90 && this.w.flipped === was; i++) this.tick(); this.wait(0.8); if (this.w.flipped === was) return false; }
     }
@@ -205,7 +241,13 @@ export class Bot {
       if (!f || this.h.act === 'dead') break;
       if (this.h.act !== 'free') { this.tick(); continue; }
       const a = Math.atan2(f.y - this.h.y, f.x - this.h.x), d = Math.hypot(f.x - this.h.x, f.y - this.h.y), rect = w.roomRect(), cx = (rect.x0 + rect.x1) / 2, cy = (rect.y0 + rect.y1) / 2;
-      const open = (f.kind === 'knurz' && f.mode === KNURZ.dizzy) || (f.kind === 'klapp' && f.mode === KLAPP.open) || (f.kind === 'widder' && f.guard <= 0 && (f.mode === WIDDER.bare || f.mode === WIDDER.dazed)) || (f.kind === 'dornling' && [DORNLING.bare, DORNLING.fallen, DORNLING.cracked].includes(f.mode as 1));
+      const open = (f.kind === 'knurz' && f.mode === KNURZ.dizzy) || (f.kind === 'klapp' && f.mode === KLAPP.open) || (f.kind === 'widder' && f.guard <= 0 && (f.mode === WIDDER.bare || f.mode === WIDDER.dazed)) || (f.kind === 'dornling' && [DORNLING.bare, DORNLING.fallen, DORNLING.cracked].includes(f.mode as 1)) || (f.kind === 'gans' && f.mode === GANS.sit && f.n === 1);
+      if (f.kind === 'gans') {
+        // Line up on the ring, roll, and strike on the nest.
+        const nx = f.x - this.h.x, ny = f.y + 8 - this.h.y, side = Math.abs(nx) > Math.abs(ny), off = side ? ny : nx, home = Math.abs(nx) < 26 && Math.abs(ny) < 26;
+        if (open && !home) { if (Math.abs(off) > 7) this.tick(side ? 0 : Math.sign(off), side ? Math.sign(off) : 0); else { this.tick(side ? Math.sign(nx) : 0, side ? 0 : Math.sign(ny)); if (d < 75) w.roll(); } continue; }
+        if (!open && Math.hypot(this.h.x - cx, this.h.y - rect.y0 - 112) < 44) { const lx = this.h.x >= cx ? 1 : -1; this.tick(lx, 0); w.roll(); continue; }
+      }
       if (open) { if (d > f.def.r + 15) this.tick(Math.cos(a), Math.sin(a)); else { this.face(f.x, f.y); w.attack(); this.wait(0.05); } continue; }
       // Dodge: away from shots, warnings and the boss, but not into a corner.
       let mx = 0, my = 0;
@@ -216,6 +258,7 @@ export class Bot {
       if (under && d < 12) { mx = cx - this.h.x; my = cy - this.h.y; if (Math.hypot(mx, my) < 12) mx = 30; } else flee(f.x, f.y, under ? 60 : f.kind === 'dornling' && f.mode === DORNLING.armour ? 52 : 46, 2);
       const dash = (f.kind === 'widder' && f.mode <= WIDDER.charge) || (f.kind === 'klapp' && (f.mode === KLAPP.aim || f.mode === KLAPP.dash)) || (f.kind === 'dornling' && f.mode === DORNLING.shell);
       if (dash && d < 130) { const v = Math.hypot(f.vx, f.vy) > 40 ? Math.atan2(f.vy, f.vx) : Math.atan2(this.h.y - f.y, this.h.x - f.x), side = Math.sign(Math.sin(Math.atan2(cy - this.h.y, cx - this.h.x) - v)) || 1; mx += Math.cos(v + (Math.PI / 2) * side) * 1.6; my += Math.sin(v + (Math.PI / 2) * side) * 1.6; }
+      if (f.kind === 'gans') { this.ring(mx, my, cx, rect.y0 + 112); continue; }
       const e = Math.hypot(cx - this.h.x, cy - this.h.y); if (e > 50) { mx += ((cx - this.h.x) / e) * 0.7; my += ((cy - this.h.y) / e) * 0.7; }
       const item: ItemId | null = f.t < 0 ? null : f.kind === 'knurz' ? (f.mode === KNURZ.spin || f.mode === KNURZ.up ? 'ahorn' : null) : f.kind === 'klapp' ? (f.mode === KLAPP.walk || f.mode === KLAPP.blow ? 'ranke' : null) : f.kind === 'widder' ? (f.guard > 0 && d < 56 ? 'glut' : null) : f.mode === DORNLING.armour ? 'glut' : f.mode === DORNLING.fly ? 'ahorn' : 'nuss';
       if (item && i - last > 40) {
@@ -226,6 +269,16 @@ export class Bot {
       this.tick(mx, my);
     }
     return !w.boss;
+  }
+
+  /** Runs around the open sky instead of into it. */
+  private ring(mx: number, my: number, cx: number, cy: number) {
+    const x = this.h.x - cx, y = this.h.y - cy, w = this.w.wind; let kx = mx - (w?.x ?? 0) * 1.4, ky = my - (w?.y ?? 0) * 1.4;
+    // The inner rim is 3.5 tiles wide and 4 high, seen from the nest.
+    const ax = Math.abs(x) - 70, ay = Math.abs(y) - 78;
+    if (ax < 0 && ay < 0) { if (ax > ay) kx = Math.sign(x) * 2; else ky = Math.sign(y) * 2; } else { if (ax < 4 && ay < 0 && kx * x < 0) { kx = 0; ky = ky || 1; } if (ay < 4 && ax < 0 && ky * y < 0) { ky = 0; kx = kx || 1; } }
+    if (Math.hypot(kx, ky) > 1.2 && this.w.shots.some((s) => s.foe && Math.hypot(s.x - this.h.x, s.y - this.h.y) < 24) && Math.max(ax, ay) > 6) { this.tick(kx, ky); return; }
+    this.tick(kx, ky);
   }
 
   /* ------------------------------------------------ what to do next */
@@ -246,7 +299,7 @@ export class Bot {
       else if (v.k === 'npc' && !this.met.has(`${v.who}${this.chapter()}`)) by(t, { name: `talk ${v.who}${this.chapter()}`, run: () => { poke(t)(); this.met.add(`${v.who}${this.chapter()}`); } });
       else if (v.k === 'door' && v.lock === 'key' && late === 1 && (s.keys[a.id] ?? 0) > 0) by(t, { name: `lock ${t.id}`, run: () => void this.go(t.x, t.y, 6, 1.5) });
       else if (v.k === 'door' && v.lock === 'big' && s.big[a.id]) by(t, { name: `heart door ${t.id}`, run: () => void this.go(t.x, t.y, 6, 1.5) });
-      else if (v.k === 'boss' && !flag(s, `boss:${a.id}`)) out.push((x, y) => (a.room(x, y) === t.room ? { name: `boss ${a.id}`, run: () => { if (!this.boss()) return; this.log.push(`beat ${a.id} with ${s.hp}/${s.max}`); this.wait(1); w.give('herz', 'boss'); this.wait(0.1); w.enter('welt', { link: a.id }); w.events = []; } } : null));
+      else if (v.k === 'boss' && !flag(s, `boss:${a.id}`)) out.push((x, y) => (a.room(x, y) === t.room ? { name: `boss ${a.id}`, run: () => { if (!this.boss()) return; this.log.push(`beat ${a.id} with ${s.hp}/${s.max}`); if (a.id === 'd4') s.flags.ende = 1; this.wait(1); w.give('herz', 'boss'); this.wait(0.1); w.enter('welt', { link: a.id }); w.events = []; } } : null));
       else if (v.k === 'portal' && late === 2) {
         const l = v.link, to = a.id === 'welt' ? l : 'welt', key = `${a.id}>${l}${this.chapter()}`;
         if (a.id === 'welt' ? !this.met.has(key) : true) by(t, { name: `portal ${key}${a.id === 'welt' ? '' : this.steps}`, run: () => { this.met.add(key); this.log.push(`> ${to}`); this.go(t.x, t.y, 1, 1.5); this.wait(0.2); } });
@@ -266,7 +319,7 @@ export class Bot {
     return (x: number, y: number, f: boolean) => { for (const g of out) { const r = g(x, y, f); if (r && !((this.failed.get(r.name) ?? 0) > 3)) return r; } return null; };
   }
   /** Changes whenever old places are worth another visit. */
-  private chapter() { const i = this.s.items; return `${+i.nadel}${+i.ahorn}${+i.nuss}${+i.ranke}${+i.glut}${['boss:d1', 'boss:d2', 'boss:d3', 'boss:d4', 'post', 'post:meister', 'post:buddel', 'post:frosch', 'post:uhu'].map((d) => flag(this.s, d)).join('')}`; }
+  private chapter() { const i = this.s.items; return `${+i.nadel}${+i.ahorn}${+i.nuss}${+i.ranke}${+i.glut}${['boss:d1', 'boss:d2', 'boss:d3', 'boss:d4', 'boss:d5', 'ende', 'ranke', 'schirm', 'post', 'post:meister', 'post:buddel', 'post:frosch', 'post:uhu'].map((d) => flag(this.s, d)).join('')}`; }
 
   /** Every tile that can be reached from here right now. */
   reach() { const out = new Set<string>(); this.find((x, y) => { out.add(`${x},${y}`); return null; }); return out; }

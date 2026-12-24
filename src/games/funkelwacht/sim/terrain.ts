@@ -22,6 +22,10 @@ const KINDS: Record<StageId, Kind[]> = {
     { sheet: 'palme', weight: 6, solid: 6, likes: 'grove' }, { sheet: 'strandbusch', weight: 4, likes: 'grove' }, { sheet: 'strandstein', weight: 3, solid: 8 }, { sheet: 'koralle', weight: 3, glow: 1, likes: 'meadow' }, { sheet: 'sandburg', weight: 0.6, solid: 11 },
     { sheet: 'strandgras', weight: 14 }, { sheet: 'muschel-boden', weight: 8, likes: 'meadow' },
   ],
+  wolken: [
+    { sheet: 'wolkenbaum', weight: 5, solid: 6, likes: 'grove' }, { sheet: 'wolkenbaum-b', weight: 4, solid: 6, likes: 'grove' }, { sheet: 'wolkenbusch', weight: 5 }, { sheet: 'wolkenstein', weight: 2, solid: 8 }, { sheet: 'mondstein', weight: 1.4, solid: 9, glow: 1 }, { sheet: 'windrad', weight: 2.2 },
+    { sheet: 'wolkengras', weight: 14 }, { sheet: 'sternblume', weight: 7, glow: 1, likes: 'meadow' },
+  ],
 };
 
 type Spot = [sheet: string, dx: number, dy: number, solid?: number];
@@ -47,6 +51,11 @@ const SCENES: Record<StageId, Spot[][]> = {
     [['boot', -66, 0, 15], ['muschel-boden', -40, 28], ['strandgras', -92, 14]],
     [['sandburg', 62, 2, 13], ['muschel-boden', 44, 30], ['muschel-boden', 86, 24], ['zelt', 70, -52, 15]],
     [['bank', 0, -56, 9], ['palme', -48, -44, 6], ['palme', 48, -46, 6]],
+  ],
+  wolken: [
+    [['wolkenschloss', -72, 0, 24], ['sternblume', -36, 30], ['wolkenbusch', -104, 22]],
+    [['ballon', 66, -8, 9], ['windrad', 44, 26], ['sternblume', 92, 20]],
+    [['mondstein', 0, -58, 9], ['sternblume', -34, -46], ['sternblume', 34, -46], ['windrad', -58, -22], ['windrad', 58, -22]],
   ],
 };
 
@@ -74,7 +83,7 @@ export class Land {
       for (let k = i ? 1 : 0; k <= n; k++) { const t = k / n, off = Math.sin(t * Math.PI) * bend + Math.sin(t * Math.PI * 4) * wave * Math.sin(t * Math.PI); this.trail.push({ x: from.x + dx * t - (dy / d) * off, y: from.y + dy * t + (dx / d) * off }); }
       from = to;
       const all = SCENES[stage], pick = all[(Math.floor(hash2(0, 3, seed) * all.length) + i) % all.length], m = hash2(i, 4, seed) > 0.5 ? -1 : 1;
-      for (const [sheet, x, y, solid = 0] of pick) this.scenery.push({ sheet, x: to.x + x * m, y: to.y + y, flip: m < 0, solid, glow: sheet === 'leuchtpilz' || sheet === 'kristall' ? 1 : 0 });
+      for (const [sheet, x, y, solid = 0] of pick) this.scenery.push({ sheet, x: to.x + x * m, y: to.y + y, flip: m < 0, solid, glow: ['leuchtpilz', 'kristall', 'sternblume', 'mondstein'].includes(sheet) ? 1 : 0 });
     });
   }
 

@@ -1,3 +1,4 @@
+import { FURNITURE, goodOf, type Furniture, type FurnitureId } from './furniture';
 /** Everything the valley knows: goods, crops, animals, buildings, recipes, wishes. Only data, no rules. */
 export const SEASONS = ['fruehling', 'sommer', 'herbst', 'winter'] as const;
 export type Season = (typeof SEASONS)[number];
@@ -190,7 +191,7 @@ export type DecorId = keyof typeof DECOR;
 export const decor = (id: DecorId): Decor => DECOR[id];
 
 /* ------------------------------------------------ all goods */
-export type Kind = 'ernte' | 'obst' | 'saat' | 'fisch' | 'wild' | 'hof' | 'glas' | 'gericht' | 'stoff' | 'deko' | 'berg' | 'schatz';
+export type Kind = 'ernte' | 'obst' | 'saat' | 'fisch' | 'wild' | 'hof' | 'glas' | 'gericht' | 'stoff' | 'deko' | 'berg' | 'schatz' | 'moebel';
 export interface Item { name: string; kind: Kind; sell: number; energy?: number; /** Second icon drawn small on top. */ of?: string; icon: string; text?: string }
 const items: Record<string, Item> = {};
 for (const [id, c] of Object.entries(CROPS) as [CropId, Crop][]) items[id] = { name: c.name, kind: 'ernte', sell: c.sell, energy: BLOSSOMS.includes(id) ? undefined : Math.round(6 + c.sell / 12), icon: id };
@@ -212,8 +213,9 @@ Object.assign(items, {
 for (const [id, m] of Object.entries(MEALS) as [MealId, Meal][]) items[id] = { name: m.name, kind: 'gericht', sell: m.sell, energy: m.energy, icon: id };
 for (const [id, c] of Object.entries(CROPS) as [CropId, Crop][]) if (c.jam) items[`glas-${id}`] = { name: c.jam, kind: 'glas', sell: Math.round(c.sell * 1.9 + 45), energy: 25, icon: 'glas', of: id };
 for (const [id, d] of Object.entries(DECOR) as [DecorId, Decor][]) items[id] = { name: d.name, kind: 'deko', sell: Math.floor((d.cost ?? 0) / 3), icon: id, text: d.text };
+for (const [id, f] of Object.entries(FURNITURE) as [FurnitureId, Furniture][]) if (goodOf(id) !== id) items[goodOf(id)] = { name: f.name, kind: 'moebel', sell: 0, icon: goodOf(id), text: f.text };
 export const ITEMS: Readonly<Record<string, Item>> = items;
-export const KIND_NAME: Record<Kind, string> = { ernte: 'Ernte', obst: 'Obst', saat: 'Saatgut', fisch: 'Fische', wild: 'Gesammeltes', hof: 'Vom Hof', glas: 'Eingemachtes', gericht: 'Gerichte', stoff: 'Material', deko: 'Deko', berg: 'Aus dem Berg', schatz: 'Schätze' };
+export const KIND_NAME: Record<Kind, string> = { ernte: 'Ernte', obst: 'Obst', saat: 'Saatgut', fisch: 'Fische', wild: 'Gesammeltes', hof: 'Vom Hof', glas: 'Eingemachtes', gericht: 'Gerichte', stoff: 'Material', deko: 'Deko', berg: 'Aus dem Berg', schatz: 'Schätze', moebel: 'Möbel' };
 /** Goods that count for the album. */
 export const ALBUM: Kind[] = ['ernte', 'obst', 'fisch', 'wild', 'hof', 'glas', 'gericht', 'berg', 'schatz'];
 
@@ -227,7 +229,7 @@ export const BUILDS = {
   stall: { name: 'Weidestall', text: 'Platz für vier Schafe, Kühe und Schweine.', cost: 1400, needs: { holz: 30, stein: 15 }, after: 'huehnerstall' },
   kaeserei: { name: 'Hofküche', text: 'Milch wird Käse, Eier werden Mayonnaise, Trüffel werden Öl.', cost: 900, needs: { holz: 15, stein: 15 }, after: 'huehnerstall' },
   webstuhl: { name: 'Webstuhl', text: 'Wolle wird Stoff.', cost: 850, needs: { holz: 20 }, after: 'stall' },
-  haus2: { name: 'Gemütliches Haus', text: 'Ein weiches Bett: 40 mehr Puste am Tag.', cost: 2800, needs: { holz: 40, stein: 20 } },
+  haus2: { name: 'Gemütliches Haus', text: 'Viel mehr Platz im Zimmer und 40 mehr Puste am Tag.', cost: 2800, needs: { holz: 40, stein: 20 } },
   huehnerstall2: { name: 'Hühnerstall-Anbau', text: 'Platz für vier Tiere mehr.', cost: 1500, needs: { holz: 25, stein: 10 }, after: 'huehnerstall' },
   feld3: { name: 'Drittes Feld', text: 'Noch einmal 40 Beete, südlich vom ersten.', cost: 2400, needs: { holz: 15, stein: 15 }, after: 'feld2' },
   stall2: { name: 'Weidestall-Anbau', text: 'Platz für vier Tiere mehr.', cost: 4500, needs: { holz: 40, stein: 25 }, after: 'stall' },

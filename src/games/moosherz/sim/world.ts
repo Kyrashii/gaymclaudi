@@ -6,7 +6,7 @@ import { DREAMS, endless, type Dream, type DreamId } from './dreams';
 import type { PinId } from './pins';
 import { flag, receive, type State } from './state';
 
-export type Act = 'free' | 'roll' | 'slash' | 'spin' | 'use' | 'hook' | 'fly' | 'fall' | 'hold' | 'walk' | 'dead';
+export type Act = 'free' | 'roll' | 'slash' | 'spin' | 'use' | 'hook' | 'fly' | 'glide' | 'fall' | 'hold' | 'walk' | 'dead';
 export interface Hero {
   x: number; y: number; px: number; py: number;
   /** Walking speed including ice and wind, plus the push from hits. */
@@ -21,18 +21,18 @@ export interface Hero {
   /** Which strike of the three this is, the third hits hardest. */
   combo: number;
 }
-export type ShotKind = 'samen' | 'eis' | 'stein' | 'blase' | 'dorn' | 'glut' | 'spiegel' | 'funke';
+export type ShotKind = 'samen' | 'eis' | 'stein' | 'blase' | 'dorn' | 'glut' | 'spiegel' | 'funke' | 'feder';
 export interface Shot { kind: ShotKind; x: number; y: number; px: number; py: number; vx: number; vy: number; age: number; life: number; foe: boolean; room: number }
 export interface Drop { kind: 'herz' | 'taler' | 'taler5'; x: number; y: number; px: number; py: number; z: number; vx: number; vy: number; vz: number; age: number }
-export interface Zone { kind: 'zapfen' | 'wurzel'; x: number; y: number; r: number; age: number; life: number }
+export interface Zone { kind: 'zapfen' | 'wurzel' | 'blitz'; x: number; y: number; r: number; age: number; life: number }
 export interface Bomb { x: number; y: number; px: number; py: number; vx: number; vy: number; z: number; vz: number; age: number }
 export interface Wing { x: number; y: number; px: number; py: number; a: number; age: number; back: boolean; carry: Drop[]; hit: Set<unknown> }
 export interface Hook { x: number; y: number; px: number; py: number; a: number; len: number; back: boolean; post: { x: number; y: number } | null }
 export interface Roller { x: number; y: number; px: number; py: number; dx: number; dy: number; room: number }
 
 export type SimEvent =
-  | { t: 'slash' | 'spin' | 'throw' | 'hookshot' | 'glut' | 'charge' | 'fall' | 'dead' | 'solved' | 'honey' | 'pushed' | 'full' | 'roll' | 'smite' | 'comb' }
-  | { t: 'hit' | 'clink' | 'stun' | 'dash' | 'thud' | 'rumble' | 'land' | 'blub' | 'lid' | 'melt' | 'freeze' | 'boom' | 'cut' | 'smash' | 'burn' | 'fire' | 'target' | 'switch' | 'plate' | 'hooked' | 'plop'; x: number; y: number; look?: string }
+  | { t: 'slash' | 'spin' | 'throw' | 'hookshot' | 'glut' | 'charge' | 'fall' | 'dead' | 'solved' | 'honey' | 'pushed' | 'full' | 'roll' | 'smite' | 'comb' | 'glide' }
+  | { t: 'hit' | 'clink' | 'stun' | 'dash' | 'thud' | 'rumble' | 'land' | 'blub' | 'lid' | 'melt' | 'freeze' | 'boom' | 'cut' | 'smash' | 'burn' | 'fire' | 'target' | 'switch' | 'plate' | 'hooked' | 'plop' | 'gust' | 'flap' | 'zap' | 'crumble' | 'sprout' | 'splash'; x: number; y: number; look?: string }
   | { t: 'sleep'; x: number; y: number; foe: Foe } | { t: 'ouch'; dmg: number } | { t: 'pick'; kind: Drop['kind'] }
   | { t: 'gift'; gift: Gift; from: string } | { t: 'moos'; x: number; y: number } | { t: 'door'; x: number; y: number; how: string } | { t: 'nokey'; big: boolean }
   | { t: 'room'; room: number } | { t: 'area'; id: string } | { t: 'leave'; link: string } | { t: 'talk'; who: string } | { t: 'read'; text: string } | { t: 'hole'; name: string } | { t: 'bell'; opens: string }
@@ -43,7 +43,9 @@ export interface Move { x: number; y: number; held?: boolean }
 const HW = 5, HH = 4, SPEED = 84, REACH = 25;
 /** Seconds a roll takes and how long the next one has to wait. */
 const ROLL = 0.3, ROLL_REST = 0.42;
-export const BOSS_OF: Record<string, BossId> = { d1: 'knurz', d2: 'klapp', d3: 'widder', d4: 'dornling' };
+/** Seconds the dandelion carries Mirle after a roll, and how long a crumbling cloud holds and stays away. */
+const GLIDE = 0.4, HOLD = 0.7, AWAY = 2.2;
+export const BOSS_OF: Record<string, BossId> = { d1: 'knurz', d2: 'klapp', d3: 'widder', d4: 'dornling', d5: 'gans' };
 /** Seconds until an item is ready again. */
 export const REST: Record<ItemId, number> = { nadel: 0, ahorn: 0.1, nuss: 2.2, ranke: 0.25, glut: 0.45 };
 /** Things a flying wing or hook passes. */
@@ -75,7 +77,11 @@ export class World {
   /** The shell badge is up. */
   shell = false;
   rollRest = 0;
+  /** A storm in the whole room, for the picture. */
+  wind: { x: number; y: number } | null = null;
   private rolling = { x: 0, y: 1 };
+  /** The tile a roll began on. */
+  private left = { x: -1, y: -1 };
   /** Where the thumb points right now, so a roll out of a swing goes there and not at the foe. */
   private wish = { x: 0, y: 0 };
   private struck = -9;
@@ -121,6 +127,8 @@ export class World {
     if (s.k === 'bell' && done) { t.on = 1; this.lower(s.opens); }
     if (s.k === 'hole' && done) t.on = 1;
     if (s.k === 'npc' && s.who === 'dornkind' && !flag(st, 'ende')) t.gone = true;
+    if (s.k === 'npc' && s.who === 'gossel' && (!flag(st, 'boss:d5') || flag(st, 'gossel'))) t.gone = true;
+    if (s.k === 'portal' && s.link === 'd5' && !flag(st, 'ranke')) t.gone = true;
   }
   /** Turns the water in front of a bell into a bridge. `opens` is x0,y0,x1,y1 in tiles. */
   private lower(opens: string) { const [x0, y0, x1, y1] = opens.split(',').map(Number); for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) this.area.ground[y][x] = '='; }
@@ -131,6 +139,11 @@ export class World {
   /** Current room in pixels. */
   roomRect() { const r: Room = this.area.rooms[this.room]; return { x0: r.x0 * T, y0: r.y0 * T, x1: r.x1 * T, y1: r.y1 * T }; }
   get outdoors() { return this.area.id === 'welt'; }
+
+  /** Dornling's vine shoots up while Mirle watches. */
+  /** Once greeted, the gosling stops waiting and follows Mirle. The view keeps it at her heels. */
+  adopt() { if (flag(this.state, 'gossel')) for (const o of this.area.things) if (o.s.k === 'npc' && o.s.who === 'gossel') o.gone = true; }
+  sprout() { const t = this.area.things.find((o) => o.gone && o.s.k === 'portal' && o.s.link === 'd5'); if (t && flag(this.state, 'ranke')) { t.gone = false; t.t = 0; this.emit({ t: 'sprout', x: t.x, y: t.y }); } }
 
   private enterRoom(i: number) {
     const from = this.room, st = this.state, h = this.hero;
@@ -144,7 +157,7 @@ export class World {
       if (s.k === 'roller') this.rollers.push({ x: t.x, y: t.y, px: t.x, py: t.y, dx: s.dx, dy: s.dy, room: i });
       if (s.k === 'pot' && !this.outdoors) t.gone = false;
       if (s.k === 'block' && from !== i) this.area.move(t, Number(t.id.split(':')[1].split(',')[0]), Number(t.id.split(',')[1])), t.x = t.tx * T + 8, t.y = t.ty * T + 8;
-      if (s.k === 'plate') t.on = 0;
+      if (s.k === 'plate' || s.k === 'puff') t.on = 0;
       if (s.k === 'target' && !this.solved(i)) t.on = 0;
       if (s.k === 'torch' && !s.lit && !this.solved(i)) t.on = 0;
     }
@@ -180,12 +193,16 @@ export class World {
   pegUp(t: Thing) { return t.s.k === 'peg' && t.s.blue === this.flipped; }
   private blocked(tx: number, ty: number) {
     const a = this.area;
-    if (a.wall(tx, ty) || a.water(tx, ty)) return true;
+    if (a.wall(tx, ty) || (a.water(tx, ty) && !this.aloft)) return true;
     const t = a.at(tx, ty);
     if (!t) return false;
     if (t.k === 'peg') return this.pegUp(t) && !(Math.abs(t.x - this.hero.x) < T / 2 + 3 && Math.abs(t.y - this.hero.y) < T / 2 + 3);
     return t.solid;
   }
+  /** The dandelion holds her: neither pits nor water matter. */
+  get aloft() { const { act } = this.hero; return act === 'glide' || (act === 'roll' && flag(this.state, 'schirm') > 0); }
+  /** Nothing to stand on. A crumbling cloud counts as ground while it lasts. */
+  gap(tx: number, ty: number) { const a = this.area; if (a.water(tx, ty)) return true; if (!a.pit(tx, ty)) return false; const t = a.at(tx, ty); return !(t?.k === 'puff' && t.on < 2); }
   /** The thing or wall a walking box runs into, or null. */
   private touch(x: number, y: number, hw = HW, hh = HH): { tx: number; ty: number } | null {
     for (const cy of [y - hh, y + hh - 0.01]) for (const cx of [x - hw, x + hw - 0.01]) { const tx = Math.floor(cx / T), ty = Math.floor(cy / T); if (this.blocked(tx, ty)) return { tx, ty }; }
@@ -247,18 +264,26 @@ export class World {
     const long = this.wears('tatze') ? 8 : 0;
     this.strike(REACH + long + (this.heavy ? 6 : 0), this.heavy ? 1.9 : 1.35, 'nadel', this.power + (this.heavy ? 1 : 0));
     this.heavy = false;
+    if (h.combo === 3 && this.wears('donner')) for (const f of this.foes.filter((o) => o.hurt <= 0 && Math.hypot(o.x - h.x, o.y - h.y) < 96).slice(0, 3)) if (this.hit(f, 2, 'blitz', h.x, h.y)) this.emit({ t: 'zap', x: f.x, y: f.y - f.z });
     if (this.wears('funke') && this.state.hp >= this.state.max) this.shots.push({ kind: 'funke', x: h.x + Math.cos(h.aim) * 14, y: h.y - 4 + Math.sin(h.aim) * 12, px: h.x, py: h.y, vx: Math.cos(h.aim) * 230, vy: Math.sin(h.aim) * 230, age: 0, life: 0.5, foe: false, room: this.room });
     // Swinging at a seed sends it back.
     for (const s of this.shots) if (s.foe && Math.hypot(s.x - h.x, s.y - h.y) < REACH + 6 && s.kind !== 'eis') { const v = Math.hypot(s.vx, s.vy) * 1.5; s.foe = false; s.kind = s.kind === 'samen' ? 'spiegel' : s.kind; s.vx = Math.cos(h.aim) * v; s.vy = Math.sin(h.aim) * v; s.age = 0; this.emit({ t: 'clink', x: s.x, y: s.y }); }
   }
   /** What one strike takes off. */
   private get power() { return this.state.needle + (this.wears('beere') && this.state.hp <= 4 ? 1 : 0); }
-  /** Tumbles out of the way. Nothing hurts on the way, but pits stay pits. */
+  /** Tumbles out of the way. Nothing hurts on the way, but pits stay pits, unless the dandelion opens. */
   roll() {
     const h = this.hero;
-    if (!this.state.items.nadel || this.rollRest > 0 || this.slide || !['free', 'slash', 'use'].includes(h.act)) return false;
+    // A press just past the edge still opens the dandelion: thumbs are late, not wrong.
+    if (h.act === 'fall' && h.t < 0.18 && this.state.items.nadel && flag(this.state, 'schirm')) { const a = Math.hypot(this.wish.x, this.wish.y) > 0.2 ? Math.atan2(this.wish.y, this.wish.x) : h.aim; h.aim = a; h.vx = Math.cos(a) * 190; h.vy = Math.sin(a) * 190; h.safe = Math.max(h.safe, 0.2); this.float(); return true; }
+    if (!this.state.items.nadel || this.rollRest > 0 || this.slide || !['free', 'slash', 'use', 'glide'].includes(h.act)) return false;
+    // In the air only a wind gives her something to push off from.
+    if (h.act === 'glide' && !this.area.stream(Math.floor(h.x / T), Math.floor((h.y + 2) / T))) return false;
     if (Math.hypot(this.wish.x, this.wish.y) > 0.2) h.aim = Math.atan2(this.wish.y, this.wish.x);
     this.rolling = { x: Math.cos(h.aim), y: Math.sin(h.aim) };
+    // Whoever misses the other side wakes up where she jumped off.
+    if (h.act !== 'glide' && flag(this.state, 'schirm') && !this.area.pit(Math.floor(h.x / T), Math.floor((h.y + 2) / T))) this.entry = { x: h.x, y: h.y };
+    this.left = { x: Math.floor(h.x / T), y: Math.floor((h.y + 2) / T) };
     h.act = 'roll'; h.t = 0; h.charge = 0; h.safe = Math.max(h.safe, ROLL + 0.06); this.rollRest = ROLL + (this.wears('feder') ? 0.04 : ROLL_REST);
     this.emit({ t: 'roll' });
     return true;
@@ -367,7 +392,7 @@ export class World {
     if (f.boss) {
       if (f.t < 0 && f.mode === 0 && f.age < 1.6) return false;
       const got = BOSSES[f.kind as BossId].hit(f, this, how, dmg);
-      if (got <= 0) { if (how === 'nadel' || how === 'wirbel') { this.emit({ t: 'clink', x: (f.x + fromX) / 2, y: (f.y + fromY) / 2 }); h.kx -= Math.cos(a) * 110; h.ky -= Math.sin(a) * 110; } f.hurt = Math.max(f.hurt, 0.12); return false; }
+      if (got <= 0) { if (how === 'nadel' || how === 'wirbel') { this.emit({ t: 'clink', x: (f.x + fromX) / 2, y: (f.y + fromY) / 2 }); if (f.kind !== 'gans') { h.kx -= Math.cos(a) * 110; h.ky -= Math.sin(a) * 110; } } f.hurt = Math.max(f.hurt, 0.12); return false; }
       f.hp -= got; f.hurt = 0.22; this.emit({ t: 'hit', x: f.x, y: f.y - f.z });
       if (f.hp <= 0) this.bossDown(f);
       return true;
@@ -384,6 +409,7 @@ export class World {
     const st = this.state, key = `foe:${f.kind}`; st.flags[key] = flag(st, key) + 1;
     if (this.wears('wabe') && (st.flags.wabe = flag(st, 'wabe') + 1) >= 8) { st.flags.wabe = 0; if (st.hp < st.max) { st.hp++; this.emit({ t: 'comb' }); } }
     this.lull(f);
+    if (f.kind === 'nebel') for (const s of [-1, 1]) { const k = this.spawn(f.big ? 'nebel' : 'nebelkind', f.x + s * 6, f.y); k.kvx = s * 130; k.hurt = 0.3; k.stun = 0.25; }
   }
   private lull(f: Foe) { this.foes.splice(this.foes.indexOf(f), 1); this.emit({ t: 'sleep', x: f.x, y: f.y, foe: f }); if (f.big) for (let i = 0; i < 4; i++) this.drop(i ? 'taler' : 'herz', f.x, f.y); else this.loot(f.x, f.y, 0.42); }
   private bossDown(f: Foe) {
@@ -412,6 +438,8 @@ export class World {
   }
 
   /* ------------------------------------------------ for foes */
+  /** Wind pushes whoever stands in it, a little slower than Mirle runs. */
+  blow(x: number, y: number, dt: number) { const h = this.hero; if (['roll', 'fall', 'fly', 'hold', 'dead'].includes(h.act)) return; h.kx += x * 540 * dt; h.ky += y * 540 * dt; }
   shoot(kind: ShotKind, x: number, y: number, a: number, v: number) { this.shots.push({ kind, x, y, px: x, py: y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, age: 0, life: 3.2, foe: true, room: this.room }); if (kind === 'samen' || kind === 'eis') this.emit({ t: 'plop', x, y }); }
   blast(x: number, y: number, r: number, dmg: number) { if (Math.hypot(this.hero.x - x, this.hero.y - y) < r + 4) this.hurt(dmg, x, y); }
   /** A boss closes up again and blows Mirle back, so that her last strike is never punished. */
@@ -421,7 +449,7 @@ export class World {
   /* ------------------------------------------------ time */
   step(dt: number, m: Move) {
     const h = this.hero, st = this.state;
-    this.wish = { x: m.x, y: m.y };
+    this.wish = { x: m.x, y: m.y }; this.wind = null;
     this.time += dt; st.seconds += dt; this.rollRest = Math.max(0, this.rollRest - dt);
     if (flag(st, 'waldkind') && st.hp > 0 && st.hp < st.max && Math.floor(this.time / 6) !== Math.floor((this.time - dt) / 6)) st.hp++;
     for (const b of [h, ...this.foes, ...this.shots, ...this.drops, ...this.bombs, ...this.rollers, ...(this.wing ? [this.wing] : []), ...(this.hook ? [this.hook] : [])]) { b.px = b.x; b.py = b.y; }
@@ -456,7 +484,7 @@ export class World {
     }
     if ((d.wait -= dt) > 0) return;
     d.wait = 0; d.n++;
-    const wave = def.waves ? def.waves[d.n - 1] : endless(d.n, this.rng), r = this.roomRect();
+    const wave = def.waves ? def.waves[d.n - 1] : endless(d.n, this.rng, flag(this.state, 'boss:d5') > 0), r = this.roomRect();
     this.emit({ t: 'wave', n: d.n, of: def.waves?.length ?? 0 });
     if (typeof wave === 'string') { this.boss = this.spawn(wave, (r.x0 + r.x1) / 2, r.y0 + 74); this.boss.t = -1.6; this.emit({ t: 'boss', name: this.boss.def.name }); return; }
     for (const [who, many] of wave) for (let i = 0; i < many; i++) {
@@ -470,7 +498,7 @@ export class World {
     const h = this.hero, a = this.area, st = this.state;
     if (m.held && st.items.nadel) { const was = h.charge; h.charge += dt; if (st.spin && was < this.full && h.charge >= this.full) this.emit({ t: 'charge' }); }
     if (h.act === 'slash' && h.t > (h.combo === 3 ? 0.32 : 0.24)) h.act = 'free';
-    if (h.act === 'roll' && h.t > ROLL) { h.act = 'free'; h.vx *= 0.4; h.vy *= 0.4; }
+    if (h.act === 'roll' && h.t > ROLL) { if (this.aloft && this.gap(Math.floor(h.x / T), Math.floor((h.y + 2) / T))) this.float(); else { this.alight(); h.vx *= 0.4; h.vy *= 0.4; } }
     if (h.act === 'spin' && h.t > 0.42) h.act = 'free';
     if (h.act === 'use' && h.t > 0.2) h.act = 'free';
     if (h.act === 'dead' || h.act === 'hold' || h.act === 'hook') { h.moving = false; h.vx = h.vy = 0; return; }
@@ -480,7 +508,8 @@ export class World {
       else { h.x += ((p.x - h.x) / d) * v; h.y += ((p.y - h.y) / d) * v; }
       return;
     }
-    if (h.act === 'fall') { if (h.t > 0.7) { h.act = 'free'; h.x = h.px = this.entry.x; h.y = h.py = this.entry.y; h.vx = h.vy = h.kx = h.ky = 0; h.safe = 1.2; this.pain(1); if (st.hp > 0) this.emit({ t: 'ouch', dmg: 1 }); } return; }
+    if (h.act === 'fall') { if (h.t > 0.7) { h.act = 'free'; h.x = h.px = this.entry.x; h.y = h.py = this.entry.y; h.vx = h.vy = h.kx = h.ky = 0; h.safe = 1.2; if (!this.wears('watte')) { this.pain(1); if (st.hp > 0) this.emit({ t: 'ouch', dmg: 1 }); } } return; }
+    if (h.act === 'glide') { this.glide(dt, m); return; }
     const tx = Math.floor(h.x / T), ty = Math.floor((h.y + 1) / T), g = a.g(tx, ty), len = Math.hypot(m.x, m.y);
     h.moving = len > 0.08;
     // Turning is locked during a swing, walking only slows down.
@@ -495,7 +524,11 @@ export class World {
     h.kx *= fade; h.ky *= fade;
     this.walk((h.vx + h.kx + belt[0] * 46) * dt, (h.vy + h.ky + belt[1] * 46) * dt);
     this.pushAt(dt, m);
-    if (a.pit(Math.floor(h.x / T), Math.floor((h.y + 2) / T))) { h.act = 'fall'; h.t = 0; h.moving = false; this.emit({ t: 'fall' }); return; }
+    const px = Math.floor(h.x / T), py = Math.floor((h.y + 2) / T);
+    if (!this.aloft && this.gap(px, py)) { if (a.stream(px, py) && flag(st, 'schirm')) this.float(); else this.fall(); return; }
+    // A wind catches whoever tumbles into it, except the one she just left.
+    if (h.act === 'roll' && this.aloft && a.stream(px, py) && (px !== this.left.x || py !== this.left.y)) { this.float(); return; }
+    const cloud = a.at(px, py); if (cloud?.k === 'puff' && !cloud.on && !this.aloft) { cloud.on = 1; cloud.t = 0; this.emit({ t: 'crumble', x: cloud.x, y: cloud.y }); }
     // Doors, portals, leaves and moss people work by walking into them.
     for (const t of this.around(h.x, h.y, 1)) {
       const s = t.s, dx = Math.abs(t.x - h.x), dy = Math.abs(t.y - h.y);
@@ -516,6 +549,28 @@ export class World {
         this.slide = { from, t: 0, dx: dx * 46, dy: dy * 46 };
       }
     }
+  }
+  private fall() { const h = this.hero; if (this.area.water(Math.floor(h.x / T), Math.floor((h.y + 2) / T))) this.emit({ t: 'splash', x: h.x, y: h.y }); h.act = 'fall'; h.t = 0; h.moving = false; this.emit({ t: 'fall' }); }
+  private float() { const h = this.hero; h.act = 'glide'; h.t = 0; h.charge = 0; this.emit({ t: 'glide' }); }
+  /** Feet down. Whoever lands on a rim is moved off it, so she does not stick to the water behind her. */
+  private alight() {
+    const h = this.hero, tx = Math.floor(h.x / T), ty = Math.floor((h.y + 2) / T); h.act = 'free';
+    if (this.touch(h.x, h.y)) { h.x = clamp(h.x, tx * T + HW, (tx + 1) * T - HW); h.y = clamp(h.y, ty * T + HH, (ty + 1) * T - HH); }
+  }
+  /** Under the dandelion: a little steering in still air, a free ride wherever a wind blows. */
+  private glide(dt: number, m: Move) {
+    const h = this.hero, tx = Math.floor(h.x / T), ty = Math.floor((h.y + 2) / T), s = this.area.stream(tx, ty), fade = Math.exp(-9 * dt);
+    h.moving = true; h.kx *= fade; h.ky *= fade;
+    if (!this.gap(tx, ty)) { this.alight(); h.vx *= 0.5; h.vy *= 0.5; return; }
+    if (s) {
+      // The middle of the wind pulls her in, so a corner never throws her out.
+      h.t = 0; const k = 1 - Math.exp(-9 * dt), cx = tx * T + 8, cy = ty * T + 6;
+      h.vx += ((s[0] * 104 || (cx - h.x) * 9) - h.vx) * k; h.vy += ((s[1] * 104 || (cy - h.y) * 9) - h.vy) * k; h.aim = Math.atan2(s[1], s[0]);
+    } else {
+      if (h.t > GLIDE + (this.wears('watte') ? 0.3 : 0)) { this.fall(); return; }
+      const v = Math.max(96, Math.hypot(h.vx, h.vy) - 160 * dt), a = Math.atan2(h.vy + m.y * 520 * dt, h.vx + m.x * 520 * dt); h.vx = Math.cos(a) * v; h.vy = Math.sin(a) * v; h.aim = a;
+    }
+    this.walk((h.vx + h.kx) * dt, (h.vy + h.ky) * dt);
   }
   private lastNo = -9;
   private nokey(big: boolean) { if (this.time - this.lastNo < 2.2) return; this.lastNo = this.time; this.emit({ t: 'nokey', big }); }
@@ -657,6 +712,7 @@ export class World {
     for (const t of this.area.things) {
       if (t.t < 9) t.t += dt;
       if (t.k === 'block') { t.x += clamp(t.tx * T + 8 - t.x, -60 * dt, 60 * dt); t.y += clamp(t.ty * T + 8 - t.y, -60 * dt, 60 * dt); }
+      else if (t.k === 'puff' && t.on) { if (t.t > (t.on === 1 ? HOLD : AWAY)) { t.on = t.on === 1 ? 2 : 0; t.t = 0; } }
       else if (t.k === 'thorn' && t.on && !t.gone) {
         if (t.t > 0.22) for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const o = this.area.at(t.tx + dx, t.ty + dy); if (o?.k === 'thorn' && !o.on) { o.on = 1; o.t = 0; this.emit({ t: 'burn', x: o.x, y: o.y }); } }
         if (t.t > 0.7) { t.gone = true; this.state.flags[t.id] = 1; }
@@ -692,5 +748,5 @@ export class World {
 
 const shove = (f: Foe, a: number, v: number) => { f.kvx = Math.cos(a) * v * f.def.light; f.kvy = Math.sin(a) * v * f.def.light; };
 /** Bosses that lie open can be walked up to. */
-const harmless = (f: Foe) => (f.kind === 'knurz' && f.mode === 4) || (f.kind === 'klapp' && f.mode === 4) || (f.kind === 'widder' && (f.mode === 2 || f.mode === 3)) || (f.kind === 'dornling' && (f.mode === 1 || f.mode === 3 || f.mode === 5));
+const harmless = (f: Foe) => (f.kind === 'knurz' && f.mode === 4) || (f.kind === 'klapp' && f.mode === 4) || (f.kind === 'widder' && (f.mode === 2 || f.mode === 3)) || (f.kind === 'dornling' && (f.mode === 1 || f.mode === 3 || f.mode === 5)) || (f.kind === 'gans' && f.mode >= 4);
 export type { Spec };
