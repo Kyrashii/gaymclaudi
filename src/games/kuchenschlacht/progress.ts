@@ -2,6 +2,7 @@ import type { Save } from '@kit/save';
 import { CAKES, MEDALS, earned, type CakeId, type Count } from './orden';
 import { BOOK, BOOK_ORDER, RECIPE_COSTS, type BookId, type GuestId, type Recipes, type TowerId } from './sim/data';
 import { dayOf, dishOf, follows, type Dish } from './sim/daily';
+import { COOKS, COOK_ORDER, type CookId } from './sim/koch';
 import { MAPS, mapIndex } from './sim/maps';
 import type { World } from './sim/world';
 
@@ -10,10 +11,12 @@ export interface ProgressData {
   recipes: Recipes; met: GuestId[]; map: string; speed: number; tour: number; served: number; rescued: number;
   /** Kitchen things whose card has been shown. */
   known: TowerId[];
+  /** Cook who comes along, cooks whose card has been shown, and whether one was ever sent somewhere. */
+  cook: CookId; cooks: CookId[]; sent: boolean;
   counts: Partial<Record<Count, number>>; medals: string[]; /** Medals the player has looked at. */ seen: number; cake: CakeId;
   dish: Dish | null; stamps: number; stamped: string; streak: number;
 }
-export const FRESH: ProgressData = { stars: {}, hard: {}, endless: {}, recipes: {}, met: [], map: 'w1', speed: 1, tour: 0, served: 0, rescued: 0, known: [], counts: {}, medals: [], seen: 0, cake: 'klassisch', dish: null, stamps: 0, stamped: '', streak: 0 };
+export const FRESH: ProgressData = { stars: {}, hard: {}, endless: {}, recipes: {}, met: [], map: 'w1', speed: 1, tour: 0, served: 0, rescued: 0, known: [], cook: 'minka', cooks: [], sent: false, counts: {}, medals: [], seen: 0, cake: 'klassisch', dish: null, stamps: 0, stamped: '', streak: 0 };
 /** Every third dish of the day pays a star. */
 export const STAMPS = 3;
 
@@ -38,9 +41,16 @@ export class Progress {
   get spent() { return BOOK_ORDER.reduce((s, id) => s + RECIPE_COSTS.slice(0, this.data.recipes[id] ?? 0).reduce((a, b) => a + b, 0), 0); }
   get free() { return this.earned - this.spent; }
   cost(id: BookId) { const n = this.data.recipes[id] ?? 0; return n < BOOK[id].length ? RECIPE_COSTS[n] : null; }
-  canLearn(id: BookId) { const c = this.cost(id); return c !== null && c <= this.free && (id === 'kueche' || this.kitchen.includes(id)); }
+  canLearn(id: BookId) { const c = this.cost(id); return c !== null && c <= this.free && this.has(id); }
+  /** Whether this chapter of the recipe book is of any use yet. */
+  has(id: BookId) { return id === 'kueche' || (id === 'koch' ? this.team.length > 0 : this.kitchen.includes(id)); }
   learn(id: BookId) { if (!this.canLearn(id)) return false; this.data.recipes[id] = (this.data.recipes[id] ?? 0) + 1; this.write(); return true; }
   forget() { this.data.recipes = {}; this.write(); }
+
+  /** Cooks that have joined so far, and the one who comes along. */
+  get team(): CookId[] { return COOK_ORDER.filter((id) => this.won(COOKS[id].after)); }
+  get cook(): CookId | undefined { const t = this.team; return t.includes(this.data.cook) ? this.data.cook : t[0]; }
+  get newCook(): CookId | null { return this.team.find((id) => !this.data.cooks.includes(id)) ?? null; }
 
   /** Next kitchen thing the player owns but has not been shown. */
   get unseen(): TowerId | null { return this.kitchen.find((t) => !this.data.known.includes(t)) ?? null; }
