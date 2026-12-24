@@ -40,3 +40,6 @@
 - Pfiffikus paints its terrain at runtime from text maps, so a level costs a few lines and no art.
 - A solver plays the real movement rules to prove that every light, spoon and exit in Pfiffikus can be reached. It ignores foes; the ways it finds are stored in wege.json so the test takes a second.
 - An open Pfiffikus boss does not hurt on touch, and stays harmless for a moment after it closes.
+- Pfiffikus' steam tower is built from the date, so everybody climbs the same one for a day and can learn it. It starts without teas from the shelf, so every record is comparable.
+- Every storey of the tower starts and ends on a full floor. The solver checks each one alone, and any order is climbable.
+- A visit to a Pfiffikus level is only recorded as a ghost when it began at the start. Six letters per tenth of a second keep all ghosts under 100 KB.

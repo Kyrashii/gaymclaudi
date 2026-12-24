@@ -6,15 +6,19 @@ import delft from '../art/kanne-delft.png?url';
 import kupfer from '../art/kanne-kupfer.png?url';
 import rose from '../art/kanne-rose.png?url';
 import nacht from '../art/kanne-nacht.png?url';
+import hummel from '../art/kanne-hummel.png?url';
+import lok from '../art/kanne-lok.png?url';
+import taube from '../art/kanne-taube.png?url';
 import { BY_ID } from '../levels';
 import type { WorldId } from '../sim/level';
 import { TEAS, type TeaId } from '../sim/teas';
 import type { World } from '../sim/world';
 import { BOSS_GOALS, WORLDS, type Progress, type Result } from '../progress';
 import { ICONS, type Icon } from './icons';
-import { SKINS, type SkinId } from './skins';
+import { EXTRAS, hearts, type Climb, type Extra } from '../sim/turm';
+import { SKINS, STEAMS, type SkinId, type SteamId } from './skins';
 
-const FACE: Record<SkinId, string> = { rot, minze, delft, kupfer, rose, nacht };
+const FACE: Record<SkinId, string> = { rot, minze, delft, kupfer, rose, nacht, hummel, lok, taube };
 type Kid = Node | string | null | false | undefined;
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', ...kids: Kid[]): HTMLElementTagNameMap[K] {
   const e = document.createElement(tag);
@@ -38,6 +42,10 @@ export interface Actions {
   start(id: string): void;
   move(by: number): void;
   world(id: WorldId): void;
+  /** Into the steam tower; `fresh` drops a climb that was left half way. */
+  climb(fresh: boolean): void;
+  choose(e: Extra): void;
+  reroll(): void;
 }
 
 export class Ui {
@@ -93,7 +101,8 @@ export class Ui {
       el('div', 'pf-level', turn(-1, 'Level davor', '‹'), el('div', '', el('small', '', label(id)), el('h3', '', shut && n === '6' ? 'Geheimes Level' : def.name),
         shut ? el('p', 'pf-why', shut) : el('div', 'pf-marks', ...[0, 1, 2].map((i) => icon(m.spoons.includes(i) ? 'loeffel' : 'loeffel-leer')), n === '5' ? null : icon(m.clock ? 'uhr' : 'uhr-leer'), el('small', '', m.best ? clock(m.best) : `Ziel ${clock(def.par).slice(0, -2)}`))), turn(1, 'Nächstes Level', '›')),
       go,
-      el('nav', 'pf-nav', this.button([icon('hagebutte'), 'Teeregal'], 'pf-small', () => this.shelf(p, id)), this.button([icon('dampf'), 'Kannen'], 'pf-small', () => this.pots(p, id))));
+      el('nav', 'pf-nav', this.button([icon('hagebutte'), 'Teeregal'], 'pf-small', () => this.shelf(p, id)), this.button([icon('dampf'), 'Kannen'], 'pf-small', () => this.pots(p, id)),
+        this.button([icon(p.turmOpen() ? 'turm' : 'schloss'), 'Turm'], `pf-small${p.turmOpen() ? '' : ' shut'}`, () => (p.turmOpen() ? this.turm(p, id) : this.toast('Der Turm öffnet, wenn der Toaster besiegt ist')), p.turmOpen() ? 'tap' : 'nope')));
     this.show(el('section', 'pf-map', el('header', '', this.button('Titel', 'pf-back', () => this.act.title(), 'back'), this.purse(p)), card), card);
     this.onKey = (k) => { if (k === 'ArrowLeft' || k === 'KeyA') this.act.move(-1); if (k === 'ArrowRight' || k === 'KeyD') this.act.move(1); if (k === 'Enter' || k === 'Space') go.click(); if (k === 'Escape') this.act.title(); };
   }
@@ -118,14 +127,56 @@ export class Ui {
     this.panel('Teeregal', 'Zwei Sorten passen gleichzeitig in den Kessel.', p, list, id);
     list.scrollTop = scroll;
   }
-  private pots(p: Progress, id: string) {
-    const n = p.spoons(), list = el('div', 'pf-list pf-grid', ...SKINS.map((s) => {
-      const open = n >= s.spoons, b = el('button', `pf-pot${p.data.skin === s.id ? ' on' : ''}${open ? '' : ' shut'}`, kettle(s.id), el('strong', '', open ? s.name : '???'), open ? null : el('small', '', icon('loeffel', 0.7), `${n}/${s.spoons}`));
-      b.type = 'button'; b.setAttribute('aria-pressed', String(p.data.skin === s.id));
-      b.onclick = () => { if (!open) { this.act.sound('nope'); this.toast(`Dafür brauchst du ${s.spoons} Goldlöffel`); return; } p.data.skin = s.id; p.write(); this.act.sound('brew'); this.haptic('bump'); this.pots(p, id); };
+  private pots(p: Progress, id: string, scroll = 0) {
+    const unit = { loeffel: 'Goldlöffel', uhr: 'Uhren', turm: 'Meter im Turm' }, d = p.data;
+    const again = () => { this.haptic('bump'); this.pots(p, id, list.scrollTop); };
+    const pots = SKINS.map((s) => {
+      const { have, need } = p.toward(s.id), open = have >= need, b = el('button', `pf-pot${d.skin === s.id ? ' on' : ''}${open ? '' : ' shut'}`, kettle(s.id), el('strong', '', open ? s.name : '???'), open ? null : el('small', '', icon(s.need, 0.7), `${have}/${need}`));
+      b.type = 'button'; b.setAttribute('aria-pressed', String(d.skin === s.id));
+      b.onclick = () => { if (!open) { this.act.sound('nope'); this.toast(`Dafür brauchst du ${need} ${unit[s.need]}`); return; } d.skin = s.id; p.write(); this.act.sound('brew'); again(); };
       return b;
-    }));
-    this.panel('Kannen', 'Goldlöffel öffnen neue Kannen.', p, list, id);
+    });
+    const steams = (Object.keys(STEAMS) as SteamId[]).map((t) => {
+      const q = STEAMS[t], own = d.steams.includes(t), on = d.steam === t, b = el('button', `pf-steam${on ? ' on' : own ? ' own' : d.sugar >= q.price ? ' can' : ''}`, el('span', `pf-cloud ${q.shape}`, ...[0, 1, 2].map((i) => { const c = el('i'); c.style.background = q.colors.length ? q.colors[Math.floor((i * q.colors.length) / 3)] : '#fff'; return c; })), el('strong', '', q.name), el('small', '', ...(own ? [on ? 'Im Kessel' : 'Im Regal'] : [icon('zucker', 0.7), String(q.price)])));
+      b.type = 'button'; b.setAttribute('aria-pressed', String(on));
+      b.onclick = () => { const r = p.pickSteam(t); if (r === 'arm') { this.act.sound('nope'); this.toast(`Dir fehlen ${q.price - d.sugar} Zuckerstücke`); return; } this.act.sound(r === 'gekauft' ? 'buy' : 'brew'); again(); };
+      return b;
+    });
+    const list = el('div', 'pf-list pf-grid', ...pots, el('h3', '', 'Dampf'), ...steams);
+    this.panel('Kannen', 'Löffel, Uhren und Turmmeter öffnen Kannen.', p, list, id);
+    list.scrollTop = scroll;
+  }
+
+  private stat(name: Icon, big: string, small: string, cls = '') { return el('div', cls, icon(name), el('b', '', big), el('small', '', small)); }
+  /** The door of the steam tower. */
+  turm(p: Progress, id: string) {
+    const t = p.turmDay(), c = t.climb, back = () => this.map(p, id), next = SKINS.filter((s) => s.need === 'turm' && !p.skinOpen(s.id))[0];
+    const go = this.button(c ? `Weiter bei ${c.metres} m` : 'Losklettern', 'key', () => this.act.climb(false));
+    const sheet = el('div', 'pf-sheet pf-tower', el('div', 'pf-badge', icon('turm', 3)), el('h2', '', 'Dampfturm'), el('p', 'pf-line', 'Von unten kocht das Frühstück hoch. Wie weit kommst du? Jeden Tag steht hier ein neuer Turm.'),
+      el('div', 'pf-tally', this.stat('turm', `${t.today} m`, 'Heute'), this.stat('loeffel', `${t.best} m`, 'Rekord', t.best ? 'have' : '')),
+      next ? el('p', 'pf-gift', icon('dampf', 0.8), `Neue Kanne ab ${next.much} m`) : null,
+      el('div', 'pf-keys', go, el('div', 'pf-nav', c ? this.button('Von vorn', 'pf-small', () => this.act.climb(true)) : null, this.button('Zur Karte', 'pf-small', back, 'back'))));
+    this.show(el('section', 'pf-over', sheet), sheet);
+    this.onKey = (k) => { if (k === 'Escape') back(); if (k === 'Enter' || k === 'Space') go.click(); };
+  }
+  /** Between two stages: one of three ingredients. */
+  brew(p: Progress, c: Climb, price: number) {
+    const born = performance.now(), most = hearts(c, p.data.easy);
+    const pick = (c.offer ?? []).map((e) => { const x = EXTRAS[e], have = c.extras.filter((q) => q === e).length, b = el('button', 'pf-row own', icon(e, 1.5), el('span', 'pf-text', el('strong', '', x.name), el('small', '', x.text)), have ? el('em', '', `×${have}`) : null); b.type = 'button'; b.onclick = () => { if (performance.now() - born < 350) return; this.act.sound('brew'); this.haptic('bump'); this.act.choose(e); }; return b; });
+    const roll = this.button([`Andere Zutaten`, icon('zucker', 0.8), String(price)], `pf-small pf-roll${p.data.sugar + c.sugar >= price ? '' : ' shut'}`, () => this.act.reroll(), null);
+    const sheet = el('div', 'pf-sheet pf-brew', kettle(p.data.skin), el('small', '', `Etappe ${c.stage} geschafft`), el('h2', '', `${c.metres} Meter`),
+      el('div', 'pf-hearts', ...Array.from({ length: most }, (_, i) => { const h = icon('herz', 0.8); if (i >= c.hp) h.classList.add('off'); return h; })),
+      el('p', 'pf-line', 'Was kommt in den Tee?'), ...pick, roll);
+    this.show(el('section', 'pf-over', sheet), sheet);
+  }
+  fallen(p: Progress, metres: number, sugar: number, r: { record: boolean; day: boolean; news: string[] }) {
+    const born = performance.now(), guard = (f: () => void) => () => { if (performance.now() - born > 600) f(); }, t = p.data.turm;
+    const go = this.button('Noch einmal', 'key', guard(() => this.act.climb(true)));
+    const sheet = el('div', 'pf-sheet', kettle(p.data.skin), el('small', '', 'Dampfturm'), el('h2', '', `${metres} Meter`), el('p', 'pf-line', r.record ? 'So hoch warst du noch nie!' : r.day ? 'Dein bester Aufstieg heute!' : metres > t.best * 0.8 ? 'Ganz knapp am Rekord!' : 'Der Tee ist übergekocht'),
+      el('div', 'pf-tally', this.stat('loeffel', `${t.best} m`, r.record ? 'Neuer Rekord!' : 'Rekord', r.record ? 'have' : ''), this.stat('zucker', `+${sugar}`, `${p.data.sugar} im Vorrat`)),
+      ...r.news.map((n) => el('p', 'pf-news', n)), el('div', 'pf-keys', go, el('div', 'pf-nav', this.button('Zur Karte', 'pf-small', guard(() => this.act.map())))));
+    this.show(el('section', 'pf-over', sheet), sheet);
+    this.onKey = (k) => { if (k === 'Enter' || k === 'Space') go.click(); };
   }
 
   result(p: Progress, w: World, r: Result, next: string | null) {

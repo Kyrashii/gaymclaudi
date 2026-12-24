@@ -51,4 +51,22 @@ export default async ({ page, check, drag }) => {
   await page.getByText('Weiter zu 1-2').tap();
   await page.waitForFunction(() => __game.debug.world.def.id === 'wiese-2');
   check(await page.evaluate(() => { const m = __game.debug.progress.mark('wiese-1'); return m.done && m.spoons.includes(1); }), 'the finished level or its spoon is not saved');
+
+  // The steam tower: a stage, an ingredient, a killed tab in between, a fall.
+  await page.evaluate(() => { const d = __game.debug; d.progress.data.levels['wiese-5'] = { done: true, spoons: [0], clock: false, best: 60 }; d.map(); });
+  const tower = async (label) => { await page.locator('.pf-nav button', { hasText: 'Turm' }).tap(); await page.locator('.pf-keys button', { hasText: label }).first().tap(); };
+  await tower('Losklettern');
+  await page.waitForFunction(() => __game.debug.climb && __game.debug.mode === 'level');
+  await world('w.win()');
+  await page.waitForSelector('.pf-brew .pf-row');
+  await page.reload();
+  await page.waitForSelector('[data-ready]');
+  await page.getByText('Zur Karte').tap();
+  await tower('Weiter bei');
+  await page.waitForTimeout(450);
+  await page.locator('.pf-brew .pf-row').first().tap();
+  await page.waitForFunction(() => __game.debug.world.def.id === 'turm-2');
+  await world('Object.assign(w, { hp: 1, shield: 0, safe: 0 }) && w.hurt(0) && 0');
+  await page.waitForSelector('.pf-over .pf-tally');
+  check(await page.evaluate(() => { const t = __game.debug.progress.data.turm; return t.best > 30 && t.best === t.today && t.climb === null; }), 'the climb is not booked');
 };
