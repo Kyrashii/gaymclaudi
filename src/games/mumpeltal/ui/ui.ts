@@ -37,7 +37,7 @@ export class Ui {
   constructor(private ctx: GameContext, readonly st: State, pics: Pictures, private on: Actions) {
     this.pics = pics; ctx.ui.style.setProperty('--icons', `url(${iconsUrl})`); ctx.ui.style.setProperty('--icon-count', String(ICONS.length));
     this.actBtn = button('mt-act', () => on.act()); this.menuBtn = button('mt-menu-btn', () => { on.sound('open'); this.menu(); }, icon('menue', 1.6)); this.menuBtn.setAttribute('aria-label', 'Menü');
-    this.hud.append(this.actBtn, this.menuBtn); this.hud.hidden = true; ctx.ui.append(this.hud, this.layer, this.toasts);
+    this.hud.append(this.actBtn, this.menuBtn); this.hud.hidden = this.actBtn.hidden = true; ctx.ui.append(this.hud, this.layer, this.toasts);
     ctx.input.on('key', (k) => { if (k === 'Space' || k === 'Enter' || k === 'KeyE') { if (this.next && !(document.activeElement instanceof HTMLButtonElement && this.layer.contains(document.activeElement))) this.next(); } });
   }
   get open() { return this.layer.childElementCount > 0; }
@@ -216,7 +216,10 @@ export class Ui {
     p.querySelector('.mt-puste')!.replaceChildren(...Array.from({ length: 5 }, (_, n) => el('i', n < s.breath ? 'on' : '')));
     p.querySelector('.mt-marks')!.replaceChildren(...(m.status ? [el('span', 'mt-status', icon(m.status, 0.9), STATUS_INFO[m.status].name)] : []), ...(['kraft', 'schutz', 'tempo'] as const).filter((q) => s.stages[q]).map((q) => el('span', s.stages[q] > 0 ? 'mt-mark up' : 'mt-mark', icon(q, 0.8), (s.stages[q] > 0 ? '▲' : '▼').repeat(Math.abs(s.stages[q])))));
   }
-  message(text: string) { this.panel.replaceChildren(el('p', 'mt-msg', text)); }
+  message(text: string) {
+    const log = this.panel.querySelector('.mt-msg.log') ?? el('div', 'mt-msg log'); if (!log.isConnected) this.panel.replaceChildren(log);
+    log.append(el('p', '', text)); while (log.childElementCount > 4) log.firstChild!.remove();
+  }
   /** Waits for a tap, for lines one must not miss. */
   tapOn(text: string) { return new Promise<void>((done) => { const p = button('mt-msg tap', () => { this.next = null; this.on.sound('tap'); done(); }, text, el('i', 'mt-more')); this.panel.replaceChildren(p); this.next = () => { this.next = null; this.on.sound('tap'); done(); }; }); }
   flash(text: string, cls = '') { const f = el('p', `mt-flash ${cls}`, text); this.fightEl?.append(f); setTimeout(() => f.remove(), 750); }

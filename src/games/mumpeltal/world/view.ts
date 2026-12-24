@@ -61,7 +61,7 @@ export class WorldView {
     const shadow = (x: number, y: number, s: number) => r.disc(x, y, s, s * 0.45, [0.12, 0.08, 0.25], 0.3);
     for (const o of m.things) {
       const cx = (o.x + o.w / 2) * TILE, cy = (o.y + o.h) * TILE; if (!see(cx, cy, 90) || (o.when && !o.when(f))) continue;
-      const [x, y] = this.foot(o), name = o.id === 'hebel' && d.gates ? 'hebel-an' : o.name, l = atlas.look(name, 'idle', t + o.x * 0.7);
+      const [fx, fy] = this.foot(o), loose = o.name.startsWith('blume'), x = fx + (loose ? Math.round((hash2(o.x, o.y, 3) - 0.5) * 9) : 0), y = fy + (loose ? Math.round((hash2(o.x, o.y, 4) - 0.5) * 9) : 0), name = o.id === 'hebel' && d.gates ? 'hebel-an' : o.name, l = atlas.look(name, 'idle', t + o.x * 0.7);
       const float = name === 'ballon' ? Math.sin(t * 1.3 + o.x) * 1.6 : 0;
       const back = o.flat || o.name === 'bild' || o.name === 'fenster' || o.name === 'zahnrad';
       put(back ? -1e6 + cy : cy - 4, () => r.sprite(l.frame, x, y + float, { flip: l.flip, glow: o.light && dark > 0.4 ? 0.12 : 0 }));

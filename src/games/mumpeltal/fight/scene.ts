@@ -141,11 +141,16 @@ export class Scene {
   }
 
   /* ---------------------------------------------- picture */
-  draw(tint: Rgb, trees: string[]) {
+  draw(tint: Rgb, trees: string[], plants: string[]) {
     const { r } = this, { atlas } = r, { W, w, wide } = this.area; this.layout();
     r.begin(Math.sin(this.time * 90) * this.shake, Math.cos(this.time * 77) * this.shake * 0.7);
     r.imageAt('stage', 0, 0, W, r.gl.canvas.height, 0, 0, {});
     trees.forEach((name, i) => { const f = atlas.look(name, 'idle', 0).frame, x = (i + 0.5) * (W / trees.length) + (hash2(i, 41) - 0.5) * 24, y = this.horizon + 3 + hash2(i, 42) * 5; if (!wide && Math.abs(x - this.bodies.foe.x) < 26) return; r.sprite(f, x, y, { tint: [0.9, 0.94, 1] }); });
+    if (plants.length) for (let i = 0; i < 26; i++) {
+      const x = hash2(i, 51) * W, y = this.horizon + 12 + hash2(i, 52) * (r.gl.canvas.height - this.horizon - 12), { foe, me } = this.bodies;
+      if ([foe, me].some((b) => Math.hypot(x - b.x, (y - b.y) * 2.6) < (b === me ? 68 : 56))) continue;
+      const name = plants[Math.floor(hash2(i, 53) * plants.length)]; r.sprite(atlas.look(name, 'idle', this.time * 0.5 + i).frame, x, y, { flip: i % 2 > 0 });
+    }
     if (this.trainer) { const t = this.trainer, x = lerp(w + 30, t.x, ease.out(t.k)), l = atlas.look(t.sheet, t.k < 1 && t.k > 0 ? 'walk' : 'idle', this.time, Math.PI * 0.75); r.disc(x, this.bodies.foe.y - 10, 12, 5, [0.1, 0.08, 0.2], 0.3); r.sprite(l.frame, x, this.bodies.foe.y - 10, { flip: l.flip, sx: 1.6, sy: 1.6 }); }
     for (const who of ['foe', 'me'] as Who[]) {
       const b = this.bodies[who]; if (!b.mon) continue;

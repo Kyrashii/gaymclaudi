@@ -1,9 +1,10 @@
-import { Atlas, FloatingStick, Renderer, pixelFont, type AtlasJson, type CreateGame, type Game } from '@kit';
+import { Atlas, clamp, FloatingStick, Renderer, pixelFont, type AtlasJson, type CreateGame, type Game } from '@kit';
 import atlasJson from './art/atlas.json';
 import colorUrl from './art/atlas.webp?url';
 import normalUrl from './art/atlas.n.webp?url';
 import { Director } from './director';
 import { Scene } from './fight/scene';
+import meta from './meta';
 import { SONGS, play } from './sound';
 import { FRESH, State, clock } from './state';
 import { Pictures } from './ui/dom';
@@ -17,7 +18,7 @@ const create: CreateGame = async (ctx) => {
   const { audio, input, haptic } = ctx;
   const [atlas, font] = await Promise.all([Atlas.load(atlasJson as AtlasJson, colorUrl, normalUrl), pixelFont('Jersey', 13)]);
   const renderer = new Renderer(ctx.canvas, atlas, font), st = new State(ctx.save('stand', FRESH)), view = new WorldView(renderer), scene = new Scene(renderer), stick = new FloatingStick(input, ctx.view);
-  let mode: 'title' | 'play' = 'title', hints = 0;
+  let mode: 'title' | 'play' = 'title', hints = 0, near = 0;
 
   const world = new World(st, {
     exit: (e) => void story.exit(e), spot: (s) => void story.run(() => s.run(story)), wild: (r) => void story.wild(r), trainer: (a) => void story.run(() => story.trainer(a, true)), use: (t) => void story.use(t),
@@ -71,8 +72,11 @@ const create: CreateGame = async (ctx) => {
       if ((hints += dt) > 6) { hints = 0; const h = HINTS.find(([k, when]) => !st.d.told.includes(k) && when()); if (h) { st.d.told.push(h[0]); ui.toast(h[2]); } }
     },
     render(_alpha, dt) {
+      // Small rooms move closer to the camera, fights always use the full stage.
+      const { map } = world, short = scene.on ? meta.view!.short! : clamp((ctx.canvas.width < ctx.canvas.height ? map.w : map.h) * 16 + 4, 140, meta.view!.short!);
+      if (short !== near) { near = short; ctx.view.configure({ short }); }
       const d = Math.min(dt, 0.05);
-      if (scene.on) { const { biome } = world.map, l = biome.indoor ? (biome.dark ? ([0.8, 0.78, 0.95] as const) : ([0.98, 0.95, 0.95] as const)) : daylight(clock(st.d.time)); scene.draw([0.3 + l[0] * 0.7, 0.3 + l[1] * 0.7, 0.35 + l[2] * 0.65], biome.look === 'innen' || biome.look === 'hoehle' ? [] : [0, 1, 2, 3, 4, 5, 6].map((i) => biome.trees[i % biome.trees.length])); }
+      if (scene.on) { const { biome } = world.map, l = biome.indoor ? (biome.dark ? ([0.8, 0.78, 0.95] as const) : ([0.98, 0.95, 0.95] as const)) : daylight(clock(st.d.time)); scene.draw([0.3 + l[0] * 0.7, 0.3 + l[1] * 0.7, 0.35 + l[2] * 0.65], biome.look === 'innen' || biome.look === 'hoehle' ? [] : [0, 1, 2, 3, 4, 5, 6].map((i) => biome.trees[i % biome.trees.length]), biome.indoor ? [] : [...biome.flowers, biome.tall, biome.tall]); }
       else view.draw(world, d, { stick: mode === 'play' && !world.busy && Math.hypot(stick.x, stick.y) > 0 ? stick.base : null });
     },
     pause: () => { if (mode === 'play') { if (!scene.on && !world.busy) story.save(); else st.write(); } },
