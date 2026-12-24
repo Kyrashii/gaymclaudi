@@ -62,12 +62,13 @@ const create: CreateGame = async (ctx) => {
   function measure() { view.head = mode === 'title' ? 0 : ctx.view.width > ctx.view.height ? 4 : Math.ceil(ui.headHeight / ctx.view.css) - ctx.view.safe.top; }
 
   /* ------------------------------------------------ thumbs */
+  // The left flipper points right, so it is side 1.
   const sides = new Map<Touch, -1 | 1 | 0>(); let spring: Touch | 'key' | null = null, keyLeft = false, keyRight = false;
-  const hands = () => { if (auto) return; const on = (s: -1 | 1) => [...sides.values()].some((v) => v === s || v === 0) || (s < 0 ? keyLeft : keyRight); world.press(-1, on(-1)); world.press(1, on(1)); };
+  const hands = () => { if (auto) return; const on = (s: -1 | 1) => [...sides.values()].some((v) => v === s || v === 0) || (s > 0 ? keyLeft : keyRight); world.press(-1, on(-1)); world.press(1, on(1)); };
   input.on('down', (t) => {
     if (mode !== 'play' || world.phase !== 'play') return;
     if (world.waiting && !spring) { spring = t; world.charge(true); return; }
-    sides.set(t, progress.data.oneThumb ? 0 : t.x < ctx.view.width / 2 ? -1 : 1); hands(); drain();
+    sides.set(t, progress.data.oneThumb ? 0 : t.x < ctx.view.width / 2 ? 1 : -1); hands(); drain();
   });
   input.on('up', (t) => { if (t === spring) { spring = null; if (mode === 'play') world.charge(false); drain(); } if (sides.delete(t)) { hands(); drain(); } });
   input.on('swipe', (t) => { if (mode === 'play' && t.dir !== 'down' && !world.waiting) { if (!world.nudge(t.dir === 'left' ? -1 : t.dir === 'right' ? 1 : 0)) play(audio, 'nope'); drain(); } });

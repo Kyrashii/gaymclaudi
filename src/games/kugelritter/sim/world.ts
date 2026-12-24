@@ -115,7 +115,7 @@ export class World {
     // Lit lane lights walk with the flippers, so the last one can be steered under the ball.
     for (const g of CASCADE) {
       const l = this.t.lanes.filter((x) => x.group === g), was = l.map((x) => this.lit.has(x.id));
-      if (l.length > 1) l.forEach((x, i) => { if (was[(i - side + l.length) % l.length]) this.lit.add(x.id); else this.lit.delete(x.id); });
+      if (l.length > 1) l.forEach((x, i) => { if (was[(i + side + l.length) % l.length]) this.lit.add(x.id); else this.lit.delete(x.id); });
     }
     for (const h of this.held) if (h.hole.aim && h.age > 0.25) h.time = 0;
   }

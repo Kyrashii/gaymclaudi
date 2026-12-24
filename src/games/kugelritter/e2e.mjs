@@ -5,8 +5,7 @@ export default async ({ page, check, drag }) => {
   await page.getByRole('button', { name: /Eichelernte/ }).tap();
   check((await world('w.quest?.m.id')) === 'eicheln', 'the chosen errand did not start');
   const pull = await drag([[0.5, 0.6]], { hold: true });
-  await page.waitForTimeout(500);
-  check((await world('w.power')) > 0.2, 'holding does not wind up the spring');
+  await page.waitForFunction(() => __game.debug.world.power > 0.2, null, { timeout: 5000 }).catch(() => check(false, 'holding does not wind up the spring'));
   await pull.up();
   await page.waitForFunction(() => !__game.debug.world.waiting);
   const left = await drag([[0.2, 0.8]], { hold: true });

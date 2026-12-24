@@ -52,7 +52,7 @@ export class Boss {
     b.vx += nx * 90; b.vy += ny * 90 + (this.awake ? 60 : 0);
     if (!this.awake) {
       this.hurt = 0.4; w.add(500, x, y, true);
-      if (w.bossReady) this.wake(); else { w.emit({ t: 'boss', what: 'tock', x, y }); if (!this.gone) { const n = 3 - w.done.length; w.emit({ t: 'say', text: n === 1 ? 'Er schläft fest. Noch ein Auftrag!' : `Schläft tief und fest. Noch ${n} Aufträge!` }); } }
+      if (w.bossReady) this.wake(); else { w.emit({ t: 'boss', what: 'tock', x, y }); if (!this.gone) { const n = 3 - w.done.length; w.emit({ t: 'say', text: n === 1 ? 'Schläft tief und fest. Noch ein Auftrag!' : `Schläft tief und fest. Noch ${n} Aufträge!` }); } }
       return;
     }
     if (this.state === 'weg') { this.hurt = 0.25; w.emit({ t: 'boss', what: 'tock', x, y }); w.add(200, x, y); if (this.table === 'uhr') this.actTime -= 0.8; return; }

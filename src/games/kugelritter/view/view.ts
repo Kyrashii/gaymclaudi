@@ -53,6 +53,7 @@ export class View {
     for (let k = 0; k < 1100 && this.props.length < 84; k++) {
       const x = round(-56 + hash2(k, 1, 31) * (W + 120)), y = round(-20 + hash2(k, 2, 31) * (H + 110)), inside = x > 4 && x < W - 4;
       if (this.art.depth(x, y) < (inside ? 9 : 13) || this.art.depth(x, y - 7) < 3 || this.props.some((p) => hypot(p.x - x, (p.y - y) * 1.3) < 21)) continue;
+      if (x > 180 && x < 214 && y > H - 50) continue;
       if (w.t.holes.some((h) => hypot(h.x - x, h.y - y) < 34)) continue;
       if (w.t.rails.some(({ rail }) => { for (let q = 0; q < rail.path.length; q += 8) { const p = rail.path.point(q); if (hypot(p.x - x, p.y - y + 6) < 14) return true; } return false; })) continue;
       const kind = hash2(k, 3, 31);
