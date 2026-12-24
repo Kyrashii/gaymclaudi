@@ -143,7 +143,7 @@ const alle: Record<string, CardDef> = {
   knopfjagd: { name: 'Knopfjagd', hero: 'alle', type: 'hieb', rarity: 2, cost: 2, aim: true, once: true, v: { d: [16, 22], n: [18, 25] }, text: '{d} Schaden. Fällt der Gegner davon um, findest du {n} Knöpfe.', play: (b, v, t) => { b.hit(t, v.d); if (t.gone) b.party.knoepfe += v.n; } },
   vorlesen: { name: 'Vorlesen', hero: 'alle', type: 'traum', rarity: 3, cost: [2, 1], text: 'Du ziehst jede Runde 1 Karte mehr.', play: (b) => b.give(b.hero, 'vorlesen', 1) },
   nachtlicht: { name: 'Nachtlicht', hero: 'alle', type: 'traum', rarity: 3, cost: 2, v: { n: [2, 3] }, text: 'Zu Beginn jeder Runde heilst du {n} Watte.', play: (b, v) => b.give(b.hero, 'nachtlicht', v.n) },
-  frischgestopft: { name: 'Frisch gestopft', hero: 'alle', type: 'kniff', rarity: 3, cost: [2, 1], once: true, text: 'Nähe alle deine Karten für diesen Kampf.', play: (b) => { for (const x of [b.s.draw, b.s.hand, b.s.discard].flat()) if (CARDS[x.id].type !== 'plunder') x.up = true; } },
+  frischgestopft: { name: 'Frisch gestopft', hero: 'alle', type: 'kniff', rarity: 3, cost: [2, 1], once: true, text: 'Nähe alle deine Karten für diesen Kampf.', play: (b) => { for (const x of [b.s.draw, b.s.hand, b.s.discard].flat()) if (CARDS[x.id].type !== 'plunder') x.up = true; b.ev.push({ t: 'sewn' }); } },
   klecks: { name: 'Klecks', hero: 'okka', type: 'hieb', rarity: 4, cost: 0, aim: true, once: true, v: { d: [4, 6] }, text: '{d} Schaden.', live: (b, v) => ({ d: v.d + b.st(b.hero, 'kleckskunst') }), play: (b, v, t) => { b.hit(t, v.d); } },
 };
 

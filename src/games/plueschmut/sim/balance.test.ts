@@ -12,7 +12,6 @@ test.each<HeroId>(['bruno', 'okka', 'wolke'])('%s: a mediocre player gets far, s
     if (s.act === 0 && s.path.length <= 4) early++;
     if (s.act > 0) kitchen++;
   }
-  console.log(hero, { wins, early, kitchen });
   expect(wins).toBeGreaterThan(0); expect(wins).toBeLessThan(N * 0.45);
   expect(early).toBeLessThan(N * 0.08); expect(kitchen).toBeGreaterThan(N * 0.35);
 }, 240_000);

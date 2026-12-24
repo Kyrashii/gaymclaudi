@@ -276,6 +276,7 @@ export class BattleUi {
       case 'baa': stage.baa(e.i); if (e.k === 'bock') { const s = stage.sheep[e.i], to = this.pos(this.foes()[0]?.key ?? 'hero'); if (s && to) stage.throw('stern', s.x, s.y - 8, to.x, to.y); } sound('maeh'); return e.k === 'bock' ? 0.2 : 0.1;
       case 'relic': this.host.relic(e.id); sound('fundstueck'); return 0.04;
       case 'puste': { const me = this.pos('hero'); if (me && e.n > 0) stage.label(`+${e.n} Puste`, me.x, me.top, '#ffcf7a'); sound('puste'); this.dirty = this.stale = true; return 0.06; }
+      case 'sewn': { const me = this.pos('hero'); if (me) { stage.rise('faden', me.a, 10); stage.label('Alles genäht', me.x, me.top, '#c9ffcb'); } sound('naehen'); this.stale = true; return 0.3; }
       case 'candy': sound('naschen'); return 0.12;
       case 'sync': this.face(e.who, e.face); return 0;
       case 'won': { const me = stage.actor('hero'); if (me) { stage.play(me, 'win'); stage.rise('stern', me, 12); } sound('sieg'); haptic('cheer'); this.locked = true; this.setSel(null); this.end.disabled = true; for (const k of [...this.cards]) this.dropCard(k.c.u, 'drop'); return 1.05; }

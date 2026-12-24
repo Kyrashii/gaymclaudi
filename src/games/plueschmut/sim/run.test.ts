@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import { Rng } from '@kit/math';
 import { Progress, FRESH, TIERS } from '../progress';
-import { cardText, chips } from '../ui/text';
+import { cardParts, chipsOf } from '../ui/text';
 import { MARKS } from '../ui/marks';
 import { Battle } from './battle';
 import { fight, play } from './bot';
@@ -58,14 +58,14 @@ describe('every card', () => {
       const d = CARDS[id], r = Run.start({ hero: d.hero === 'okka' || d.hero === 'wolke' ? d.hero : 'bruno', seed: 9 });
       r.s.hp = r.s.max = 500; r.fight(['wollmaus', 'wollmaus'], 'fight');
       const b = r.battle!, c = r.card(id, up);
-      b.s.puste = 9; b.s.hand.unshift(c);
-      const shown = cardText(c, b).map((x) => (typeof x === 'string' ? x : x.text)).join('');
+      b.s.puste = 9; b.s.hand.unshift(c); b.s.discard.push(r.card('fussel')); b.kissen(5); b.call('woll'); b.giveAll('kitzel', 2); b.s.hiebe = 1; b.hero.hp = 400;
+      const shown = cardParts(c, b).map((x) => x.text).join('');
       expect(shown, id).not.toMatch(/undefined|NaN|[{}]/);
-      for (const x of chips(c, b)) expect(MARKS, `${id} shows ${x.mark}`).toContain(x.mark);
+      for (const x of chipsOf(c, b)) expect(MARKS, `${id} shows ${x.mark}`).toContain(x.mark);
       if (d.cost === -2) { expect(b.play(c.u, b.alive[0].key), id).toBe(false); continue; }
-      const before = JSON.stringify({ ...b.s, hand: b.s.hand.filter((x) => x !== c), discard: [], gone: [], puste: 0, turnPlays: 0 });
+      b.ev = [];
       expect(b.playable(c) ? b.play(c.u, b.alive[0].key) : 'later', id).toBeTruthy();
-      expect(JSON.stringify({ ...b.s, discard: [], gone: [], puste: 0, turnPlays: 0 }), `${id} does nothing`).not.toBe(before);
+      expect(d.type === 'plunder' || b.ev.some((e) => !['play', 'used'].includes(e.t)) || b.s.picks.length > 0, `${id} does nothing`).toBe(true);
       while (b.s.picks.length) b.resolve([b.options(b.s.picks[0])[0].u]);
       b.endTurn();
       expect(Number.isFinite(b.hero.hp) && b.alive.every((f) => Number.isFinite(f.hp)), id).toBe(true);
@@ -84,7 +84,7 @@ test('every option of every event leaves a run that can go on', () => {
     if (r.s.ask) r.answer(r.candidates(r.s.ask).slice(0, r.s.ask.n).map((c) => c.u));
     const where = `${id}, option ${i}`;
     expect(r.s.hp, where).toBeGreaterThan(0); expect(r.s.hp, where).toBeLessThanOrEqual(r.s.max); expect(r.s.knoepfe, where).toBeGreaterThanOrEqual(0); expect(r.s.deck.length, where).toBeGreaterThan(4);
-    if (r.s.screen.k === 'event') { expect(r.s.screen.result, where).toBeTruthy(); r.leave(); expect(r.open().length).toBeGreaterThan(0); } else expect(['battle', 'reward', 'map'], where).toContain(r.s.screen.k);
+    if (r.s.screen.k === 'event') { expect(r.s.screen.result, where).toBeTruthy(); r.leave(); expect(r.open().length).toBeGreaterThan(0); } else expect(['battle', 'reward', 'map'], where).toContain((r.s.screen as { k: string }).k);
   }
 });
 

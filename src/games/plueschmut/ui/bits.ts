@@ -13,6 +13,8 @@ import { EFFECTS } from '../sim/effects';
 import { EVENTS } from '../sim/events';
 import type { CardInst, CardType, Foe, HeroId } from '../sim/types';
 import { MARKS, cardList } from './marks';
+import { cardParts, chipsOf, effectMark } from './text';
+export { effectMark };
 
 type Kid = Node | string | null | undefined | false;
 /** `h('div.a.b', { onclick }, ...)`. Text goes in as text, never as HTML. */
@@ -49,35 +51,12 @@ export const eventArt = (id: string) => { const l = Object.keys(EVENTS); return 
 
 export const TYPE_NAME: Record<CardType, string> = { hieb: 'Hieb', kniff: 'Kniff', traum: 'Traum', plunder: 'Plunder' };
 export const RARITY_NAME = ['Startkarte', 'häufig', 'ungewöhnlich', 'selten', ''];
-const EFFECT_MARK: Record<string, string> = {
-  mummweg: 'fies', deckenburg: 'burg', dickesfell: 'kissen', stolz: 'boss', baerenkraft: 'mumm', trotz: 'nadeln', behalten: 'karten', kleckskunst: 'tintenpatrone', tintenfass: 'tintenpatrone', dauerkichern: 'feder', ansteckend: 'kicher', fleissig: 'polster', stichelei: 'nadelkissen', doppelkniff: 'kniff', gleichpuste: 'puste', gleichkarten: 'karten', gleichkissen: 'kissen',
-  zaehlkunst: 'abakus', sternmuede: 'muede', schaeferstunde: 'uhr', selbstflick: 'naehen', statisch: 'raufbold', nochmal: 'spielkarte', blitzherde: 'schaf', vorlesen: 'album', nachtlicht: 'stern', wut: 'raufbold', zorn: 'raufbold', steigert: 'staerker', igeln: 'polster', teilt: 'raus', druck: 'mumm', sandzeit: 'sanduhr', tickt: 'uhr',
-};
-export const effectMark = (id: string) => EFFECT_MARK[id] ?? (MARKS.includes(id) ? id : 'frage');
 
 export const cardName = (c: { id: string; up?: boolean }) => CARDS[c.id].name + (c.up ? '+' : '');
 export const costOf = (c: CardInst, b?: Battle | null) => { const n = b ? b.cost(c) : pickOf(CARDS[c.id].cost, c.up); return n === -1 ? 'X' : n === -2 ? '' : String(n); };
 
-/** Numbers a card shows right now, next to what is printed on it. */
-export function numbers(c: CardInst, b?: Battle | null, foe?: Foe | null) {
-  const d = CARDS[c.id], base = valsOf(d, c.up);
-  const v = b ? b.vals(c) : base;
-  const now: Record<string, number> = { ...v };
-  if (b) { if ('d' in v) now.d = b.power(v.d, b.hero, foe); if ('k' in v) now.k = b.soft(v.k); if (d.live && 'k' in (d.live(b, base, c) ?? {}) && !('k' in base)) now.k = v.k; }
-  return { now, base };
-}
-/** The card's rules text; changed numbers are coloured. */
-export function cardText(c: CardInst, b?: Battle | null, foe?: Foe | null): (Node | string)[] {
-  const d = CARDS[c.id], { now, base } = numbers(c, b, foe), text = c.up && d.text2 ? d.text2 : d.text, out: (Node | string)[] = [];
-  text.split(/\{(\w+)\}/).forEach((part, i) => {
-    if (i % 2 === 0) { if (part) out.push(part); return; }
-    const n = now[part], was = base[part], first = valsOf(d, false)[part];
-    out.push(h('b', { class: b && n !== was && !d.live ? (n > was ? 'up' : 'low') : b && d.live ? 'up' : c.up && was !== first ? 'sewn' : '' }, String(n)));
-  });
-  const tail = [pickOf(d.first, c.up) && 'Startet auf der Hand.', isOnce(c) && 'Einmalig.', d.fleeting && 'Flüchtig.', d.cost === -2 && 'Nicht spielbar.'].filter(Boolean);
-  if (tail.length) out.push(h('span.pm-tail', null, ` ${tail.join(' ')}`));
-  return out;
-}
+export const cardText = (c: CardInst, b?: Battle | null, foe?: Foe | null) => cardParts(c, b, foe).map((p): Node | string => (p.cls === undefined ? p.text : h(p.cls === 'pm-tail' ? 'span' : 'b', { class: p.cls }, p.text)));
+export const chips = (c: CardInst, b?: Battle | null, foe?: Foe | null) => chipsOf(c, b, foe).map((x) => h('span', null, mark(x.mark), x.text));
 
 const WORDS: [RegExp, string, string, string][] = [
   [/Kissen/, 'kissen', 'Kissen', 'Fangen Schaden ab. Zu Beginn deiner nächsten Runde sind sie weg.'],
@@ -109,16 +88,6 @@ export function mini(c: CardInst, b?: Battle | null, foe?: Foe | null) {
   el.append(art(c.id), h('span.pm-cost', null, costOf(c, b)), h('span.pm-name', null, cardName(c)), h('span.pm-chips', null, ...chips(c, b, foe)));
   if (d.cost === -2) el.dataset.stuck = '';
   return el;
-}
-/** The one or two numbers that matter most, for the small card. */
-export function chips(c: CardInst, b?: Battle | null, foe?: Foe | null): Node[] {
-  const d = CARDS[c.id], { now } = numbers(c, b, foe), out: Node[] = [], text = d.text;
-  const add = (m: string, t: string | number) => { if (out.length < 2) out.push(h('span', null, mark(m), String(t))); };
-  if ('d' in now && text.includes('{d}')) { const n = /\{n\}-mal/.test(text) ? now.n : /zweimal/.test(text) ? 2 : /für jede/.test(text) ? now.n : 1; add('hieb', n !== 1 ? `${now.d}×${n}` : now.d); }
-  if ('k' in now) add('kissen', now.k);
-  for (const [k, word, m] of [['n', 'Kitzel', 'kitzel'], ['n', 'Mumm', 'mumm'], ['n', 'Müde', 'muede'], ['n', 'Offene Naht', 'naht'], ['n', 'Flausch', 'flausch'], ['n', 'Polster', 'polster'], ['n', 'Puste', 'puste'], ['n', 'Watte', 'watte'], ['n', 'Imprägniert', 'impraegniert'], ['n', 'Zählkunst', 'zaehlkunst'], ['n', 'Kleckse?', 'tintenpatrone']] as const) if (out.length < 2 && new RegExp(`\\{${k}\\} ${word}`).test(text)) { add(effectMark(m), now[k]); break; }
-  if (!out.length && d.cost !== -2) out.push(mark(/Schäf|spring|Schaf/.test(text) ? 'schaf' : /[Zz]ieh/.test(text) ? 'karten' : /näh/i.test(text) ? 'naehen' : d.type));
-  return out;
 }
 /** Wide card with everything on it. */
 export function wide(c: CardInst, b?: Battle | null) {

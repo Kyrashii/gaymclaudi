@@ -204,7 +204,9 @@ button.pm-chip::after, .pm-slot::after, .pm-relic::after { content: ''; position
 .pm-panel .pm-gift { background: #fff7e8; }
 .pm-coins { align-self: center; padding: 3px 18px 3px 10px; flex: none; }
 
-.pm-place .pm-panel { flex: none; max-height: 72%; } 
+.pm-place .pm-scene { min-height: 96px; }
+.pm-place .pm-panel { flex: 0 1 auto; min-height: 0; overflow-y: auto; touch-action: pan-y; scrollbar-width: none; }
+.pm-end-screen .pm-actions { grid-template-columns: 1fr 1fr; } .pm-end-screen .pm-actions > :first-child { grid-column: 1 / 3; }
 .pm-shop .pm-scene { flex: 0 0 clamp(120px, 24vh, 190px); } .pm-shop .pm-panel { flex: 1; min-height: 0; max-height: none; grid-template-rows: 1fr auto; padding: 14px 12px 14px; }
 .pm-talk { position: absolute; left: 50%; top: 2px; transform: translateX(-50%); width: max-content; max-width: 92%; text-align: center; text-wrap: balance; padding: 5px 13px; border-radius: 13px; background: #fff; color: var(--ink); line-height: 1.05; }
 .pm-goods { min-height: 0; overflow-y: auto; touch-action: pan-y; display: grid; gap: 14px; align-content: start; padding: 6px 4px 8px; scrollbar-width: none; }
@@ -249,7 +251,7 @@ button.pm-chip::after, .pm-slot::after, .pm-relic::after { content: ''; position
   .pm-pile { height: 44px; flex-direction: row; } .pm-puste { height: 42px; } .pm .pm-end { min-height: 46px; order: -1; font-size: 1.05rem; padding: 0.2em 0.6em; }
   .pm-strip { position: absolute; left: 8px; top: 2px; width: min(45%, 400px); height: auto; min-height: 0; padding: 5px 14px; border: 0; border-radius: 14px; opacity: 0.94; z-index: 3; } .pm-strip::before { display: none; } .pm-strip:not(.on) { display: none; }
   .pm-title { display: grid; grid-template: auto 1fr / 1fr minmax(300px, 46%); } .pm-title h1 { margin: 10px 0 0 24px; font-size: 3rem; } .pm-title .pm-stagey { grid-row: 2; } .pm-held { height: min(56vh, 208px); flex: none; } .pm-title .pm-panel { grid-area: 1 / 2 / 3 / 3; align-self: end; max-height: 100dvh; overflow-y: auto; touch-action: pan-y; padding: 12px 18px; margin-right: 46px; width: auto; }
-  .pm-place, .pm-event { flex-direction: row; } .pm-place .pm-panel, .pm-event .pm-panel { width: 54%; margin: 0 8px; max-height: 100%; align-self: end; overflow-y: auto; touch-action: pan-y; } .pm-shop .pm-panel { align-self: stretch; } .pm-place .pm-scene, .pm-event .pm-frame { flex: 1; min-width: 0; }
+  .pm-place, .pm-event { flex-direction: row; } .pm-place .pm-panel, .pm-event .pm-panel { width: 54%; margin: 0 8px; max-height: 100%; align-self: end; overflow-y: auto; touch-action: pan-y; } .pm-shop .pm-panel { align-self: stretch; } .pm-place .pm-scene, .pm-event .pm-frame { flex: 1; min-width: 0; } .pm-end-screen .pm-actions { grid-auto-flow: row; }
   .pm-reward { flex-direction: row; } .pm-reward .pm-actions { width: 168px; grid-auto-flow: row; } .pm-reward .pm-sub { display: none; } .pm-loot .pm-wide { height: 100%; grid-template-columns: 84px 1fr; } .pm-loot .pm-gift { height: 100%; }
   .pm-loot { flex-direction: row; flex-wrap: wrap; align-content: safe center; } .pm-loot > * { flex: 1 1 200px; margin: 0 !important; } .pm-loot h3 { flex-basis: 100%; } .pm-reward > * { width: 100%; } .pm-reward h2 { display: none; } .pm-panel .pm-actions, .pm-box .pm-actions { grid-auto-flow: column; grid-auto-columns: 1fr; }
   .pm-peek { min-height: 0; } .pm-peek .pm-wide { min-height: 0; grid-template-columns: 84px 1fr; }

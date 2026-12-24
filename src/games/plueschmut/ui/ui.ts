@@ -308,7 +308,7 @@ export class Ui {
       h('div.pm-facts', null, fact(t.fights + t.elites + t.bosses, 'Kämpfe'), fact(t.best, 'bester Schlag'), fact(s.deck.length, 'Karten'), fact(`${time} min`, 'Zeit')),
       h('div.pm-track', null, mark('stern'), h('span', null, n, ` Sterne (+${r.stars})`, next ? `, bei ${next.at}: ${next.name}` : ''), h('i', { '--k': next ? (progress.data.stars - base) / (next.at - base) : 1 })),
       opened.length ? h('div.pm-new', null, mark('kiste', 'big'), h('div', null, h('strong', null, 'Neu freigeschaltet'), h('p', null, opened.join(', ')))) : null,
-      h('div.pm-actions', null, button('Noch ein Traum', () => this.app.begin({ hero: s.hero, level: progress.data.level[s.hero] })), button([mark('karten'), 'Dein Deck ansehen'], () => this.pile('Dein Deck', s.deck), 'pm-link'), button('Zum Anfang', () => this.app.home(), 'key quiet'))));
+      h('div.pm-actions', null, button('Noch ein Traum', () => this.app.begin({ hero: s.hero, level: progress.data.level[s.hero] })), button('Dein Deck', () => this.pile('Dein Deck', s.deck), 'key quiet'), button('Zum Anfang', () => this.app.home(), 'key quiet'))));
     setTimeout(() => tally(n, r.before, r.before + r.stars, 1100, () => this.app.sound('stern')), 500);
   }
 }

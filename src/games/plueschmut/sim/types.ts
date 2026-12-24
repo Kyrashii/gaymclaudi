@@ -113,7 +113,7 @@ export type Ev =
   | { t: 'act'; who: number; move: string }
   | { t: 'intent'; who: number }
   | { t: 'down'; who: number } | { t: 'join'; who: number } | { t: 'phase'; who: number; say: string }
-  | { t: 'sheep'; k: SheepKind } | { t: 'jump'; k: SheepKind; again: boolean } | { t: 'baa'; i: number; k: SheepKind }
+  | { t: 'sheep'; k: SheepKind } | { t: 'sewn' } | { t: 'jump'; k: SheepKind; again: boolean } | { t: 'baa'; i: number; k: SheepKind }
   | { t: 'relic'; id: string } | { t: 'puste'; n: number } | { t: 'candy'; id: string }
   | { t: 'sync'; who: Who; face: Face }
   | { t: 'won' } | { t: 'lost' };
