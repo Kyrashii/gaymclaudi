@@ -6,10 +6,12 @@ import {
 } from './data';
 import { COOKS, COOK_GROW, COOK_XP, NAP, RUSH, SCARE, type Cook, type CookId } from './koch';
 import { ELITE_ORDER, PERKS, PERK_EVERY, PERK_ORDER, type EliteId, type PerkId } from './zutaten';
-import { LETTERS, MAPS, type MapDef } from './maps';
+import { LETTERS, mapById, type MapDef } from './maps';
+import type { FindId } from './funde';
+import type { Feast } from './tour';
 
-export type Mode = 'normal' | 'hart' | 'endlos' | 'tag';
-export interface Setup { map: string; mode: Mode; recipes: Recipes; /** Kitchen things the player has. */ kitchen: TowerId[]; seed?: number; /** House rules of the dish of the day. */ twists?: TwistId[]; day?: string; cook?: CookId }
+export type Mode = 'normal' | 'hart' | 'endlos' | 'tag' | 'tour';
+export interface Setup { map: string; mode: Mode; recipes: Recipes; /** Kitchen things the player has. */ kitchen: TowerId[]; seed?: number; /** House rules of the dish of the day. */ twists?: TwistId[]; day?: string; cook?: CookId; /** One stop of a cake tour. */ tour?: Feast }
 
 export interface Tower {
   id: number; kind: TowerId; c: number; r: number; x: number; y: number;
@@ -81,7 +83,7 @@ export type SimEvent =
 export const FIRST_WAIT = -1, BREAK = 16, ROCK_COINS = 25, LEVER = { time: 5, wait: 24 }, BELT = 15, REVERSE = 44, DUCKS = 46;
 /** Seconds after building in which a thing can be handed back for the full price. */
 const REGRET = 6;
-const STATE = ['seed', 'coins', 'slices', 'cakeSize', 'wave', 'countdown', 'time', 'towers', 'guests', 'tasks', 'flying', 'cleared', 'spells', 'coffee', 'dome', 'phase', 'nextId', 'served', 'thieves', 'pays', 'lever', 'backwards', 'cook', 'perks', 'offer', 'owed', 'dealt', 'watched'] as const;
+const STATE = ['seed', 'coins', 'slices', 'cakeSize', 'wave', 'countdown', 'time', 'towers', 'guests', 'tasks', 'flying', 'cleared', 'spells', 'coffee', 'dome', 'phase', 'nextId', 'served', 'thieves', 'pays', 'lever', 'backwards', 'cook', 'perks', 'offer', 'owed', 'dealt', 'watched', 'again', 'spots'] as const;
 export interface Snapshot { setup: Setup; state: Record<string, unknown> }
 
 export class World {
@@ -108,6 +110,8 @@ export class World {
   perks: Partial<Record<PerkId, number>> = {}; offer: PerkId[] | null = null; owed = 0; dealt = 0;
   /** Wave in which grandma has already stared somebody down. */
   watched = 0;
+  /** Seconds until the second pancake follows, and doilies that were laid out for this feast. */
+  again: { x: number; y: number; in: number } | null = null; spots: number[] = [];
   /** Guests the cook holds up right now. */
   private queue = new Set<number>(); private bangs: { x: number; y: number; dmg: number }[] = []; private byCook = false; private banging = false;
   /** Waves that still have to pay their jam jars. */
@@ -122,13 +126,15 @@ export class World {
   private rng: Rng;
 
   constructor(readonly setup: Setup, from?: Snapshot) {
-    this.map = MAPS.find((m) => m.id === setup.map)!;
+    const { tour } = setup;
+    this.map = tour ? { ...mapById(setup.map), waves: tour.waves, hunger: tour.hunger, coins: tour.coins } : mapById(setup.map);
     this.board = new Board(this.map);
     this.mods = Object.fromEntries((['kueche', 'koch', ...TOWER_ORDER] as BookId[]).map((id) => [id, modsOf(id, setup.recipes)])) as World['mods'];
     this.seed = setup.seed ?? (Math.random() * 2 ** 31) | 0;
     const house = this.twist;
     this.coins = Math.round((this.map.coins + this.mods.kueche.start) * house.start); this.cakeSize = this.slices = house.cake || SLICES + this.mods.kueche.cake;
-    if (setup.cook && !from) { const w = this.board.ways[0], d = w.length - 62; this.cook = { kind: setup.cook, x: w.px(d), y: w.py(d), px: w.px(d), py: w.py(d), heading: Math.PI / 2, path: [], stamina: 1, nap: 0, cool: 0, skill: 0, level: 1, xp: 0, sated: 0, since: 9 }; }
+    if (tour && !from) { this.cakeSize = tour.size; this.slices = tour.slices; this.perks = { ...tour.perks }; if (this.has('sparstrumpf')) this.coins += 80; }
+    if (setup.cook && !from) { const w = this.board.ways[0], d = w.length - 62; this.cook = { kind: setup.cook, x: w.px(d), y: w.py(d), px: w.px(d), py: w.py(d), heading: Math.PI / 2, path: [], stamina: 1, nap: 0, cool: 0, skill: 0, level: 1, xp: 0, sated: 0, since: 9 }; if (this.has('kissen')) { this.cook.level = 3; this.cook.xp = COOK_XP[2]; } }
     if (setup.mode === 'endlos' && !from) this.owed = 1;
     if (from) {
       const s = structuredClone(from.state);
@@ -137,7 +143,9 @@ export class World {
       this.slices += this.flying.length; this.flying = [];
     }
     this.rng = new Rng(this.seed + this.wave * 7919);
+    if (this.has('decken') && !from) { const near = this.board.spots.flatMap((s, i) => (s === 'frei' && this.board.ways.some((w) => w.x.some((x, j) => (x - mid(i % COLS)) ** 2 + (w.y[j] - mid(Math.floor(i / COLS))) ** 2 < 28 ** 2)) ? [i] : [])); this.spots = new Rng(this.seed + 11).shuffle(near).slice(0, 4); }
     for (const k of this.cleared) this.board.spots[k] = 'frei';
+    for (const k of this.spots) this.board.spots[k] = 'deckchen';
     this.refresh();
     if (this.owed && !this.offer) this.deal();
   }
@@ -170,9 +178,11 @@ export class World {
     });
   }
   get canCall() { return this.phase === 'play' && this.wave < this.waves && this.tasks.length === 0; }
+  /** Coins for not waiting any longer. */
+  get earlyPay() { return Math.ceil(Math.max(0, this.countdown) * (1 + this.wave * 0.06)) * (this.has('megafon') ? 3 : 1); }
   callWave() {
     if (!this.canCall) return false;
-    const early = this.countdown > 0 && this.wave > 0 ? Math.ceil(this.countdown * (1 + this.wave * 0.06)) : 0;
+    const early = this.countdown > 0 && this.wave > 0 ? this.earlyPay : 0;
     this.coins += early;
     let start = 0.2, before = 0, boss: GuestId | null = null;
     for (const g of this.plan(this.wave)) {
@@ -183,7 +193,8 @@ export class World {
       before = g.join ? Math.max(before, length * 0.7 + 1) : length * 0.7 + 1;
     }
     this.tasks.sort((a, b) => a.in - b.in);
-    if (this.endless) this.spice();
+    if (this.endless || this.setup.tour?.gourmets) this.spice();
+    if (this.has('thermoskanne') && this.wave % 2) { this.coffee = SPELLS.kaffee.time; this.events.push({ t: 'spell', id: 'kaffee', x: 0, y: 0 }); }
     this.wave++; this.pays.push(this.wave);
     this.countdown = this.wave < this.waves ? BREAK : FIRST_WAIT;
     this.events.push({ t: 'wave', n: this.wave, boss, early });
@@ -195,8 +206,11 @@ export class World {
   /** From the fourth wave on some guests turn up as gourmets. */
   private spice() {
     const rng = new Rng(this.seed * 17 + this.wave * 331), plain = this.tasks.filter((t) => !GUESTS[t.kind].boss && t.kind !== 'ente');
-    if (this.wave >= 3) for (let i = 0; i < 1 + Math.floor(this.wave / 7) && plain.length; i++) rng.pick(plain).elite = rng.pick(ELITE_ORDER);
+    const n = this.setup.tour ? this.setup.tour.gourmets : this.wave >= 3 ? 1 + Math.floor(this.wave / 7) : 0;
+    for (let i = 0; i < n && plain.length; i++) rng.pick(plain).elite = rng.pick(ELITE_ORDER);
   }
+  /** Whether this souvenir is in the van. */
+  has(id: FindId) { return !!this.setup.tour?.finds.includes(id); }
   perk(id: PerkId) { return this.perks[id] ?? 0; }
   /** Three different ingredients that still do something here. */
   private deal() {
@@ -212,13 +226,14 @@ export class World {
     return true;
   }
   spawn(kind: GuestId, route: number, d = 0, elite?: EliteId): Guest {
-    const def = GUESTS[kind], way = (def.air ? this.board.air : this.board.ways)[route], max = Math.round(def.hunger * this.factor * (elite ? 2.4 : 1)), pay = this.twist.coins * (1 + 0.25 * this.perk('trinkgeld')) * (1 + 0.6 * this.perk('risiko')) * (elite ? 4 : 1);
+    const def = GUESTS[kind], way = (def.air ? this.board.air : this.board.ways)[route], max = Math.round(def.hunger * this.factor * (elite ? 2.4 : 1) * (def.boss ? this.setup.tour?.boss ?? 1 : 1)), pay = this.twist.coins * (1 + 0.25 * this.perk('trinkgeld')) * (1 + 0.6 * this.perk('risiko')) * (elite ? 4 : 1);
     const g: Guest = {
       id: this.nextId++, kind, route, d, dir: 1, side: def.boss || kind === 'elch' ? 0 : this.rng.range(-5, 5), x: way.px(d), y: way.py(d), px: way.px(d), py: way.py(d), heading: way.heading(d), z: 0,
       hunger: max, max, shell: def.shell ?? 0, slow: 0, sticky: false, chill: 0, chillFor: 0, cold: 0, frozen: 0, held: 0, burn: 0, burnFor: 0, cream: 0, creamFor: 0,
       carry: 0, hurt: 0, age: this.rng.next() * 3, timer: def.boss ? 7 : this.rng.range(0.2, 1), mode: 0, pace: 1, hidden: false, out: false, coins: Math.round(def.coins * pay),
     };
-    if (def.boss) g.coins = def.coins;
+    if (def.boss) g.coins = def.coins; else if (this.has('handschuh')) g.coins += 2;
+    if (this.has('kaugummi') && !def.boss && g.id % 4 === 0) g.hunger = max / 2;
     if (elite) { g.elite = elite; if (elite === 'panzer') g.shell += 6 + this.wave * 0.8; this.events.push({ t: 'elite', id: elite, kind }); }
     this.guests.push(g);
     if (kind === 'ente') for (let i = 0; i < 4; i++) { const c = this.spawn('kueken', route, d); c.d -= 13 + i * 9; c.side = i % 2 ? 2 : -2; }
@@ -247,6 +262,7 @@ export class World {
     if (this.phase !== 'play' || !this.allowed(kind) || !this.canStand(c, r, kind) || cost > this.coins || (kind === 'pudding' && this.puddings >= this.mostPuddings)) return null;
     this.coins -= cost;
     const t: Tower = { id: this.nextId++, kind, c, r, x: mid(c), y: mid(r), level: 1, path: null, aim: kind === 'nuss' ? 'stark' : 'vorn', spent: cost, cool: 0.3, served: 0, target: 0, heat: 0, off: 0, since: 9, face: 1, sated: 0, built: this.time };
+    if (this.has('klappstuhl') && !this.towers.length) t.level = 3;
     this.towers.push(t); this.refresh();
     if (kind === 'pudding') t.bites = this.level(t).bites;
     this.events.push({ t: 'built', tower: t });
@@ -254,7 +270,7 @@ export class World {
   }
   /** What the next step offers: one level, two master paths, or nothing. */
   upgrades(t: Tower): { path: 0 | 1 | null; level: Level; cost: number }[] {
-    const def = TOWERS[t.kind], step = (path: 0 | 1 | null, level: Level) => ({ path, level, cost: this.price(t.kind, level.cost) });
+    const def = TOWERS[t.kind], step = (path: 0 | 1 | null, level: Level) => ({ path, level, cost: this.price(t.kind, level.cost * (t.level < 3 && this.has('gewuerze') ? 0.5 : 1)) });
     if (t.level < 3) return [step(null, def.levels[t.level])];
     if (t.level === 3) return [step(0, def.paths[0].levels[0]), step(1, def.paths[1].levels[0])];
     if (t.level === 4) return [step(t.path, def.paths[t.path!].levels[1])];
@@ -271,7 +287,7 @@ export class World {
     return true;
   }
   /** Before the first wave, or right after building, everything goes back for the full price. */
-  fresh(t: Tower) { return this.wave === 0 || (t.level === 1 && this.time - (t.built ?? -99) < REGRET); }
+  fresh(t: Tower) { return this.wave === 0 || this.has('koffer') || (t.level === 1 && this.time - (t.built ?? -99) < REGRET); }
   sellPrice(t: Tower) { return this.fresh(t) ? t.spent : Math.floor(t.spent * SELL); }
   sell(t: Tower) {
     const coins = this.sellPrice(t);
@@ -280,8 +296,8 @@ export class World {
   }
   clearRock(c: number, r: number) {
     if (this.board.at(c, r) !== 'stein') return false;
-    this.board.spots[key(c, r)] = 'frei'; this.cleared.push(key(c, r)); this.coins += ROCK_COINS;
-    this.events.push({ t: 'cleared', x: mid(c), y: mid(r), coins: ROCK_COINS });
+    this.board.spots[key(c, r)] = 'frei'; this.cleared.push(key(c, r)); const coins = this.has('schaufel') ? 120 : ROCK_COINS; this.coins += coins;
+    this.events.push({ t: 'cleared', x: mid(c), y: mid(r), coins });
     return true;
   }
 
@@ -295,8 +311,8 @@ export class World {
       const n = World.raw('dose', o.level, o.path);
       if (Math.max(Math.abs(o.c - c), Math.abs(o.r - r)) * TILE <= n.range) { boost = Math.max(boost, n.boost! + this.mods.dose.boost); haste = Math.max(haste, n.haste ?? 0); }
     }
-    const more = (1 + 0.12 * this.perk('butter')) * (level > 4 ? 1 + 0.3 * this.perk('meister') : 1), yeast = 1 + 0.1 * this.perk('hefe');
-    l.dmg *= (1 + m.dmg) * (1 + boost) * more; l.range *= (1 + m.range) * (this.board.at(c, r) === 'deckchen' ? 1.2 : 1) * (kind === 'dose' || kind === 'pudding' ? 1 : 1 + 0.08 * this.perk('loeffel')); l.cd /= (1 + m.speed) * (1 + haste) * yeast;
+    const more = (this.has('krone') ? 1.25 : 1) * (1 + 0.12 * this.perk('butter')) * (level > 4 ? 1 + 0.3 * this.perk('meister') : 1), yeast = 1 + 0.1 * this.perk('hefe');
+    l.dmg *= (1 + m.dmg) * (1 + boost) * more; l.range *= (1 + m.range) * (this.board.at(c, r) === 'deckchen' ? 1.2 : 1) * (kind === 'dose' || kind === 'pudding' ? 1 : (1 + 0.08 * this.perk('loeffel')) * (this.has('fernrohr') ? 1.15 : 1)); l.cd /= (1 + m.speed) * (1 + haste) * yeast;
     if (l.burn) l.burn *= (1 + m.dmg) * (1 + boost) * more;
     if (!l.cd) l.dmg *= (1 + haste) * yeast;
     if (l.splash) l.splash *= 1 + m.splash;
@@ -324,7 +340,7 @@ export class World {
     this.spells[id] = this.spellTime(id);
     if (id === 'pfannkuchen') this.pancake = { x, y, t: 0 };
     if (id === 'kaffee') this.coffee = SPELLS.kaffee.time;
-    if (id === 'glocke') this.dome = SPELLS.glocke.time;
+    if (id === 'glocke') this.dome = SPELLS.glocke.time * (this.has('kuckuck') ? 2 : 1);
     this.events.push({ t: 'spell', id, x, y });
     return true;
   }
@@ -393,7 +409,7 @@ export class World {
       room -= size; load += (g.elite ? 12 : 6) * size; this.queue.add(g.id);
     }
     c.stamina = Math.min(1, c.stamina + (load ? -load : def.stamina * 0.07) * dt / this.cookStamina);
-    if (c.stamina <= 0) { c.stamina = 0; c.nap = NAP * (1 - this.mods.koch.again); c.path = []; this.queue.clear(); this.events.push({ t: 'cookNap', cook: c }); return; }
+    if (c.stamina <= 0) { c.stamina = 0; c.nap = NAP * (1 - this.mods.koch.again) * (this.has('kissen') ? 0.5 : 1); c.path = []; this.queue.clear(); this.events.push({ t: 'cookNap', cook: c }); return; }
     c.cool -= dt * quick; if (c.cool > 0 || !list.length) { c.cool = Math.max(c.cool, 0); return; }
     const first = (g: Guest) => (this.queue.has(g.id) ? 10 : 0) + this.urgency(g), g = list.reduce((a, b) => (first(b) > first(a) ? b : a));
     c.cool = def.cd; c.since = 0; if (!c.path.length) c.heading = Math.atan2(g.y - c.y, g.x - c.x);
@@ -416,6 +432,7 @@ export class World {
     if (combo) n *= 1 + (COMBO - 1) * (1 + this.perk('kombi'));
     if (g.kind === 'kueken' && this.guests.some((o) => o.kind === 'ente' && !o.out && o.route === g.route && (o.x - g.x) ** 2 + (o.y - g.y) ** 2 < DUCKS ** 2)) n *= 0.3;
     if (g.creamFor > 0) n *= 1 + g.cream;
+    if (def.air && this.has('fliegengitter')) n *= 1.4;
     if (g.mode === 2 && (g.kind === 'igel' || g.kind === 'krebsbaron')) n *= 0.18;
     if (!o.pure) { const s = this.shellOf(g) * 0.5 ** this.perk('nuss'); if (s) { const m = Math.max(n * 0.2, n - s); if (m < n * 0.5 && !o.quiet) this.events.push({ t: 'blocked', x: g.x, y: g.y, up: g.z + def.h * 0.6 }); n = m; } }
     if (this.byCook) this.learn(Math.min(n, g.hunger), n >= g.hunger);
@@ -497,8 +514,9 @@ export class World {
     this.source = null;
     this.fly(dt);
 
+    if (this.again && !this.pancake && (this.again.in -= dt) <= 0) this.pancake = { x: this.again.x, y: this.again.y, t: 0 };
     if (this.pancake && (this.pancake.t += dt) >= SPELLS.pfannkuchen.time) {
-      const { x, y } = this.pancake, r = SPELLS.pfannkuchen.r; this.pancake = null;
+      const { x, y } = this.pancake, r = SPELLS.pfannkuchen.r; this.pancake = null; if (this.has('pfanne') && !this.again) this.again = { x, y, in: 0.35 }; else this.again = null;
       const hit = this.reach({ x, y }, r, true, true, 0, true);
       this.events.push({ t: 'splash', kind: 'pfannkuchen', x, y, r, n: hit.length });
       for (const g of hit) { g.held = Math.max(g.held, GUESTS[g.kind].boss ? 0.6 : 1.5); this.feed(g, 45 * this.factor * (1 + this.mods.kueche.pancake), 'suess', { pure: true }); }
@@ -556,6 +574,7 @@ export class World {
     if (g.out) return;
     let v = stuck || wall || (held && !def.boss) ? 0 : (held ? 0.35 : 1) * (g.elite === 'eilig' ? 1.45 : 1) * (1 - 0.07 * this.perk('kuehl')) * this.twist.speed * def.speed * g.pace * (g.rush > 0 ? 1.7 : 1) * (g.kind === 'hamster' && g.carry ? 0.5 : 1) * (1 - Math.min(0.75, 1 - (1 - g.slow) * (1 - g.chill)));
     if (g.dir < 0) v *= 0.85;
+    if (g.carry && this.has('rucksack')) v *= 0.65;
     if (way.icy(g.d)) v *= g.kind === 'pinguin' ? 2 : 1.6;
     // Whoever got a fright runs the other way, but never out of the garden with a slice or into the cake.
     if (scare) g.d = Math.max(4, Math.min(way.length - 14, g.d - v * 1.5 * g.dir * dt)); else g.d += v * g.dir * dt;
@@ -568,7 +587,7 @@ export class World {
       else if (this.slices > 0) {
         const n = this.perk('blick') && this.watched !== this.wave ? 0 : Math.min(def.carries + (g.elite === 'gierig' ? 3 : 0), this.slices);
         if (!n) { this.watched = this.wave; g.dir = -1; this.events.push({ t: 'caught', x: g.x, y: g.y }); } else {
-        this.slices -= n; g.carry = n; g.dir = -1; this.events.push({ t: 'steal', x: this.board.cake.x, y: this.board.cake.y, n }); }
+        this.slices -= n; g.carry = n; g.dir = -1; this.events.push({ t: 'steal', x: this.board.cake.x, y: this.board.cake.y, n }); if (this.has('schneekugel')) { g.frozen = 3; this.events.push({ t: 'freeze', x: g.x, y: g.y }); } }
       } else g.dir = -1;
     } else if (g.dir < 0 && g.d <= 0) {
       g.out = true;

@@ -4,6 +4,8 @@ import toolsUrl from '../art/geraete.png?url';
 import guestsUrl from '../art/gaeste.png?url';
 import cakesUrl from '../art/torten.png?url';
 import cooksUrl from '../art/koeche.png?url';
+import findsUrl from '../art/funde.png?url';
+import stopsUrl from '../art/halte.png?url';
 import perksUrl from '../art/zutaten.png?url';
 import { CAKES, CAKE_NAMES, MEDALS, type CakeId, type Medal } from '../orden';
 import { STAMPS, type Progress } from '../progress';
@@ -13,41 +15,20 @@ import { COOKS, COOK_ORDER, type CookId } from '../sim/koch';
 import { ELITES, PERKS, PERK_ORDER, type EliteId, type PerkId } from '../sim/zutaten';
 import { MAPS, WORLDS, WORLD_ORDER, mapById, type MapDef, type WorldId } from '../sim/maps';
 import { BREAK, type Mode, type Tower, type World } from '../sim/world';
-import { ICONS, type Icon } from './icons';
+import { GUEST_STRIP, SKILL, cakePic, cookPic, el, face, icon, nice, perkPic, plural, starRow, stopPic, taste, tool, type Kid } from './bits';
+import type { Icon } from './icons';
 
-/** Order of the frames in art/geraete.png (three each) and art/gaeste.png. */
-const TOOL_STRIP: TowerId[] = ['toaster', 'honig', 'muffin', 'pfeffer', 'eis', 'tee', 'nuss', 'dose', 'pudding', 'popcorn'];
-export const GUEST_STRIP: GuestId[] = ['ameise', 'kaefer', 'schnecke', 'wespe', 'maus', 'raupe', 'falter', 'krebs', 'moewe', 'frosch', 'igel', 'waschbaer', 'fledermaus', 'pinguin', 'elch', 'dachs', 'krebsbaron', 'langfinger', 'brummbaer', 'hamster', 'ente', 'kueken', 'gespenst', 'koenigin'];
 export const MODES: Record<Mode, { name: string; text: string }> = {
   normal: { name: 'Normal', text: '' },
   hart: { name: 'Heißhunger', text: 'Alle sind hungriger, und ein Teil der Küche fehlt.' },
   endlos: { name: 'Endlos', text: 'Es hört nicht auf. Dafür gibt es alle drei Wellen eine Geheimzutat.' },
   tag: { name: 'Tagesgericht', text: '' },
+  tour: { name: 'Tortentour', text: '' },
 };
 /** What a player picks on the map screen. */
 const PICKS: Mode[] = ['normal', 'hart', 'endlos'];
 /** Which tastes work together. */
 const PAIRS: Partial<Record<Taste, string>> = { scharf: 'Kombi: 35 % mehr bei klebrigen Gästen', salzig: 'Kombi: 35 % mehr bei gefrorenen Gästen' };
-
-type Kid = Node | string | number | null | false | undefined;
-function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', ...kids: Kid[]): HTMLElementTagNameMap[K] {
-  const e = document.createElement(tag);
-  if (cls) e.className = cls;
-  e.append(...kids.filter((k): k is Node | string | number => k !== null && k !== false && k !== undefined).map((k) => (typeof k === 'number' ? String(k) : k)));
-  return e;
-}
-const strip = (cls: string, i: number, size: number) => { const e = el('i', `ks-pic ${cls}`); e.style.setProperty('--i', String(i)); e.style.setProperty('--s', `${size}px`); return e; };
-const icon = (name: Icon, size = 24) => strip('icon', ICONS.indexOf(name), size);
-const tool = (id: TowerId, look: 0 | 1 | 2 = 0, size = 60) => strip('tool', TOOL_STRIP.indexOf(id) * 3 + look, size);
-const cakePic = (id: CakeId, size: number) => strip('cake', CAKES.indexOf(id), size);
-const face = (id: GuestId, size = 40) => strip('guest', GUEST_STRIP.indexOf(id), size);
-const cookPic = (id: CookId, size: number) => strip('cook', COOK_ORDER.indexOf(id), size);
-const perkPic = (id: PerkId, size: number) => strip('perk', PERK_ORDER.indexOf(id), size);
-const SKILL: Record<CookId, Icon> = { minka: 'wirbel', bruno: 'wuff', flora: 'eilig' };
-const nice = (n: number) => String(Math.round(n * 10) / 10).replace('.', ',');
-const taste = (t: Taste, word = false) => el('span', `ks-taste ${t}`, icon(t, 24), word && TASTES[t].name);
-const starRow = (n: number, of = 3, size = 24) => { const e = el('span', 'ks-stars', ...Array.from({ length: of }, (_, i) => icon(i < n ? 'stern' : 'sternleer', size))); e.setAttribute('role', 'img'); e.ariaLabel = `${n} von ${of} Sternen`; return e; };
-const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
 /** What a level does, in figures. `next` shows where each of them goes. */
 function figures(kind: TowerId, a: Level, next?: Level) {
@@ -76,6 +57,8 @@ export interface Actions {
   daily(dish: Dish): void;
   cake(id: CakeId): void;
   resume(): void;
+  /** Opens the page of the cake tour. */
+  tour(): void;
   build(kind: TowerId): void;
   ghost(kind: TowerId | null): void;
   /** A thing pulled off the shelf: where the finger is, and whether it let go. */
@@ -108,19 +91,19 @@ export class Ui {
   private sheetKey = ''; private refresh: (() => void) | null = null;
   wide = false;
 
-  constructor(private root: HTMLElement, private act: Actions, private haptic: (k: 'tick' | 'bump') => void) {
-    for (const [k, u] of [['icons', iconsUrl], ['tools', toolsUrl], ['guests', guestsUrl], ['cakes', cakesUrl], ['cooks', cooksUrl], ['perks', perksUrl]]) root.style.setProperty(`--${k}`, `url(${u})`);
+  constructor(readonly root: HTMLElement, private act: Actions, readonly haptic: (k: 'tick' | 'bump') => void) {
+    for (const [k, u] of [['icons', iconsUrl], ['tools', toolsUrl], ['guests', guestsUrl], ['cakes', cakesUrl], ['cooks', cooksUrl], ['perks', perksUrl], ['finds', findsUrl], ['stops', stopsUrl]]) root.style.setProperty(`--${k}`, `url(${u})`);
     this.toastEl.setAttribute('role', 'status');
     root.append(this.toastEl);
   }
 
-  private button(label: Kid | Kid[], cls: string, run: () => void, sound: 'tap' | 'back' | null = 'tap', name = '') {
+  button(label: Kid | Kid[], cls: string, run: () => void, sound: 'tap' | 'back' | null = 'tap', name = '') {
     const b = el('button', cls, ...(Array.isArray(label) ? label : [label]));
     b.type = 'button'; if (name) b.ariaLabel = name;
     b.onclick = () => { if (sound) this.act.sound(sound); this.haptic('tick'); run(); };
     return b;
   }
-  private show(e: HTMLElement | null) { this.screen?.remove(); this.screen = e; if (e) this.root.append(e); this.act.layout(); }
+  show(e: HTMLElement | null) { this.screen?.remove(); this.screen = e; if (e) this.root.append(e); this.act.layout(); }
   close() { this.show(null); }
   get open() { return !!this.screen; }
 
@@ -131,13 +114,15 @@ export class Ui {
       const top = box(this.bits.top)!, bottom = box(this.sheetEl && !this.wide ? this.sheetEl : this.bits.bar)!;
       return this.wide ? { top: 0, right: W - box(this.hudEl.querySelector('.ks-side'))!.left, bottom: 0, left: 0 } : { top: top.bottom, right: 0, bottom: H - bottom.top, left: 0 };
     }
+    const way = this.screen?.querySelector('.ks-way');
+    if (way) return this.wide ? { top: 0, right: W - box(way)!.left, bottom: 0, left: 0 } : { top: box(this.screen!.querySelector('.ks-top'))!.bottom, right: 0, bottom: H - box(way)!.top, left: 0 };
     const card = box(this.screen?.querySelector('.ks-card')), head = box(this.screen?.querySelector('.ks-logo'));
     if (!card || !head) return { top: 0, right: 0, bottom: 0, left: 0 };
     return card.left > W * 0.3 ? { top: 0, right: W - card.left, bottom: 0, left: 0 } : { top: head.bottom, right: 0, bottom: H - card.top, left: 0 };
   }
 
   /* ------------------------------------------------ title */
-  title(p: Progress, resume: Resume | null, map = p.data.map) {
+  title(p: Progress, resume: Resume | null, trip: { on: boolean; fresh: boolean } | null, map = p.data.map) {
     this.hud(null); this.tip(null);
     let id = p.open(map) ? map : 'w1', mode: Mode = 'normal';
     const tabs = el('div', 'ks-tabs'), body = el('div', 'ks-map');
@@ -171,11 +156,12 @@ export class Ui {
     };
     const back = el('a', 'ks-back', 'Setzkasten'); back.href = '/';
     const dish = p.dailyOpen && this.button([icon('teller', 24), el('span', '', 'Tagesgericht'), p.eaten ? icon('haken', 24) : el('b', 'ks-badge', '!')], 'ks-dish', () => this.dish(p, again));
-    const news = BOOK_ORDER.some((b) => p.canLearn(b)), again = () => this.title(p, resume, id);
+    const news = BOOK_ORDER.some((b) => p.canLearn(b)), again = () => this.title(p, resume, trip, id);
+    const van = trip && this.button([stopPic('wagen', 40), el('span', '', 'Tortentour'), trip.on ? el('small', '', 'läuft') : trip.fresh && el('b', 'ks-badge', '!')], 'ks-dish tour', () => this.act.tour());
     s.append(
       el('header', '', back, el('span', 'ks-purse', icon('stern', 24), `${p.earned}/${MAPS.length * 4}`)),
       el('h2', 'ks-logo', ...['Kuchen', 'schlacht'].map((w, k) => el('span', 'ks-word', ...[...w].map((c, i) => { const x = el('span', '', c); x.style.setProperty('--d', String(i + k * 6)); return x; })))),
-      ...(dish ? [dish] : []),
+      ...(dish || van ? [el('div', 'ks-extras', van, dish)] : []),
       el('div', 'ks-card', tabs, body, el('nav', '',
         this.button([icon('buch', 24), 'Rezepte', news && el('b', 'ks-badge', p.free)], 'ks-nav', () => this.recipes(p, again)),
         this.button([icon('gaestebuch', 24), 'Gäste'], 'ks-nav', () => this.guestbook(p, again)),
@@ -183,7 +169,7 @@ export class Ui {
     draw(); this.show(s); this.act.layout();
   }
 
-  private page(name: string, right: Kid, body: HTMLElement, done: () => void) {
+  page(name: string, right: Kid, body: HTMLElement, done: () => void) {
     this.show(el('section', 'ks-page', el('header', '', this.button('‹', 'ks-x', done, 'back', 'Zurück'), el('h2', '', name), right), body));
   }
 
@@ -276,7 +262,7 @@ export class Ui {
     this.page('Gästebuch', el('span', 'ks-purse', `${p.data.met.length}/${GUEST_STRIP.length}`), el('div', 'ks-book', more, grid, el('p', 'ks-note', `${plural(p.data.served, 'Gast', 'Gäste')} satt gemacht, ${plural(p.data.rescued, 'Dieb', 'Diebe')} erwischt.`)), done);
     pick(GUEST_STRIP[Math.max(0, first)], grid.children[Math.max(0, first)] as HTMLElement);
   }
-  private guestCard(g: GuestId, n = 0) {
+  guestCard(g: GuestId, n = 0) {
     const d = GUESTS[g];
     return el('div', 'ks-guest', face(g, 80), el('div', 'ks-words', el('strong', '', n ? `${n} × ${d.name}` : d.name), el('small', '', d.trick ?? d.line), el('span', 'ks-tags', d.likes && el('span', '', 'Mag ', taste(d.likes, true)), d.hates && el('span', 'bad', 'Mag nicht ', taste(d.hates, true)), !!d.shell && el('span', '', icon('panzer', 24), 'Panzer'), d.air && el('span', '', icon('flug', 24), 'Fliegt'))));
   }
@@ -342,7 +328,7 @@ export class Ui {
     const boss = w.guests.find((g) => GUESTS[g.kind].boss && !g.out);
     if (this.seen.boss !== boss?.kind) { this.seen.boss = boss?.kind; b.boss.hidden = !boss; this.root.classList.toggle('bossed', !!boss); if (boss) b.boss.replaceChildren(face(boss.kind, 40), el('span', '', el('strong', '', GUESTS[boss.kind].name), (b.bossBar = el('i', '')))); }
     if (boss) { const k = Math.ceil((boss.hunger / boss.max) * 100); if (this.seen.bossK !== k) { this.seen.bossK = k; b.bossBar.style.setProperty('--k', `${k}%`); } }
-    const can = w.canCall, last = w.wave >= w.waves, wait = Math.ceil(w.countdown), early = can && w.wave > 0 ? Math.ceil(Math.max(0, w.countdown) * (1 + w.wave * 0.06)) : 0;
+    const can = w.canCall, last = w.wave >= w.waves, wait = Math.ceil(w.countdown), early = can && w.wave > 0 ? w.earlyPay : 0;
     this.put('goText', last ? 'Finale' : w.wave === 0 ? 'Gäste rufen' : can ? 'Rufen' : `Welle ${w.wave}`);
     this.put('goSmall', last ? 'Letzte Welle' : w.wave === 0 ? '' : can ? `${wait} s, +${early}` : 'läuft');
     b.go.classList.toggle('off', !can); b.go.classList.toggle('first', can && w.wave === 0); b.go.style.setProperty('--k', String(can && w.wave ? w.countdown / BREAK : 1));

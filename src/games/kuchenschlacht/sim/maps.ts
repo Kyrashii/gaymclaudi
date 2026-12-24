@@ -233,5 +233,15 @@ export const MAPS: MapDef[] = [
     without: ['tee', 'honig', 'nuss'],
   },
 ];
-export const mapById = (id: string) => MAPS.find((m) => m.id === id)!;
+/** The same map seen in a mirror has a `~` behind its id. */
+function mirror(m: MapDef): MapDef {
+  const x = <T extends P>(p: T) => [8 - p[0], p[1]] as P;
+  return { ...m, id: `${m.id}~`, routes: m.routes.map((r) => ({ ...r, at: r.at.map(x), ...(r.sky && { sky: x(r.sky) }) })), doilies: m.doilies?.map(x), rocks: m.rocks?.map(x), water: m.water?.map(([c, r, w, h]): Rect => [9 - c - w, r, w, h]), ...(m.lever && { lever: x(m.lever) }) };
+}
+const mirrored = new Map<string, MapDef>();
+export function mapById(id: string): MapDef {
+  if (!id.endsWith('~')) return MAPS.find((m) => m.id === id)!;
+  if (!mirrored.has(id)) mirrored.set(id, mirror(MAPS.find((m) => `${m.id}~` === id)!));
+  return mirrored.get(id)!;
+}
 export const mapIndex = (id: string) => MAPS.findIndex((m) => m.id === id);
