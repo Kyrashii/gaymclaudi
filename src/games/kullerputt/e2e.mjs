@@ -48,7 +48,8 @@ export default async ({ page, check, drag }) => {
   await page.reload();
   await page.waitForSelector('[data-ready]');
   check((await game('d.progress.stars()')) === 3, 'an old save loses its stars');
-  await page.touchscreen.tap(8, 300); // Vibration is an error on a page nobody has touched yet.
+  await page.evaluate('__game.debug.title()'); // Past the winter present, if there is one today.
+  await page.getByText('Kunststücke').tap();
 
   // A missed challenge starts over by itself, a solved one pays a medal.
   await page.evaluate('__game.debug.trick(0)');

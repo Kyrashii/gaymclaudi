@@ -152,7 +152,8 @@ export class Ui {
   }
   /** The winter present. */
   gift(skin: SkinId | null, buttons: number, done: () => void) {
-    this.act.sound('prize'); this.haptic('cheer');
+    // Opens by itself right after loading, when phones do not allow a buzz yet.
+    this.act.sound('prize');
     this.show(el('section', 'kp-new', skin ? this.ball(skin) : this.icon('knopf', 6), el('h2', '', 'Frohes Fest!'), el('p', '', skin ? `${SKINS[skin].name} hat dir ${buttons} Knöpfe mitgebracht und bleibt gleich da.` : `Unter dem Baum lagen ${buttons} Knöpfe.`), this.button('Danke!', 'key', done)));
   }
 
