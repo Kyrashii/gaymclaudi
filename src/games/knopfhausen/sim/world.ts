@@ -87,7 +87,7 @@ export class World {
       this.s = structuredClone(saved); this.rng = new Rng(saved.rng);
       for (const [t, k, a, r] of saved.nodes) { this.nodes.set(t, { k, n: a, r, c: 0 }); if (a <= 0) this.low.add(t); }
       for (const [t, k] of saved.ways) this.ways[t] = k; for (const [t, k] of saved.wear) this.wear[t] = k;
-      for (const h of this.s.houses) this.index.set(h.id, h);
+      for (const h of this.s.houses) { this.index.set(h.id, h); const b = bau(h.k); for (let j = 0; j < b.h; j++) for (let i = 0; i < b.w; i++) { const t = (h.y + j) * n + h.x + i; this.occ[t] = h.id; this.ways[t] = 0; this.nodes.delete(t); this.low.delete(t); } }
       this.remap();
     } else {
       this.rng = new Rng(scene.place.seed * 31 + 5);

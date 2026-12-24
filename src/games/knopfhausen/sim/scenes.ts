@@ -9,7 +9,7 @@ export interface Chapter { who?: Who; say: string; goals: Goal[]; /** New plans 
 export interface Scene {
   id: string; name: string; sub: string; place: Place; stock: Bundle; knopf: number; season: Season; calm?: boolean; dark?: boolean; weather?: boolean;
   allow: Plan[]; chapters: Chapter[]; bonus: Goal[]; end: string; free?: boolean;
-  /** Who drops by, in this order; everybody when left out. */ guests?: GuestKind[]; guestEvery?: number; /** Extra stories, open once chapter 5 is done. */ encore?: boolean;
+  /** Who drops by, in this order; everybody when left out. */ guests?: GuestKind[]; guestEvery?: number; /** An extra story opens after this chapter instead of the one above it. */ after?: string;
 }
 
 /* ------------------------------------------------ kinds of goals */
@@ -43,6 +43,8 @@ const BEES: Plan[] = [...POST, 'hummeln', 'glas'];
 const LIGHT: Plan[] = [...BEES, 'kerzler'];
 export const ALL: Plan[] = [...LIGHT, 'papierer', 'tinte', 'buecherei', 'leuchtturm', 'ballon', 'lichterbaum'];
 
+/** Whether a chapter may be played with these stars. */
+export const isOpen = (i: number, stars: Record<string, number>): boolean => { const s = SCENES[i], q = s.after ?? SCENES[i - 1]?.id; return !q || !!((stars[s.id] ?? 0) & 1) || !!((stars[q] ?? 0) & 1); };
 export const SCENES: Scene[] = [
   {
     id: 'stiefel', name: 'Der alte Stiefel', sub: 'Aller Anfang ist klein', season: 'fruehling', calm: true, weather: false, guests: [], knopf: 40, stock: { zweige: 26, beeren: 14, tau: 12 },
@@ -166,7 +168,7 @@ export const SCENES: Scene[] = [
     bonus: [glad(95), { text: 'Alle drei Wunderwerke', sign: 'stern', n: 3, read: (w) => w.count('leuchtturm') + w.count('ballon') + w.count('lichterbaum') }], end: 'Frohes Lichterfest, Knopfhausen! Und danke, dass du immer auf uns aufgepasst hast.',
   },
   {
-    id: 'kater', name: 'Krümel kommt', sub: 'Ein sehr, sehr großer Besuch', season: 'sommer', calm: true, knopf: 150, stock: { zweige: 50, bretter: 34, beeren: 34, tau: 26, kiesel: 24 }, guests: ['kater', 'kater', 'schnecke'], guestEvery: 110, encore: true,
+    id: 'kater', name: 'Krümel kommt', sub: 'Ein sehr, sehr großer Besuch', season: 'sommer', calm: true, knopf: 150, stock: { zweige: 50, bretter: 34, beeren: 34, tau: 26, kiesel: 24 }, guests: ['kater', 'kater', 'schnecke'], guestEvery: 110, after: 'sand',
     place: { size: 46, seed: 131, lakes: [[36, 13, 4.2], [10, 35, 3.8]], soil: [[13, 14, 4.4], [33, 31, 4.4]], groups: [['busch', 9, 6, 6, 17], ['beere', 5, 6, 6, 14], ['fels', 4, 4, 8, 15], ['puste', 7, 6, 7, 16], ['blume', 5, 5, 8, 16], ['fund', 8, 1, 6, 18]] },
     allow: POST,
     chapters: [
@@ -178,7 +180,7 @@ export const SCENES: Scene[] = [
     bonus: [guest('schnecke', 1, 'Selma 6-mal anstupsen'), glad(97)], end: 'Krümel hat sich das Dorf als Kissen ausgesucht. Größeres Lob gibt es nicht.',
   },
   {
-    id: 'igel', name: 'Igelwinter', sub: 'Ein Gast mit großem Hunger', season: 'herbst', knopf: 180, stock: { zweige: 60, bretter: 40, beeren: 40, tau: 30, kiesel: 30, muetzen: 6 }, guests: ['igel', 'igel', 'kater'], guestEvery: 100, encore: true,
+    id: 'igel', name: 'Igelwinter', sub: 'Ein Gast mit großem Hunger', season: 'herbst', knopf: 180, stock: { zweige: 60, bretter: 40, beeren: 40, tau: 30, kiesel: 30, muetzen: 6 }, guests: ['igel', 'igel', 'kater'], guestEvery: 100, after: 'hummel',
     place: { size: 46, seed: 149, lakes: [[12, 11, 4.2], [35, 34, 4.2]], soil: [[32, 13, 4.4], [13, 33, 4.4]], groups: [['busch', 11, 6, 5, 18], ['beere', 4, 5, 6, 14], ['fels', 4, 4, 7, 15], ['puste', 6, 5, 6, 16], ['blume', 6, 6, 8, 17], ['fund', 7, 1, 7, 19]] },
     allow: BEES,
     chapters: [
@@ -189,7 +191,7 @@ export const SCENES: Scene[] = [
     bonus: [guest('igel', 6, 'Ignaz 6-mal füttern'), store('marmelade', 25)], end: 'Ignaz schläft jetzt unterm Laub neben der Bäckerei. Man hört ihn bis zum Frühling schnarchen.',
   },
   {
-    id: 'fest', name: 'Die lange Nacht', sub: 'Drei Feste und alle Gäste', season: 'fruehling', knopf: 240, stock: { zweige: 70, bretter: 50, beeren: 60, tau: 40, kiesel: 40 }, guestEvery: 110, encore: true,
+    id: 'fest', name: 'Die lange Nacht', sub: 'Drei Feste und alle Gäste', season: 'fruehling', knopf: 240, stock: { zweige: 70, bretter: 50, beeren: 60, tau: 40, kiesel: 40 }, guestEvery: 110, after: 'buch',
     place: { size: 50, seed: 167, lakes: [[12, 13, 4.4], [39, 36, 4.4], [38, 10, 3.2]], soil: [[27, 9, 4.4], [13, 35, 4.6]], groups: [['busch', 11, 6, 5, 20], ['beere', 7, 6, 5, 16], ['fels', 5, 4, 7, 16], ['puste', 6, 5, 6, 17], ['blume', 7, 6, 7, 18], ['fund', 12, 1, 6, 21]] },
     allow: ALL,
     chapters: [

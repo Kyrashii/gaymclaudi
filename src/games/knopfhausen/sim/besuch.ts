@@ -25,6 +25,8 @@ function room(v: World, w: number, h: number): [number, number] | null {
   for (let y = 3; y < v.size - h - 2; y++) for (let x = 2; x < v.size - w - 2; x++) {
     const d = Math.hypot(x + w / 2 - bx, y + h / 2 - by); if (d > 17 || d >= q) continue; let bad = 0;
     for (let j = 0; j < h && bad < 90; j++) for (let i = 0; i < w; i++) { const t = (y + j) * v.size + x + i, g = v.land.ground[t]; if (v.occ[t] || g === T.Wasser || g === T.Dickicht) { bad = 99; break; } const n = v.nodes.get(t); if (n) bad += n.k === 'fels' ? 2 : 0.6; if (v.ways[t]) bad += 0.5; }
+    // Whatever stands right below would hide the visitor.
+    for (let j = h; j < h + 3; j++) for (let i = 0; i < w; i++) if (v.inside(x + i, y + j) && v.occ[(y + j) * v.size + x + i]) bad += 1.6 - (j - h) * 0.4;
     if (bad < 90 && d + bad < q) { q = d + bad; best = [x + w / 2, y + h - 0.3]; }
   }
   return best;
@@ -32,7 +34,7 @@ function room(v: World, w: number, h: number): [number, number] | null {
 /** The snail takes the row with the fewest houses in it. */
 function lane(v: World): number {
   let best = v.boot.y + 3, q = Infinity;
-  for (let y = Math.max(3, v.boot.y - 9); y < Math.min(v.size - 3, v.boot.y + 12); y++) { let c = Math.abs(y - v.boot.y - 2.5) * 0.3; for (let x = v.boot.x - 11; x < v.boot.x + 14; x++) if (v.inside(x, y)) { const t = y * v.size + x; if (v.occ[t]) c += 1.5; if (v.land.ground[t] === T.Wasser) c += 2.5; } if (c < q) { q = c; best = y; } }
+  for (let y = Math.max(3, v.boot.y - 9); y < Math.min(v.size - 3, v.boot.y + 12); y++) { let c = Math.abs(y - v.boot.y - 2.5) * 0.3; for (let x = v.boot.x - 11; x < v.boot.x + 14; x++) if (v.inside(x, y)) { const t = y * v.size + x; if (v.occ[t]) c += 1.5; for (const j of [1, 2]) if (y + j < v.size && v.occ[t + j * v.size]) c += 1.2; if (v.land.ground[t] === T.Wasser) c += 2.5; } if (c < q) { q = c; best = y; } }
   return best + 0.6;
 }
 function arrive(v: World, k: GuestKind) {
