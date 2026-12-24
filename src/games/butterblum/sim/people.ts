@@ -127,12 +127,15 @@ export const PEOPLE = {
   },
   grabo: {
     name: 'Grabo', role: 'Schmied', shop: { id: 'werkzeug', label: 'Werkzeug' }, color: '#7d7aa8',
-    loves: ['kristall', 'pilzpfanne', 'trueffel', 'bernstein'], likes: ['stein', 'steinpilz', 'kartoffel', 'sternruebe', 'karotte'], hates: ['sonnenblume', 'popcorn'],
+    loves: ['kristall', 'pilzpfanne', 'trueffel', 'bernstein', 'mondstein', 'schneckenstein'], likes: ['berg', 'schatz', 'stein', 'steinpilz', 'kartoffel', 'sternruebe', 'karotte'], hates: ['sonnenblume', 'popcorn'],
     day: [[8, 'hoehle'], [13, 'steinbruch'], [16, 'hoehle'], [19, 'platzN'], [22, 'hoehle']], rain: [[8, 'hoehle']], bed: 23,
     hello: 'Wer ist da? Ah, etwas Kleines mit großen Ohren. Ich bin Grabo. Ich sehe schlecht, aber ich schmiede gut.',
     lines: [
       { t: 'Metall redet mit einem. Meistens sagt es „Aua“.' },
       { t: 'Eine bessere Kanne gießt drei Beete auf einmal. Rechne dir aus, was das an Schritten spart.' },
+      { t: 'Der alte Stollen geht hinter meiner Schmiede in den Berg. Alle fünf Etagen brennt ein Lagerfeuer. Von mir. Bitte.' },
+      { t: 'Bring mir Erz, und ich mache dir etwas zum Anziehen. Keine Rüstung. Etwas Nettes.' },
+      { t: 'Wenn dich da unten eine Assel überrollt: kitzeln. Hilft immer.' },
       { t: 'Oben ist mir zu hell. Unten ist es schön gemütlich dunkelbraun.' },
       { t: 'In den Steinen im Wald steckt manchmal ein Kristall. Man muss freundlich klopfen.' },
       { t: 'Meine Brille? Auf meinem Kopf. Ach so. Danke.' },
@@ -234,7 +237,7 @@ export const PEOPLE = {
   },
   eulalia: {
     name: 'Eulalia', role: 'Gelehrte', color: '#9a86c9',
-    loves: ['sternkekse', 'eisblume', 'schneerose', 'bernstein'], likes: ['veilchen', 'kristall', 'traube', 'honig', 'glas', 'kleeblatt', 'tannenzapfen'], hates: ['heu', 'holz'],
+    loves: ['sternkekse', 'eisblume', 'schneerose', 'bernstein', 'sternsplitter', 'spieluhr'], likes: ['schatz', 'mondstein', 'amethyst', 'veilchen', 'kristall', 'traube', 'honig', 'glas', 'kleeblatt', 'tannenzapfen'], hates: ['heu', 'holz'],
     day: [[9, 'turm'], [11, 'baum'], [15, 'wald'], [18, 'baum'], [20, 'turm']], rain: [[9, 'turm']], bed: 24,
     hello: 'Hu-hu. Du musst Pip sein. Ich habe dein Kommen berechnet. Um elf Tage verrechnet, aber immerhin.',
     lines: [

@@ -4,15 +4,15 @@ import { bloom, crown, stalk } from './plants.sprite';
 const { sin, cos, PI, abs } = Math;
 type V = [number, number, number];
 /** One unit is one tile. The front wall stands at z = 0, so a sprite's pivot is the middle of its front edge. */
-const place = (name: string, build: (k: Kit, snow: boolean) => THREE.Object3D | Rig, o: { canvas?: number | [number, number]; centerY?: number; frames?: number; fps?: number; plain?: boolean } = {}): SheetDef[] => (o.plain ? [false] : [false, true]).map((snow) => sheet({
+export const place = (name: string, build: (k: Kit, snow: boolean) => THREE.Object3D | Rig, o: { canvas?: number | [number, number]; centerY?: number; frames?: number; fps?: number; plain?: boolean } = {}): SheetDef[] => (o.plain ? [false] : [false, true]).map((snow) => sheet({
   name: snow ? `${name}-winter` : name, scale: 20, canvas: o.canvas ?? 160, pitch: 34, centerY: o.centerY ?? 1.7, contrast: 0.92, clips: { idle: { frames: o.frames ?? 1, fps: o.fps ?? 6 } },
   build: (k) => { const r = build(k, snow); return r instanceof THREE.Object3D ? { root: r } : r; },
 }));
 
 /** Boxes with a pattern need corners to paint. */
-const box = (k: Kit, w: number, h: number, d: number, paint: Paint, at: V = [0, 0, 0]) => (typeof paint === 'function' ? k.geo(new THREE.BoxGeometry(w, h, d, Math.ceil(w * 26), Math.ceil(h * 26), Math.ceil(d * 10)), paint, at) : k.box(w, h, d, paint, at));
-const GLOW = ['#e89a3a', '#ffc75a', '#ffe08a', '#fff3c4', '#ffffff'];
-const planks = (a: Mat, b: Mat, n = 4, axis: 'x' | 'y' = 'y'): Paint => (x, y) => (abs((((axis === 'y' ? y : x) * n) % 1 + 1) % 1 - 0.5) > 0.42 ? b : a);
+export const box = (k: Kit, w: number, h: number, d: number, paint: Paint, at: V = [0, 0, 0]) => (typeof paint === 'function' ? k.geo(new THREE.BoxGeometry(w, h, d, Math.ceil(w * 26), Math.ceil(h * 26), Math.ceil(d * 10)), paint, at) : k.box(w, h, d, paint, at));
+export const GLOW = ['#e89a3a', '#ffc75a', '#ffe08a', '#fff3c4', '#ffffff'];
+export const planks = (a: Mat, b: Mat, n = 4, axis: 'x' | 'y' = 'y'): Paint => (x, y) => (abs((((axis === 'y' ? y : x) * n) % 1 + 1) % 1 - 0.5) > 0.42 ? b : a);
 /** Gable roof with a scalloped shingle pattern. The ridge runs left to right. */
 function roof(k: Kit, w: number, d: number, y: number, h: number, a: Mat, b: Mat, snow: Mat | null, over = 0.28) {
   const g = k.group([0, y, -d / 2]), hd = d / 2 + over, len = Math.hypot(hd, h), t = Math.atan2(h, hd);
@@ -38,7 +38,7 @@ const door = (k: Kit, x: number, z: number, w: number, h: number, m: Mat, frame:
 const chimney = (k: Kit, x: number, y: number, z: number, m: Mat, snow: Mat | null) => k.group([x, y, z], box(k, 0.38, 0.95, 0.38, (_x, q) => (abs(((q * 5) % 1 + 1) % 1 - 0.5) > 0.4 ? k.mats[0] : m), [0, 0.3, 0]), box(k, 0.5, 0.13, 0.5, snow ?? k.mats[0], [0, 0.8, 0]));
 const flowerBox = (k: Kit, x: number, y: number, z: number, w: number, snow: boolean) => { const g = k.group([x, y, z], box(k, w, 0.16, 0.2, k.mat('#a8683f'))), l = k.mat(snow ? '#e8f2fb' : '#5fa84a'); for (let i = 0; i < 5; i++) { g.add(k.ball(0.11, l, [(i / 4 - 0.5) * w * 0.85, 0.11, 0])); if (!snow) g.add(k.ball(0.075, k.mat(['#ff7f9d', '#ffd84a', '#ffffff'][i % 3], { weight: 1.6 }), [(i / 4 - 0.5) * w * 0.85, 0.2, 0.07])); } return g; };
 const ivy = (k: Kit, x: number, z: number, h: number, seed: number, snow: boolean) => { const r = seeded(seed), g = k.group([x, 0, z]), a = k.mat(snow ? '#dfeaf5' : '#4f9a4a'), b = k.mat(snow ? '#ffffff' : '#83c25a'); for (let i = 0; i < 16; i++) g.add(k.ball(0.12 + r() * 0.06, i % 3 ? a : b, [(r() - 0.5) * 0.4, r() * h, r() * 0.06], [1, 1, 0.5])); return g; };
-const snowOf = (k: Kit, s: boolean) => (s ? k.mat(['#a9bfe0', '#cfdff2', '#eef6ff', '#ffffff', '#ffffff']) : null);
+export const snowOf = (k: Kit, s: boolean) => (s ? k.mat(['#a9bfe0', '#cfdff2', '#eef6ff', '#ffffff', '#ffffff']) : null);
 
 const ALL: SheetDef[][] = [];
 /* ------------------------------------------------ the farm */
@@ -160,6 +160,7 @@ export const DECOR: Record<string, (k: Kit) => THREE.Object3D> = {
   regner: (k) => { const m = k.mat('#6db0c9'), y = k.mat('#ffcf4a', { weight: 1.5 }), skin = k.mat('#ffd9b8'), hat = k.mat('#4f9a6a'), e = k.mat('#2b1d33', { flat: true, weight: 4 }); return k.group([0, 0, 0], k.tube(0.3, 0.24, 0.16, m), k.ball(0.2, m, [0, 0.26, 0]), k.ball(0.17, skin, [0, 0.46, 0]), k.lathe([[0.21, 0], [0.2, 0.05], [0.09, 0.3], [0.01, 0.5]], hat, [0, 0.52, 0]), k.ball(0.035, e, [0.07, 0.47, 0.16]), k.ball(0.035, e, [-0.07, 0.47, 0.16]), k.ball(0.07, y, [0.3, 0.3, 0.1]), k.ball(0.07, y, [-0.3, 0.3, 0.1])); },
   zaun: (k) => { const w = k.mat('#fff3e0'), g = k.group(); for (const x of [-0.33, 0, 0.33]) g.add(k.cookie([[-0.1, 0], [0.1, 0], [0.1, 0.55], [0, 0.7], [-0.1, 0.55]], 0.06, w, [x, 0, 0], 0.02)); g.add(box(k, 1, 0.09, 0.06, w, [0, 0.2, -0.06]), box(k, 1, 0.09, 0.06, w, [0, 0.44, -0.06])); return g; },
   ...Object.fromEntries(([['kirschbaum', '#ffc3d4', '#ffffff', '#e23a4e'], ['pfirsichbaum', '#8fcf6a', '#b4e07a', '#ffa25e'], ['apfelbaum', '#6cb552', '#96d368', '#e2473c'], ['mandarinenbaum', '#4a9a5c', '#78bd6a', '#ff9a2e']] as const).map(([n, a, b, c]) => [n, (k: Kit) => { const l = k.mat(a), h = k.mat(b), f = k.mat(c, { weight: 1.8 }), g = k.group([0, 0, 0], k.tube(0.26, 0.32, 0.3, k.mat('#d98a5a')), k.tube(0.07, 0.05, 0.6, k.mat('#8a5f45'), [0, 0.28, 0], 9), k.ball(0.4, l, [0, 1.05, 0]), k.ball(0.27, h, [0.24, 1.22, 0.06]), k.ball(0.27, l, [-0.26, 1.16, 0.04]), k.ball(0.25, h, [-0.04, 1.36, 0.04])); for (const [x, y] of [[0.16, 0.92], [-0.2, 1.08], [0.05, 1.24]]) g.add(k.ball(0.1, f, [x, y, 0.36])); return g; }])),
+  bergherz: (k) => { const s = k.mat('#8f88a8'), c = k.mat(['#b52a55', '#f04f78', '#ff86a0', '#ffc4d0', '#ffffff'], { glow: 0.7 }), y = k.mat('#ffcf4a', { weight: 1.4 }), p: [number, number][] = Array.from({ length: 26 }, (_, i) => { const a = (i / 26) * PI * 2; return [16 * sin(a) ** 3 * 0.024, (13 * cos(a) - 5 * cos(2 * a) - 2 * cos(3 * a) - cos(4 * a)) * 0.024]; }); return k.group([0, 0, 0], k.sdf(S.melt(0.05, S.box(0, 0.12, 0, 0.32, 0.12, 0.24, 0.06), S.box(0, 0.28, 0, 0.2, 0.1, 0.16, 0.05)), s, [[-0.5, -0.1, -0.4], [0.5, 0.5, 0.4]], 0.04), k.torus(0.16, 0.035, y, [0, 0.42, 0]), k.cookie(p, 0.2, c, [0, 0.88, 0], 0.08)); },
   trittstein: (k) => { const s = k.mat('#c9c3d6'); return k.group([0, 0, 0], k.ball(0.3, s, [-0.08, 0, 0.05], [1.1, 0.18, 0.95]), k.ball(0.15, s, [0.3, 0, -0.18], [1, 0.25, 1]), k.ball(0.13, s, [0.26, 0, 0.26], [1, 0.25, 1])); },
   gartenlampe: (k) => { const p = k.mat('#6b5f86'), l = k.mat(GLOW, { glow: 1, soft: true }); return k.group([0, 0, 0], k.tube(0.17, 0.12, 0.1, p), k.tube(0.05, 0.05, 0.95, p, [0, 0, 0], 9), k.ball(0.17, l, [0, 1.08, 0], [1, 1.1, 1]), k.lathe([[0.24, 0], [0.22, 0.05], [0.08, 0.17], [0.01, 0.25]], p, [0, 1.2, 0])); },
   blumenkuebel: (k) => { const g = k.group([0, 0, 0], k.tube(0.24, 0.32, 0.36, (_x, y) => (y > 0.27 ? k.mats[1] : k.mats[0]))), l = k.mat('#5fa84a'); void l; for (const [x, y, z, c] of [[0, 0.62, 0, '#ff7f9d'], [0.2, 0.5, 0.12, '#ffd84a'], [-0.2, 0.52, 0.1, '#c98af0'], [0.05, 0.48, 0.24, '#ffffff']] as const) { g.add(k.ball(0.15, l, [x, y - 0.12, z - 0.04])); const f = bloom(k, k.mat(c, { weight: 1.5 }), k.mat('#ffb52e', { weight: 2 }), 0.15, 5); f.position.set(x, y, z + 0.06); f.rotation.x = -0.5; g.add(f); } return g; },

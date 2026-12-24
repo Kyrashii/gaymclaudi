@@ -1,3 +1,4 @@
+import { TREASURE_IDS } from './data';
 import type { World } from './world';
 
 /** A thread through the first year. The first one that is not done shows up on screen. */
@@ -23,6 +24,7 @@ export const GOALS: Goal[] = [
   { id: 'fest', text: 'Feier ein Fest mit', how: 'Am 10. Tag jeder Jahreszeit steht die Festtafel auf dem Dorfplatz.', n: 1, read: (w) => Object.keys(w.s.feasts).length, gift: { zucker: 4 } },
   { id: 'freund', text: 'Gewinne 3 Herzen bei jemandem', how: 'Jeden Tag reden und schenken, was gefällt.', n: 3, read: (w) => Math.max(0, ...hearts(w)), gift: { honig: 2 } },
   { id: 'glas', text: 'Koch 5 Gläser ein', how: 'Dafür brauchst du die Einmachküche.', n: 5, read: (w) => w.s.stats.jars ?? 0, gift: { zucker: 5 }, money: 200 },
+  { id: 'stollen', text: 'Steig 5 Etagen in den Stollen', how: 'Der Eingang liegt gleich neben Grabos Schmiede. Unter einem Stein auf jeder Etage steckt die Leiter nach unten.', n: 5, read: (w) => w.s.deep, gift: { leuchtpilz: 4 }, money: 100 },
   { id: 'wunsch3', text: 'Erfülle 3 Wünsche des Baums', how: 'Jeder Wunsch verändert das Tal.', n: 3, read: (w) => w.wishes(), gift: { kristall: 2 } },
   { id: 'herde', text: 'Halte 6 Tiere', how: 'Für Schafe, Kühe und Schweine braucht es den Weidestall.', n: 6, read: (w) => w.s.animals.length, gift: { heu: 30 } },
   { id: 'album', text: 'Entdecke 40 Dinge fürs Album', how: 'Alles, was du erntest, fängst, sammelst oder herstellst, zählt.', n: 40, read: (w) => Object.keys(w.s.album).length, gift: { kristall: 3 } },
@@ -30,6 +32,9 @@ export const GOALS: Goal[] = [
   { id: 'wunschalle', text: 'Weck den ganzen Baum auf', how: 'Sieben Wünsche, sieben Äste.', n: 7, read: (w) => w.wishes(), gift: { kleeblatt: 5 }, money: 1000 },
   { id: 'obst', text: 'Pflanz 4 Obstbäume', how: 'Wilma verkauft junge Bäume. Sie dürfen überall auf deinem Hof stehen.', n: 4, read: (w) => Object.keys(w.s.trees).length, gift: { kompost: 10 }, money: 200 },
   { id: 'riese', text: 'Ernte eine Riesenpflanze', how: 'Neun gleiche Radieschen, Melonen, Kürbisse, Grünkohle oder Sternrüben im Quadrat, alle reif. Dann etwas Geduld.', n: 1, read: (w) => w.s.stats.giants ?? 0, gift: { kristall: 2 } },
+  { id: 'schaetze', text: 'Finde 6 alte Schätze', how: 'Sie liegen in den Truhen im Stollen. Je tiefer, desto kostbarer.', n: 6, read: (w) => TREASURE_IDS.filter((i) => w.s.album[i]).length, gift: { kristall: 3 }, money: 400 },
+  { id: 'gear', text: 'Lass dir 3 Dinge von Grabo machen', how: 'Lampe, Schal, Stiefel und mehr. Er braucht dafür Erz aus dem Stollen.', n: 3, read: (w) => Object.keys(w.s.gear).length, gift: { rubin: 2 } },
+  { id: 'herz', text: 'Finde das Herz des Berges', how: 'Etwas schlägt ganz tief unten, auf Etage 30.', n: 1, read: (w) => w.s.stats.herz ?? 0, gift: { mondstein: 3 }, money: 500 },
   { id: 'dorf', text: 'Beste Freunde mit allen', how: 'Fünf Herzen bei jedem Nachbarn.', n: 7, read: (w) => hearts(w).filter((h) => h >= 5).length, gift: { kristall: 7 }, money: 2000 },
   { id: 'reich', text: 'Verdiene 50.000 Taler', how: 'Käse, Stoff und Eingemachtes bringen am meisten.', n: 50000, read: (w) => w.s.stats.earned ?? 0, gift: { regner: 6 } },
 ];

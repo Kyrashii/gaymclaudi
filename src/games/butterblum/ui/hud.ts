@@ -1,4 +1,4 @@
-import { ITEMS, SEASON_NAME, decor, type Season } from '../sim/data';
+import { ITEMS, LAYERS, SEASON_NAME, decor, type Season } from '../sim/data';
 import type { Target, World } from '../sim/world';
 import { el, icon, nice, thing } from './dom';
 
@@ -7,7 +7,7 @@ const SEASON_SIGN: Record<Season, string> = { fruehling: 'tulpe', sommer: 'sonne
 const SITE: Record<string, [string, string]> = {
   haus: ['haus', 'Hinein'], kiste: ['taler', 'Verkaufen'], brett: ['zettel', 'Lesen'], baum: ['butterblume', 'Wünsche'], tafel: ['stern', 'Auftischen'], brunnen: ['taler', 'Wünschen'], muehle: ['mehl', 'Mahlen'], bienenstock: ['honig', 'Honig'],
   laden: ['tuete', 'Einkaufen'], baeckerei: ['radieschenbrot', 'Einkaufen'], werkstatt: ['hammer', 'Bauen'], hoehle: ['axt', 'Schmieden'], gehege: ['pfote', 'Tiere'], fischerhuette: ['angel', 'Verkaufen'], turm: ['buch', 'Klopfen'],
-  einmachkueche: ['glas', 'Einkochen'], kaeserei: ['kaese', 'Kochen'], webstuhl: ['stoffballen', 'Weben'], huehnerstall: ['pfote', 'Stall'], stall: ['pfote', 'Stall'],
+  einmachkueche: ['glas', 'Einkochen'], kaeserei: ['kaese', 'Kochen'], webstuhl: ['stoffballen', 'Weben'], huehnerstall: ['pfote', 'Stall'], stall: ['pfote', 'Stall'], stollen: ['leiter', 'Hinunter'],
 };
 function face(w: World, t: Target | null): [string, string, boolean?] {
   if (w.line) return w.line.phase === 'wait' ? ['angel', 'Einholen'] : w.line.phase === 'bite' ? ['angel', 'Jetzt!'] : ['angel', 'Halten'];
@@ -19,6 +19,8 @@ function face(w: World, t: Target | null): [string, string, boolean?] {
     case 'riese': return [w.s.giants[t.tile], 'Hauruck'];
     case 'baumobst': return [w.s.decor[t.tile] ? decor(w.s.decor[t.tile]).fruit! : 'hand', 'Pflücken'];
     case 'katze': return w.cat?.mood === 'buddelt' ? ['pfote', 'Nachsehen'] : ['pfote', 'Kraulen'];
+    case 'stollen': return { fels: ['axt', 'Klopfen'], pilz: ['leuchtpilz', 'Pflücken'], truhe: ['stern', 'Öffnen'], hoch: ['sonne', 'Hinauf'], runter: ['leiter', 'Hinunter'], feuer: ['puste', 'Aufwärmen'] }[t.what] as [string, string];
+    case 'tier': return ['pfote', 'Kitzeln'];
     case 'person': return ['sprechen', 'Reden'];
     case 'animal': { const p = w.pet(t.id); return p?.ready ? ['hand', 'Einsammeln'] : ['pfote', 'Kraulen']; }
     case 'site': return SITE[t.site.id] ?? ['frage', 'Ansehen'];
@@ -50,20 +52,21 @@ export class Hud {
 
   tick(w: World, target: Target | null, news: boolean) {
     const s = w.s, h = Math.floor(s.minute / 60) % 24, m = Math.floor((s.minute % 60) / 10) * 10;
-    this.put('season', w.season, () => this.season.replaceChildren(icon(SEASON_SIGN[w.season], 0.85)));
-    this.put('day', `${w.season}${w.date}`, () => { this.day.textContent = `${SEASON_NAME[w.season]} ${w.date}`; });
+    const c0 = w.cave;
+    this.put('season', c0 ? 'leiter' : SEASON_SIGN[w.season], () => this.season.replaceChildren(icon(this.shown.season, 0.85)));
+    this.put('day', c0 ? `Etage ${c0.floor}` : `${SEASON_NAME[w.season]} ${w.date}`, () => { this.day.textContent = this.shown.day; });
     const sky = w.weather === 'sonne' && (w.hour >= 20 || w.hour < 6) ? 'nacht' : w.weather;
     this.put('sky', sky, () => this.sky.replaceChildren(icon(sky, 0.85)));
     this.put('clock', `${h}:${String(m).padStart(2, '0')}`, () => { this.clock.textContent = this.shown.clock; });
     this.put('money', nice(s.money), () => this.money.replaceChildren(icon('taler', 0.75), this.shown.money));
     this.put('breath', ((s.energy / w.maxEnergy) * 100).toFixed(0), () => { this.breath.style.width = `${this.shown.breath}%`; this.bar.classList.toggle('low', s.energy < w.maxEnergy * 0.25); });
-    const g = w.goal(), v = g ? Math.min(g.n, g.read(w)) : 0;
-    this.put('goal', g && !w.line ? `${g.id}${v}` : '', () => { this.goalB.hidden = !g || !!w.line; if (g) this.goalB.replaceChildren(icon('stern', 0.85), el('span', '', `${g.text} `, g.n > 1 && el('b', '', `${nice(v)}/${nice(g.n)}`))); });
+    const g = c0 ? null : w.goal(), v = g ? Math.min(g.n, g.read(w)) : 0;
+    this.put('goal', c0 ? `u${c0.layer}${s.deep}` : g && !w.line ? `${g.id}${v}` : '', () => { if (c0) { this.goalB.hidden = false; this.goalB.replaceChildren(icon('stern', 0.85), el('span', '', `${LAYERS[c0.layer]} `, el('b', '', `Rekord ${s.deep}`))); return; } this.goalB.hidden = !g || !!w.line; if (g) this.goalB.replaceChildren(icon('stern', 0.85), el('span', '', `${g.text} `, g.n > 1 && el('b', '', `${nice(v)}/${nice(g.n)}`))); });
     this.put('goalid', g?.id ?? '', () => { this.goalB.classList.remove('new'); void this.goalB.offsetWidth; this.goalB.classList.add('new'); });
     const [i, label] = face(w, target);
     this.put('act', `${i}/${label}`, () => { this.act.replaceChildren(ITEMS[i] ? thing(i, 1.5) : icon(i, 1.5), el('span', '', label || '-')); this.act.ariaLabel = label || 'Nichts zu tun'; this.act.classList.toggle('none', !label); this.act.classList.toggle('alarm', label === 'Jetzt!'); });
     const seeds = s.seed && w.has(`saat-${s.seed}`) ? s.seed : null, some = !!seeds || Object.keys(s.bag).some((k) => k.startsWith('saat-'));
-    this.put('seed', some && !w.line ? `${seeds}${seeds ? w.has(`saat-${seeds}`) : ''}` : '', () => { this.seed.hidden = !some || !!w.line; this.seed.replaceChildren(seeds ? thing(`saat-${seeds}`, 1.25) : icon('tuete', 1.25), seeds ? el('em', '', w.has(`saat-${seeds}`)) : ''); });
+    this.put('seed', some && !w.line && !c0 ? `${seeds}${seeds ? w.has(`saat-${seeds}`) : ''}` : '', () => { this.seed.hidden = !some || !!w.line || !!c0; this.seed.replaceChildren(seeds ? thing(`saat-${seeds}`, 1.25) : icon('tuete', 1.25), seeds ? el('em', '', w.has(`saat-${seeds}`)) : ''); });
     this.put('line?', w.line ? '1' : '', () => { this.bag.hidden = this.book.hidden = !!w.line; });
     this.put('news', news ? '1' : '', () => this.book.classList.toggle('news', news));
     const c = w.line?.pull;

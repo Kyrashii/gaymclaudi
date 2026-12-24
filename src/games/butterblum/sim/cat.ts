@@ -1,5 +1,5 @@
 import { WILD, type WildId } from './data';
-import { at, isYard } from './map';
+import { W, at, isYard } from './map';
 import { route } from './path';
 import type { World } from './world';
 
@@ -15,12 +15,13 @@ export class Cat {
   get most() { const l = this.w.s.cat?.love ?? 0; return l >= 70 ? 4 : l >= 30 ? 3 : 2; }
   step(dt: number) {
     const { w } = this, s = w.s;
+    if (w.cave) this.hunt(dt);
     this.t += dt;
     const last = this.trail.at(-1);
     if (!last || Math.hypot(last[0] - s.x, last[1] - s.y) > 0.4) { this.trail.push([s.x, s.y]); if (this.trail.length > 40) this.trail.shift(); }
     const far = Math.hypot(s.x - this.x, s.y - this.y);
     if (this.dig) {
-      if ((this.dig.t -= dt) < 0 || far > 8) this.back();
+      if ((this.dig.t -= dt) < 0 || (w.cave ? w.cave.ladder.open : far > 8)) this.back();
       else if (this.way.length) { this.go(this.way, 4.6 * dt); return; }
       else { this.mood = 'buddelt'; this.moving = false; return; }
     }
@@ -31,7 +32,7 @@ export class Cat {
       for (let i = this.trail.length - 1; i > 0; i--) if (Math.hypot(this.trail[i][0] - this.x, this.trail[i][1] - this.y) < 0.45) { this.trail.splice(0, i); break; }
       this.go(this.trail, (far > 4 ? 7 : w.speed * 1.02) * dt);
     } else { this.moving = false; this.still += dt; this.mood = this.still > 14 ? 'schläft' : 'sitzt'; if (this.still < 0.3) this.face = Math.atan2(s.y - this.y, s.x - this.x); }
-    if (w.moving && !isYard(s.x, s.y) && (s.daily.nase ?? 0) < this.most && (this.nose -= dt) < 0) { this.nose = 22 + w.rng.next() * 20; this.sniff(); }
+    if (!w.cave && w.moving && !isYard(s.x, s.y) && (s.daily.nase ?? 0) < this.most && (this.nose -= dt) < 0) { this.nose = 22 + w.rng.next() * 20; this.sniff(); }
   }
   private go(way: [number, number][], v: number) {
     const [x, y] = way[0], dx = x - this.x, dy = y - this.y, l = Math.hypot(dx, dy);
@@ -39,7 +40,16 @@ export class Cat {
     if (l <= v) { this.x = x; this.y = y; if (way !== this.trail || way.length > 1) way.shift(); } else { this.x += (dx / l) * v; this.y += (dy / l) * v; this.face = Math.atan2(dy, dx); }
   }
   /** The trail has moved on while she was digging, so she looks for her own way back to it. */
-  private back() { this.dig = null; this.way = []; this.still = 0; const { w } = this, home = route(w.block, this.x, this.y, (t) => t === at(w.s.x, w.s.y)); if (home) this.trail = [...home, [w.s.x, w.s.y]]; }
+  private back() { this.dig = null; this.way = []; this.still = 0; const { w } = this, home = route(w.cave?.wall ?? w.block, this.x, this.y, (t) => t === at(w.s.x, w.s.y)); if (home) this.trail = [...home, [w.s.x, w.s.y]]; }
+  /** In the mine she smells fresh air: after a while she sits down next to the rock with the ladder. */
+  private hunt(dt: number) {
+    const { w } = this, c = w.cave!;
+    if (c.ladder.open || this.dig || (c.clue -= dt) > 0) return;
+    const [x, y] = [c.ladder.tile % W, Math.floor(c.ladder.tile / W)], spot = [[0, 1], [1, 0], [-1, 0], [0, -1]].map(([i, j]) => (y + j) * W + x + i).filter((t) => !c.wall[t]).sort((a, b) => c.block[a] - c.block[b])[0], way = route(c.wall, this.x, this.y, (t) => t === spot);
+    c.clue = 20;
+    if (!way) return;
+    this.way = way; this.dig = { x: x + 0.5, y: y + 0.5, t: 60 }; w.events.push({ t: 'miau', x: this.x, y: this.y });
+  }
   private sniff() {
     const { w } = this;
     for (let i = 0; i < 12; i++) {

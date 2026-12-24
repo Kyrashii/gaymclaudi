@@ -1,4 +1,4 @@
-import { ALBUM, ANIMALS, BUILDS, CROPS, CROP_IDS, DECOR, FEASTS, FRUITS, FEAST_DAY, FISH, ITEMS, KIND_NAME, MACHINES, MEALS, SEASON_DAYS, SEASON_NAME, SKILLS, SKILL_STEPS, TOOLS, WILD, WISH_IDS, animal, build, crop, decor, meal, wish, type AnimalId, type BuildId, type CropId, type DecorId, type Kind, type MachineId, type MealId, type Season, type SkillId, type ToolId, type WildId, type FishId, type FruitId, type WishId } from '../sim/data';
+import { ALBUM, ANIMALS, BUILDS, CROPS, CROP_IDS, DECOR, FEASTS, FRUITS, GEAR, LAYERS, ORES, TREASURES, FEAST_DAY, FISH, ITEMS, KIND_NAME, MACHINES, MEALS, SEASON_DAYS, SEASON_NAME, SKILLS, SKILL_STEPS, TOOLS, WILD, WISH_IDS, animal, build, crop, decor, meal, wish, type AnimalId, type BuildId, type CropId, type DecorId, type Kind, type MachineId, type MealId, type Season, type SkillId, type ToolId, type WildId, type FishId, type FruitId, type GearId, type OreId, type TreasureId, type WishId } from '../sim/data';
 import { GOALS } from '../sim/goals';
 import { H, SITES, W, type FieldId } from '../sim/map';
 import { HEARTS, PERSON_IDS, person, type PersonId } from '../sim/people';
@@ -16,13 +16,15 @@ export interface Host {
   sleep(): void;
   place(id: DecorId | null): void;
   travel(id: string): void;
+  /** Into the mine, or out of it with 0. */
+  mine(floor: number): void;
   toast(text: string, sign?: string): void;
   wished(id: WishId): void;
   map(): HTMLCanvasElement;
   voice(kind: AnimalId, young: boolean): void;
 }
 const SKY_NAME = { sonne: 'Sonne', regen: 'Regen', wind: 'Wind', schnee: 'Schnee' };
-const BAG_ORDER: Kind[] = ['ernte', 'obst', 'hof', 'glas', 'gericht', 'fisch', 'wild', 'saat', 'stoff', 'deko'];
+const BAG_ORDER: Kind[] = ['ernte', 'obst', 'hof', 'glas', 'gericht', 'fisch', 'wild', 'berg', 'schatz', 'saat', 'stoff', 'deko'];
 type Draw = () => HTMLElement;
 type BookTab = 'ziele' | 'freunde' | 'album' | 'koennen' | 'karte';
 
@@ -169,6 +171,7 @@ export class Menus {
     const w = this.w, all = Object.keys(ITEMS).filter((i) => ALBUM.includes(ITEMS[i].kind)), have = all.filter((i) => w.s.album[i]);
     const hint = (id: string) => { const k = ITEMS[id].kind, list = (s?: readonly string[]) => (s && s.length < 4 ? s.map((x) => SEASON_NAME[x as Season]).join(', ') : 'Das ganze Jahr');
       if (k === 'obst') return `Vom ${FRUITS[id as FruitId].tree}, im ${SEASON_NAME[FRUITS[id as FruitId].season]}. Wilma verkauft junge Bäume.`;
+      if (k === 'berg') return id === 'leuchtpilz' ? 'Leuchtet überall im Stollen.' : `Im Stollen, ab Etage ${ORES[id as OreId].from}.`; if (k === 'schatz') return `In einer Truhe im Stollen, ${LAYERS[TREASURES[id as TreasureId].layer]} oder tiefer.${w.s.album[id] ? ` ${TREASURES[id as TreasureId].text}` : ''}`;
       if (k === 'ernte') return `Wächst im ${SEASON_NAME[crop(id as CropId).season]}.`; if (k === 'wild') { const x = WILD[id as WildId]; return `${x.where === 'wald' ? 'Im Wald' : 'Am Strand'}. ${list(x.seasons)}.`; }
       if (k === 'fisch') { const x = FISH[id as FishId] as { where: readonly string[]; seasons?: readonly string[]; night?: boolean; day?: boolean; rain?: boolean }; return `${x.where.map((q) => ({ fluss: 'Fluss', teich: 'Teich', meer: 'Meer' })[q]).join(' und ')}. ${list(x.seasons)}${x.night ? ', nur nachts' : ''}${x.rain ? ', nur bei Regen' : ''}${x.day ? ', nur am Tag' : ''}.`; }
       if (k === 'gericht') { const m = meal(id as MealId); return w.s.recipes.includes(id as MealId) ? 'Koch es an deinem Herd.' : m.idea ? `Die Idee dazu kommt dir, wenn du zum ersten Mal ${ITEMS[m.idea].name} in der Pfote hast.` : `Das Rezept kennt ${m.from}.`; } if (k === 'glas') return 'Aus der Einmachküche.'; return Object.values(ANIMALS).some((a) => a.gives === id) ? 'Von einem Tier.' : id === 'honig' ? 'Aus dem Bienenstock.' : 'Aus Hofküche oder Webstuhl.'; };
@@ -180,7 +183,8 @@ export class Menus {
     const w = this.w, signs: Record<SkillId, string> = { garten: 'schere', tiere: 'pfote', natur: 'axt', angeln: 'angel' };
     return [...(Object.keys(SKILLS) as SkillId[]).map((k) => { const l = w.level(k), a = l ? SKILL_STEPS[l - 1] : 0, b = SKILL_STEPS[l]; return this.row(icon(signs[k], 1.5), `${SKILLS[k].name}, Stufe ${l}`, [`Vorteil: ${SKILLS[k].perk}.`, b ? bar((w.s.skills[k] - a) / (b - a)) : 'Besser geht es nicht.'], null); }),
       el('h3', '', 'Werkzeug'), ...(Object.keys(TOOLS) as ToolId[]).map((t) => { const l = TOOLS[t].levels[w.s.tools[t]]; return this.row(icon(t, 1.5), l.name, l.text, null); }),
-      el('h3', '', 'Bisher im Tal'), el('div', 'bb-tally', ...([['Tage', w.s.day + 1], ['Taler verdient', w.s.stats.earned], ['Geerntet', w.s.stats.harvested], ['Fische', w.s.stats.fished], ['Gefunden', w.s.stats.foraged], ['Gekocht', w.s.stats.cooked], ['Bitten erfüllt', w.s.stats.requests]] as [string, number | undefined][]).map(([a, b]) => el('div', '', el('span'), el('span', '', a), el('b', '', nice(b ?? 0)))))];
+      ...(Object.keys(w.s.gear) as GearId[]).map((g) => this.row(icon(g, 1.5), GEAR[g].name, GEAR[g].text, null)),
+      el('h3', '', 'Bisher im Tal'), el('div', 'bb-tally', ...([['Tage', w.s.day + 1], ['Taler verdient', w.s.stats.earned], ['Geerntet', w.s.stats.harvested], ['Fische', w.s.stats.fished], ['Gefunden', w.s.stats.foraged], ['Gekocht', w.s.stats.cooked], ['Bitten erfüllt', w.s.stats.requests], ['Tiefste Etage', w.s.deep], ['Truhen geöffnet', w.s.stats.chests]] as [string, number | undefined][]).map(([a, b]) => el('div', '', el('span'), el('span', '', a), el('b', '', nice(b ?? 0)))))];
   }
   private pageMap(): Kid[] {
     const w = this.w, at = (e: HTMLElement, x: number, y: number) => { e.style.left = `${(x / W) * 100}%`; e.style.top = `${(y / H) * 100}%`; return e; }, SIGN: Record<string, string> = { haus: 'haus', laden: 'tuete', baeckerei: 'radieschenbrot', werkstatt: 'hammer', gehege: 'pfote', hoehle: 'axt', fischerhuette: 'angel', turm: 'buch', baum: 'butterblume' }, you = at(face('pip'), w.s.x, w.s.y - 1), run = (id: string) => { this.close(true); this.host.travel(id); };
@@ -233,7 +237,7 @@ export class Menus {
   shop(id: 'laden' | 'bau' | 'werkzeug' | 'tiere' | 'backstube' | 'fisch') { ({ laden: () => this.store(), bau: () => this.builder(), werkzeug: () => this.smith(), tiere: () => this.beasts(), backstube: () => this.bakery(), fisch: () => this.fishBox() })[id](); }
   private ware(id: string, price: number, sub: string, many: number[]) {
     const w = this.w, have = w.has(id), buy = (n: number) => this.btn([n > 1 ? `${n}×` : '', icon('taler', 0.7), nice(price * n)], `bb-btn${n > 1 ? ' plain' : ''}`, () => { if (!w.buy(id, price, n)) return false; if (id.startsWith('saat-') && (!w.s.seed || !w.has(`saat-${w.s.seed}`) || crop(w.s.seed).season !== w.season)) w.s.seed = id.slice(5) as CropId; this.redraw(); }, 'buy', w.s.money < price * n);
-    return this.row(el('div', 'bb-pic', thing(id, 1.4), have > 0 && el('em', '', have)), ITEMS[id].name.replace('samen', ''), sub, el('div', 'bb-btns', ...many.map(buy)));
+    return this.row(el('div', 'bb-pic', thing(id, 1.4), have > 0 && el('em', '', have)), ITEMS[ITEMS[id].of ?? id].name, sub, el('div', 'bb-btns', ...many.map(buy)));
   }
   private store() {
     this.open(() => {
@@ -262,7 +266,8 @@ export class Menus {
   private smith() {
     this.open(() => {
       const w = this.w;
-      return this.sheet('Grabos Schmiede', { money: true }, ...(Object.keys(TOOLS) as ToolId[]).map((t) => { const n = w.s.tools[t], now = TOOLS[t].levels[n], next = TOOLS[t].levels[n + 1]; return this.row(icon(t, 1.5), next ? next.name : now.name, next ? [`${next.text} Bisher: ${now.name}.`, this.needs(next.needs)] : `${now.text} Mehr geht nicht.`, next && this.btn([icon('taler', 0.7), nice(next.cost)], 'bb-btn', () => { if (!w.improve(t)) return false; this.host.haptic('bump'); this.host.toast(`${next.name} ist fertig!`, t); this.redraw(); }, 'clink', !w.canPay(next.needs, next.cost)), next ? '' : 'done'); }));
+      return this.sheet('Grabos Schmiede', { money: true }, ...(Object.keys(TOOLS) as ToolId[]).map((t) => { const n = w.s.tools[t], now = TOOLS[t].levels[n], next = TOOLS[t].levels[n + 1]; return this.row(icon(t, 1.5), next ? next.name : now.name, next ? [`${next.text} Bisher: ${now.name}.`, this.needs(next.needs)] : `${now.text} Mehr geht nicht.`, next && this.btn([icon('taler', 0.7), nice(next.cost)], 'bb-btn', () => { if (!w.improve(t)) return false; this.host.haptic('bump'); this.host.toast(`${next.name} ist fertig!`, t); this.redraw(); }, 'clink', !w.canPay(next.needs, next.cost)), next ? '' : 'done'); }),
+        el('h3', '', 'Aus Erz, zum Anziehen'), el('p', 'bb-note', 'Erz steckt im alten Stollen, gleich hinter der Schmiede.'), ...(Object.keys(GEAR) as GearId[]).sort((a, b) => (w.s.gear[a] ?? 0) - (w.s.gear[b] ?? 0)).map((g) => { const x = GEAR[g], mine = !!w.s.gear[g]; return this.row(icon(g, 1.5), x.name, mine ? `${x.text} Gehört dir.` : [x.text, this.needs(x.needs)], !mine && this.btn([icon('taler', 0.7), nice(x.cost)], 'bb-btn', () => { if (!w.forge(g)) return false; this.host.haptic('cheer'); this.host.toast(`${x.name} ist fertig!`, g); this.redraw(); }, 'clink', !w.canPay(x.needs, x.cost)), mine ? 'done' : ''); }));
     });
   }
   private beasts() {
@@ -295,9 +300,21 @@ export class Menus {
       case 'bienenstock': if (w.takeHoney()) host.sound('ernten'); else host.toast(w.season === 'winter' ? 'Die Bienen kuscheln bis zum Frühling.' : 'Summ. Alle zwei Tage gibt es neuen Honig.', 'honig'); break;
       case 'muehle': if (!w.wished('muehle')) host.toast('Die Flügel stehen still. Der Baum im Dorf träumt davon, dass sie sich drehen.', 'butterblume'); else if (w.flour()) host.sound('buy'); else host.toast('Morgen ist neues Mehl da.', 'mehl'); break;
       case 'brunnen': if (!w.wished('brunnen')) host.toast('Ganz trocken. Der Baum im Dorf wünscht sich, dass er wieder plätschert.', 'butterblume'); else { const t = w.coin(); host.sound(t ? 'splash' : 'nope'); host.toast(t ?? (w.s.money < 1 ? 'Dir fehlt ein Taler zum Werfen.' : 'Ein Wunsch am Tag genügt.'), 'taler'); } break;
+      case 'stollen': this.mine(); break;
       case 'geroell': host.toast('Hier kommt keine Maus durch. Vielleicht weiß der große Baum Rat.', 'butterblume'); break;
       case 'absperrung': host.toast('Die Brücke ans Meer ist kaputt. Der große Baum im Dorf erinnert sich an sie.', 'butterblume'); break;
     }
+  }
+  private mine() {
+    this.open(() => {
+      const w = this.w, go = (n: number) => this.btn(n === 1 ? 'Ganz oben anfangen' : [icon('leiter', 0.85), `Etage ${n}`], `bb-btn${n === 1 ? ' wide' : ' plain'}`, () => { this.close(true); this.host.mine(n); }, null);
+      return this.sheet('Der alte Stollen', {}, el('p', 'bb-note', w.s.deep ? `Du warst schon auf Etage ${w.s.deep}. Der Aufzug hält an jedem Lagerfeuer.` : 'Unter einem der Steine auf jeder Etage steckt eine Leiter nach unten. Alle fünf Etagen brennt ein Lagerfeuer, und dort hält auch der Aufzug.'),
+        el('p', 'bb-note', w.s.energy < 20 ? 'Mit so wenig Puste kommst du nicht weit. Iss vorher etwas.' : w.s.cat ? 'Krümel riecht die Leiter, wenn du ihr einen Moment Zeit gibst.' : 'Wer hier unten kullert oder flattert, ist nicht böse, nur kitzlig.'), el('div', 'bb-ways', go(1), ...w.lifts().map(go)));
+    });
+  }
+  /** The ladder up. */
+  leave() {
+    this.open(() => this.card('', el('div', 'bb-stars', icon('leiter', 3)), el('h2', '', 'Zurück ans Licht?'), el('p', '', this.w.cave?.camp ? 'Von hier fährt später auch der Aufzug wieder herunter.' : 'Der Aufzug hält nur an den Lagerfeuern, alle fünf Etagen.'), this.go('Hinauf', () => { this.close(true); this.host.mine(0); }), this.go('Noch bleiben', () => this.close(true), 'key quiet')));
   }
   private tower() {
     const w = this.w;
@@ -344,7 +361,7 @@ export class Menus {
         const k = animal(a.kind), young = a.age < GROWN;
         return this.row(a.ready ? thing(k.gives, 1.4) : icon('pfote', 1.4), a.name, [`${k.name}${young ? ', noch klein' : ''}. ${a.love > 70 ? 'Liebt dich sehr.' : a.love > 35 ? 'Mag dich.' : 'Noch etwas schüchtern.'}`, bar(a.love / 100), el('div', 'bb-btns', this.btn('Anderer Name', 'bb-btn plain', () => { const n = k.names.filter((q) => !w.s.animals.some((b) => b.name === q)); if (!n.length) return false; a.name = n[Math.floor(Math.random() * n.length)]; this.redraw(); }))],
           this.btn(a.ready ? 'Holen' : a.petted ? 'Schnurrt' : 'Streicheln', 'bb-btn leaf', () => { w.cuddle(a.id); this.host.voice(a.kind, young); this.host.haptic('bump'); this.redraw(); }, null, !!a.petted && !a.ready), a.ready ? 'hot' : '');
-      }), !all.length && el('p', 'bb-note', 'Noch wohnt hier niemand. Gerlinde im Dorf vermittelt Tiere.'));
+      }), w.s.gear.glocke && all.length > 0 && this.btn([icon('glocke', 0.9), w.s.daily.glocke ? 'Heute schon geläutet' : 'Glocke läuten'], 'bb-btn wide', () => { if (!w.ring()) return false; this.host.sound('glocke'); this.host.haptic('cheer'); this.redraw(); }, null, !!w.s.daily.glocke), !all.length && el('p', 'bb-note', 'Noch wohnt hier niemand. Gerlinde im Dorf vermittelt Tiere.'));
     });
   }
   private tree() {
