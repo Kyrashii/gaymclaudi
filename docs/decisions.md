@@ -80,3 +80,6 @@
 - Every feast in Butterblum has its own 45-second game. All four share one engine and one rule (walk into it), so there is nothing to learn. The clock of the day stands still meanwhile.
 - Feasts come every twelve days, too rare for something this playful, so a feast game Pip knows can be replayed for fun at the notice board on any day. Money is paid only on the feast itself.
 - Bots with different patience set the medal goals in Butterblum: an idle one gets nothing, a slow one a medal, a keen one gold.
+- Butterblum's house is a real room now. It borrows a corner of the valley's grid like the mine, so walking, tapping and path finding stay the same code.
+- Furniture may stand anywhere as long as the door and every usable piece can still be reached; the game checks this instead of the player finding out later.
+- Cosiness counts each kind of piece once, so variety pays and ten chairs do not. It gives a little breath per level and lets neighbours visit in the afternoon.
