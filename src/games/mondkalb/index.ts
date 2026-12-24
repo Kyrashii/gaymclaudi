@@ -2,7 +2,8 @@ import { Atlas, type AtlasJson, type CreateGame, type Game } from '@kit';
 import atlasJson from './art/atlas.json';
 import colorUrl from './art/atlas.png?url';
 import normalUrl from './art/atlas.n.png?url';
-import { WORLDS, levelId, type LevelRef } from './levels/index';
+import { today } from './levels/daily';
+import { WORLDS, levelId, lookOf, sketchOf, type LevelRef } from './levels/index';
 import { FRESH, Progress, type RunData } from './progress';
 import { look, move, next, path, won, type Dir, type Level, type Move, type State } from './sim/rules';
 import { parse } from './sim/parse';
@@ -10,7 +11,8 @@ import { replay, solve } from './sim/solver';
 import { TUNES, play, tune, type Sound } from './sound';
 import { Ui } from './ui/ui';
 import { CH, CW, Stage } from './view/gl';
-import { Scene } from './view/scene';
+import { Scene, WARP } from './view/scene';
+import { LOOKS } from './view/worlds';
 
 const HISTORY = 400;
 
@@ -20,37 +22,44 @@ const create: CreateGame = async (ctx) => {
   const progress = new Progress(ctx.save('fortschritt', FRESH)), run = ctx.save<RunData>('lauf', { ref: null, map: '', history: [], turns: [] });
   const sound = (k: Sound, pitch = 0) => play(audio, k, pitch);
 
-  let mode: 'title' | 'worlds' | 'play' | 'leave' | 'done' = 'title', ref: LevelRef = { world: 0, n: 0 }, level!: Level, state!: State, par = 1, turns = 0;
+  let mode: 'title' | 'menu' | 'play' | 'leave' | 'done' = 'title', ref: LevelRef = { world: 0, n: 0 }, level!: Level, state!: State, par = 1, turns = 0;
   /** Every state so far with the sun count, for undo. */
   let past: { s: State; turns: number }[] = [];
   let queue: Move[] = [], wait = 0, hint: { at: number; dir: number | null } | null = null, demo: Move[] = [], demoWait = 0, dragged = 0, idle = 0;
 
   const ui = new Ui(ctx.ui, {
-    sound: (k) => sound(k), play: open, home: title, worlds,
+    sound: (k) => sound(k), play: open, home: title, worlds, calendar, hats,
+    wear: (h) => { progress.data.hat = scene.hat = h; progress.write(); sound('hat'); },
     turn: (by) => { queue = [{ t: 'turn', by }]; }, undo, restart, hint: showHint, drag,
   }, haptic);
-  const pausing = [ctx.pauseAction('Rätsel neu beginnen', () => { if (mode === 'play') restart(); }), ctx.pauseAction('Zu den Welten', () => worlds(ref.world))];
+  const pausing = [ctx.pauseAction('Rätsel neu beginnen', () => { if (mode === 'play') restart(); }), ctx.pauseAction('Zu den Welten', () => leave())];
+  scene.hat = progress.data.hat;
 
   /* ------------------------------------------------ screens */
   function title() { mode = 'title'; ctx.pausable(false); ui.title(progress); attract(); tune(audio, 'menu'); }
-  function worlds(world?: number) { if (mode === 'play') store(); mode = 'worlds'; ctx.pausable(false); ui.worlds(progress, world); tune(audio, 'menu'); }
+  function menu() { if (mode === 'play') store(); mode = 'menu'; ctx.pausable(false); tune(audio, 'menu'); }
+  function worlds(world?: number) { menu(); ui.worlds(progress, world); }
+  function calendar(day = today()) { menu(); ui.calendar(progress, today(), day); }
+  function hats() { menu(); ui.hats(progress); }
+  /** Back to the list this level came from. */
+  function leave() { if (ref.world < 0) calendar(ref.n); else worlds(ref.world); }
   /** Behind the title the calf solves puzzles on its own. */
   function attract() {
     const w = Math.floor(Math.random() * (1 + Math.max(...WORLDS.map((_, i) => (progress.open(i) ? i : 0))))), n = Math.floor(Math.random() * 5);
     level = parse(WORLDS[w].levels[n]); state = level.start;
     const s = solve(level, state, { cheap: true, limit: 8000 }); demo = s ? replay(level, state, s) : []; demoWait = 1.2;
-    scene.load(level, state, w, w * 40 + n); fit();
+    scene.load(level, state, w, w * 40 + n); ui.night(!!LOOKS[w].night); fit();
   }
   function open(r: LevelRef) {
-    ref = r; const sketch = WORLDS[r.world].levels[r.n];
+    ref = r; const sketch = sketchOf(r), place = lookOf(r);
     level = parse(sketch); state = level.start; par = sketch.par; turns = 0; past = []; queue = []; hint = null; idle = 0; mode = 'play';
     const d = run.data;
     if (d.ref && levelId(d.ref) === levelId(r) && d.history.length && d.map === sketch.map) { past = d.history.map((s, i) => ({ s, turns: d.turns[i] })); const last = past.pop()!; state = last.s; turns = last.turns; }
-    progress.data.at = r; progress.write();
+    if (r.world >= 0) { progress.data.at = r; progress.write(); }
     ui.close(); ui.hud({ ref: r, name: sketch.name, par, dusk: level.dusk, tip: sketch.tip });
-    scene.load(level, state, r.world, r.world * 40 + r.n); fit(); input.release(); ctx.pausable(true); tune(audio, TUNES[r.world]);
+    scene.load(level, state, place, place * 40 + r.n, !past.length); ui.night(!!LOOKS[place].night); fit(); input.release(); ctx.pausable(true); tune(audio, TUNES[place]);
   }
-  function store() { const keep = [...past, { s: state, turns }].slice(-HISTORY); run.data.ref = past.length ? ref : null; run.data.map = WORLDS[ref.world].levels[ref.n].map; run.data.history = past.length ? keep.map((p) => p.s) : []; run.data.turns = past.length ? keep.map((p) => p.turns) : []; run.write(); }
+  function store() { const keep = [...past, { s: state, turns }].slice(-HISTORY); run.data.ref = past.length ? ref : null; run.data.map = sketchOf(ref).map; run.data.history = past.length ? keep.map((p) => p.s) : []; run.data.turns = past.length ? keep.map((p) => p.turns) : []; run.write(); }
 
   /** Picks the largest whole pixel size that fits the board, then centres it. */
   function fit() {
@@ -78,15 +87,18 @@ const create: CreateGame = async (ctx) => {
     }
     past.push({ s: state, turns }); if (past.length > HISTORY) past.shift();
     const old = state, was = f; state = to; if (m.t === 'turn') turns++;
-    scene.play(to, m); hear(old, m, was); wait = m.t === 'turn' ? 0.2 : 0.125;
+    scene.play(to, m); hear(old, m, was); wait = m.t === 'turn' ? 0.2 : warped(old, m) ? 0.13 + WARP : 0.125;
     if (won(level, to)) { queue = []; mode = 'leave'; wait = 0.2; }
     return true;
   }
+  /** The step ended at the other end of a moon hole. */
+  const warped = (old: State, m: Move) => m.t === 'step' && level.twin[next(level, old.hero, m.dir)] === state.hero;
   let scares = 0, recoil = 0;
   function hear(old: State, m: Move, was: ReturnType<typeof look>) {
     const f = scene.field;
     if (m.t === 'turn') { sound('turn', [0, 2, 4, 7][state.sun] - (state.low ? 5 : 0)); haptic('tick'); }
-    else if (state.filled.length > old.filled.length) { sound('splash'); haptic('thud'); } else if (state.crates.some((c, i) => c !== old.crates[i])) { sound('push'); haptic('tick'); } else sound('step');
+    else if (state.filled.length > old.filled.length) { sound('splash'); haptic('thud'); } else if (state.crates.some((c, i) => c !== old.crates[i])) { sound('push'); haptic('tick'); } else if (warped(old, m)) { sound('warp'); haptic('thud'); } else sound('step');
+    if (f.beam.some((b, c) => b && !was.beam[c])) sound('beam');
     if (state.star && !old.star) { sound('clover'); haptic('cheer'); }
     if (state.cats.some((c, i) => c !== old.cats[i])) sound('meow');
     if (state.beans.some((b, i) => b !== old.beans[i])) sound('grow');
@@ -143,7 +155,8 @@ const create: CreateGame = async (ctx) => {
   ];
   function tapped(c: number) {
     if (c < 0 || c === state.hero) return;
-    const way = path(level, state, c, scene.field);
+    // A step onto a moon hole ends at its twin.
+    const way = path(level, state, c, scene.field) ?? (level.twin[c] >= 0 && level.twin[c] !== state.hero ? path(level, state, level.twin[c], scene.field) : null);
     if (way) { queue = way.map((dir) => ({ t: 'step', dir })); return; }
     for (const dir of [0, 1, 2, 3] as Dir[]) if (next(level, state.hero, dir) === c) { queue = [{ t: 'step', dir }]; return; }
     // A crate further away: walk to the near side when only one side is in reach.
@@ -154,10 +167,10 @@ const create: CreateGame = async (ctx) => {
 
   function finish() {
     mode = 'done'; ctx.pausable(false);
-    const r = progress.finish(ref, turns, par, state.star), after = progress.after(ref);
+    const r = progress.finish(ref, turns, par, state.star), after = ref.world < 0 ? null : progress.after(ref);
     run.data.ref = null; run.data.history = []; run.data.turns = []; run.write();
     sound(r.moon ? 'moon' : 'won'); haptic('cheer'); for (let i = 0; i < 3; i++) if (r.fresh & (1 << i)) setTimeout(() => sound('mark', i * 3), 420 + i * 180);
-    ui.done({ ...r, turns, par, best: progress.best(ref)!, next: after }, { again: () => open(ref), next: () => { if (r.full) ui.ending(title); else open(after!); } });
+    ui.done({ ...r, turns, par, best: progress.best(ref)!, next: after, clovers: progress.clovers(), streak: ref.world < 0 ? progress.streak(today()) : 0 }, { again: () => open(ref), leave, next: () => { if (r.full) ui.ending(title); else open(after!); } });
   }
 
   const offView = view.onResize(() => fit());
@@ -167,7 +180,7 @@ const create: CreateGame = async (ctx) => {
     update(dt) {
       wait = Math.max(0, wait - dt);
       if (recoil > 0 && (recoil -= dt) <= 0) scene.nudge = 0;
-      if (mode === 'title' || mode === 'worlds') {
+      if (mode === 'title' || mode === 'menu') {
         if ((demoWait -= dt) > 0) return;
         const m = demo.shift();
         if (m) { const to = move(level, state, m); if (typeof to !== 'string') { state = to; scene.play(to, m); } demoWait = m.t === 'turn' ? 1 : 0.17; if (demo[0]?.t === 'turn') demoWait += 0.45; if (!demo.length) demoWait = 0.5; }

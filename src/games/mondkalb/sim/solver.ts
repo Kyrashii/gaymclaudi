@@ -1,4 +1,4 @@
-import { look, move, next, path, shine, T, won, type Dir, type Field, type Level, type Move, type State } from './rules';
+import { land, look, move, next, path, shine, T, won, type Dir, type Field, type Level, type Move, type State } from './rules';
 
 /** One thing worth remembering: walk to `at`, then do `move`. */
 export interface Step { at: number; move: Move | null }
@@ -6,14 +6,16 @@ export interface Solution { steps: Step[]; turns: number; pushes: number; seen: 
 
 const TURNS = [1, -1, 0] as const, DIRS = [0, 1, 2, 3] as Dir[];
 
-/** Walkable shade around the calf. The lowest cell stands for the whole patch. */
+/** Everything the calf can reach on foot. */
 function patch(l: Level, f: Field, from: number, mark: Uint8Array, id: number) {
   const cells = [from]; mark[from] = id;
-  for (const c of cells) for (const d of DIRS) { const n = next(l, c, d); if (n >= 0 && mark[n] !== id && f.shade[n] && !f.block[n]) { mark[n] = id; cells.push(n); } }
+  for (const c of cells) for (const d of DIRS) { const n = land(l, f, c, d); if (n >= 0 && mark[n] !== id) { mark[n] = id; cells.push(n); } }
   return cells;
 }
 
-const key = (s: State, low: number) => String.fromCharCode(low, s.sun * 4 + (s.low ? 2 : 0) + (s.star ? 1 : 0), ...[...s.crates].sort((a, b) => a - b), 999, ...s.beans, ...[...s.cats].sort((a, b) => a - b), 999, ...[...s.clouds].sort((a, b) => a - b), 999, ...s.filled.map((c) => c >> 2).sort((a, b) => a - b));
+/** Two spots are the same if the calf can walk between them, so the lowest cell stands for all. Moon holes can be one-way, there the whole patch counts. */
+const spot = (l: Level, cells: number[]) => (l.terrain.includes(T.Hole) ? String.fromCharCode(...[...cells].sort((a, b) => a - b), 999) : String.fromCharCode(Math.min(...cells)));
+const key = (s: State, at: string) => at + String.fromCharCode( s.sun * 4 + (s.low ? 2 : 0) + (s.star ? 1 : 0), ...[...s.crates].sort((a, b) => a - b), 999, ...s.beans, ...[...s.cats].sort((a, b) => a - b), 999, ...[...s.clouds].sort((a, b) => a - b), 999, ...s.filled.map((c) => c >> 2).sort((a, b) => a - b));
 
 interface Node { s: State; cells: number[]; f: Field; from: Node | null; step: Step | null; cost: number }
 
@@ -27,7 +29,7 @@ export function solve(l: Level, start: State, o: { star?: boolean; cheap?: boole
   let now: Node[] = [], later: Node[] = [], count = 0;
   const add = (s: State, f: Field, cells: number[], from: Node | null, step: Step | null, cost: number) => {
     if (!s.star && cells.includes(l.star)) s = { ...s, star: true };
-    const k = key(s, Math.min(...cells)), old = seen.get(k);
+    const k = key(s, spot(l, cells)), old = seen.get(k);
     if (old !== undefined && old <= cost) return;
     seen.set(k, cost); count++;
     (from && cost === from.cost ? now : later).push({ s, f, cells, from, step, cost });
@@ -38,7 +40,7 @@ export function solve(l: Level, start: State, o: { star?: boolean; cheap?: boole
     if (!now.length) { now = later; later = []; }
     const list = now; now = [];
     for (const a of list) {
-      if (seen.get(key(a.s, Math.min(...a.cells)))! < a.cost) continue;
+      if (seen.get(key(a.s, spot(l, a.cells)))! < a.cost) continue;
       const goal = !o.star || a.s.star ? a.cells.find((c) => l.terrain[c] === T.Goal) : undefined;
       if (goal !== undefined) return trace(a, goal, count);
       if (count > limit) return null;

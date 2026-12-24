@@ -16,6 +16,9 @@
 - Mondkalb has its own small WebGL2 renderer: its shadows are the rules, so they are ray marched per pixel and sweep smoothly while the sun moves.
 - Mondkalb levels come from a throwaway search for small boards on which every object matters, plus a few made by hand. Only the levels are committed; the tests prove each one solvable and its par exact.
 - The hint in Mondkalb runs the same solver from where the calf stands, so it is never wrong.
+- Mondkalb's moon and ending still count the first eight worlds only. Worlds nine and ten are extra, so older saves keep their full moon.
+- Mondkalb's clovers buy hats instead of unlocking levels, so nobody has to collect them to go on.
+- Mondkalb's puzzle of the day comes from 53 fixed weeks of boards in the player's own time zone, needs no server, and past days stay open; making them up counts for the streak.
 - Kullerputt draws live 3D at about a third of the screen resolution instead of sprites, because balls roll, courses tilt and the camera pans. Holes are plain data (`sim/holes`), physics is a pure 240 Hz simulation without a library.
 - Kullerputt stores one known way round every hole in `sim/solutions.json`. The solver prefers putts that still drop when slightly off. The tests replay it, the tip button and the title screen show it. After changing a hole or the physics run `node src/games/kullerputt/tools/solve.mjs [hole]`.
 - Kullerputt's cover comes from the game's own renderer (`tools/cover.mjs`), so it is not part of `npm run sprites`.

@@ -37,9 +37,23 @@ export default async ({ page, check, drag }) => {
   await page.waitForTimeout(400);
   check((await at('d.progress.data.at.n')) === 1, 'the next level does not open');
 
+  // A puzzle of the day, reached and left through the calendar, that brings the first hat.
+  await page.evaluate(() => { for (const n of [5, 6]) __game.debug.progress.data.got[`1-${n}`] = 7; });
+  await page.locator('.pause-button').tap();
+  await page.getByText('Zu den Welten').tap();
+  await page.getByText('Zurück', { exact: true }).tap();
+  await page.getByText('Tagesrätsel').tap();
+  await page.locator('.mk-panel > .key').first().tap();
+  await page.evaluate(() => { for (const m of __game.debug.solve(true)) __game.debug.act(m); });
+  await page.getByText('Aufsetzen').tap();
+  await page.getByText('Zum Kalender').tap();
+  check((await page.locator('.mk-day.here.done').count()) === 1, 'the calendar does not mark the solved day');
+  check((await at('d.scene.hat')) === 'bluete', 'the calf does not wear the new hat');
+  check((await at('d.progress.data.at.n')) === 1, 'the puzzle of the day moves the place in the worlds');
+
   // Every level has to fit between the bars, also on the smallest phone.
   await page.setViewportSize({ width: 320, height: 568 });
-  for (let world = 0; world < 8; world++) for (let n = 0; n < 12; n++) {
+  for (let world = 0; world < 10; world++) for (let n = 0; n < 12; n++) {
     const bad = await page.evaluate(([world, n]) => {
       const d = __game.debug; d.open({ world, n });
       const k = document.querySelector('canvas'), css = k.clientWidth / k.width, [x, y] = d.scene.at(0, 0), [r, b] = d.scene.at(d.level.w, d.level.h), top = (document.querySelector('.mk-tip') ?? document.querySelector('.mk-top')).getBoundingClientRect().bottom, low = document.querySelector('.mk-controls').getBoundingClientRect();

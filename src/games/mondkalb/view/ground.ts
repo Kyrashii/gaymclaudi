@@ -64,6 +64,11 @@ export function paint(l: Level, look: Look, seed: number): ImageData {
     if (look.pattern === 'gras') { for (let i = 0; i < 2; i++) { const [x, y] = at(i); ink(x, y, g[3]); ink(x, y - 1, g[3]); ink(x + 2, y, g[3]); ink(x + 2, y - 1, g[2]); ink(x + 1, y + 1, g[3]); } if (hash2(cx, cy, seed + 9) > 0.62) { const [x, y] = at(5), b = bloom[Math.floor(hash2(cx, cy, seed + 4) * 3)]; ink(x, y - 1, b); ink(x - 1, y, b); ink(x + 1, y, b); ink(x, y + 1, b); ink(x, y, rgb('#ffbe4a')); } }
     if (look.pattern === 'stroh') for (let i = 0; i < 4; i++) { const [x, y] = at(i), s = hash2(cx + i, cy, seed) > 0.5 ? 1 : -1; for (let q = 0; q < 4; q++) ink(x + q, y + s * (q >> 1), g[i % 2 ? 2 : 3]); }
     if (look.pattern === 'schnee') for (let i = 0; i < 2; i++) { const [x, y] = at(i); for (let q = 0; q < 4; q++) ink(x + q, y, g[3]); ink(x + 1, y - 1, g[2]); ink(x + 2, y - 1, g[2]); }
+    if (look.pattern === 'mond') for (let i = 0; i < 2; i++) {
+      // Small craters: a dark hollow with a bright far rim.
+      const [x, y] = at(i), r = 1.6 + hash2(cx, cy + i, seed) * 1.8;
+      for (let v = -4; v <= 4; v++) for (let u = -5; u <= 5; u++) { const q = Math.hypot(u, v * 1.35); if (q <= r) ink(x + u, y + v, g[3]); else if (q <= r + 1 && v > 0) ink(x + u, y + v, g[2]); }
+    }
     for (let i = 0; i < 3; i++) {
       const [x, y] = at(i + 10), star = (px: number, py: number, a: number) => { if (isLand(px, py)) { const o = (py * W + px) * 4; if (d[o + 3] === A.land) d[o + 3] = a; } };
       star(x, y, A.star); if (!i) { star(x - 1, y, A.glint); star(x + 1, y, A.glint); star(x, y - 1, A.glint); star(x, y + 1, A.glint); }
