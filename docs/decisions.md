@@ -171,3 +171,8 @@
 - Purzelwerk: puzzles are found backwards by tools/build.mjs from tools/recipes.json: let Purzel run, hang a piece in his way, repeat. Each keeps its known way, the tests replay it and the hint shows it.
 - Purzelwerk: berries add up over several runs, so nobody has to catch all three at once.
 - Purzelwerk: KINDS, the letters in sim/share.ts and days.json only grow at the end. Shared links and the calendar depend on their order.
+- Hummelkick: the whole match is played with one thumb and no buttons: drag runs, a tap passes, a flick shoots, a bent flick curves. Time slows for a moment after the thumb lifts, so there is time to aim.
+- Hummelkick: shirts are rendered in two key colours and dyed at runtime (`view/faerben.ts`), so one sheet per animal serves every team and the player's own shirt.
+- Hummelkick: opponents never field the four starting animals, because the same animal in both teams was hard to tell apart.
+- Hummelkick: there are no fouls, corners or throw-ins; boards keep Hilde in play. A draw goes into golden goal with goals that grow until one falls.
+- Hummelkick: the simulation is deterministic and a bot can play both sides, so the tests play whole matches and solve every free kick.
