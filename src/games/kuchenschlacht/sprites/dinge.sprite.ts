@@ -18,6 +18,9 @@ const FLAVOUR: Record<CakeId, { cream: string; sponge: string; jam: string; drip
   blaubeer: { cream: '#e9dcff', sponge: '#f3d9a0', jam: '#6a5fd0', drip: ['#a58bf0'], blob: '#ffffff', top: '#4a5fc8' },
   minze: { cream: '#d5f6e6', sponge: '#6d3d34', jam: '#8fe0c0', drip: ['#6fd0ac'], blob: '#ffffff', top: '#5a3230' },
   regenbogen: { cream: '#ffffff', sponge: '#ffe2a8', jam: '#ff9fc0', drip: ['#ff8f9f', '#ffb870', '#ffe27a', '#9fdc8a', '#8fcdf5', '#c3a5f5'], blob: '#ffffff', top: '#ffd05a' },
+  zitrone: { cream: '#fff6c4', sponge: '#ffe08a', jam: '#fffbe8', drip: ['#ffdc4a'], blob: '#ffffff', top: '#9ad65a' },
+  karamell: { cream: '#f2c98e', sponge: '#a8693f', jam: '#fff0d0', drip: ['#c9782e', '#e09a48'], blob: '#fff4dc', top: '#7a4a30' },
+  gold: { cream: '#fff8ee', sponge: '#f0c07a', jam: '#e4405f', drip: ['#ffc83d'], blob: '#ffe68a', top: '#e84d6c' },
   nacht: { cream: '#3f4686', sponge: '#8a7fd0', jam: '#ffd76e', drip: ['#2f2f66'], blob: '#c9d4ff', top: '#ffe27a' },
 };
 const cakeMats = (k: Kit, id: CakeId = 'klassisch', n = 0) => { const f = FLAVOUR[id]; return { cream: k.mat(f.cream), sponge: k.mat(f.sponge), jam: k.mat(f.jam), drip: k.mat(f.drip[n % f.drip.length]) }; };
@@ -159,6 +162,9 @@ const icons: Record<Icon, (k: Kit) => THREE.Object3D> = {
   wuff: (k) => { const w = k.mat('#fff6ea'), r = k.mat('#ff7f6a'), g = k.group([-0.1, 0, 0], k.sdf(S.limb([-0.5, 0, 0], [0, 0, 0], 0.14, 0.34), w, cubeBox(0.7))); for (const [q, s] of [[0.3, 0.42], [0.5, 0.7]]) g.add((() => { const t = k.geo(new THREE.TorusGeometry(s, 0.085, 8, 14, 1.5), r); t.rotation.z = -0.75; t.position.x = q * 0.2; return t; })()); return g; },
   eilig: (k) => k.cookie([[0.2, 0.86], [-0.52, -0.08], [-0.06, -0.08], [-0.22, -0.86], [0.52, 0.16], [0.06, 0.16]], 0.2, k.mat('#ffc83d')),
   fahne: (k) => { const r = k.mat('#ff6f8f'), g = k.group([-0.3, -0.1, 0], k.tube(0.08, 0.08, 1.5, k.mat('#fff6e4'), [0, -0.7, 0], 10), k.cookie([[0, 0.72], [0.98, 0.32], [0, -0.06]], 0.12, r, [0.04, 0, 0], 0.02)); return g; },
+  wagen: (k) => { const p = k.mat('#ff8fae'), c = k.mat('#fff4e2'), d = k.mat('#4a3348'), y = k.mat('#ffd05a'), g = k.group([0, 0, 0], k.sdf(S.melt(0.05, S.box(-0.16, 0.06, 0, 0.56, 0.42, 0.25, 0.1), S.box(0.52, -0.14, 0, 0.24, 0.22, 0.25, 0.1)), (_x, yy) => (yy < -0.08 ? p : c), cubeBox(0.95)), k.box(0.66, 0.2, 0.1, k.mat('#e84d6c'), [-0.22, 0.24, 0.24])); for (const x of [-0.42, 0.42]) g.add(k.ball(0.21, d, [x, -0.42, 0.18], [1, 1, 0.5]), k.ball(0.08, y, [x, -0.42, 0.3])); return g; },
+  trinkgeld: (k) => { const g0 = k.mat('#dff2fa'), y = k.mat('#ffc62e'), r = k.mat('#ff8f7a'); return k.group([0, -0.05, 0], k.sdf(S.box(0, -0.12, 0, 0.54, 0.56, 0.4, 0.2), (_x, yy) => (yy < 0.14 ? y : g0), cubeBox(0.9)), k.tube(0.44, 0.44, 0.2, r, [0, 0.42, 0], 22)); },
+  koffer: (k) => { const b = k.mat('#c98a52'), d = k.mat('#8a5436'), y = k.mat('#ffd05a'), g = k.group([0, -0.1, 0], k.sdf(S.box(0, 0, 0, 0.74, 0.5, 0.3, 0.12), (x) => (abs(abs(x) - 0.42) < 0.08 ? d : b), cubeBox(1)), k.geo(new THREE.TorusGeometry(0.24, 0.09, 8, 16, PI), d, [0, 0.5, 0])); g.add(k.box(0.2, 0.18, 0.1, y, [0, 0.1, 0.3])); return g; },
 };
 if (Object.keys(icons).join() !== ICONS.join()) throw new Error('ui/icons.ts lists the icons in another order');
 const iconSheet = sheet({

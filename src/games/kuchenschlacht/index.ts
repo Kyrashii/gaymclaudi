@@ -3,6 +3,7 @@ import atlasJson from './art/atlas.json';
 import colorUrl from './art/atlas.png?url';
 import normalUrl from './art/atlas.n.png?url';
 import { FRESH, Progress } from './progress';
+import { FRESH_TOUR, Journey } from './reise';
 import type { Dish } from './sim/daily';
 import { Bot } from './sim/bot';
 import { COLS, GUESTS, ROWS, SPELLS, SPELL_ORDER, TILE, TOWER_ORDER, TWISTS, type GuestId, type SpellId, type TowerId } from './sim/data';
@@ -11,6 +12,7 @@ import { MAPS, mapIndex } from './sim/maps';
 import { World, type Setup, type SimEvent, type Snapshot } from './sim/world';
 import { SONGS, play } from './sound';
 import { MODES, Ui } from './ui/ui';
+import { TourView } from './view/tour';
 import { View, type Look } from './view/view';
 
 /** While a sheet is open time crawls, so nobody has to read in a hurry. */
@@ -24,7 +26,7 @@ const create: CreateGame = async (ctx) => {
   const progress = new Progress(ctx.save('fortschritt', FRESH)), { data } = progress;
   const run = ctx.save<{ game: Snapshot | null }>('partie', { game: null });
 
-  let mode: 'title' | 'play' | 'card' | 'over' = 'title', world!: World, bot = new Bot(), wait = 0, after: (() => void) | null = null, saveIn = 0, aiming = false, sending = false, choosing = false, dragged = false, debt = 0, danger = 0;
+  let mode: 'title' | 'reise' | 'play' | 'card' | 'over' = 'title', world!: World, bot = new Bot(), wait = 0, after: (() => void) | null = null, saveIn = 0, aiming = false, sending = false, choosing = false, dragged = false, debt = 0, danger = 0;
   const look: Look = { pick: null, ghost: null, next: null, aiming: false, sending: false, inset: { top: 0, right: 0, bottom: 0, left: 0 }, hint: null, hud: false, drag: false, bad: false };
 
   const ui: Ui = new Ui(ctx.ui, {
@@ -39,27 +41,41 @@ const create: CreateGame = async (ctx) => {
     aim: (a) => { const t = picked(); if (t) { t.aim = a; ui.tower(world, t); } },
     spell, cook: () => call(), skill, wave: () => { if (!world.callWave()) nope(); },
     speed: () => { data.speed = (data.speed % 3) + 1; progress.write(); ui.tick(world, data.speed, aiming, sending); },
-    shut, layout,
+    shut, layout, tour: () => journey.garage(),
   }, haptic);
+  const travel = new TourView(view);
+  const journey: Journey = new Journey(ctx.save('tour', FRESH_TOUR), progress, ui, {
+    audio, haptic, home: title, pausable: (on) => ctx.pausable(on), battle: (s, from) => begin(s, from ?? undefined), drive: (lane, done) => travel.go(journey.run!, lane, done),
+    enter() {
+      const fresh = mode !== 'reise'; mode = 'reise'; after = null; input.release(); buttons(true); ctx.pausable(true);
+      if (fresh) { ui.hud(null); ui.tip(null); audio.play(SONGS.reise); audio.layer('drums', 1); audio.layer('hot', 0); }
+      travel.set(journey.run!, ui.wide, fresh); layout();
+    },
+  });
   view.cake = data.cake;
   const served = (d: Dish): Setup => ({ map: d.map, mode: 'tag', recipes: { ...data.recipes }, kitchen: d.kitchen, twists: d.twists, day: d.day, seed: d.seed, cook: progress.cook });
   /** The same order once more, with whatever the player has learned since. */
   const again = (s: Setup): Setup => ({ ...s, cook: progress.cook, recipes: { ...data.recipes }, ...(s.mode === 'tag' ? {} : { kitchen: progress.kitchen, seed: undefined }) });
-  ctx.pauseAction('Neu anfangen', () => { if (mode === 'play') begin(again(world.setup)); });
-  ctx.pauseAction('Zur Übersicht', () => { if (mode === 'play') { store(); title(); } });
+  let off: (() => void)[] = [], shown: boolean | null = null;
+  /** Buttons on the pause page. A feast on a tour is served once, so there is no starting over. */
+  function buttons(tour: boolean) {
+    if (shown === tour) return; shown = tour; for (const f of off) f();
+    off = [...(tour ? [] : [ctx.pauseAction('Neu anfangen', () => { if (mode === 'play') begin(again(world.setup)); })]), ctx.pauseAction('Zur Übersicht', () => { if (mode === 'play' || mode === 'reise') { store(); title(); } })];
+  }
+  buttons(false);
 
   /* ------------------------------------------------ screen */
   /** Picks the pixel size: on small phones the map fills the width, elsewhere all of it fits. */
   function layout() {
     const stage = ctx.canvas.parentElement!, w = stage.clientWidth, h = stage.clientHeight, dpr = devicePixelRatio || 1, wide = w > h * 1.12;
     if (!w || !h || !world) return;
-    ui.setWide(wide);
+    if (ui.wide !== wide) { ui.setWide(wide); if (mode === 'reise') journey.redraw(); }
     const battle = mode !== 'title', L = ROWS * TILE, S = COLS * TILE, pad = getComputedStyle(stage), notch = parseFloat(pad.paddingLeft) + parseFloat(pad.paddingRight);
     const scale = wide ? Math.min((w - notch - (battle ? 214 : 380)) / L, h / (S - 4)) : Math.min(w / SHORT, Math.max((h - 190) / (L - 26), 1.5));
     const px = Math.max(1, Math.floor(scale * dpr)), short = (Math.min(w, h) * dpr) / px - 0.01;
     if (Math.abs(ctx.view.css * dpr - px) > 0.01) { ctx.view.configure({ short }); if (Math.abs(ctx.view.css * dpr - px) < 0.01) return; }
     ctx.ui.style.setProperty('--side', `${Math.round(Math.max(210, Math.min(340, w - notch - (L * px) / dpr)))}px`);
-    view.turn(world, wide);
+    if (mode === 'reise') travel.set(journey.run!, wide); else view.turn(world, wide);
     const c = ui.covered(), k = 1 / ctx.view.css;
     Object.assign(look.inset, { top: c.top * k, right: c.right * k, bottom: c.bottom * k, left: c.left * k });
   }
@@ -78,7 +94,7 @@ const create: CreateGame = async (ctx) => {
     ctx.pausable(false);
     progress.award();
     const g = run.data.game; demo(progress.open(data.map) ? data.map : 'w1');
-    ui.title(progress, g && { map: g.setup.map, mode: g.setup.mode, wave: (g.state.wave as number) ?? 0 });
+    ui.title(progress, g && { map: g.setup.map, mode: g.setup.mode, wave: (g.state.wave as number) ?? 0 }, journey.badge);
     audio.play(SONGS.menu); layout();
   }
 
@@ -87,7 +103,8 @@ const create: CreateGame = async (ctx) => {
     mode = 'play'; after = null; aiming = sending = choosing = false; saveIn = 8; danger = 0;
     look.hud = true; look.pick = look.hint = null; look.ghost = look.next = null;
     input.release(); ui.close(); setWorld(new World(setup, from));
-    if (!from) { run.data.game = null; run.write(); }
+    if (!from && setup.mode !== 'tour') { run.data.game = null; run.write(); }
+    buttons(setup.mode === 'tour');
     const { map } = world;
     ui.hud(world, data.speed); layout(); ctx.pausable(true);
     audio.layer('drums', 0); audio.layer('hot', 0); audio.play(SONGS[map.world]);
@@ -100,16 +117,17 @@ const create: CreateGame = async (ctx) => {
     if (!thing) { mode = 'play'; ui.close(); ctx.pausable(true); greet(); return; }
     ui.gift(thing, () => { data.known.push(thing); progress.write(); present(); });
   }
-  function greet() { const { map, setup } = world; ui.toast([setup.mode === 'normal' ? map.name : setup.twists ? setup.twists.map((t) => TWISTS[t].name).join(' und ') : `${map.name}: ${MODES[setup.mode].name}`], 1.8);
+  function greet() { const { map, setup } = world; ui.toast([setup.tour ? setup.tour.stop : setup.mode === 'normal' ? map.name : setup.twists ? setup.twists.map((t) => TWISTS[t].name).join(' und ') : `${map.name}: ${MODES[setup.mode].name}`], 1.8);
     if (map.id === 'b1' && setup.mode === 'normal' && !progress.won('b1') && world.wave === 0) ui.toast(['Tippe auf den Hebel, dann läuft das Fließband rückwärts.'], 4); if (map.id === 'w1' && !progress.won('w1') && world.wave === 0) data.tour = 0; tour(); }
   /** Three ingredients to choose from; everything waits. */
   function offer() {
     choosing = true; shut(); aiming = sending = false; input.release(); ctx.pausable(false); play(audio, 'cards');
     ui.offer(world, (id) => { if (!world.take(id)) return; progress.count('perks'); haptic('bump'); play(audio, 'upgrade'); ui.close(); choosing = false; ctx.pausable(true); store(); });
   }
-  function store() { if ((mode === 'play' || mode === 'card') && world.phase === 'play') { run.data.game = world.snapshot(); run.write(); progress.write(); } }
+  function store() { if ((mode === 'play' || mode === 'card') && world.phase === 'play') { if (world.setup.tour) journey.store(world.snapshot()); else { run.data.game = world.snapshot(); run.write(); } progress.write(); } }
   function finish() {
     mode = 'over'; after = null; shut(); ctx.pausable(false); input.release(); look.hud = false; look.hint = null;
+    if (world.setup.tour) { journey.done(world); return; }
     run.data.game = null; run.write();
     const { setup } = world, r = progress.finish(world);
     const n = world.phase === 'won' && setup.mode === 'normal' ? MAPS[mapIndex(setup.map) + 1]?.id : null;
@@ -148,14 +166,16 @@ const create: CreateGame = async (ctx) => {
   /* ------------------------------------------------ fingers */
   input.on('down', () => { dragged = false; });
   input.on('move', (t) => {
-    if (mode !== 'play') return;
+    if (mode !== 'play' && mode !== 'reise') return;
     const dx = t.x - t.startX, dy = t.y - t.startY;
     if (!dragged && Math.hypot(dx, dy) * ctx.view.css < 12) return;
     // The map follows the finger, one step behind the threshold.
-    if (dragged) { view.pan.x -= t.x - last.x; view.pan.y -= t.y - last.y; } dragged = true; last = { x: t.x, y: t.y };
+    const { pan } = mode === 'reise' ? travel : view;
+    if (dragged) { pan.x -= t.x - last.x; pan.y -= t.y - last.y; } dragged = true; last = { x: t.x, y: t.y };
   });
   let last = { x: 0, y: 0 };
   input.on('tap', (t) => {
+    if (mode === 'reise' && !dragged && !travel.moving) { const l = travel.hit(journey.run!, t.x, t.y); if (l !== null) { if (l === journey.lane) journey.go(); else journey.choose(l); } return; }
     if (mode !== 'play' || dragged) return;
     const p = view.tileAt(t.x, t.y);
     if (aiming) { if (world.cast('pfannkuchen', p.x, p.y)) aiming = false; return; }
@@ -182,6 +202,7 @@ const create: CreateGame = async (ctx) => {
     return best;
   }
   input.on('key', (k) => {
+    if (mode === 'reise') { if (k === 'Space' || k === 'Enter') journey.go(); else if (/^Digit[1-3]$/.test(k)) journey.choose(Number(k[5]) - 1); return; }
     if (mode !== 'play') return;
     if (k === 'Space') { if (!world.callWave()) nope(); } else if (k === 'KeyF') { data.speed = (data.speed % 3) + 1; progress.write(); } else if (k === 'Backspace') shut();
     else if (/^Digit\d$/.test(k)) ui.press((Number(k[5]) + 9) % 10); else if (k === 'KeyR') world.pullLever(); else if (k === 'KeyC') call(); else if (k === 'KeyX') skill(); else { const i = ['KeyQ', 'KeyW', 'KeyE'].indexOf(k); if (i >= 0) spell(SPELL_ORDER[i]); }
@@ -282,11 +303,11 @@ const create: CreateGame = async (ctx) => {
       audio.layer('drums', world.guests.length || boss ? 1 : 0); audio.layer('hot', boss || danger > 0 || world.guests.length > 14 ? 1 : 0);
       if ((saveIn -= dt) < 0) { saveIn = 8; store(); }
     },
-    render(alpha, dt) { view.draw(world, after || choosing || mode === 'over' || mode === 'card' ? 1 : ui.sheetOpen ? Math.min(1, debt + alpha * CRAWL) : alpha, Math.min(dt, 0.05), look); },
+    render(alpha, dt) { if (mode === 'reise') travel.draw(journey.run!, Math.min(dt, 0.05), journey.lane, look.inset); else view.draw(world, after || choosing || mode === 'over' || mode === 'card' ? 1 : ui.sheetOpen ? Math.min(1, debt + alpha * CRAWL) : alpha, Math.min(dt, 0.05), look); },
     pause: store,
     destroy() { offView(); view.r.destroy(); },
   };
-  if (ctx.debug) Object.assign(game, { debug: { get world() { return world; }, get mode() { return mode; }, begin, title, progress, view, ui, look, finish, select, demo } });
+  if (ctx.debug) Object.assign(game, { debug: { get world() { return world; }, get mode() { return mode; }, journey, travel, begin, title, progress, view, ui, look, finish, select, demo } });
   return game;
 };
 
