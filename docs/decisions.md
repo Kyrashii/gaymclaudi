@@ -36,3 +36,7 @@
 - Pfotenflitzer lowers its resolution by itself when frames get slow, before anything stutters.
 - Pfotenflitzer's rivals wait a little when far ahead and hurry a little when far behind, so there is always somebody to race.
 - Pfotenflitzer saves a running race every few seconds. Time trials start over instead, because their ghost would have a gap.
+- Pfiffikus is played with two thumbs. A platformer needs running and jumping at once; in portrait the controls get their own panel below the picture.
+- Pfiffikus paints its terrain at runtime from text maps, so a level costs a few lines and no art.
+- A solver plays the real movement rules to prove that every light, spoon and exit in Pfiffikus can be reached. It ignores foes; the ways it finds are stored in wege.json so the test takes a second.
+- An open Pfiffikus boss does not hurt on touch, and stays harmless for a moment after it closes.
