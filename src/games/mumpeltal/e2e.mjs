@@ -60,4 +60,14 @@ export default async ({ page, check, drag }) => {
   for (let i = 0; i < 20 && (await D('return scene.on')); i++) { if (await page.locator('.mt-atk').count()) await page.locator('.mt-atk').first().tap(); await page.waitForTimeout(500); }
   await listen('d.flags.rivale1 && !world.busy');
   check((await D('return d.team[0].lvl * 1000 + d.bag.schleife')) >= 5008 && !(await D('return Object.keys(d.flags).some((k) => k.startsWith("sieg:"))')), 'the first scene did not end as it should');
+
+  // On the meadow: the ball comes back, and what sleeps in the yarn hatches by walking, even across a closed tab.
+  await D("await story.go('mumpelwiese', 17, 15, 's')"); await listen('!world.busy');
+  const heart = await D('return d.team[0].heart'); await page.locator('.mt-act').tap(); await until('!!world.ball'); await until('!world.ball');
+  check((await D('return d.team[0].heart')) > heart, 'nobody is happy about the ball');
+  await D("void story.use({ t: 'npc', a: world.actor('masche') })"); await listen('d.wolle && !world.busy');
+  await D('d.wolle.left = 40; story.save()'); await page.reload(); await page.waitForSelector('[data-ready]');
+  await page.getByText('Weiterspielen').first().tap(); await until('!world.busy');
+  const walk = await drag([[0.5, 0.6], [0.2, 0.6]], { hold: true }); await until('world.busy'); await walk.up();
+  await listen('!d.wolle && !world.busy'); check((await D('return d.team.map((m) => m.id).join()')) === 'gluehmster,bimmelzick', 'nobody came out of the yarn');
 };
