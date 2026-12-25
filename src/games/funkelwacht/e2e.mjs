@@ -6,9 +6,17 @@ export default async ({ page, check, drag }) => {
   for (let i = 0; i < 3; i++) { await page.waitForTimeout(400); await page.locator('.fw-tale-box').tap(); }
   await page.waitForFunction(() => __game.debug.mode === 'night');
   await page.waitForTimeout(300);
-  const thumb = await drag([[0.5, 0.7], [0.8, 0.7]], { hold: true });
+  let thumb = await drag([[0.5, 0.7], [0.8, 0.7]], { hold: true });
   await page.waitForTimeout(700);
   check((await world('w.hero.x')) > 12, 'dragging right does not move Fips right');
+  await world('w.nova = 45');
+  // Chrome moves touches to a button close by. The strip next to one still has to belong to the game.
+  const nova = await page.locator('.fw-nova').boundingBox(), { width, height } = page.viewportSize();
+  await page.evaluate(() => addEventListener('pointerdown', (e) => { window.__hit = e.target.tagName; }, true));
+  await thumb.up();
+  await drag([[(nova.x - 4) / width, (nova.y + nova.height / 2) / height]]);
+  check((await page.evaluate(() => window.__hit)) === 'CANVAS', 'a touch next to the light button is taken away from the game');
+  thumb = await drag([[0.5, 0.7], [0.8, 0.7]], { hold: true });
   await world('w.nova = 45');
   await thumb.second(page.locator('.fw-nova'));
   await page.waitForTimeout(150);
