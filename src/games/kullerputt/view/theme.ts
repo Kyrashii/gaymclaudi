@@ -10,6 +10,8 @@ export interface Theme {
   /** Colours for flowers, sprinkles, lamps and the like. */
   bits: string[];
   lamp?: string;
+  /** Pipes are open tracks, and curbs carry small lights. */
+  coaster?: boolean;
 }
 
 const base = { ice: '#b9e6f5', sand: '#f0d9a0', cream: '#fff3ea', wood: '#c9925f', water: '#5cc7e0' };
@@ -45,5 +47,9 @@ export const THEMES: Record<WorldId, Theme> = {
   schloss: {
     ...base, felt: '#c39be8', ice: '#cfeaff', sand: '#f3dcb4', wood: '#cf9a6c', curb: ['#fffaf0', '#f2b84e'], skirt: '#b48bc9', land: ['#fff7fb', '#fbe6f3'], rock: ['#ffe6f3', '#f2cdea', '#d8b5ec', '#b7a2e6'], water: '#7cc8f0', flag: '#f0588a', bits: ['#f0588a', '#ffcf4a', '#6fb8f5', '#7fd8b4'],
     mood: { sky: ['#93aef5', '#ffd3e4'], cloud: '#fff4fa', stars: 0.12, sun: '#fffdf8', half: '#efe0f2', shade: '#a78fd0', outline: '#5f4488', light: [-0.5, 0.78, 0.45] },
+  },
+  rummel: {
+    ...base, felt: '#dc5f78', ice: '#a9d4f5', sand: '#e8c08a', wood: '#c98a62', curb: ['#fff0c4', '#4f66c8'], skirt: '#5a4a9a', land: ['#7a6bb0', '#6e60a4'], rock: ['#5f5096', '#504383', '#42376f', '#352c5b'], water: '#5fb8e0', flag: '#ffcf4a', bits: ['#ffcf4a', '#6fd8e8', '#ff8fb8', '#8fe0a0'], lamp: '#ffb85c', coaster: true,
+    mood: { sky: ['#2a2460', '#e0709a'], cloud: '#a85a9a', stars: 0.7, sun: '#fff2e0', half: '#cbb6dc', shade: '#8a74b8', outline: '#2c1f4e', light: [-0.5, 0.76, 0.45] },
   },
 };

@@ -1,4 +1,4 @@
-import { BALL, CUP, CURB, gridKey, knobs, lob, rad, sway, type Course, type Deck, type Floor, type P3, type Rail, type Spot, type Thing } from './course';
+import { BALL, CUP, CURB, gridKey, knobs, lob, rad, sway, type Course, type Deck, type Floor, type P3, type Rail, type Spot, type Thing, type Treat } from './course';
 import type { P } from './shape';
 
 const { hypot, abs, min, max, sqrt, cos, sin } = Math;
@@ -8,6 +8,7 @@ export const TOP_SPEED = 11;
 const GRIP: Record<Floor | 'water', [stop: number, drag: number]> = { grass: [1.5, 0.22], wood: [1.1, 0.16], ice: [0.22, 0.05], sand: [7.5, 1.4], cream: [5, 2.6], water: [6, 3] };
 
 export type SimEvent =
+  | { t: 'bag'; thing: Extract<Thing, { kind: 'bag' }> } | { t: 'use'; treat: Treat }
   | { t: 'putt'; power: number } | { t: 'wall'; speed: number; x: number; y: number; h: number } | { t: 'land'; speed: number }
   | { t: 'bump'; thing: Thing; x: number; y: number; h: number } | { t: 'hit'; thing: Thing; speed: number } | { t: 'boost' } | { t: 'jump'; thing: Thing } | { t: 'portal'; from: P3; to: P3 }
   | { t: 'rail'; rail: Rail } | { t: 'load' } | { t: 'boom'; thing: Thing } | { t: 'coin'; i: number; x: number; y: number; h: number } | { t: 'lip' } | { t: 'switch'; thing: Thing; open: boolean } | { t: 'note'; n: number } | { t: 'cup'; speed: number } | { t: 'out'; water: boolean; x: number; y: number; h: number } | { t: 'back' } | { t: 'rest' };
@@ -22,6 +23,8 @@ export interface State {
   flags?: number; walls?: number; bumps?: number; key?: number;
   /** Curbs touched by the current putt, and the tick of the first putt. */
   banks?: number; since?: number;
+  /** The treat in hand, and the bags that are gone until the next putt. */
+  treat?: Treat; bags?: number;
 }
 
 export const powerToSpeed = (p: number) => 0.55 + (TOP_SPEED - 0.55) * p ** 1.35;
@@ -47,10 +50,24 @@ export class World {
     if (!this.ready) return false;
     const { s } = this, b = s.ball, v = powerToSpeed(min(1, max(0, power)));
     b.vx += cos(angle) * v; b.vy += sin(angle) * v;
-    s.strokes++; s.still = 0; s.moving = 0; s.lipped = false; s.lost = false; s.banks = 0; s.since ??= s.tick;
+    s.strokes++; s.still = 0; s.moving = 0; s.lipped = false; s.lost = false; s.banks = 0; s.bags = 0; s.since ??= s.tick;
     const d = this.deckAt(b.x, b.y, b.h, this.time);
     if (d && !d.def.move && !d.def.on) s.safe = [b.x, b.y, b.h];
     this.emit({ t: 'putt', power });
+    return true;
+  }
+
+  /** Can the treat in hand be used right now? */
+  get armed() { return !!this.s.treat && this.s.mode === 'play' && !this.ready; }
+  /** Uses the treat in hand while the ball is on its way. */
+  use() {
+    if (!this.armed) return false;
+    const { s } = this, b = s.ball, treat = s.treat!, [cx, cy] = this.c.def.cup;
+    if (treat === 'hopp') { b.vh = Math.max(0, b.vh) + 5.2; b.h += 0.02; b.ground = false; }
+    else if (treat === 'halt') { b.vx = b.vy = 0; b.vh = min(0, b.vh); }
+    else { const v = max(3.4, hypot(b.vx, b.vy)), l = hypot(cx - b.x, cy - b.y) || 1; b.vx = ((cx - b.x) / l) * v; b.vy = ((cy - b.y) / l) * v; }
+    delete s.treat; s.still = 0;
+    this.emit({ t: 'use', treat });
     return true;
   }
 
@@ -321,6 +338,7 @@ export class World {
   }
   private collect() {
     const { s, c } = this, b = s.ball;
+    if (s.mode === 'play' && !this.ready) (c.def.things ?? []).forEach((w, i) => { if (w.kind === 'bag' && !((s.bags ?? 0) & (1 << i)) && hypot(b.x - w.at[0], b.y - w.at[1]) < 0.55 && abs(b.h - BALL - c.floorAt(...w.at)) < 0.7) { s.bags = (s.bags ?? 0) | (1 << i); s.treat = w.give; this.emit({ t: 'bag', thing: w }); } });
     for (let i = 0; i < c.coins.length; i++) if (!(s.coins & (1 << i))) { const p = c.coins[i]; if (hypot(b.x - p[0], b.y - p[1]) < 0.46 && abs(b.h - p[2]) < 0.6) { s.coins |= 1 << i; this.emit({ t: 'coin', i, x: p[0], y: p[1], h: p[2] }); } }
   }
 }

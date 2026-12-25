@@ -20,7 +20,7 @@ const LINES: Record<Mood, Record<Line, string[]>> = {
 export const RIVALS: Record<WorldId, [SkinId, Mood][]> = {
   wiese: [['kueken', 'scheu'], ['ferkel', 'traum'], ['fuchs', 'frech']], zucker: [['donut', 'traum'], ['erdbeere', 'fein'], ['keks', 'frech']], lagune: [['ente', 'traum'], ['kokos', 'frech'], ['frosch', 'fein']],
   spuk: [['geist', 'scheu'], ['kuerbis', 'frech'], ['katze', 'fein']], frost: [['schnee', 'traum'], ['pinguin', 'fein'], ['hase', 'frech']], sterne: [['mond', 'traum'], ['saturn', 'fein'], ['roboter', 'frech']],
-  spiel: [['teddy', 'scheu'], ['marie', 'traum'], ['disco', 'frech']], schloss: [['ritter', 'fein'], ['drache', 'scheu'], ['zauberer', 'frech']],
+  spiel: [['teddy', 'scheu'], ['marie', 'traum'], ['disco', 'frech']], schloss: [['ritter', 'fein'], ['drache', 'scheu'], ['zauberer', 'frech']], rummel: [['ballon', 'traum'], ['popcorn', 'scheu'], ['clown', 'frech']],
 };
 export const STAGES = ['Viertelfinale', 'Halbfinale', 'Finale'], LEGS = 3;
 

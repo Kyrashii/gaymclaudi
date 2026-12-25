@@ -57,6 +57,8 @@ export type Patch =
   | { kind: 'belt'; shape: Shape; dir: number; speed: number }
   /** Air stream. Works on flying balls too. */
   | { kind: 'wind'; shape: Shape; dir: number; power: number; period?: number; phase?: number };
+/** Hop, stop dead, or turn towards the cup. */
+export type Treat = 'hopp' | 'halt' | 'kurs';
 /** Directions are degrees: 0 is right, 90 is up the screen. */
 export type Thing =
   | { kind: 'bumper'; at: P; r?: number }
@@ -77,6 +79,10 @@ export type Thing =
   | { kind: 'cannon'; at: P; to: P; peak?: number }
   /** A button on the floor. Rolling over it opens the gates that wait for it. */
   | { kind: 'switch'; at: P; r?: number }
+  /** The big wheel, only to look at. The cabins are moving decks. */
+  | { kind: 'wheel'; at: P; r: number; h: number; period: number }
+  /** A paper bag with a treat inside. It is used by a tap while the ball rolls, and is back for the next putt. */
+  | { kind: 'bag'; at: P; give: Treat }
   /** Works like a switch, but stands in the way and wants to be hit. */
   | { kind: 'bell'; at: P; r?: number }
   /** Stays shut until every switch or bell in `by` (counted in the order of the list) has been rolled over. */
@@ -103,10 +109,12 @@ export interface HoleDef {
   turf?: Floor;
   /** Water beside the lanes. Falling in there makes a splash. */
   ponds?: Shape[];
+  /** How deep the land lies, if not just below the lowest lane. */
+  ground?: number;
   /** Extra scenery room, in units, around the lanes. */
   margin?: number;
 }
-export type WorldId = 'wiese' | 'zucker' | 'lagune' | 'spuk' | 'frost' | 'sterne' | 'spiel' | 'schloss';
+export type WorldId = 'wiese' | 'zucker' | 'lagune' | 'spuk' | 'frost' | 'sterne' | 'spiel' | 'schloss' | 'rummel';
 
 /* ------------------------------------------------ built hole */
 
@@ -177,7 +185,7 @@ export function build(def: HoleDef, sea = false): Course {
   for (const d of still) if (!d.def.bridge) for (const l of d.cells) for (const [x, y] of l) low = min(low, d.h(x, y));
   const things = def.things ?? [];
   return {
-    def, decks, patches: def.patches ?? [], gravity: def.gravity ?? 14, box: boxOf(decks.map((d) => d.shape.box)), ground: (low === Infinity ? 0 : low) - 0.4,
+    def, decks, patches: def.patches ?? [], gravity: def.gravity ?? 14, box: boxOf(decks.map((d) => d.shape.box)), ground: def.ground ?? (low === Infinity ? 0 : low) - 0.4,
     colliders: things.flatMap((t) => colliders(t, floorAt)), rails: things.flatMap((t) => rails(t, floorAt)),
     coins: def.coins.map((c) => [c[0], c[1], c[2] ?? floorAt(c[0], c[1]) + 0.25] as P3),
     wet: (x, y) => sea || !!def.ponds?.some((p) => p.d(x, y) < 0),

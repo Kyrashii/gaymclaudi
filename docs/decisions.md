@@ -253,3 +253,7 @@
 - Every Pfiffikus level hides one lost breakfast guest. Finding them counts at once, like a spoon, and they follow only for show, so nobody has to escort them.
 - The long table in Pfiffikus is an ordinary level without foes, so walking, bubbles and the way out need no second set of rules.
 - Foes popped in one go without landing pay growing sugar, at most five a foe, so chains are worth trying but no farm.
+- Kullerputt: treats from paper bags are the one thing to do while the ball rolls: a tap, whichever treat it is, so no new buttons are needed. Bags come back with every putt, so a wasted treat never spoils a hole.
+- Kullerputt: a stored putt may carry the ticks on which treats were used. Solutions, cup rivals and the slow motion after a hole all replay the same way, no video or positions are kept.
+- Kullerputt: the title menu grows with the first holes played instead of showing eight tiles to a newcomer. Players from before see everything.
+- Kullerputt: the small plans on the hole cards are drawn by `tools/charts.mjs` into `art/plans.png`. Run it after changing a hole.

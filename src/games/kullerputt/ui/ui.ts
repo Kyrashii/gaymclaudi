@@ -1,11 +1,12 @@
 import './ui.css';
 import { DAILY, GOALS, GUESTS, PARTY_CAP, ranking, turnOf, type Party, HEARTS, NEED, TRAIL_PRICE, TRAILS, WORLD_NAMES, keyOf, runPar, unkey, verdict, type Gain, type Key, type Progress, type Run, type TrailId } from '../progress';
 import { HOLES, WORLDS } from '../sim/holes';
-import type { WorldId } from '../sim/course';
+import type { Treat, WorldId } from '../sim/course';
 import { MODS, TRICKS, goalText, trickWorld } from '../sim/tricks';
 import type { Sound } from '../sound';
 import { SKIN_IDS, SKINS, type SkinId } from '../view/balls';
 import type { Art, Icon } from '../view/icons';
+import { THEMES } from '../view/theme';
 
 type Kid = Node | string | null | false | undefined;
 export function el<T extends keyof HTMLElementTagNameMap>(tag: T, cls = '', ...kids: Kid[]): HTMLElementTagNameMap[T] {
@@ -27,6 +28,8 @@ export interface Actions {
 }
 export interface HudInfo { title: string; sub: string; hearts?: number; /** A line about the special task, and no way to start over. */ task?: string; once?: boolean; /** A match against a rival, and whether the hole can go back to the drawing board. */ duel?: { me: SkinId; foe: SkinId; score: [number, number] }; build?: boolean }
 
+/** Says who is new. A long line of newcomers shares one sentence, or the card grows past a small screen. */
+const joins = (l: SkinId[]) => [...l.slice(0, l.length > 3 ? 2 : 3).map((s) => `${SKINS[s].name} rollt jetzt mit!`), ...(l.length > 3 ? [`Und ${l.length - 2} weitere Kugeln!`] : [])];
 export class Ui {
   private screen: HTMLElement | null = null; private hudEl: HTMLElement | null = null; private bits: Record<string, HTMLElement> = {};
   private toastEl = el('p', 'kp-toast'); private timer = 0; private coachEl: HTMLElement | null = null;
@@ -44,7 +47,7 @@ export class Ui {
   top(back: () => void, ...more: Kid[]) { return el('header', 'kp-top', this.button('Zurück', 'kp-back', back, 'back'), ...more); }
 
   /* ------------------------------------------------ title */
-  title(o: { resume: string | null; dailyDone: boolean }) {
+  title(o: { resume: string | null; dailyDone: boolean; /** Holes played so far. The menu grows with them. */ starter: number }) {
     const { p } = this, next = p.next(), n = unkey(next), back = el('a', 'kp-back', 'Setzkasten'); back.href = '/';
     const again = () => this.title(o), afford = p.left().length > 0 && p.data.buttons >= p.price;
     // One nudge at a time, the most useful first.
@@ -54,7 +57,7 @@ export class Ui {
       el('h2', 'kp-logo', ...[...'Kullerputt'].map((c, i) => { const x = el('span', '', c); x.style.setProperty('--d', String(i)); return x; })),
       el('div', 'kp-foot',
         o.resume ? this.button(['Weiterspielen', el('small', '', o.resume)], 'key', () => this.act.resume()) : this.button([p.data.seen ? 'Spielen' : 'Los geht’s', el('small', '', `${WORLD_NAMES[n.world]} ${n.index + 1}`)], 'key', () => this.act.play(next)),
-        el('nav', 'kp-tiles', tile('fahne', 'Welten', () => this.worlds(unkey(p.data.last).world, unkey(p.data.last).mirror, again)), tile('kalender', 'Tagesrunde', () => this.act.daily(), hint === 'tag'), tile('lauf', 'Dauerlauf', () => this.act.run()), tile('trick', 'Kunststücke', () => this.tricks(again), hint === 'trick'), tile('gruppe', 'Zu mehrt', () => this.partyCard(again)), tile('pokal', 'Pokale', () => this.act.cups(), hint === 'pokal'), tile('hammer', 'Baukasten', () => this.act.shop(), hint === 'bau'), tile('kugel', 'Kugeln', () => this.balls(again), hint === 'kugel')))));
+        el('nav', `kp-tiles${o.starter > 2 || o.resume ? '' : ' few'}`, ...[tile('fahne', 'Welten', () => this.worlds(unkey(p.data.last).world, unkey(p.data.last).mirror, again)), tile('kalender', 'Tagesrunde', () => this.act.daily(), hint === 'tag'), tile('lauf', 'Dauerlauf', () => this.act.run()), tile('trick', 'Kunststücke', () => this.tricks(again), hint === 'trick'), tile('gruppe', 'Zu mehrt', () => this.partyCard(again)), tile('pokal', 'Pokale', () => this.act.cups(), hint === 'pokal'), tile('hammer', 'Baukasten', () => this.act.shop(), hint === 'bau'), tile('kugel', 'Kugeln', () => this.balls(again), hint === 'kugel')].filter((_, i) => o.starter > 2 || o.resume || [0, 4, 7, ...(o.starter ? [1] : [])].includes(i))))));
   }
 
   /* ------------------------------------------------ worlds */
@@ -66,12 +69,14 @@ export class Ui {
       const next = HOLES[world].findIndex((_, k) => p.data.best[keyOf(`${world}/${k}`, flip)] === undefined);
       const body = open
         ? el('div', 'kp-holes', ...HOLES[world].map((h, k) => {
-          const key = keyOf(`${world}/${k}`, flip), can = p.playable(key), s = p.starsOf(key), b = this.button([String(k + 1), can ? el('span', '', ...[1, 2, 3].map((x) => this.icon(s >= x ? 'stern' : 'leer', 0.75))) : this.icon('schloss', 0.85), p.data.best[key] === 1 && (() => { const c = this.icon('krone'); c.classList.add('crown'); return c; })()], `kp-hole${can ? '' : ' shut'}${k === next ? ' next' : ''}`, () => { if (can) this.act.play(key); else { this.act.sound('nope'); this.toast('Erst die Bahn davor schaffen'); } }, null);
+          const key = keyOf(`${world}/${k}`, flip), can = p.playable(key), s = p.starsOf(key), plan = el('i', 'kp-plan'), b = this.button([plan, el('b', '', String(k + 1)), can ? el('span', '', ...[1, 2, 3].map((x) => this.icon(s >= x ? 'stern' : 'leer', 0.75))) : this.icon('schloss', 0.85), p.data.best[key] === 1 && (() => { const c = this.icon('krone'); c.classList.add('crown'); return c; })()], `kp-hole${can ? '' : ' shut'}${k === next ? ' next' : ''}`, () => { if (can) this.act.play(key); else { this.act.sound('nope'); this.toast('Erst die Bahn davor schaffen'); } }, null);
+          plan.style.backgroundPosition = `${k * -44}px ${i * -60}px`; if (flip) plan.style.transform = 'scaleX(-1)';
           b.ariaLabel = `Bahn ${k + 1}: ${h.name}${can ? `, ${s} Sterne` : ', noch zu'}`;
           return b;
         }))
         : el('div', 'kp-locked', this.icon('schloss', 3), flip ? 'Schaffe erst alle neun Bahnen dieser Welt. Dann öffnet sich ihr Spiegelbild.' : el('span', '', `Öffnet mit ${NEED[world]} Sternen. Du hast ${p.stars()}.`));
-      const sheet = el('div', 'kp-sheet', el('div', 'kp-pager', Object.assign(this.button('‹', 'kp-turn', () => go(-1)), { disabled: i === 0, ariaLabel: 'Vorherige Welt' }), el('div', '', el('h2', '', WORLD_NAMES[world]), el('p', '', this.icon('stern', 0.8), `${p.worldStars(world, flip)} von ${HOLES[world].length * 3}`)), Object.assign(this.button('›', 'kp-turn', () => go(1)), { disabled: i === WORLDS.length - 1, ariaLabel: 'Nächste Welt' })), body,
+      const sheet = el('div', 'kp-sheet', el('div', 'kp-pager', Object.assign(this.button('‹', 'kp-turn', () => go(-1)), { disabled: i === 0, ariaLabel: 'Vorherige Welt' }), el('div', '', el('h2', '', WORLD_NAMES[world]), el('p', '', this.icon('stern', 0.8), `${p.worldStars(world, flip)} von ${HOLES[world].length * 3}`)), Object.assign(this.button('›', 'kp-turn', () => go(1)), { disabled: i === WORLDS.length - 1, ariaLabel: 'Nächste Welt' })),
+        el('nav', 'kp-chips', ...WORLDS.map((c) => { const can = p.open(c, flip), b = this.button(can ? null : this.icon('schloss', 0.6), `kp-chip${c === world ? ' on' : ''}${can ? '' : ' shut'}`, () => draw(c, flip)); b.style.setProperty('--felt', THEMES[c].felt); b.style.setProperty('--curb', THEMES[c].curb[1]); b.ariaLabel = WORLD_NAMES[c]; return b; })), body,
         this.button([this.icon('spiegel'), flip ? 'Zurück zu den normalen Bahnen' : 'Spiegelbahnen'], `kp-switch${flip ? ' on' : ''}`, () => draw(world, !flip)));
       if (!first) sheet.style.animation = 'none';
       let x0 = 0; sheet.addEventListener('pointerdown', (e) => { x0 = e.clientX; }); sheet.addEventListener('pointerup', (e) => { const d = e.clientX - x0; if (Math.abs(d) > 50) go(d < 0 ? 1 : -1); });
@@ -125,9 +130,9 @@ export class Ui {
     this.show(el('section', 'kp-screen kp-panel', this.top(back, el('span', 'kp-purse', this.icon('medaille'), `${won.length}/${TRICKS.length}`), this.purse()), el('div', 'kp-head', el('h2', '', 'Kunststücke'), el('p', '', 'Bekannte Bahnen, neue Regeln. Jede Medaille bringt zwei Knöpfe.')), box));
     box.scrollTop = scroll; this.onKey = (k) => { if (k === 'Escape') back(); };
   }
-  trickDone(i: number, gain: { buttons: number; skins: SkinId[] }, o: { next: (() => void) | null; again: () => void; list: () => void }) {
-    this.show(el('section', 'kp-screen kp-result', el('div', 'kp-card', el('div', 'kp-stars', this.icon('medaille', 3.6)), el('h2', '', 'Kunststück!'), el('p', '', `„${TRICKS[i].name}“ sitzt. Das sind ${this.p.data.tricks.length} von ${TRICKS.length} Medaillen.`), gain.buttons > 0 && el('p', 'kp-gain', this.icon('knopf'), `+${gain.buttons}`), ...gain.skins.map((s) => el('p', 'kp-news', `${SKINS[s].name} rollt jetzt mit!`)),
-      el('div', 'kp-keys', this.button('Übersicht', 'key quiet', o.list), this.button(o.next ? 'Nächstes' : 'Nochmal', 'key', o.next ?? o.again)))));
+  trickDone(i: number, gain: { buttons: number; skins: SkinId[] }, o: { next: (() => void) | null; again: () => void; list: () => void; film: () => void }) {
+    this.show(el('section', 'kp-screen kp-result', el('div', 'kp-card', el('div', 'kp-stars', this.icon('medaille', 3.6)), el('h2', '', 'Kunststück!'), el('p', '', `„${TRICKS[i].name}“ sitzt. Das sind ${this.p.data.tricks.length} von ${TRICKS.length} Medaillen.`), gain.buttons > 0 && el('p', 'kp-gain', this.icon('knopf'), `+${gain.buttons}`), ...joins(gain.skins).map((t) => el('p', 'kp-news', t)),
+      this.filmButton(o.film), el('div', 'kp-keys', this.button('Übersicht', 'key quiet', o.list), this.button(o.next ? 'Nächstes' : 'Nochmal', 'key', o.next ?? o.again)))));
     this.onKey = (k) => { if (k === 'Enter' || k === 'Space') (o.next ?? o.again)(); };
   }
 
@@ -149,7 +154,7 @@ export class Ui {
     const turn = turnOf(r), rank = ranking(r), best = rank.filter((x) => x.place === 1), started = r.scores.some((s) => s.length), hole = turn && unkey(r.holes[turn.hole]);
     const table = el('ol', 'kp-list kp-rank', ...rank.map((x) => el('li', turn?.player === x.player || (!turn && x.place === 1) ? 'now' : '', !turn && el('i', '', `${x.place}.`), this.ball(r.skins[x.player]), el('span', '', SKINS[r.skins[x.player]].name), el('b', '', String(x.sum)))));
     this.show(el('section', 'kp-screen kp-panel', this.top(o.back), el('div', 'kp-card kp-party', note !== '' && el('p', 'kp-news', note), el('div', 'kp-winner', ...(turn ? [this.ball(r.skins[turn.player])] : best.map((x) => this.ball(r.skins[x.player])))),
-      el('h2', '', turn ? `${SKINS[r.skins[turn.player]].name} ist dran` : best.length > 1 ? 'Unentschieden!' : `${SKINS[r.skins[best[0].player]].name} gewinnt!`), hole && el('p', '', `Bahn ${turn!.hole + 1} von ${r.holes.length}: ${hole.def.name}, Par ${hole.def.par}`), started && table, ...(o.new ?? []).map((s) => el('p', 'kp-news', `${SKINS[s].name} rollt jetzt mit!`)),
+      el('h2', '', turn ? `${SKINS[r.skins[turn.player]].name} ist dran` : best.length > 1 ? 'Unentschieden!' : `${SKINS[r.skins[best[0].player]].name} gewinnt!`), hole && el('p', '', `Bahn ${turn!.hole + 1} von ${r.holes.length}: ${hole.def.name}, Par ${hole.def.par}`), started && table, ...joins(o.new ?? []).map((t) => el('p', 'kp-news', t)),
       this.button(turn ? 'Bereit!' : 'Revanche', 'key', o.go))));
     this.onKey = (k) => { if (k === 'Enter' || k === 'Space') o.go(); };
   }
@@ -161,7 +166,7 @@ export class Ui {
   }
 
   runOver(n: number, record: boolean, gain: number, skins: SkinId[], again: () => void, home: () => void) {
-    this.show(el('section', 'kp-screen kp-panel', el('div', 'kp-card', el('h2', '', 'Puste aus'), el('div', 'kp-big', String(n)), el('p', '', n === 1 ? 'Bahn geschafft' : 'Bahnen geschafft'), record && el('p', 'kp-news', 'Neuer Rekord!'), ...skins.map((s) => el('p', 'kp-news', `${SKINS[s].name} rollt jetzt mit!`)), gain > 0 && el('p', 'kp-gain', this.icon('knopf'), `+${gain}`), el('div', 'kp-keys', this.button('Zurück', 'key quiet', home, 'back'), this.button('Nochmal', 'key', again)))));
+    this.show(el('section', 'kp-screen kp-panel', el('div', 'kp-card', el('h2', '', 'Puste aus'), el('div', 'kp-big', String(n)), el('p', '', n === 1 ? 'Bahn geschafft' : 'Bahnen geschafft'), record && el('p', 'kp-news', 'Neuer Rekord!'), ...joins(skins).map((t) => el('p', 'kp-news', t)), gain > 0 && el('p', 'kp-gain', this.icon('knopf'), `+${gain}`), el('div', 'kp-keys', this.button('Zurück', 'key quiet', home, 'back'), this.button('Nochmal', 'key', again)))));
   }
 
   /* ------------------------------------------------ on the course */
@@ -179,6 +184,17 @@ export class Ui {
     this.root.prepend(this.hudEl);
   }
   lookEnd: () => void = () => {};
+  /** The treat in hand, and whether a tap would use it now. */
+  private treatEl: HTMLElement | null = null; private treatId = '';
+  treat(t: Treat | null, live: boolean) {
+    const id = t && this.hudEl ? `${t}${live}` : ''; if (id === this.treatId && (!id || this.treatEl?.isConnected)) return;
+    this.treatId = id; this.treatEl?.remove(); this.treatEl = null; if (!id) return;
+    this.hudEl!.append((this.treatEl = el('div', `kp-treat${live ? ' live' : ''}`, this.icon(t!, 1.7), el('b', '', live ? 'Tippen!' : { hopp: 'Hüpfer', halt: 'Kleber', kurs: 'Lochspürer' }[t!]))));
+  }
+  /** Hides the card while the last putt is shown again. */
+  private filmEl: HTMLElement | null = null;
+  film(on: boolean) { if (this.screen) this.screen.hidden = on; this.filmEl?.remove(); this.filmEl = null; if (on) this.root.append((this.filmEl = el('div', 'kp-film', el('p', '', this.icon('zeitlupe'), 'Zeitlupe'), el('p', '', 'Tippen zum Beenden')))); }
+  private filmButton(run: () => void) { const b = this.button([this.icon('zeitlupe', 0.9), 'Zeitlupe'], 'kp-again', run); return b; }
   strokes(n: number, coins: number, hearts?: number) {
     if (!this.hudEl) return;
     this.bits.strokes.textContent = n ? strokesText(n) : 'Bereit';
@@ -195,12 +211,12 @@ export class Ui {
   toast(text: string, seconds = 2.4, big = false) { clearTimeout(this.timer); this.toastEl.textContent = text; this.toastEl.className = `kp-toast${big ? ' big' : ''}`; void this.toastEl.offsetWidth; this.toastEl.classList.add('on'); this.timer = window.setTimeout(() => this.toastEl.classList.remove('on'), seconds * 1000); }
   hush() { clearTimeout(this.timer); this.toastEl.classList.remove('on'); }
 
-  result(g: Gain, style: string, o: { next: string | null; go: () => void; again: () => void; home: () => void }) {
+  result(g: Gain, style: string, o: { film: () => void; next: string | null; go: () => void; again: () => void; home: () => void }) {
     const stars = el('div', 'kp-stars', ...[1, 2, 3].map((i) => { const s = this.icon(g.stars >= i ? 'stern' : 'leer', i === 2 ? 3.2 : 2.6); s.style.setProperty('--d', String(i)); return s; }));
     for (let i = 1; i <= g.stars; i++) setTimeout(() => { if (stars.isConnected) { this.act.sound('star', i * 2); this.haptic('tick'); } }, 150 + i * 200);
-    const news = [g.world && `Neue Welt: ${WORLD_NAMES[g.world]}!`, g.mirror && `Spiegelbahnen offen: ${WORLD_NAMES[g.mirror]}`, ...g.skins.map((s) => `${SKINS[s].name} rollt jetzt mit!`)].filter(Boolean) as string[];
+    const news = [g.world && `Neue Welt: ${WORLD_NAMES[g.world]}!`, g.mirror && `Spiegelbahnen offen: ${WORLD_NAMES[g.mirror]}`, ...joins(g.skins)].filter(Boolean) as string[];
     this.show(el('section', 'kp-screen kp-result', el('div', 'kp-card', stars, el('h2', '', verdict(g.par, g.strokes)), el('p', '', `${strokesText(g.strokes)}, Par ${g.par}${g.record ? '. Neuer Rekord!' : ''}`), style !== '' && el('p', 'kp-style', style), g.buttons > 0 && el('p', 'kp-gain', this.icon('knopf'), `+${g.buttons}`), ...news.map((n) => el('p', 'kp-news', n)),
-      el('div', 'kp-keys', this.button('Nochmal', 'key quiet', o.again), this.button(o.next ?? 'Zur Karte', 'key', o.next ? o.go : o.home)))));
+      this.filmButton(o.film), el('div', 'kp-keys', this.button('Nochmal', 'key quiet', o.again), this.button(o.next ?? 'Zur Karte', 'key', o.next ? o.go : o.home)))));
     this.onKey = (k) => { if (k === 'Enter' || k === 'Space') (o.next ? o.go : o.home)(); if (k === 'KeyR') o.again(); };
   }
   /** Short stop between two holes of a run. */

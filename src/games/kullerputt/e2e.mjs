@@ -41,14 +41,14 @@ export default async ({ page, check, drag }) => {
   // A progress and a half-played hole from the first release, which knew neither challenges nor parties.
   await page.evaluate(() => {
     for (const k of Object.keys(localStorage)) if (k.includes('kullerputt')) {
-      const v = JSON.parse(localStorage[k]), drop = (o) => { if (o && typeof o === 'object') { for (const f of ['tricks', 'present', 'hurried', 'parties', 'flags', 'walls', 'bumps', 'key', 'banks', 'since', 'cups', 'stages', 'built']) if (f !== 'key' || typeof o[f] === 'number') delete o[f]; Object.values(o).forEach(drop); } };
+      const v = JSON.parse(localStorage[k]), drop = (o) => { if (o && typeof o === 'object') { for (const f of ['tricks', 'present', 'hurried', 'parties', 'flags', 'walls', 'bumps', 'key', 'banks', 'since', 'cups', 'stages', 'built', 'treats', 'treat', 'bags']) if (f !== 'key' || typeof o[f] === 'number') delete o[f]; Object.values(o).forEach(drop); } };
       drop(v); localStorage[k] = JSON.stringify(v);
     }
   });
   await page.reload();
   await page.waitForSelector('[data-ready]');
   check((await game('d.progress.stars()')) === 3, 'an old save loses its stars');
-  await page.evaluate('__game.debug.title()'); // Past the winter present, if there is one today.
+  await page.evaluate('(() => { const d = __game.debug; d.progress.data.totals.holes = 3; d.title(); })()'); // Past the winter present, and far enough to see the whole menu.
   await page.getByText('Kunststücke').tap();
 
   // A missed challenge starts over by itself, a solved one pays a medal.
@@ -59,6 +59,23 @@ export default async ({ page, check, drag }) => {
   await game('d.putt(d.solve()[0][1], d.solve()[0][2])');
   await page.getByText('Kunststück!').waitFor({ timeout: 30000 });
   check((await game('d.progress.data.tricks.length')) === 1, 'the medal was not booked');
+
+  // A treat: any tap uses it while the ball rolls, and the slow motion shows the same putt again, tap included.
+  await page.evaluate('__game.debug.open("rummel/0")');
+  await wait('d.mode === "play" && !d.camera.flying && w.ready');
+  await game('d.putt(Math.PI / 2, 0.6)');
+  await wait('w.armed');
+  await page.touchscreen.tap(180, 400);
+  await wait('!s.treat && b.h > 0.5');
+  check((await game('s.strokes')) === 1 && (await game('d.progress.data.treats')).join() === 'hopp', 'a tap does not use the treat');
+  await wait('w.ready || s.mode === "cup"');
+  if ((await game('s.mode')) !== 'cup') await game('(b.x = w.c.def.cup[0], b.y = w.c.def.cup[1] - 0.6, b.h = w.c.floorAt(b.x, b.y) + 0.2, d.putt(Math.PI / 2, 0.12))');
+  await page.getByText('Zeitlupe').waitFor({ timeout: 30000 });
+  const booked = await game('d.progress.data.totals.holes');
+  await page.getByText('Zeitlupe').tap();
+  await wait('d.mode === "reel" && s.mode !== "cup"');
+  await page.getByText('Nächste Bahn').waitFor({ timeout: 30000 });
+  check((await game('d.progress.data.totals.holes')) === booked, 'the slow motion books the hole again');
 
   // Two people: the phone is handed over after each one, and a closed tab keeps the turn.
   await page.evaluate('__game.debug.title()');
