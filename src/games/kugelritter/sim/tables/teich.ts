@@ -10,9 +10,9 @@ export function teich() {
   t.rail('kaskade', [[33, 86], [32, 56], [20, 30], [14, -10], [14, -70], [22, -104], [36, -106]], { min: 170, out: 50 }).shot('kaskade', 'Kaskade', 35, 118, -98);
   t.hole('strudel', 100, 60, 0, -620, 0.9).shot('strudel', 'Strudel', 100, 86, -90);
   t.solid([...arc(140, 52, 16, 100, -80), [128, 32], [124, 42], [138, 46], [142, 54], [136, 60]]);
-  t.hole('auftrag', 134, 53, -60, 80).shot('auftrag', 'Schilfhütte', 122, 78, -52);
-  t.zone('wasser', 52, 28, 90, 90, -150, 0).zone('wasser', 52, 118, 96, 50, 130, 0);
-  t.mover('blatt', [...arc(88, 96, 34, 0, 360, 20)], 9, 26);
+  t.hole('auftrag', 131, 55, -60, 80).shot('auftrag', 'Schilfhütte', 122, 78, -52);
+  t.zone('wasser', 52, 28, 90, 90, 130, 0).zone('wasser', 52, 118, 96, 50, -120, 0);
+  t.mover('blatt', [...arc(76, 100, 28, 0, 360, 20)], 9, 26);
   t.bumper(66, 40, 10).bumper(170, 104, 10);
   t.target('muschel', false, [[8.5, 122], [8.5, 134]], [[8.5, 139], [8.5, 151]], [[8.5, 156], [8.5, 168]]);
   t.target('perle', true, [[183, 122], [183, 134]], [[183, 138], [183, 150]], [[183, 154], [183, 166]]).shot('perle', 'Perlenbank', 164, 144, 0);

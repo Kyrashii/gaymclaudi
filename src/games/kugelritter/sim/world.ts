@@ -1,13 +1,13 @@
 import { Rng, TAU, clamp } from '@kit/math';
 import { Boss } from './boss';
-import { ARMORS, INFO, type ArmorId, type Mission, type RunStats, type Step, type UpId } from './data';
-import { MATS, Physics, R, segment, type Ball, type Part } from './physics';
+import { ARMORS, BOONS, INFO, type ArmorId, type BoonId, type TwistId, type Mission, type RunStats, type Step, type UpId } from './data';
+import { GRAVITY, MATS, Physics, R, segment, type Ball, type Part } from './physics';
 import { extras } from './rig';
 import { FLOOR, H, type Build, type Hole, type Portal, type Spinner, type TableId, type Target } from './table';
 import { TABLES } from './tables';
 
-export interface Setup { table: TableId; armor: ArmorId; ups: Partial<Record<UpId, number>>; hard: boolean; /** Errands finished in earlier runs. */ done: string[]; seed?: number }
-export interface Snapshot { setup: Setup; score: number; coins: number; balls: number; no: number; mult: number; stats: RunStats; runDone: string[]; bossHp: number | null; lost: number; time: number }
+export interface Setup { table: TableId; armor: ArmorId; ups: Partial<Record<UpId, number>>; hard: boolean; /** Errands finished in earlier runs. */ done: string[]; seed?: number; /** Special rules, and the day they belong to. */ twists?: TwistId[]; day?: string }
+export interface Snapshot { setup: Setup; score: number; coins: number; balls: number; no: number; mult: number; stats: RunStats; runDone: string[]; bossHp: number | null; lost: number; time: number; boons?: BoonId[]; owed?: number }
 
 export type SimEvent =
   | { t: 'bumper' | 'sling' | 'target' | 'drop' | 'bank' | 'lane' | 'spin' | 'crystal' | 'crash' | 'rad' | 'wall'; x: number; y: number; id: string; power: number }
@@ -21,13 +21,14 @@ export type SimEvent =
   | { t: 'multi'; n: number } | { t: 'jackpot'; x: number; y: number; n: number }
   | { t: 'drain'; saved: boolean; x: number } | { t: 'lost'; bonus: number; left: number } | { t: 'extra' } | { t: 'over' }
   | { t: 'boss'; what: 'wake' | 'hurt' | 'tock' | 'act' | 'warn' | 'down' | 'pop'; x: number; y: number; act?: string; crit?: boolean }
-  | { t: 'choose' } | { t: 'flip'; on: boolean } | { t: 'nudge'; x: number };
+  | { t: 'gift'; id: BoonId } | { t: 'choose' } | { t: 'flip'; on: boolean } | { t: 'nudge'; x: number };
 
 export interface Item { x: number; y: number; kind: string; age: number; life: number; floor: number; coin: boolean }
 export interface Wicht { x: number; y: number; floor: number; s: number; hp: number; dir: 1 | -1; part: Part; age: number; bump: number }
 export interface Quest { m: Mission; step: number; left: number; n: number; todo: string[]; bonus: boolean; total: number }
 export interface Held { b: Ball; hole: Hole; time: number; angle: number; age: number; extra?: 'free' | 'lift' }
 
+const SHORT = 27, LONG = 29.5;
 const CASCADE = ['oben', 'kron', 'gipfel'];
 /** Coordinates of a ball that waits for the spring. */
 export const READY = { x: 197.5, y: FLOOR * 2 + 267.4 };
@@ -66,6 +67,12 @@ export class World {
   private shotNumb = new Map<string, number>();
   private wichtIn = 6; private coinIn = 12; private spawnIn: { time: number; x: number; y: number; vx: number; vy: number }[] = [];
   private ghosts = 1;
+  /** Gifts of this game, how many the host still owes, and the three on the table right now. */
+  boons: BoonId[] = []; owed = 0; gifts: BoonId[] | null = null;
+  /** Seconds without an errand. After a while the host calls out at the inner lanes, where the ball is calm. */
+  private idle = 0; private multiAt = 0;
+  get calling() { return this.idle > 12 && !this.quest && !this.boss.awake; }
+  private hops = 0; private tallies = 0; private springIn = 0;
   readonly arm; readonly ups;
 
   constructor(readonly setup: Setup, from?: Snapshot) {
@@ -83,20 +90,43 @@ export class World {
     this.ph.onRail = (r, b, what) => { if (what === 'in') { this.emit({ t: 'rail', x: b.x, y: b.y, id: r.id }); this.shot(r.id, b); } };
     this.ph.force = (b) => this.pull(b);
     this.stats.hard = setup.hard;
-    this.balls = 3 + (setup.ups.herz ?? 0);
+    this.balls = this.twist('einzel') ? 1 : 3 + (setup.ups.herz ?? 0);
+    if (this.twist('gaben') && !from) this.owed = 2;
     this.boss = new Boss(this, setup.table);
     if (from) {
       Object.assign(this, { score: from.score, coins: from.coins, balls: from.balls, no: from.no, mult: from.mult, runDone: [...from.runDone], lost: from.lost, time: from.time });
       Object.assign(this.stats, from.stats);
+      this.boons = [...(from.boons ?? [])]; this.owed = from.owed ?? 0;
       if (from.stats.bossWon) { this.boss.gone = true; this.boss.part.on = false; }
       else if (from.bossHp !== null) { this.boss.wake(); this.boss.hp = from.bossHp; }
     }
     this.nudges = this.nudgeMax;
     this.kicks = this.freshKicks();
+    this.tune();
     this.serve(); this.ask();
   }
 
-  snapshot(): Snapshot { return { setup: this.setup, score: this.score, coins: this.coins, balls: this.balls, no: this.no, mult: this.mult, stats: { ...this.stats, score: this.score }, runDone: [...this.runDone], bossHp: this.boss.awake ? this.boss.hp : null, lost: this.lost, time: this.time }; }
+  snapshot(): Snapshot { return { setup: this.setup, score: this.score, coins: this.coins, balls: this.balls, no: this.no, mult: this.mult, stats: { ...this.stats, score: this.score }, runDone: [...this.runDone], bossHp: this.boss.awake ? this.boss.hp : null, lost: this.lost, time: this.time, boons: [...this.boons], owed: this.owed + (this.gifts ? 1 : 0) }; }
+  has(b: BoonId) { return this.boons.includes(b); }
+  twist(t: TwistId) { return !!this.setup.twists?.includes(t); }
+  /** Gifts and special rules that change the table itself. */
+  private tune() {
+    this.ph.gravity = GRAVITY * (this.has('leicht') ? 0.88 : 1) * (this.twist('mond') ? 0.78 : 1);
+    for (const f of this.ph.flippers) f.len = this.has('lang') || this.twist('riesen') ? LONG : SHORT;
+  }
+  /** Takes one of the three gifts; the errands follow. */
+  pick(b: BoonId) {
+    if (!this.gifts?.includes(b)) return;
+    this.gifts = null; this.boons.push(b); this.tune();
+    if (b === 'kugel') this.extraBall();
+    this.emit({ t: 'gift', id: b });
+    if (this.quest || this.multi || this.boss.awake) this.phase = 'play'; else { this.phase = 'choose'; this.offerGifts(); this.emit({ t: 'choose' }); }
+  }
+  private offerGifts() {
+    const free = (Object.keys(BOONS) as BoonId[]).filter((b) => !this.has(b) && !(b === 'lang' && this.twist('riesen')) && !(b === 'schwester' && this.twist('familie')) && !(b === 'wucht' && this.stats.bossWon));
+    if (this.owed < 1 || free.length < 3) return;
+    this.owed--; this.gifts = this.rng.shuffle(free).slice(0, 3);
+  }
   emit(e: SimEvent) { this.events.push(e); }
   get info() { return INFO[this.setup.table]; }
   get nudgeMax() { return 2 + (this.ups.rempler ?? 0); }
@@ -125,7 +155,7 @@ export class World {
     if (on && b) { if (!this.charging) this.power = 0; this.charging = true; return; }
     if (!on && this.charging) { this.charging = false; if (b) this.launch(b, this.power); }
   }
-  get waiting() { return this.ph.balls.find((b) => b.held === 'feder') ?? null; }
+  get waiting() { return this.follow > 0 ? null : (this.ph.balls.find((b) => b.held === 'feder') ?? null); }
   nudge(dx: number) {
     if (this.nudges < 1 || this.phase !== 'play' || this.waiting) return false;
     this.nudges--;
@@ -136,7 +166,10 @@ export class World {
 
   /* ------------------------------------------------ balls */
   private ball(x: number, y: number, vx = 0, vy = 0) { const b = this.ph.add(x, y, vx, vy); b.weight = this.arm.weight ?? 1; return b; }
+  /** The spring holds a new ball that has not been fired yet; a sister follows it. */
+  private fresh = false; private follow = 0;
   private serve(auto = false) {
+    this.fresh = !auto;
     const b = this.ball(READY.x, READY.y); b.held = 'feder';
     if (auto) this.launch(b, 0.55 + this.rng.next() * 0.3);
     else { this.power = 0; this.charging = false; const l = this.t.lanes.filter((x) => x.group === 'oben'); this.skill = this.rng.pick(l).id; }
@@ -145,6 +178,8 @@ export class World {
     b.held = null; b.vy = -(395 + power * 330); b.vx = 0;
     this.saver = Math.max(this.saver, 9 + 4 * (this.ups.netz ?? 0)); this.skillLeft = 5;
     this.emit({ t: 'launch', x: b.x, y: b.y, id: '' });
+    if (this.fresh && (this.has('schwester') || this.twist('familie')) && !this.boss.awake) { this.multi = true; this.multiAt = this.time; this.emit({ t: 'multi', n: 2 }); const s = this.ball(READY.x, READY.y); s.held = 'feder'; this.follow = 0.7; }
+    this.fresh = false;
   }
   private drained(b: Ball) {
     this.ph.balls.splice(this.ph.balls.indexOf(b), 1);
@@ -167,7 +202,7 @@ export class World {
 
   /* ------------------------------------------------ points */
   add(n: number, x: number, y: number, show = false, raise = true) {
-    const got = Math.round((n * (raise ? this.mult : 1) * (this.arm.score ?? 1) * (this.setup.hard ? 1.5 : 1)) / 10) * 10, before = this.score;
+    const got = Math.round((n * (raise ? this.mult : 1) * (this.arm.score ?? 1) * (this.setup.hard || this.twist('nacht') ? 1.5 : 1) * (this.has('stern') ? 1.3 : 1) * (this.twist('einzel') ? 2 : 1)) / 10) * 10, before = this.score;
     this.score += got; this.stats.score = this.score;
     if (show && got) this.emit({ t: 'pts', x, y, n: got, big: n >= 5000 });
     for (const goal of [250000, 1000000]) if (before < goal && this.score >= goal) this.extraBall();
@@ -179,7 +214,8 @@ export class World {
   private shot(id: string, b: { x: number; y: number }) {
     if (!this.t.shots.some((s) => s.id === id) || (this.shotNumb.get(id) ?? 0) > this.time) return;
     this.shotNumb.set(id, this.time + 1.6);
-    this.combo = this.comboLeft > 0 ? this.combo + 1 : 1; this.comboLeft = 6 + (this.arm.combo ?? 0);
+    this.combo = this.comboLeft > 0 ? this.combo + 1 : 1; this.comboLeft = (6 + (this.arm.combo ?? 0)) * (this.has('kombo') ? 2 : 1);
+    if (this.has('netz')) this.saver = Math.max(this.saver, 3);
     this.stats.combo = Math.max(this.stats.combo, this.combo);
     this.emit({ t: 'shot', id, x: b.x, y: b.y, combo: this.combo });
     this.add(1000 * this.combo, b.x, b.y, true); this.bonus += 250;
@@ -213,18 +249,19 @@ export class World {
     return list;
   }
   choose(o: Mission | 'boss') {
-    if (this.phase !== 'choose') return;
+    if (this.phase !== 'choose' || this.gifts) return;
     this.phase = 'play';
     const h = this.held.find((x) => x.hole.id === 'auftrag');
     if (o === 'boss') {
       this.boss.wake();
       const b = this.waiting;
       if (h) { h.extra = 'lift'; h.time = 0.3; } else if (b) { b.held = null; this.saver = 12; this.rise(b); }
+      else { const low = this.focus; if (low && !low.held && !low.rail) this.rise(low); }
       return;
     }
     if (h) h.time = 0.5;
     this.quest = { m: o, step: 0, left: 0, n: 0, todo: [], bonus: this.runDone.includes(o.id), total: 0 };
-    this.quest.left = this.quest.total = o.time * (1 + 0.15 * (this.ups.sanduhr ?? 0)) * (this.setup.hard ? 0.8 : 1);
+    this.quest.left = this.quest.total = o.time * (1 + 0.15 * (this.ups.sanduhr ?? 0)) * (this.setup.hard || this.twist('nacht') ? 0.8 : 1) * (this.has('zeit') ? 1.33 : 1);
     this.emit({ t: 'mission', what: 'start', mission: o });
     this.beginStep();
   }
@@ -242,7 +279,7 @@ export class World {
     this.quest = null; this.items = this.items.filter((i) => i.coin);
     const first = !this.done.includes(q.m.id);
     if (!this.runDone.includes(q.m.id)) this.runDone.push(q.m.id);
-    this.stats.missions++;
+    this.stats.missions++; this.owed++;
     this.add(first ? 15000 : 8000, 104, this.focusY, true); this.coin(first ? 25 : 10); this.saver = Math.max(this.saver, 4);
     this.emit({ t: 'mission', what: 'done', mission: q.m });
     if (this.stats.missions === 3) this.extraBall();
@@ -253,6 +290,7 @@ export class World {
     if (!q || !s || s.do === 'shots') return;
     const fits = s.do === 'count' ? s.what === what : s.do === 'collect' ? what === `item:${s.item}` : what === 'shoo';
     if (!fits) return;
+    if (this.has('flink') && ++this.tallies % 3 === 0) n++;
     q.n += n;
     if (q.n >= s.n) this.nextStep();
   }
@@ -266,11 +304,11 @@ export class World {
   private raise(x: Target) { this.down.delete(x.id); this.parts.get(x.id)!.on = true; }
   private touched(p: Part, b: Ball, speed: number, nx: number, ny: number) {
     const id = p.tag!, x = b.x - nx * R, y = b.y - ny * R, kick = (v: number) => { const vn = b.vx * nx + b.vy * ny; if (vn < v) { b.vx += nx * (v - vn); b.vy += ny * (v - vn); } };
-    if (id === 'boss' || id === 'trug' || id === 'fluegel') { this.boss.hit(id, p, b, speed, nx, ny); return; }
+    if (id === 'boss' || id === 'juwel' || id === 'trug' || id === 'fluegel') { this.boss.hit(id, p, b, speed, nx, ny); return; }
     if (id.startsWith('bumper') || (id.startsWith('mover') && !this.isPendulum(id))) {
       if (id.startsWith('mover') && speed < 20) return;
       kick(235); b.vx += this.rng.range(-14, 14);
-      this.hot.set(id, this.time); this.add(150, x, y); this.bonus += 10; this.emit({ t: 'bumper', x, y, id, power: speed }); this.tally('bumper');
+      this.hot.set(id, this.time); this.add(this.has('puls') ? 600 : 150, x, y); this.bonus += 10; if (this.has('gold') && ++this.hops % 6 === 0) this.drop(x + nx * 16, y + ny * 16); this.emit({ t: 'bumper', x, y, id, power: speed }); this.tally('bumper');
     } else if (id.startsWith('sling')) {
       if (speed < 45) return;
       kick(230); this.hot.set(id, this.time); this.add(50, x, y); this.emit({ t: 'sling', x, y, id, power: speed });
@@ -302,7 +340,7 @@ export class World {
   }
   private shoo(w: Wicht, b: Ball, nx: number, ny: number) {
     this.wichte.splice(this.wichte.indexOf(w), 1); this.ph.loose.splice(this.ph.loose.indexOf(w.part), 1);
-    this.stats.shoos++; this.add(800, w.x, w.y, true); this.coin(2);
+    this.stats.shoos++; this.add(this.twist('gewusel') ? 2400 : 800, w.x, w.y, true); this.coin(2);
     this.emit({ t: 'shoo', x: w.x, y: w.y, vx: -nx * 120 + b.vx * 0.2, vy: -ny * 120 + b.vy * 0.2 });
     this.tally('shoo');
   }
@@ -325,7 +363,8 @@ export class World {
     let fx = 0, fy = 0;
     for (const z of this.t.zones) if (b.x > z.x && b.x < z.x + z.w && b.y > z.y && b.y < z.y + z.h && this.zoneOn(z)) {
       // Water drags towards its own speed, wind simply blows.
-      if (z.kind === 'wasser') { fx += (z.fx - b.vx) * 1.3; fy += (z.fy - b.vy) * 0.25; } else { fx += z.fx; fy += z.fy; }
+      if (z.kind === 'auf') { if (b.vy < -60) { fy += z.fy; fx += (z.x + z.w / 2 - b.x) * 30 - b.vx * 3; } }
+      else if (z.kind === 'wasser') { fx += (z.fx - b.vx) * 1.3; fy += (z.fy - b.vy) * 0.25; } else { fx += z.fx; fy += z.fy; }
     }
     for (const m of this.t.magnets) if (this.magnetOn.has(m.id)) { const dx = m.x - b.x, dy = m.y - b.y, d = Math.hypot(dx, dy); if (d < m.r && d > 1) { fx += (dx / d) * 1500 - b.vx * 5; fy += (dy / d) * 1500 - b.vy * 5; } }
     const s = this.boss.pull(b);
@@ -341,6 +380,9 @@ export class World {
     this.saver = Math.max(0, this.saver - (this.waiting ? 0 : dt)); this.comboLeft = Math.max(0, this.comboLeft - dt); if (!this.comboLeft) this.combo = 0;
     if (this.nudges < this.nudgeMax && (this.nudgeIn += dt) > 5) { this.nudgeIn = 0; this.nudges++; }
     if (this.skill && (this.skillLeft -= this.waiting ? 0 : dt) <= 0 && !this.waiting) this.skill = null;
+    if (this.follow > 0 && (this.follow -= dt) <= 0) for (const b of this.ph.balls) if (b.held === 'feder') this.launch(b, 0.6);
+    if (this.has('feder') && !this.waiting && (this.springIn += dt) > 30) { this.springIn = 0; this.kicks = [Math.max(1, this.kicks[0]), Math.max(1, this.kicks[1])]; }
+    this.idle = this.quest || this.boss.awake || this.waiting || (this.multi && this.time - this.multiAt < 30) ? 0 : this.idle + dt;
     if (this.charging) this.power = this.waiting ? Math.min(1, this.power + dt * 1.1) : 0;
 
     this.t.movers.forEach((m, i) => { const p = this.moverParts[i], at = (this.moverAt[i] = (this.moverAt[i] + m.speed * dt) % m.path.length), q = m.path.point(at); p.vx = (q.x - p.ax) / dt; p.vy = (q.y - p.ay) / dt; });
@@ -387,9 +429,9 @@ export class World {
     if (!b.numb) for (const p of this.t.portals) if (Math.hypot(b.x - p.x, b.y - p.y) < 7) { this.warp(b, p); return; }
     if (!b.numb) for (const h of this.t.holes) {
       const d = Math.hypot(b.x - h.x, b.y - h.y);
-      if (d < (h.id === 'strudel' ? 10 : 6.5) && Math.hypot(b.vx, b.vy) < 640 && (h.id !== 'kaefig' || this.cage)) { this.sink(b, h); return; }
+      if (d < (h.id === 'strudel' ? 10 : h.id === 'auftrag' ? 9 : 6.5) && Math.hypot(b.vx, b.vy) < 640 && (h.id !== 'kaefig' || this.cage)) { this.sink(b, h); return; }
     }
-    const reach = this.arm.magnet ?? 0;
+    const reach = Math.max(this.arm.magnet ?? 0, this.has('magnet') ? 44 : 0);
     for (const i of [...this.items]) {
       const dx = b.x - i.x, dy = b.y - i.y, d = Math.hypot(dx, dy);
       if (d < reach && i.age > 0.4) { i.x += (dx / d) * 90 * dt; i.y += (dy / d) * 90 * dt; }
@@ -403,7 +445,7 @@ export class World {
     if (this.skill === id) { this.skill = null; this.add(5000, x, y, true); this.coin(8); this.emit({ t: 'say', text: 'Meisterschuss!', big: true }); }
     this.lit.add(id);
     const all = this.t.lanes.filter((l) => l.group === group);
-    if (group === 'innen') { if (all.every((l) => this.lit.has(l.id))) { all.forEach((l) => this.lit.delete(l.id)); this.saver = Math.max(this.saver, 5); this.emit({ t: 'say', text: 'Das Fangnetz ist gespannt' }); } return; }
+    if (group === 'innen') { if (this.calling) this.ask(); if (all.every((l) => this.lit.has(l.id))) { all.forEach((l) => this.lit.delete(l.id)); this.saver = Math.max(this.saver, 5); this.emit({ t: 'say', text: 'Das Fangnetz ist gespannt' }); } return; }
     if (!all.every((l) => this.lit.has(l.id))) return;
     all.forEach((l) => this.lit.delete(l.id)); this.stats.lanes++;
     this.mult = Math.min(5, this.mult + 1); this.add(1000, x, y); this.emit({ t: 'bank', x, y, id: group, power: 0 }); this.emit({ t: 'say', text: `Alles zählt mal ${this.mult}!`, big: true });
@@ -437,7 +479,8 @@ export class World {
     this.ask();
   }
   /** The host has work whenever a ball is served or rolls into the den. */
-  private ask() { if (!this.quest && !this.multi && !this.boss.awake) { this.phase = 'choose'; this.emit({ t: 'choose' }); } }
+  private ask() { if (!this.quest && (!this.multi || this.time - this.multiAt > 30) && !this.boss.awake) {
+    this.idle = 0; this.phase = 'choose'; this.offerGifts(); this.emit({ t: 'choose' }); } }
   private hold(it: Held, dt: number) {
     const { b, hole: h } = it;
     it.age += dt; it.time -= dt;
@@ -451,7 +494,7 @@ export class World {
     this.emit({ t: 'fire', x: b.x, y: b.y, id: h.id });
     if (it.extra === 'free') {
       const n = 1 + (this.ups.bruder ?? 0);
-      this.multi = true; this.saver = Math.max(this.saver, 14); this.emit({ t: 'multi', n: n + 1 });
+      this.multi = true; this.multiAt = this.time; this.saver = Math.max(this.saver, 14); this.emit({ t: 'multi', n: n + 1 });
       for (let i = 0; i < n; i++) this.spawnIn.push({ time: 0.6 + i * 0.6, x: h.x, y: h.y, vx: h.vx + (i ? -40 : 40), vy: h.vy });
       for (const x of this.targets.values()) if (x.group === 'kaefig') this.down.set(x.id, -2);
     }
@@ -474,7 +517,7 @@ export class World {
   /** Keeps the table busy: visitors, coins and whatever an errand needs. */
   private furnish(dt: number) {
     for (const i of [...this.items]) { i.age += dt; if (i.age > i.life) this.items.splice(this.items.indexOf(i), 1); }
-    const q = this.quest, s = q?.m.steps[q.step], hunting = s?.do === 'shoo', floors = this.t.walks.map((w) => w.floor);
+    const q = this.quest, s = q?.m.steps[q.step], hunting = s?.do === 'shoo' || this.twist('gewusel'), floors = this.t.walks.map((w) => w.floor);
     if (!this.waiting && (this.wichtIn -= dt) <= 0) {
       this.wichtIn = hunting ? 1.6 : 11;
       const free = floors.filter((f) => this.wichte.filter((w) => w.floor === f).length < (hunting ? 2 : 1));
@@ -484,7 +527,7 @@ export class World {
         this.wichte.push({ x: p.x, y: p.y, floor, s: at, hp: 1, dir: this.rng.chance(0.5) ? 1 : -1, part, age: 0, bump: 0 });
       }
     }
-    if ((this.coinIn -= dt) <= 0) { this.coinIn = 9; if (this.items.filter((i) => i.coin).length < 4) this.scatter('muenze', true, this.floor); }
+    if ((this.coinIn -= dt) <= 0) { this.coinIn = this.twist('regen') ? 1.6 : 9; if (this.items.filter((i) => i.coin).length < (this.twist('regen') ? 9 : 4)) this.scatter('muenze', true, this.floor); }
     if (s?.do === 'collect') {
       // Always two within reach on the floor the ball is on, and one elsewhere to tempt.
       const here = this.items.filter((i) => i.kind === s.item), f = this.floor;

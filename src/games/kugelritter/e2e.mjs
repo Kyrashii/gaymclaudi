@@ -26,6 +26,11 @@ export default async ({ page, check, drag }) => {
   await page.getByRole('button', { name: /Weiterrollen/ }).tap();
   check((await world('w.score')) === score && score > 0, 'the score is lost after a reload');
 
+  // A finished errand earns a gift that shows up in the game.
+  await page.evaluate(() => { const d = __game.debug, w = d.world; d.auto(false); w.quest = null; w.multi = false; w.owed = 1; w.gifts = ['lang', 'magnet', 'stern']; w.phase = 'choose'; d.ui.choose(w); });
+  await page.getByRole('button', { name: /Lange Flipper/ }).tap();
+  check(await world('w.has("lang") && w.ph.flippers.every((f) => f.len > 28)'), 'the gift does nothing');
+
   // The boss falls, the next table opens, the coins arrive.
   await page.evaluate(() => { const d = __game.debug, w = d.world; if (w.phase === 'choose') { w.choose(w.offers()[0]); d.ui.close(); } w.boss.wake(); w.boss.hp = 1; w.balls = 9; d.auto(true); for (let i = 0; i < 90000 && d.mode === 'play'; i++) { w.balls = 9; __game.update(1 / 60); } });
   await page.getByRole('button', { name: /Auf nach Seerosenteich/ }).tap();

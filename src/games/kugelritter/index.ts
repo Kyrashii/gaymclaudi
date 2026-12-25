@@ -4,7 +4,7 @@ import colorUrl from './art/atlas.png?url';
 import normalUrl from './art/atlas.n.png?url';
 import { FRESH, NO_RUN, Progress } from './progress';
 import { Bot } from './sim/bot';
-import type { Mission } from './sim/data';
+import { BOONS, type BoonId, type Mission } from './sim/data';
 import type { TableId } from './sim/table';
 import { World, type Setup, type SimEvent, type Snapshot } from './sim/world';
 import { SONGS, play } from './sound';
@@ -24,7 +24,8 @@ const create: CreateGame = async (ctx) => {
     sound: (k) => play(audio, k),
     start: (t, hard) => start(progress.setup(t, hard)),
     resume: () => { if (kept.data.run) start(kept.data.run.setup, kept.data.run); },
-    backdrop: demo, choose,
+    backdrop: demo, choose, pick,
+    daily: () => start(progress.dailySetup()),
   }, haptic);
   ui.onHome = title;
 
@@ -34,9 +35,9 @@ const create: CreateGame = async (ctx) => {
   /** An old game that nobody will finish still pays out. */
   function book(run: Snapshot) { kept.data.run = null; kept.write(); return progress.finish(run); }
   function start(setup: Setup, from?: Snapshot) {
-    if (!from && kept.data.run) { book(kept.data.run); setup = progress.setup(setup.table, setup.hard); }
+    if (!from && kept.data.run) { book(kept.data.run); setup = setup.day ? progress.dailySetup() : progress.setup(setup.table, setup.hard); }
     demoFor = null; mode = 'play'; after = null; hints = 0;
-    world = new World({ ...setup, seed: undefined }, from);
+    world = new World({ ...setup, seed: setup.day ? setup.seed : undefined }, from);
     ui.close(); ui.hud(world); ui.tick(world, 0); measure(); view.reset(world); input.release(); ctx.pausable(true);
     audio.layer('hot', 0); audio.play(world.boss.awake ? SONGS.boss : SONGS[setup.table]);
     drain();
@@ -44,12 +45,13 @@ const create: CreateGame = async (ctx) => {
     keep();
   }
   function choose(o: Mission | 'boss') { ui.close(); input.release(); world.choose(o); drain(); }
+  function pick(b: BoonId) { ui.close(); input.release(); world.pick(b); drain(); keep(); }
   function keep() { if (mode !== 'title' && world.phase !== 'over') { kept.data.run = world.snapshot(); kept.write(); } }
   function finish() {
     if (mode !== 'play') return;
     mode = 'card'; ctx.pausable(false); ui.hud(null);
     const run = world.snapshot(), r = book(run); audio.layer('hot', 0); audio.play(SONGS.menu);
-    ui.over(run, r, { again: () => start(progress.setup(run.setup.table, run.setup.hard)), tables: () => { title(); ui.tables(); } });
+    ui.over(run, r, { again: () => start(run.setup.day ? progress.dailySetup() : progress.setup(run.setup.table, run.setup.hard)), tables: () => { title(); ui.tables(); } });
   }
   function crowned(first: boolean) {
     mode = 'card'; ctx.pausable(false);
@@ -104,10 +106,11 @@ const create: CreateGame = async (ctx) => {
       case 'lost': play(audio, 'drain'); haptic('thud'); if (e.left > 0) ui.say(e.bonus ? `Kugelbonus ${e.bonus.toLocaleString('de-DE')}` : e.left === 1 ? 'Letzte Kugel!' : `Noch ${e.left} Kugeln`, true); keep(); break;
       case 'over': play(audio, 'over'); wait = 1.3; after = finish; break;
       case 'nudge': play(audio, 'nudge'); haptic('bump'); break;
+      case 'gift': play(audio, 'gift'); haptic('cheer'); ui.say(`${BOONS[e.id].name}!`, true); break;
       case 'choose': if (mode === 'play') ui.choose(world); break;
       case 'boss':
         if (e.what === 'wake') { play(audio, 'wake'); haptic('thud'); audio.play(SONGS.boss); audio.layer('hot', 0); ui.say(`${world.info.bossName}: ${world.info.bossLine}`, true, 3.4); ui.say(world.info.bossTip, true, 3.2); }
-        else if (e.what === 'down') { play(audio, 'down'); haptic('cheer'); audio.play(SONGS[world.setup.table]); const first = progress.beat(world.setup.table); keep(); wait = 2.4; after = () => crowned(first); }
+        else if (e.what === 'down') { play(audio, 'down'); haptic('cheer'); audio.play(SONGS[world.setup.table]); const first = !world.setup.day && progress.beat(world.setup.table); keep(); wait = 2.4; after = () => crowned(first); }
         else { play(audio, e.what === 'hurt' ? 'hurt' : e.what === 'pop' ? 'pop' : e.what === 'tock' ? 'tock' : e.what === 'warn' ? 'warn' : 'act'); if (e.what === 'hurt') { haptic('thud'); if (world.boss.angry) audio.layer('hot', 1); } }
         break;
     }
