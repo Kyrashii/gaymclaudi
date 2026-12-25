@@ -4,13 +4,14 @@ import { EVENTS } from '../sim/events';
 import { ART_SIZE, EVENT_SIZE, cardList } from '../ui/marks';
 import * as D from './dinge';
 import { doll } from './heroes.sprite';
+import bad from './bad.sprite';
 import keller from './keller.sprite';
 import kueche from './kueche.sprite';
 import unterbett from './unterbett.sprite';
 import { PI, cos, rope, sin, type V } from './parts';
 
 type Hero = 'bruno' | 'okka' | 'wolke' | 'pim';
-const FOES: SheetDef[] = [...keller, ...kueche, ...unterbett];
+const FOES: SheetDef[] = [...keller, ...kueche, ...bad, ...unterbett];
 /** A tiny stage: put a hero with a mood and a few things on it, and the camera makes a picture. */
 export class Stage {
   root = new THREE.Group();

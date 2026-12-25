@@ -3,7 +3,7 @@ import { RELICS } from './relics';
 import type { Run } from './run';
 
 export interface Option { label: string; hint: string; shut?: boolean; run(r: Run): string }
-export interface EventDef { name: string; text: string; acts?: number[]; when?(r: Run): boolean; options(r: Run): Option[] }
+export interface EventDef { name: string; text: string; acts?: number[]; room?: string; when?(r: Run): boolean; options(r: Run): Option[] }
 
 const pct = (r: Run, p: number) => Math.ceil(r.s.max * p);
 const no = (label: string, text: string): Option => ({ label, hint: 'Nichts passiert.', run: () => text });
@@ -89,7 +89,7 @@ export const EVENTS: Record<string, EventDef> = {
     ],
   },
   kuehlschranktuer: {
-    name: 'Die Magnetbuchstaben', acts: [1], text: 'An der Kühlschranktür hängen bunte Buchstaben. Sie ordnen sich neu: „H-U-N-G-E-R ?“',
+    name: 'Die Magnetbuchstaben', room: 'kueche', text: 'An der Kühlschranktür hängen bunte Buchstaben. Sie ordnen sich neu: „H-U-N-G-E-R ?“',
     options: (r) => [
       { label: '„J-A“ legen', hint: `Heile ${pct(r, 0.25)} Watte.`, run: (q) => { q.heal(pct(q, 0.25)); return 'Die Tür geht einen Spalt auf. Pudding!'; } },
       { label: '„M-U-T“ legen', hint: 'Bekomme eine genähte Karte.', run: (q) => { const c = q.cards(1, 'elite')[0]; q.add(c.id, true); return `Die Buchstaben klatschen. Du bekommst ${cardName(c.id)}, frisch genäht.`; } },
@@ -132,6 +132,54 @@ export const EVENTS: Record<string, EventDef> = {
       { label: 'Raufen!', hint: 'Kämpfe gegen zwei Klammerkrabben.', run: (q) => { q.fight(['klammer', 'klammer'], 'elite'); return ''; } },
       { label: 'Eintritt zahlen', hint: 'Zahle 40 Knöpfe. Nähe eine Karte.', shut: r.s.knoepfe < 40, run: (q) => { q.s.knoepfe -= 40; q.s.ask = { kind: 'naehen', n: 1 }; return 'Man zeigt dir ein paar schmutzige Tricks.'; } },
       no('Leise zurück', 'Du warst nie hier.'),
+    ],
+  },
+  badespiegel: {
+    name: 'Der beschlagene Spiegel', room: 'bad', text: 'Auf dem beschlagenen Spiegel erscheint Buchstabe für Buchstabe: „WER IST HIER DAS FLAUSCHIGSTE TIER?“',
+    options: (r) => [
+      { label: '„Ich!“ hinschreiben', hint: 'Bekomme eine seltene Karte und einen schlechten Traum.', run: (q) => { const c = q.cards(1, 'boss')[0], d = q.badDream(); q.take(c); q.add(d); return `Der Spiegel nickt anerkennend und reicht dir ${cardName(c.id)}. ${cardName(d)} klebt hinten dran.`; } },
+      { label: '„Du!“ hinschreiben', hint: `Heile ${pct(r, 0.25)} Watte.`, run: (q) => { q.heal(pct(q, 0.25)); return 'Der Spiegel wird ganz rosa. Warmer Dampf hüllt dich ein.'; } },
+      { label: 'Ein Herz malen', hint: 'Nähe eine zufällige Karte.', run: (q) => { const c = q.sewRandom(1)[0]; return c ? `Jemand malt von innen ein zweites Herz dazu. ${cardName(c.id)} ist jetzt genäht.` : 'Jemand malt von innen ein zweites Herz dazu.'; } },
+    ],
+  },
+  schaumbad: {
+    name: 'Das Schaumbad', room: 'bad', text: 'Im Waschbecken steht warmes Wasser mit einem Berg aus Schaum. Ein Gummifrosch rückt zur Seite. „Ist noch Platz.“',
+    options: (r) => [
+      { label: 'Hineinsteigen', hint: `Heile ${pct(r, 0.35)} Watte. Du verlierst 25 Knöpfe.`, shut: r.s.knoepfe < 25, run: (q) => { q.heal(pct(q, 0.35)); q.s.knoepfe -= 25; return 'Herrlich. Erst beim Abtrocknen merkst du, dass ein paar Knöpfe im Abfluss verschwunden sind.'; } },
+      { label: 'Gründlich schrubben', hint: 'Wirf eine Karte aus dem Deck.', run: (q) => { q.s.ask = { kind: 'raus', n: 1 }; return 'Der Frosch schrubbt dir den Rücken. Etwas Altes geht dabei ab.'; } },
+      { label: 'Im Schaum tauchen', hint: 'Meistens findest du Knöpfe. Manchmal zwickt dich etwas.', run: (q) => { if (q.luckRng.chance(0.7)) return `Du tauchst mit einem Bart aus Schaum und ${q.earn(70)} Knöpfen auf.`; q.hurt(pct(q, 0.12)); return `Aua! Der Stöpsel hat Zähne. Du verlierst ${pct(q, 0.12)} Watte.`; } },
+    ],
+  },
+  waeschekorb: {
+    name: 'Der Wäschekorb', acts: [0], text: 'Ein Korb voll warmer Wäsche, frisch aus dem Trockner. Irgendwo tief darin schnarcht es leise.',
+    options: (r) => [
+      { label: 'Dazukuscheln', hint: 'In dich passen 4 Watte mehr.', run: (q) => { q.grow(4); return 'Eine müde Strickjacke legt einen Ärmel um dich.'; } },
+      { label: 'Taschen durchsuchen', hint: 'Bekomme 45 Knöpfe.', run: (q) => `Ein Kassenzettel, ein Bonbonpapier und ${q.earn(45)} Knöpfe.` },
+      { label: 'Den Schnarcher wecken', hint: 'Kämpfe gegen zwei Motten. Es gibt eine Raufboldbelohnung.', shut: r.s.hp < r.s.max * 0.25, run: (q) => { q.fight(['motte', 'motte'], 'elite'); return ''; } },
+    ],
+  },
+  sternwarte: {
+    name: 'Das Fernrohr', acts: [1, 2], text: 'Auf der Fensterbank steht ein Fernrohr aus Klopapierrollen. Eine Zinnfigur mit Schal winkt dich heran. „Heute sind sie besonders klar.“',
+    options: (r) => [
+      { label: 'Nach dem eigenen Bett suchen', hint: 'In dich passen 7 Watte mehr.', run: (q) => { q.grow(7); return 'Da! Ganz oben brennt noch Licht. Jemand hat dein Kissen aufgeschüttelt.'; } },
+      { label: 'Sich etwas wünschen', hint: `Verliere ${pct(r, 0.1)} Watte. Wähle eine Karte und verdopple sie.`, run: (q) => { q.hurt(pct(q, 0.1)); q.s.ask = { kind: 'doppelt', n: 1 }; return 'Man muss die Augen sehr fest zukneifen. Aber es klappt.'; } },
+      { label: 'Das Fernrohr zerlegen', hint: 'Bekomme 2 Naschereien.', run: (q) => { let n = 0; while (n < 2 && q.sweet()) n++; return n ? 'Innen drin sind Bonbons. Die Zinnfigur seufzt: „Dafür war es gedacht.“' : 'Innen drin sind Bonbons, aber deine Taschen sind voll.'; } },
+    ],
+  },
+  schneiderpuppe: {
+    name: 'Die Schneiderpuppe', text: 'Eine Schneiderpuppe ohne Kopf verbeugt sich. An ihr hängt ein Schild: „Änderungen aller Art. Bitte stillhalten.“',
+    options: (r) => [
+      { label: 'Enger machen lassen', hint: 'In dich passen 5 Watte weniger. Wirf 2 Karten aus dem Deck.', run: (q) => { q.s.max -= 5; q.s.hp = Math.min(q.s.hp, q.s.max); q.s.ask = { kind: 'raus', n: 2 }; return 'Ein Zupfen hier, ein Schnitt da. Du fühlst dich beweglich.'; } },
+      { label: 'Verzieren lassen', hint: 'Zahle 60 Knöpfe. Nähe 2 Karten.', shut: r.s.knoepfe < 60, run: (q) => { q.s.knoepfe -= 60; q.s.ask = { kind: 'naehen', n: 2 }; return 'Goldfaden! Und das in dieser Gegend.'; } },
+      no('Stillhalten und gehen', 'Sie winkt dir mit dem Maßband nach.'),
+    ],
+  },
+  verlorenerbaer: {
+    name: 'Der kleine Knuffel', acts: [0, 1], text: 'Ein winziger Anhänger mit Ohren sitzt neben einem Schlüsselring und schluchzt. „Ich bin vom Rucksack gefallen.“',
+    options: (r) => [
+      { label: 'Ihn ein Stück tragen', hint: `Verliere ${pct(r, 0.12)} Watte. Bekomme ein Fundstück.`, run: (q) => { q.hurt(pct(q, 0.12)); const id = q.relic(2); q.gain(id); return `Er wird mit jedem Schritt schwerer. Am Haken angekommen, schenkt er dir ${relicName(id)}.`; } },
+      { label: 'Ihm Mut zusprechen', hint: 'Bekomme eine genähte Karte.', run: (q) => { const c = q.cards(1, 'fight')[0]; q.add(c.id, true); return `„Du kannst das auch allein“, sagst du. Er übt gleich mit dir: ${cardName(c.id)}.`; } },
+      { label: 'Etwas Süßes teilen', hint: 'Gib eine Nascherei her. Heile die Hälfte deiner Watte.', shut: !r.s.candy.some(Boolean), run: (q) => { q.s.candy[q.s.candy.findIndex(Boolean)] = null; q.heal(pct(q, 0.5)); return 'Ihr esst schweigend. Danach ist alles halb so schlimm.'; } },
     ],
   },
 };

@@ -76,6 +76,7 @@ export function play(r: Run, stop: (r: Run) => boolean = () => false) {
     else if (k.k === 'rest') { if (k.done) r.leave(); else if (low < 0.6 && !r.has('schlafmaske')) r.rest('schlafen'); else { r.rest('naehen'); if (!s.ask || !r.candidates(s.ask).length) { s.ask = null; r.leave(); } } }
     else if (k.k === 'chest') { r.gain(k.relic); r.leave(); }
     else if (k.k === 'treasure') r.onward(k.relics[0]);
+    else if (k.k === 'doors') r.climb(s.seed % 2);
     else if (k.k === 'event') { if (k.result === null) { const o = EVENTS[k.id].options(r); r.choose(o.findIndex((x) => !x.shut)); } else r.leave(); }
   }
   return r;

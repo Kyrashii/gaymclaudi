@@ -8,7 +8,7 @@ import { FOES } from '../sim/foes';
 import type { Run } from '../sim/run';
 import type { CardInst, Ev, Face, Foe, Who } from '../sim/types';
 import type { Actor, Stage } from '../view/stage';
-import { TYPE_NAME, button, cardName, cardText, costOf, chips, effectMark, h, mark, mini, type Entry } from './bits';
+import { TYPE_NAME, button, cardName, cardText, costOf, chips, effectMark, h, mark, mini, still, type Entry } from './bits';
 import { planOf } from './intent';
 
 export interface BattleHost {
@@ -70,8 +70,15 @@ export class BattleUi {
     for (const f of s.foes) if (!f.gone) this.enter(f);
     if (!fresh) { for (const c of s.hand) this.addCard(c); this.flock = s.sheep.map((o) => o.k); }
     this.layout(true); this.feed(); this.dirty = true;
+    if (fresh && this.b.s.kind === 'boss') this.announce();
   }
-  close() { this.el.remove(); this.setSel(null); this.tags.clear(); }
+  /** Bosses get a banner of their own. A tap sends it away. */
+  private announce() {
+    const id = this.b.s.foes.at(-1)!.id, d = FOES[id], { stage, layer } = this.host, slow = this.host.fast() ? 1.3 : 2.1;
+    const el = h('div.pm-intro', { role: 'status', style: `--t:${slow}s`, onpointerdown: () => { if (this.wait > 0.3 && el.isConnected) this.wait = 0.3; el.remove(); } }, h('div', null, still(stage.r.atlas, id, 2), h('p', null, h('strong', null, d.name), h('small', null, d.line))));
+    layer.append(el); this.wait = slow; stage.shake(4); this.host.haptic('thud'); setTimeout(() => el.remove(), slow * 1000);
+  }
+  close() { this.host.layer.querySelector('.pm-intro')?.remove(); this.el.remove(); this.setSel(null); this.tags.clear(); }
 
   /* ------------------------------------------------ places */
   private foes() { return this.b.s.foes.filter((f) => this.tags.has(f.key)); }

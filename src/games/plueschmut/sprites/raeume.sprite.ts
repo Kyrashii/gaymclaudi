@@ -66,6 +66,39 @@ const kueche = room('kueche', (k, g) => {
   g.add(rope(k, [[3.4, 9, -3], [3.4, 6.9, -3]], 0.05, dark), k.lathe([[0.15, 0.6], [0.4, 0.45], [0.95, -0.1], [0.9, -0.14]], k.mat('#f0b45a'), [3.4, 6.5, -3], 34), k.ball(0.28, k.mat('#fff0b8', { glow: 1, flat: true }), [3.4, 6.3, -3]));
 });
 
+const bad = room('bad', (k, g) => {
+  const t1 = k.mat('#5f8fae', flat), t2 = k.mat('#6a9cb8', flat), gr = k.mat('#4d7896', flat), top1 = k.mat('#e09aa8', flat), top2 = k.mat('#d88c9c', flat), deco = k.mat('#ffd98a', flat), deco2 = k.mat('#8fd0c8', flat), f1 = k.mat('#d9cfe6', flat), f2 = k.mat('#a3b9d6', flat), fg = k.mat('#8f95bc', flat);
+  wall(k, g, (x, y) => {
+    if (y > 5) { const u = x / 1.1; return abs(u - Math.floor(u) - 0.5) < 0.23 ? top1 : top2; }
+    const u = x / 0.95, v = y / 0.95, a = u - Math.floor(u), b = v - Math.floor(v);
+    if (a < 0.07 || b < 0.07) return gr;
+    const row = Math.floor(v); if (row === 4) return Math.hypot(a - 0.53, b - 0.53) < 0.2 ? deco : deco2;
+    return (abs(Math.floor(u)) * 3 + row * 5) % 7 === 0 ? t1 : t2;
+  });
+  g.add(box(k, 22, 0.22, 0.3, k.mat('#fff0e4'), [0, 4.72, -5.9]));
+  floor(k, g, (x, z) => { const u = x / 1.6, v = z / 1.6, a = u - Math.floor(u), b = v - Math.floor(v); return a < 0.04 || b < 0.05 ? fg : (Math.floor(u) + Math.floor(v)) & 1 ? f2 : f1; });
+  const white = k.mat('#f4efff'), shade = k.mat('#c5bbe0'), gold = k.mat('#e8b85a'), foam = k.mat('#ffffff'), rose = k.mat('#e8788f'), rose2 = k.mat('#f7a9b4'), dark = k.mat('#2f3358', flat), steel = k.mat('#c3d3e6');
+  // Tub on claw feet, full of foam, with a curtain.
+  g.add(k.sdf(S.melt(0.12, S.box(0, 0.35, 0, 2.6, 0.75, 0.8, 0.6), S.box(0, 1.08, 0, 2.85, 0.12, 0.98, 0.12)), (_x, y) => (y > 0.95 ? white : y < -0.1 ? shade : white), [[-3.1, -0.6, -1.2], [3.1, 1.4, 1.2]], 0.1, [-6.4, 0.85, -4.6]));
+  for (const x of [-8.3, -4.5]) g.add(k.ball(0.32, gold, [x, 0.25, -4], [1, 0.9, 1]));
+  g.add(k.sdf(S.melt(0.14, ...[-1.9, -1.2, -0.5, 0.2, 0.95, 1.7].map((x, i) => S.ball(x, (i % 2) * 0.22, (i % 3) * 0.2 - 0.2, 0.5 + (i % 3) * 0.08))), foam, [[-2.7, -0.7, -1], [2.5, 1.1, 1]], 0.09, [-6.4, 2.05, -4.6]));
+  g.add(rope(k, [[-11, 7.7, -4], [-3, 7.7, -4]], 0.08, gold, 20)); for (let i = 0; i < 7; i++) g.add(k.sdf(S.limb([0, 0, 0], [sin(i) * 0.08, -6.6, 0], 0.2, 0.27), i % 2 ? rose : rose2, [[-0.5, -7, -0.45], [0.5, 0.3, 0.45]], 0.1, [-10.6 + i * 0.36, 7.6, -3.9]));
+  g.add(rope(k, [[-3.3, 1.9, -5.5], [-3.3, 3.6, -5.5], [-3.5, 3.9, -5.3], [-4.1, 3.75, -5], [-4.2, 3.4, -5]], 0.13, gold, 40), k.box(0.7, 0.13, 0.13, gold, [-3.3, 2.7, -5.3]));
+  // Wash stand with a round mirror and a lamp.
+  g.add(k.lathe([[0.55, 0], [0.4, 0.3], [0.33, 1.9], [0.5, 2.1]], white, [1.5, 0, -4.8], 30), k.sdf(S.cut(S.egg(0, 0, 0, 1.55, 0.6, 1), S.egg(0, 0.45, 0.1, 1.2, 0.5, 0.75), 0.05), white, [[-1.75, -0.8, -1.2], [1.75, 0.75, 1.2]], 0.09, [1.5, 2.55, -4.8]), rope(k, [[1.5, 2.9, -5.5], [1.5, 3.5, -5.4], [1.5, 3.55, -4.9], [1.5, 3.3, -4.8]], 0.1, gold, 24));
+  const glass = k.mat('#9fc4e0', { flat: true, soft: true, glow: 0.35 }), glass2 = k.mat('#c4e0f2', { flat: true, soft: true, glow: 0.35 }), mirror = k.tube(1.35, 1.35, 0.08, glass, [1.5, 5.95, -5.9], 48), ring = k.torus(1.4, 0.15, gold, [1.5, 5.95, -5.8]); mirror.rotation.x = PI / 2; g.add(mirror, ring);
+  for (const [x, l, w] of [[1.1, 1.7, 0.3], [1.7, 1.9, 0.12]]) { const m = k.box(w, l, 0.04, glass2, [x, 5.9, -5.72]); m.rotation.z = -0.6; g.add(m); }
+  for (const x of [-0.6, 3.6]) g.add(k.ball(0.32, k.mat('#ffedb8', { glow: 1, flat: true }), [x, 6.1, -5.4]), k.box(0.12, 0.5, 0.3, gold, [x, 5.7, -5.7]));
+  // Glass with a brush, a soap, a duck that watches.
+  g.add(k.tube(0.2, 0.17, 0.5, k.mat('#8fd0c8'), [0.35, 3.35, -4.6], 18), rope(k, [[0.35, 3.4, -4.6], [0.2, 4.15, -4.6]], 0.05, rose, 6), k.ball(0.22, rose2, [2.6, 3.2, -4.6], [1.3, 0.6, 1]));
+  // Shelf with towels and bottles, the toilet roll beside it.
+  g.add(k.box(4.1, 0.16, 0.9, k.mat('#fff0e4'), [7.8, 4.05, -5.4])); for (const [x, c, y] of [[6.6, '#8fd0c8', 0], [6.6, '#ffd98a', 1], [6.6, '#e8788f', 2]] as const) g.add(box(k, 1.3, 0.42, 0.75, k.mat(c), [x, 4.15 + y * 0.42, -5.4], 0.18));
+  for (const [x, h, c] of [[7.9, 1.1, '#7f8fe0'], [8.5, 0.8, '#f0a35a'], [9.1, 1.3, '#6fbf9a']] as const) g.add(k.lathe([[0.02, 0], [0.26, 0], [0.26, h * 0.7], [0.1, h * 0.85], [0.1, h], [0.02, h]], k.mat(c), [x, 4.14, -5.4], 20));
+  const roll = k.tube(0.42, 0.42, 0.8, white, [6.0, 2.5, -5.5], 26); roll.rotation.z = PI / 2; g.add(roll, k.box(0.75, 1.1, 0.05, white, [5.6, 1.95, -5.05]), k.box(1.2, 0.1, 0.1, gold, [5.6, 2.5, -5.5]));
+  // Laundry bin, plunger, bath mat.
+  g.add(k.lathe([[0.95, 0], [1.1, 2.1], [1.18, 2.2]], (x, y, z) => (Math.floor(y * 4) + Math.floor(Math.atan2(z, x) * 4) & 1 ? k.mat('#d9b27a') : k.mat('#c0935f')), [8.2, 0, -4.4], 60), k.sdf(S.melt(0.2, S.ball(-0.4, 0, 0, 0.5), S.ball(0.35, 0.1, 0, 0.55)), k.mat('#a9bfe8'), [[-1.1, -0.7, -0.8], [1.1, 0.8, 0.8]], 0.09, [8.2, 2.2, -4.4]));
+  g.add(k.tube(0.09, 0.09, 1.5, k.mat('#d9a05a'), [4.3, 0.35, -4.9], 10), k.lathe([[0.42, 0], [0.4, 0.25], [0.12, 0.45], [0.02, 0.46]], k.mat('#d95f5f'), [4.3, 0, -4.9], 24), k.ball(0.06, dark, [4.3, 1.88, -4.9]), rope(k, [[9.8, 0, -5.4], [9.8, 6, -5.4], [9.8, 9, -5.4]], 0.18, steel, 30));
+});
 const unterbett = room('unterbett', (k, g) => {
   const wallM = k.mat('#4d3f7a', flat), wallS = k.mat('#574887', flat), skirt = k.mat('#8d7ab8'), planks = ['#5a4478', '#634c84', '#53406f'].map((c) => k.mat(c, flat)), line = k.mat('#3b2d58', flat), grain = k.mat('#6d558f', flat), glowM = k.mat('#ffd98a', { flat: true, glow: 0.9 });
   wall(k, g, (x) => (abs(sin(x * 1.6)) < 0.18 ? wallS : wallM));
@@ -109,4 +142,4 @@ const stube = room('stube', (k, g) => {
   g.add(box(k, 1.9, 1.9, 1.5, wood, [-8.2, 0, -4.6]), k.tube(0.14, 0.14, 1.1, sheetM, [-8.2, 1.9, -4.6], 12), k.lathe([[0.95, 0], [0.5, 1.0], [0.48, 1.0]], k.mat(['#e89a4a', '#ffbf6a', '#ffd88f', '#ffeebf', '#ffffff'], { glow: 0.9 }), [-8.2, 2.75, -4.6], 30));
   for (const [bx, by, m] of [[-5.3, 0, 0], [-4.35, 0, 2], [-4.85, 0.9, 1]] as const) g.add(box(k, 0.88, 0.88, 0.88, q[m], [bx, by, -4.4], 0.08));
 });
-export default [keller, kueche, unterbett, stube];
+export default [keller, kueche, bad, unterbett, stube];

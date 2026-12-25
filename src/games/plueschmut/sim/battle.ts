@@ -90,6 +90,7 @@ export class Battle {
     if (to && this.st(to, 'naht')) d *= from === this.s.hero && this.has('lupe') ? 1.75 : 1.5;
     if (from === this.s.hero && this.party.relics.some((r) => r.id === 'stimmgabel' && r.n >= 9)) d *= 2;
     d = Math.max(0, Math.floor(d + 1e-6));
+    if (to && d > 1) d = Math.max(1, d - this.st(to, 'kalk'));
     return to && this.st(to, 'getarnt') ? Math.min(1, d) : d;
   }
   /** Kissen a card gives. */

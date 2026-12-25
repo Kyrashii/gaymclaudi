@@ -66,6 +66,13 @@ export default async ({ page, check, drag }) => {
   const wide = await page.evaluate(() => [...document.querySelectorAll('.pm button')].filter((e) => e.offsetParent && !e.closest('.pm-relics')).filter((e) => { const r = e.getBoundingClientRect(); return r.right > innerWidth + 1 || r.left < -1; }).length);
   check(!wide, `${wide} buttons stick out of a narrow screen`);
 
+  // Two doors, both on the screen, and the one that was picked is the one that opens.
+  await game(`(s.screen = { k: 'treasure', relics: [] }, r.onward(null), d.next())`);
+  await page.locator('.pm-door').last().tap();
+  const way = await page.locator('.pm-doorway .key').boundingBox(); check(way.y + way.height <= 568, 'the way through the door is below the screen');
+  await page.locator('.pm-doorway .key').tap();
+  check((await game('s.side')) === true && (await page.locator('.pm-sign strong').innerText()) === 'Das Badezimmer', 'the bathroom door leads somewhere else');
+
   // Winning the last fight counts, and the finished run cannot be continued.
   await game(`(s.act = 2, r.fight(['ding'], 'boss'), d.next())`);
   await calm();
