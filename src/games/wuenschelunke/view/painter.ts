@@ -16,7 +16,7 @@ export class Painter {
   private send(j: Job) { if (this.worker && !this.asked.has(j.key)) { this.asked.add(j.key); this.worker.postMessage(j); } }
   zoneSoon(z: Zone) { if (!this.zones.has(z)) this.send({ key: z, zone: z }); }
   squareSoon(key: string, r: Room, mirror: boolean, x: number, y: number) { if (!this.squares.has(key)) this.send({ key, room: r.id, mirror, x, y }); }
-  zone(z: Zone): ZoneArt { let a = this.zones.get(z); if (!a) { const [far, near] = paintBack(z); this.zones.set(z, (a = { deep: rockOf(z).deep, far, near })); } return a; }
+  zone(z: Zone): ZoneArt { let a = this.zones.get(z); if (!a) { this.zones.set(z, (a = { deep: rockOf(z).deep, ...paintBack(z) })); } return a; }
   square(key: string, r: Room, x: number, y: number) { const p = this.squares.get(key); if (p === undefined) return paintSquare(r, x, y); this.squares.delete(key); return p; }
   /** Finished squares that nobody has picked up yet. */
   get ready() { return this.squares.keys().next().value as string | undefined; }

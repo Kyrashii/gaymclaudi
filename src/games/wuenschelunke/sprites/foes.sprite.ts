@@ -44,7 +44,7 @@ const pilz = foe('pilz', (k) => {
 }, { geh: { frames: 6, fps: 7 }, luft: { frames: 1, fps: 1 } });
 
 const kaefer = foe('kaefer', (k) => {
-  const c = k.mat('#3f3a63'), face = k.mat('#5b5488'), gem = k.mat(['#5b2f9c', '#8a4fd0', '#bb83f0', '#dfbcff', '#ffffff'], { glow: 0.4 }), butt = k.mat('#ffc2cf'), g = k.group([0, 0.28, 0]);
+  const c = k.mat('#2f8a93'), face = k.mat('#9fe6da'), gem = k.mat(['#5b2f9c', '#8a4fd0', '#bb83f0', '#dfbcff', '#ffffff'], { glow: 0.4 }), butt = k.mat('#ffc2cf'), g = k.group([0, 0.28, 0]);
   g.add(blob(k, (_x, _y, z) => (z < -0.34 ? butt : c), 0.38, 0.28, 0.5, 0), k.ball(0.27, face, [0, -0.02, 0.46]), eyes(k, 0.13, 0.05, 0.66, 0.07, { white: true })); const horn = k.tube(0.07, 0.015, 0.34, gem, [0, 0.14, 0.62], 6); horn.rotation.x = 0.5; g.add(horn);
   for (const [x, z, h, r, t] of [[0, 0.05, 0.5, 0.18, 0], [0.2, 0.2, 0.32, 0.13, -0.5], [-0.2, 0.18, 0.34, 0.13, 0.5], [0.16, -0.14, 0.3, 0.12, -0.4], [-0.15, -0.12, 0.32, 0.12, 0.4]]) { const m = k.group([x, 0.14, z], k.tube(r, r * 1.1, h * 0.6, gem, [0, 0, 0], 6), k.tube(r * 1.1, 0.01, h * 0.55, gem, [0, h * 0.6, 0], 6)); m.rotation.z = t; g.add(m); }
   const feet = Array.from({ length: 6 }, (_, i) => k.ball(0.07, c, [(i % 2 ? 1 : -1) * 0.3, 0.06, -0.24 + Math.floor(i / 2) * 0.26]));
