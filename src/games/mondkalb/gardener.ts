@@ -10,15 +10,16 @@ const START = GW * (GH - 1) + 2, MAMA_AT = GW + 5;
 export class Gardener {
   private route: number[] = []; private goal = ''; private rest = 1; private last = '';
   private held: { id: string; from: number; moved: boolean } | null = null;
-  constructor(private scene: Scene, private plan: Plan, private o: { mama: boolean; save(): void; sound(k: Sound): void; music(): void; changed(): void }) {
+  constructor(private scene: Scene, private plan: Plan, private o: { mama: boolean; sister: boolean; save(): void; sound(k: Sound): void; music(): void; changed(): void }) {
     const rows = Array.from({ length: GH }, (_, y) => (y === GH - 1 ? '..@....' : '.......')).join('\n');
     const l = read({ name: 'Mondgarten', map: rows, sun: 'w', par: 0 });
+    if (o.sister) l.start = { ...l.start, pal: START - 1 };
     scene.load(l, l.start, 9, 77); scene.home = true;
     for (const id of Object.keys(plan)) if (!itemOf(id) || plan[id]! < 0 || plan[id]! >= GW * GH) delete plan[id];
     for (const [id, c] of Object.entries(plan)) this.stand(id, c!);
     if (o.mama) scene.mama = { x: XY(MAMA_AT)[0], y: XY(MAMA_AT)[1], clip: 'idle' };
     // Whatever stands where the calf begins would trap it, so it starts on a free cell.
-    const free = plan && Object.values(plan).includes(START) ? spot(this.taken(false)) : START; if (free >= 0 && free !== START) scene.show({ ...l.start, hero: free });
+    const free = plan && Object.values(plan).includes(START) ? spot(this.taken(false)) : START; if (free >= 0 && free !== START) scene.show({ ...l.start, hero: free, ...(o.sister && { pal: free }) });
   }
   private get here() { return this.scene.state.hero; }
   private taken(calf = true) { return [...Object.values(this.plan) as number[], ...(this.o.mama ? [MAMA_AT] : []), ...(calf ? [this.here] : [])]; }
@@ -54,6 +55,7 @@ export class Gardener {
     const c = this.at(x, y); if (c < 0) return;
     const above = y - Math.floor(y) > 0.35 ? -1 : c - GW;
     if (c === this.here || c + GW === this.here && above !== -1) { this.wake(); this.scene.mood('joy'); this.scene.love(...XY(this.here)); this.o.sound('love'); this.rest = 1.6; this.route = []; return; }
+    if (this.o.sister && (c === this.scene.state.pal || c + GW === this.scene.state.pal)) { this.scene.palMood('joy'); this.scene.love(...XY(this.scene.state.pal!)); this.o.sound('love'); return; }
     if (this.o.mama && (c === MAMA_AT || c + GW === MAMA_AT)) { this.greet(); return; }
     const id = Object.keys(this.plan).find((k) => this.plan[k] === c) ?? Object.keys(this.plan).find((k) => this.plan[k] === c + GW && itemOf(k)!.high > 0);
     if (id === 'musik') this.o.music();

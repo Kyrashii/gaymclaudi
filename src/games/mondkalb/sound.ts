@@ -26,16 +26,18 @@ const SONGS = {
   see: song(88, 'G Em C D G Bm C D', 'D5 - G5 B5 - A5 G5 - | E5 - G5 - B4 - - - | C5 - E5 G5 - E5 C5 - | D5 - F#5 - A4 - - - | B4 - D5 G5 - D5 B4 - | F#5 - D5 - B4 - - - | E5 - G5 - C5 - E5 - | D5 - A5 - F#5 - - -', { bass: '1..32...', arp: '0.1.2.3.1.2.3.2.', swing: 0.12, lead: 'triangle' }),
   mond: song(66, 'C Eb Ab Bb C Eb Gm Bb', 'G4 - - C5 E5 - - - | G5 - - F5 Eb5 - - - | C5 - Eb5 - Ab5 - - - | F5 - - D5 Bb4 - - - | E5 - - G5 C5 - - - | Bb5 - - G5 Eb5 - - - | D5 - G5 - Bb4 - - - | F5 - D5 - Bb4 - - -', { bass: '1.....2.', arp: '0...2...3...1...' }),
   abend: song(72, 'Am F C G Am Dm E Am', 'E5 - - C5 A4 - - - | A4 - C5 - F5 - E5 - | G5 - E5 - C5 - - - | D5 - B4 - G4 - - - | A4 - E5 - A5 - G5 - | F5 - - D5 A4 - - - | B4 - E5 - G#5 - - - | A5 - E5 - C5 - A4 -', { bass: '1...2.3.', arp: '0..2..1..3..2.1.', swing: 0.15 }),
+  watte: song(108, 'F Dm Bb C F Am Bb C', 'A4 - C5 A4 F5 - C5 - | D5 - F5 D5 A4 - - - | Bb4 - D5 Bb4 G5 - F5 - | E5 - C5 - G4 - - - | F5 - A5 F5 C5 - A4 - | C5 - E5 - A5 - - - | G5 - F5 D5 Bb4 - D5 - | C5 - E5 - C5 - - -', { bass: '1.3.2.3.', arp: '0.2.3.2.1.2.3.2.', swing: 0.3, tick: '....x.......x...', lead: 'triangle' }),
 };
 export type Tune = keyof typeof SONGS;
 export const JUKEBOX = Object.keys(SONGS) as (keyof typeof SONGS)[];
-export const TUNES: Tune[] = ['wiese', 'dorf', 'wiese', 'steine', 'dorf', 'steine', 'berg', 'abend', 'see', 'mond'];
+export const TUNES: Tune[] = ['wiese', 'dorf', 'wiese', 'steine', 'dorf', 'steine', 'berg', 'abend', 'see', 'mond', 'watte'];
 export const tune = (audio: Audio, t: Tune | null) => audio.play(t && SONGS[t]);
 
 const SFX = {
   tap: { wave: 'triangle', from: 560, to: 760, time: 0.07, gain: 0.22 },
   back: { wave: 'triangle', from: 560, to: 360, time: 0.09, gain: 0.2 },
   step: { wave: 'sine', from: 300, to: 190, time: 0.07, gain: 0.16, vary: 1.5, and: { wave: 'noise', from: 900, to: 500, time: 0.04, gain: 0.05 } },
+  patter: { wave: 'sine', from: 520, to: 380, time: 0.06, gain: 0.09, vary: 2 },
   push: { wave: 'noise', from: 420, to: 260, time: 0.2, gain: 0.26, attack: 0.02, and: { wave: 'sine', from: 120, to: 95, time: 0.16, gain: 0.2 } },
   splash: { wave: 'noise', from: 1400, to: 380, time: 0.4, gain: 0.3, echo: 0.3, and: { wave: 'sine', from: 260, to: 700, time: 0.22, gain: 0.12 } },
   turn: { wave: 'sine', from: 392, time: 0.36, gain: 0.13, arp: [0, 5, 9], echo: 0.5, and: { wave: 'noise', from: 500, to: 1900, time: 0.34, gain: 0.07, attack: 0.12 } },

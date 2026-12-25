@@ -19,9 +19,9 @@ Create `src/games/<slug>/`. Nothing outside that folder needs a change: the home
 
 | File | |
 | --- | --- |
-| `meta.ts` | Default-exports a `GameMeta` (title, tagline, colours, `view.short`). UI texts are German. |
+| `meta.ts` | Default-exports a `GameMeta` (title, tagline, colours, `view.short`). `shelf` picks the shelf on the home page (without it the game stands under "Frisch ausgepackt"), `genre` is the short word in its preview. UI texts are German. |
 | `index.ts` | Default-exports `CreateGame`: gets a `GameContext`, returns `{ update, render, pause, destroy }`. |
-| `art/cover.png` | Required. Square frames in a row, 128 px each, `cover.frames` in `meta.ts`. Keep faces out of the bottom quarter, the name plate sits there. |
+| `art/cover.png` | Required. Square frames in a row, 128 px each, `cover.frames` in `meta.ts`. The home page shows it whole, with the name below. |
 | `sprites/*.sprite.ts` | Optional 3D models for the pipeline. |
 | `*.test.ts` | Optional, found by Vitest. Test rules that can really break, for example with a bot that plays. |
 | `e2e.mjs` | Optional phone checks for this game, see `funkelwacht/e2e.mjs`. |

@@ -72,6 +72,7 @@ export const SFX = s({
   thud: { wave: 'sine', from: 150, to: 44, time: 0.24, gain: 0.42, and: { wave: 'noise', from: 420, to: 90, time: 0.18, gain: 0.26 } },
   load: { wave: 'sine', from: 500, to: 240, time: 0.14, gain: 0.18 },
   cannon: { wave: 'sine', from: 240, to: 900, time: 0.26, gain: 0.24, and: { wave: 'noise', from: 900, to: 3600, time: 0.2, gain: 0.24 } },
+  gast: { wave: 'triangle', from: 523, time: 0.5, gain: 0.24, arp: [0, 4, 7, 4, 12], echo: 0.4 },
   spring: { wave: 'triangle', from: 260, to: 900, time: 0.26, gain: 0.2, vibrato: 0.12 },
   bubble: { wave: 'sine', from: 520, to: 1300, time: 0.13, gain: 0.18, echo: 0.3 },
   crumble: { wave: 'noise', from: 2300, to: 500, time: 0.12, gain: 0.16, vary: 3 },

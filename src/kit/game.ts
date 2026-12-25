@@ -9,9 +9,13 @@ export interface GameMeta {
   title: string;
   /** One line under the title. */
   tagline: string;
-  /** Two or three sentences for the game's own page. */
+  /** The shelf on the home page. Without one the game lands on "Frisch ausgepackt". */
+  shelf?: 'abenteuer' | 'knobeln' | 'gemuetlich' | 'flink' | 'taktik';
+  /** What kind of game it is, in one or two words. */
+  genre?: string;
+  /** Two or three sentences for the preview on the home page. */
   about: string;
-  /** ISO date; the newest game gets the big compartment. */
+  /** ISO date; newer games come first on their shelf. */
   added: string;
   /** Page and curtain colours. `night` is the background, `glow` the accent. */
   colors: { night: string; glow: string };

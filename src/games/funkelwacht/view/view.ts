@@ -1,6 +1,6 @@
 import { TAU, clamp, ease, lerp } from '@kit/math';
 import { Atlas, Renderer, rgb, type Rgb, type FloatingStick } from '@kit';
-import { FOES, GUESTS, LIGHTS, TOP_LEVEL, TRICKS, type StageId } from '../sim/data';
+import { FOES, GUESTS, HEROES, LIGHTS, TOP_LEVEL, TRICKS, type FoeId, type HeroId, type StageId } from '../sim/data';
 import { CELL, type Prop } from '../sim/terrain';
 import type { Body, Foe, SimEvent, World } from '../sim/world';
 import { makeGround } from './ground';
@@ -11,15 +11,16 @@ interface Label { x: number; y: number; text: string; age: number; color: Rgb; s
 interface Wave { x: number; y: number; r: number; age: number; life: number; color: Rgb; flat: number }
 interface Sleeper { x: number; y: number; sheet: string; heading: number; age: number; big: number }
 
-const MOOD: Record<StageId, { ambient: Rgb; haze: Rgb; weather: 'fireflies' | 'mist' | 'snow' | 'breeze' | 'sky'; lamp: Rgb }> = {
+const MOOD: Record<StageId, { ambient: Rgb; haze: Rgb; weather: 'fireflies' | 'mist' | 'snow' | 'breeze' | 'sky' | 'dream'; lamp: Rgb }> = {
   garten: { ambient: [0.62, 0.64, 1], haze: [0.07, 0.045, 0.02], weather: 'fireflies', lamp: rgb('#ffcf8a') },
   moor: { ambient: [0.6, 0.74, 0.88], haze: [0.045, 0.055, 0.04], weather: 'mist', lamp: rgb('#ffd38a') },
   gipfel: { ambient: [0.42, 0.47, 0.82], haze: [0.03, 0.02, 0.015], weather: 'snow', lamp: rgb('#f2b880') },
   strand: { ambient: [0.56, 0.52, 0.94], haze: [0.05, 0.03, 0.035], weather: 'breeze', lamp: rgb('#ffc58a') },
   wolken: { ambient: [0.56, 0.52, 0.9], haze: [0.04, 0.025, 0.05], weather: 'sky', lamp: rgb('#ffcf9a') },
+  mond: { ambient: [0.5, 0.49, 0.88], haze: [0.035, 0.03, 0.06], weather: 'dream', lamp: rgb('#ffd49a') },
 };
 /** Sprouts around a lantern once it burns. */
-const BLOOM: Record<StageId, string[]> = { garten: ['blume-a', 'blume-b', 'blume-a', 'gras'], moor: ['leuchtpilz', 'moorgras', 'blume-b'], gipfel: ['blume-b', 'frostgras', 'blume-a'], strand: ['blume-a', 'muschel-boden', 'strandgras'], wolken: ['sternblume', 'wolkengras', 'sternblume', 'windrad'] };
+const BLOOM: Record<StageId, string[]> = { garten: ['blume-a', 'blume-b', 'blume-a', 'gras'], moor: ['leuchtpilz', 'moorgras', 'blume-b'], gipfel: ['blume-b', 'frostgras', 'blume-a'], strand: ['blume-a', 'muschel-boden', 'strandgras'], wolken: ['sternblume', 'wolkengras', 'sternblume', 'windrad'], mond: ['traumblume', 'mondgras', 'kissen', 'traumblume', 'mondgras'] };
 const GLOW = Object.fromEntries(Object.entries(LIGHTS).map(([k, v]) => [k, rgb(v.color)])) as Record<keyof typeof LIGHTS, Rgb>;
 const CALLS = Object.fromEntries(Object.entries(GUESTS).map(([k, v]) => [k, rgb(v.color)])) as Record<keyof typeof GUESTS, Rgb>;
 const DARE = Object.fromEntries(Object.entries(TRICKS).map(([k, v]) => [k, rgb(v.color)])) as Record<keyof typeof TRICKS, Rgb>;
@@ -28,6 +29,10 @@ const C = {
 };
 const TIERS = [C.blue, C.green, C.pink];
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
+
+/** The title: everybody who watches sits around a fire. */
+export interface Camp { /** The fire, away from the middle of the screen in game pixels. */ dx: number; dy: number; /** Free height above it. */ room: number; sel: HeroId; open: HeroId[]; pals: FoeId[]; pal: FoeId | null; /** The big one of this place, once soothed. */ boss: FoeId | null; calm: boolean }
+const SEATS = [[-31, -25], [-5, -37], [22, -36], [45, -24], [55, -3]], GUESTS_AT = [[70, -36], [-54, -40], [-34, -52], [58, -54], [-76, -50], [80, -14], [36, -66], [-56, -66], [92, -52], [-104, -30], [106, -30], [96, 34]];
 
 /** Draws a World and turns its events into sparkle. Holds nothing the rules depend on. */
 export class View {
@@ -42,6 +47,8 @@ export class View {
   private stage: StageId | null = null;
   private heroClock = 0;
   private glow = 1;
+  /** How far the hero's lamp reaches. The Long Night blows it low. */
+  private lamp = 1;
   private bubble: World['zones'][number] | null = null;
   /** Afterimages of a hero in a hurry. */
   private ghosts: { x: number; y: number; frame: number; flip: boolean; age: number }[] = [];
@@ -113,13 +120,15 @@ export class View {
       case 'revive': this.glow = 3; this.wave(w.hero.x, w.hero.y, 150, C.gold, 0.8); this.burst(w.hero.x, w.hero.y - 8, 60, C.gold, 180, 2, 0.9); break;
       case 'level': if (e.dream) { for (const k of [40, 70, 110]) this.wave(w.hero.x, w.hero.y, k, C.violet, 0.4 + k / 200); this.burst(w.hero.x, w.hero.y - 10, 40, C.violet, 120, 2, 1); break; } this.wave(w.hero.x, w.hero.y, 46, C.blue, 0.5); this.burst(w.hero.x, w.hero.y - 10, 22, C.blue, 90, 2, 0.7); break;
       case 'boss': this.shake = 6; this.intro = { foe: e.foe, age: 0 }; this.freeze = 2.3; break;
+      case 'ring': for (const k of [32, 62, 95]) this.wave(e.x, e.y, k, k > 50 ? C.gold : C.red, 0.3 + k / 220); break;
+      case 'dark': this.shake = 4; this.wave(w.hero.x, w.hero.y, 120, C.violet, 0.7); break;
       case 'land': this.shake = 7; this.wave(e.x, e.y, 60, C.mint, 0.45); this.burst(e.x, e.y, 24, C.mint, 120, 2, 0.5); break;
       case 'bossdown': this.freeze = 0.22; this.slow = 1.3; this.shake = 9; this.glow = 3; for (const k of [60, 110, 170]) this.wave(e.x, e.y, k, C.gold, 0.5 + k / 200); this.burst(e.x, e.y - 20, 110, C.gold, 190, 3, 1.4); this.burst(e.x, e.y - 20, 60, C.pink, 150, 2, 1.6); break;
     }
   }
 
   /** `a` is the way between the last two rule steps, `dt` the real frame time. */
-  draw(w: World, a: number, dt: number, o: { stick?: FloatingStick | null; hud: boolean; /** Title: the big portrait stands in for the hero, this far above the middle. */ lift?: number }) {
+  draw(w: World, a: number, dt: number, o: { stick?: FloatingStick | null; hud: boolean; camp?: Camp }) {
     const { r } = this, at = r.atlas, h = w.hero, mood = MOOD[w.setup.stage], t = (this.time += dt);
     const X = (b: Body) => lerp(b.px, b.x, a), Y = (b: Body) => lerp(b.py, b.y, a);
     const hx = X(h), hy = Y(h);
@@ -130,11 +139,12 @@ export class View {
       if (i.age > 2.3) this.intro = null;
     }
     this.shake = Math.max(0, this.shake - dt * 14); this.flash = Math.max(0, this.flash - dt); this.glow += (1 - this.glow) * Math.min(1, dt * 3.5);
-    const sh = calm.matches ? 0 : this.shake, cx = this.camX - r.width / 2 + Math.sin(t * 71) * sh * 0.6, cy = this.camY - 8 - r.height / 2 + (o.lift ?? 0) + Math.cos(t * 83) * sh * 0.6;
+    const { camp } = o, lanterns = camp ? [] : w.lanterns; if (camp) { this.camX = -camp.dx; this.camY = 8 - camp.dy; this.fire = { x: camp.dx + r.width / 2, y: camp.dy + r.height / 2 }; }
+    const sh = calm.matches ? 0 : this.shake, cx = this.camX - r.width / 2 + Math.sin(t * 71) * sh * 0.6, cy = this.camY - 8 - r.height / 2 + Math.cos(t * 83) * sh * 0.6;
     r.begin(cx, cy); r.ground(); this.painter.draw();
 
     /* flat on the ground */
-    for (const l of w.lanterns) if (!l.lit) {
+    for (const l of lanterns) if (!l.lit) {
       r.ring(l.x, l.y, 36, 27, GLOW[l.light], 0.26 + 0.14 * Math.sin(t * 3), 1);
       if (l.progress > 0) r.disc(l.x, l.y, 36 * l.progress, 27 * l.progress, GLOW[l.light], 0.24);
     } else r.ring(l.x, l.y, 78, 60, GLOW[l.light], 0.16, 1);
@@ -149,20 +159,20 @@ export class View {
     const list: { y: number; d: () => void }[] = [];
     const x0 = Math.floor((r.camX - 50) / CELL), x1 = Math.floor((r.camX + r.width + 50) / CELL), y0 = Math.floor((r.camY - 20) / CELL), y1 = Math.floor((r.camY + r.height + 90) / CELL);
     const plant = (p: Prop) => {
-      const tall = p.sheet.includes('baum') || p.sheet.includes('tanne') || p.sheet === 'palme' || p.sheet.startsWith('zelt') || p.sheet === 'brunnen' || p.sheet === 'wolkenschloss' || p.sheet === 'ballon';
+      const tall = p.sheet.includes('baum') || p.sheet.includes('tanne') || p.sheet === 'palme' || p.sheet.startsWith('zelt') || p.sheet === 'brunnen' || p.sheet === 'wolkenschloss' || p.sheet === 'ballon' || p.sheet === 'standuhr' || p.sheet === 'rakete';
       // Trees turn see-through when the hero walks behind them.
       const hides = tall && Math.abs(p.x - hx) < 26 && p.y > hy && p.y - hy < 62;
       if (p.solid || p.sheet.includes('busch')) shadow(p.x, p.y, tall ? 15 : 11, 0.28);
       // Crowns sway a little, grass bends away from the hero.
       const near = !p.solid && !tall ? clamp(1 - Math.hypot(p.x - hx, p.y - hy) / 16) : 0, rot = near ? Math.sign(p.x - hx || 1) * near * 0.5 : p.solid && !p.sheet.includes('baum') && p.sheet !== 'palme' ? 0 : Math.sin(t * 1.3 + p.x * 0.05) * 0.025;
       list.push({ y: p.y, d: () => r.sprite(at.look(p.sheet, 'idle', 0).frame, p.x, p.y, { flip: p.flip, alpha: hides ? 0.45 : 1, rot }) });
-      if (p.glow) r.light(p.x, p.y - 6, 34, w.setup.stage === 'gipfel' ? C.blue : w.setup.stage === 'strand' ? C.pink : w.setup.stage === 'wolken' ? C.gold : C.mint, 0.6 + Math.sin(t * 2 + p.x) * 0.12, 0.5);
-      if (p.sheet.startsWith('zelt') || p.sheet === 'iglu' || p.sheet === 'ballon' || p.sheet === 'wolkenschloss') r.light(p.x, p.y + 8, 42, C.gold, 0.55 + Math.sin(t * 3 + p.x) * 0.06, 0.5);
+      if (p.glow) r.light(p.x, p.y - 6, 34, w.setup.stage === 'gipfel' ? C.blue : w.setup.stage === 'strand' || w.setup.stage === 'mond' ? C.pink : w.setup.stage === 'wolken' ? C.gold : C.mint, 0.6 + Math.sin(t * 2 + p.x) * 0.12, 0.5);
+      if (p.sheet.startsWith('zelt') || p.sheet === 'iglu' || p.sheet === 'ballon' || p.sheet === 'wolkenschloss' || p.sheet === 'standuhr' || p.sheet === 'rakete' || p.sheet === 'bett') r.light(p.x, p.y + 8, 42, C.gold, 0.55 + Math.sin(t * 3 + p.x) * 0.06, 0.5);
     };
-    for (let j = y0; j <= y1; j++) for (let i = x0; i <= x1; i++) { const p = w.land.prop(i, j); if (p) plant(p); }
-    for (const p of w.land.scenery) if (p.x > r.camX - 60 && p.x < r.camX + r.width + 60 && p.y > r.camY - 20 && p.y < r.camY + r.height + 90) plant(p);
+    for (let j = y0; j <= y1; j++) for (let i = x0; i <= x1; i++) { const p = w.land.prop(i, j); if (p && !(camp && Math.hypot(p.x, p.y * 1.2) < 100)) plant(p); }
+    for (const p of w.land.scenery) if (!camp && p.x > r.camX - 60 && p.x < r.camX + r.width + 60 && p.y > r.camY - 20 && p.y < r.camY + r.height + 90) plant(p);
     const bloom = BLOOM[w.setup.stage];
-    for (const l of w.lanterns) if (l.lit) {
+    for (const l of lanterns) if (l.lit) {
       const age = (this.lit.get(l) ?? 0) + dt; this.lit.set(l, age);
       if (Math.abs(l.x - hx) > 220 || Math.abs(l.y - hy) > 380) continue;
       for (let i = 0; i < 15; i++) {
@@ -170,7 +180,8 @@ export class View {
         if (k > 0) list.push({ y, d: () => { const z = k < 1 ? k * (1.6 - k * 0.6) : 1; r.sprite(at.look(bloom[i % bloom.length], 'idle', 0).frame, x, y, { sx: z, sy: z, flip: i % 2 > 0, rot: Math.sin(t * 1.6 + i) * 0.06 }); } });
       }
     }
-    for (const l of w.lanterns) {
+    if (camp) this.camp(camp, t, list, shadow);
+    for (const l of lanterns) {
       shadow(l.x, l.y, 12);
       const f = at.look(l.lit ? 'laterne-an' : 'laterne-aus', 'idle', t + l.x).frame;
       list.push({ y: l.y, d: () => r.sprite(f, l.x, l.y) });
@@ -197,17 +208,18 @@ export class View {
     if (w.pal) this.pal(w, X(w.pal), Y(w.pal), t, list, shadow);
 
     /* hero */
+    if (!camp) {
     const wet = w.land.wet(hx, hy);
     if (h.moving && w.phase === 'play' && Math.floor(t * 7) !== this.steps) {
       // Every step leaves a trace: dust, snow or rings on the water.
       this.steps = Math.floor(t * 7);
       if (wet) this.waves.push({ x: hx, y: hy, r: 12, age: 0, life: 0.5, color: C.bubble, flat: 0.55 });
-      else for (let i = 0; i < 2; i++) this.bits.push({ x: hx - Math.cos(h.aim) * 5 + (Math.random() - 0.5) * 6, y: hy + 1, vx: -Math.cos(h.aim) * 14, vy: -8 - Math.random() * 8, g: 20, age: 0, life: 0.38, size: 2, color: w.setup.stage === 'gipfel' ? C.white : C.dirt, add: false });
+      else for (let i = 0; i < 2; i++) this.bits.push({ x: hx - Math.cos(h.aim) * 5 + (Math.random() - 0.5) * 6, y: hy + 1, vx: -Math.cos(h.aim) * 14, vy: -8 - Math.random() * 8, g: 20, age: 0, life: 0.38, size: 2, color: w.setup.stage === 'gipfel' || w.setup.stage === 'mond' ? C.white : C.dirt, add: false });
     }
     this.heroClock = h.moving ? this.heroClock + dt * w.stats.speed : t;
     const look = at.look(w.setup.hero, h.moving ? 'run' : 'idle', this.heroClock, h.moving ? h.aim : Math.PI / 2 + Math.sin(h.aim) * 0.01);
     const down = w.phase === 'dead', blink = h.safe > 0 && h.hurt <= 0 && Math.sin(t * 38) > 0.2 && !down;
-    if (o.lift === undefined) shadow(hx, hy, 9, 0.4);
+    shadow(hx, hy, 9, 0.4);
     const roll = w.power?.kind === 'hedgehog' && w.phase === 'play', dash = w.power?.kind === 'fox' && w.phase === 'play';
     if (dash || roll) {
       if (dt > 0) this.ghosts.push({ x: hx, y: hy, frame: look.frame, flip: look.flip, age: 0 });
@@ -220,10 +232,13 @@ export class View {
     if (w.has('rausch') && h.run > 3 && Math.random() < dt * 30) this.bits.push({ x: hx + (Math.random() - 0.5) * 12, y: hy - Math.random() * 16, vx: -Math.cos(h.aim) * 60, vy: -Math.sin(h.aim) * 60, g: 0, age: 0, life: 0.35, size: 2, color: C.mint, add: true });
     if (w.has('seifenhaut') && h.skin <= 0 && !down) list.push({ y: hy + 1, d: () => { const q = 17 + Math.sin(t * 3) * 0.8; r.disc(hx, hy - 9, q, q, C.bubble, 0.13); r.ring(hx, hy - 9, q, q, C.bubble, 0.75, 1); r.rect(hx - 7, hy - 18, 3, 2, C.white, 0.9); } });
     if (roll) list.push({ y: hy, d: () => r.sprite(look.frame, hx, hy - Math.abs(Math.sin(t * 16)) * 5, { rot: Math.round(t * 24 / 0.5) * 0.5 * (Math.cos(h.aim) < 0 ? -1 : 1), sx: 1.15, sy: 1.15 }) });
-    else if (o.lift === undefined) list.push({ y: hy, d: () => r.sprite(look.frame, hx, hy + (wet ? 2 : 0), { flip: look.flip, alpha: blink ? 0.55 : 1, tint: h.hurt > 0 ? C.red : C.white, flash: h.hurt > 0 ? 0.65 : 0, rot: down ? 1.35 : 0 }) });
-    const flick = 1 + Math.sin(t * 9) * 0.015 + Math.sin(t * 23) * 0.012, R = (112 + 16 * w.stats.area) * flick * (down ? 0.55 : 1);
+    else list.push({ y: hy, d: () => r.sprite(look.frame, hx, hy + (wet ? 2 : 0), { flip: look.flip, alpha: blink ? 0.55 : 1, tint: h.hurt > 0 ? C.red : C.white, flash: h.hurt > 0 ? 0.65 : 0, rot: down ? 1.35 : 0 }) });
+    const flick = 1 + Math.sin(t * 9) * 0.015 + Math.sin(t * 23) * 0.012, R = (112 + 16 * w.stats.area) * flick * (down ? 0.55 : 1) * this.lamp;
+    this.lamp += ((w.dark > 0 ? 0.62 : 1) - this.lamp) * Math.min(1, dt * 3);
     r.light(hx + Math.cos(h.aim) * 6, hy - 10, R * lerp(1, 1.25, clamp(this.glow - 1)), mood.lamp, 1.12 * this.glow, 0.42);
     r.light(hx, hy - 6, 44, C.cream, 0.32, 0.9);
+    if ((w.setup.bond ?? 0) >= 5 && h.moving && Math.random() < dt * 22) this.bits.push({ x: hx + (Math.random() - 0.5) * 10, y: hy - Math.random() * 6, vx: 0, vy: -6, g: 0, age: 0, life: 0.9, size: 2, color: C.gold, add: true });
+    }
 
     /* gifts in flight */
     for (const s of w.shots) {
@@ -277,14 +292,43 @@ export class View {
       if (this.flash > 0) r.rectAt(0, 0, r.width, r.height, C.danger, this.flash * 0.6);
     });
     this.labels = this.labels.filter((l) => l.age < 0.65); this.sleepers = this.sleepers.filter((s) => s.age < 0.9);
-    const danger = clamp(1 - h.hp / h.maxHp / 0.3), pulse = o.hud && !down ? danger * (0.5 + 0.5 * Math.sin(t * 6)) : 0;
-    r.end({ ambient: [mood.ambient[0] + pulse * 0.16, mood.ambient[1], mood.ambient[2]], haze: mood.haze, vignette: 0.32 });
+    const danger = clamp(1 - h.hp / h.maxHp / 0.3), pulse = o.hud && w.phase !== 'dead' ? danger * (0.5 + 0.5 * Math.sin(t * 6)) : 0;
+    const dim = 0.45 + 0.55 * clamp((this.lamp - 0.62) / 0.38);
+    r.end({ ambient: [mood.ambient[0] * dim + pulse * 0.16, mood.ambient[1] * dim, mood.ambient[2] * dim], haze: mood.haze, vignette: 0.32 });
+  }
+
+  private fire = { x: 0, y: 0 };
+  /** Which hero sits at this point of the screen, in game pixels. */
+  campAt(x: number, y: number): HeroId | null {
+    const X = x - this.fire.x, Y = y - this.fire.y; let best: HeroId | null = null, d = 20;
+    for (const s of this.seats) { const q = Math.hypot(s.x - X, s.y - 11 - Y); if (q < d) { d = q; best = s.id; } }
+    return best;
+  }
+  private seats: { id: HeroId; x: number; y: number }[] = [];
+  private camp(c: Camp, t: number, list: { y: number; d: () => void }[], shadow: (x: number, y: number, s: number, k?: number) => void) {
+    const { r } = this, at = r.atlas, flick = 1 + Math.sin(t * 9) * 0.02 + Math.sin(t * 23) * 0.015;
+    const put = (sheet: string, x: number, y: number, clip = 'idle', heading?: number, o: Parameters<Renderer['sprite']>[3] = {}, clock = t) => { const f = at.look(sheet, clip, clock, heading); list.push({ y, d: () => r.sprite(f.frame, x, y, { flip: f.flip, ...o }) }); };
+    r.disc(0, 2, 64, 42, C.gold, 0.1); shadow(0, 1, 15, 0.4);
+    put('lagerfeuer', 0, 6); r.light(0, -6, 128 * flick, C.gold, 1.15, 0.7); r.light(0, -4, 60 * flick, rgb('#ff9b4f'), 0.8, 0.9);
+    if (Math.random() < 0.16) this.bits.push({ x: (Math.random() - 0.5) * 10, y: -14, vx: (Math.random() - 0.5) * 20, vy: -34 - Math.random() * 24, g: -14, age: 0, life: 1.3, size: 2, color: Math.random() < 0.5 ? C.gold : rgb('#ff9b4f'), add: true });
+    for (const [x, y] of [[-15, 34], [58, 38]]) { shadow(x, y, 13, 0.3); put('baumstamm', x, y); }
+    for (const s of [-1, 1]) { const x = s * 74 - 4, y = -34 - (s > 0 ? 10 : 0); shadow(x, y, 11); put(c.calm ? 'laterne-an' : 'laterne-aus', x, y); if (c.calm) r.light(x + 9, y - 22, 74, C.gold, 0.8, 0.6); }
+    // Whoever you picked stands in front, the others keep their seats.
+    this.seats = (Object.keys(HEROES) as HeroId[]).filter((id) => id !== c.sel).map((id, i) => ({ id, x: SEATS[i][0], y: SEATS[i][1] }));
+    for (const [i, s] of this.seats.entries()) {
+      const open = c.open.includes(s.id), hop = open ? Math.max(0, Math.sin(t * 2.1 + i * 1.7) - 0.86) * 26 : 0; shadow(s.x, s.y, 9, 0.4);
+      put(s.id, s.x, s.y - hop, 'idle', Math.atan2(26 - s.y, -s.x * 0.8), open ? {} : { tint: rgb('#3d3768'), flash: 1, alpha: 0.9 }, t + i * 0.37);
+      if (!open) list.push({ y: s.y + 1, d: () => r.text('?', s.x, s.y - 15, { color: C.cream }) });
+    }
+    const near = c.pals.filter((p) => p !== c.pal && FOES[p].brain !== 'boss');
+    near.slice(0, GUESTS_AT.length).forEach((p, i) => { const [x, y] = GUESTS_AT[i], z = Math.max(0, Math.sin(t * 1.7 + i * 2.3) - 0.8) * 20; shadow(x, y, 8, 0.36); put(FOES[p].sheet, x, y - z, 'move', Math.atan2(20 - y, -x), { sx: 0.85, sy: 0.85, tint: C.cream, flash: 0.06 }, t * 0.5 + i); });
+    if (c.boss && c.room > 74) { shadow(2, -52, 26, 0.4); put(FOES[c.boss].sheet, 2, -52, 'move', Math.PI / 2, {}, t * 0.5); r.light(2, -70, 70, C.cream, 0.35, 0.7); if (Math.sin(t * 0.8) > 0) { const q = (t * 0.5) % 1; r.onTop(() => r.text(q > 0.5 ? 'Z' : 'z', 24 + Math.sin(t * 3) * 3, -104 - q * 16, { color: C.blue, alpha: 1 - q })); } }
   }
 
   private foe(f: Foe, x: number, y: number, t: number, list: { y: number; d: () => void }[], shadow: (x: number, y: number, s: number, k?: number) => void) {
-    const { r } = this, at = r.atlas, boss = f.def.brain === 'boss', big = f.elite ? 1.5 : 1;
-    const cast = boss && f.mode !== 0 && f.z === 0 && !(f.mode === 2 && f.count % 2 === 1), look = at.look(f.def.sheet, cast ? 'cast' : 'move', f.stun > 0 ? 0 : f.age * (f.mode === 2 && !boss ? 2.4 : 1), f.kind === 'drachling' ? Math.PI / 2 : f.heading);
-    const { brain } = f.def, dug = brain === 'dig' && f.mode < 2, winds = (((brain === 'charge' || brain === 'roll' || brain === 'puff' || brain === 'zap') && f.mode === 1) || f.trick?.mode === 1), windup = winds ? Math.sin(t * 60) * 1.4 : 0;
+    const { r } = this, at = r.atlas, { brain } = f.def, boss = brain === 'boss', big = f.elite ? 1.5 : 1;
+    const cast = boss && f.mode !== 0 && f.z === 0 && !(f.mode === 2 && f.count % 2 === 1), look = at.look(f.def.sheet, cast ? 'cast' : 'move', f.stun > 0 ? 0 : f.age * (f.mode === 2 && !boss ? 2.4 : 1), f.kind === 'drachling' ? Math.PI / 2 : brain === 'ring' || f.kind === 'sternling' ? Math.atan2(1, Math.cos(f.heading) * 0.9) : f.heading);
+    const dug = brain === 'dig' && f.mode < 2, winds = (((brain === 'charge' || brain === 'roll' || brain === 'puff' || brain === 'zap' || brain === 'ring') && f.mode === 1) || f.trick?.mode === 1), windup = winds ? Math.sin(t * 60) * 1.4 : 0;
     if (dug) {
       list.push({ y, d: () => { r.sprite(at.look('erdhuegel', 'idle', t + f.seed).frame, x + (f.mode === 1 ? Math.sin(t * 50) : 0), y); if (f.mode === 1) r.text('!', x, y - 24, { color: C.danger }); } });
       if (Math.random() < 0.25) this.bits.push({ x: x + (Math.random() - 0.5) * 12, y, vx: 0, vy: -26, g: 90, age: 0, life: 0.4, size: 2, color: C.dirt, add: false });
@@ -304,9 +348,11 @@ export class View {
     const dare = f.trick ? DARE[f.trick.id] : C.violet;
     if (f.elite) { r.ring(x, y, 17, 9, dare, 0.55 + 0.25 * Math.sin(t * 5), 1); r.light(x, y - 8, 54, dare, 0.9); if (Math.random() < 0.12) this.bits.push({ x: x + (Math.random() - 0.5) * 24, y: y - 4, vx: 0, vy: -22, g: 0, age: 0, life: 0.7, size: 2, color: dare, add: true }); }
     if (f.trick?.shell) { const q = f.def.r * 1.5 + 9 + Math.sin(t * 4) + (f.trick.shell % 2) * 0.8, cy = y - f.def.r - 3; list.push({ y: y + 1, d: () => { r.disc(x, cy, q, q, C.bubble, 0.18); r.ring(x, cy, q, q, C.bubble, 0.95, 1); r.rect(x - q * 0.45, cy - q * 0.5, 4, 2, C.white, 1); } }); }
-    if (boss) r.light(x, y - 24, 95, { mottenkoenigin: C.violet, moorkoenig: C.mint, nachtbaer: C.blue, flutkrake: C.pink, wolkendrache: C.gold }[f.kind as 'nachtbaer'], 0.7, 0.6);
+    if (boss) r.light(x, y - 24, 95, { mottenkoenigin: C.violet, moorkoenig: C.mint, nachtbaer: C.blue, flutkrake: C.pink, wolkendrache: C.gold, langenacht: C.violet }[f.kind as 'nachtbaer'], 0.7, 0.6);
     // The dragon breathes in: everything small flies towards it.
     if (f.kind === 'wolkendrache' && f.mode === 3 && f.count === 1) for (let i = 0; i < 3; i++) { const a = Math.random() * TAU, q = 60 + Math.random() * 110; this.bits.push({ x: x + Math.cos(a) * q, y: y - 16 + Math.sin(a) * q, vx: -Math.cos(a) * q * 3, vy: -Math.sin(a) * q * 3, g: 0, age: 0, life: 0.5, size: 2, color: i ? C.white : C.pink, add: true }); }
+    if (f.kind === 'sternling' || f.rush > 0) r.light(x, y - 8, f.rush > 0 ? 30 : 24, C.gold, 0.5);
+    if (f.kind === 'langenacht' && Math.random() < 0.5) this.bits.push({ x: x + (Math.random() - 0.5) * 60, y: y - 4 - Math.random() * 46, vx: 0, vy: -10, g: 0, age: 0, life: 0.9, size: 2, color: Math.random() < 0.6 ? C.gold : C.violet, add: true });
     if (brain === 'thief') { r.light(x, y - 10, 44, C.gold, 0.8); if (Math.random() < 0.2) this.bits.push({ x, y: y - 10, vx: 0, vy: 0, g: 30, age: 0, life: 0.6, size: 2, color: C.gold, add: true }); }
     if (f.kind === 'maulwurf') r.light(x, y - 14, 30, C.gold, 0.5); else if (f.kind === 'qualle') r.light(x, y - 12, 26, C.violet, 0.5); else if (f.kind === 'irrlicht') r.light(x, y - 10, 30, C.mint, 0.6); else if (f.kind === 'blitzling') r.light(x, y - 10, 34, C.gold, 0.55); else if (f.kind === 'zapfen') r.light(x, y - 10, 24, C.blue, 0.4);
   }
@@ -332,7 +378,7 @@ export class View {
     } else if (z.kind === 'arm') {
       const up = z.life - 0.35, out = z.age - up;
       if (out < 0) { const q = z.age / up; r.disc(z.x, z.y, z.r, z.r * 0.8, C.danger, 0.16); r.disc(z.x, z.y, z.r * q, z.r * 0.8 * q, C.danger, 0.28); r.ring(z.x, z.y, z.r, z.r * 0.8, C.danger, 0.95, 1); }
-      else r.onTop(() => { const q = Math.sin(clamp(out / 0.35) * Math.PI); r.sprite(r.atlas.look('tentakel', 'idle', t + z.x).frame, z.x, z.y + 4, { sy: Math.max(0.05, Math.min(1, q * 1.5)), flip: z.x % 2 > 1 }); });
+      else r.onTop(() => { const q = Math.sin(clamp(out / 0.35) * Math.PI); r.sprite(r.atlas.look(this.stage === 'mond' ? 'schattenhand' : 'tentakel', 'idle', t + z.x).frame, z.x, z.y + 4, { sy: Math.max(0.05, Math.min(1, q * 1.5)), flip: z.x % 2 > 1 }); });
       r.light(z.x, z.y, 34, C.danger, 0.4);
     } else if (z.kind === 'klang') {
       if (z.age < 0) return;
@@ -420,7 +466,7 @@ export class View {
     this.bolts = this.bolts.filter((b) => b.age < 0.2);
   }
 
-  private weather(kind: 'fireflies' | 'mist' | 'snow' | 'breeze' | 'sky', t: number, _dt: number) {
+  private weather(kind: 'fireflies' | 'mist' | 'snow' | 'breeze' | 'sky' | 'dream', t: number, _dt: number) {
     const { r } = this, W = r.width + 40, H = r.height + 40, wrap = (v: number, m: number) => ((v % m) + m) % m;
     if (kind === 'fireflies') for (let i = 0; i < 9; i++) {
       const x = wrap(i * 97 + Math.sin(t * 0.4 + i) * 40 - r.camX, W) - 20 + r.camX, y = wrap(i * 151 + Math.cos(t * 0.33 + i * 2) * 40 - r.camY, H) - 20 + r.camY, k = Math.max(0, Math.sin(t * 1.6 + i * 1.7));
@@ -429,6 +475,11 @@ export class View {
     else if (kind === 'sky') r.onTop(() => {
       for (let i = 0; i < 18; i++) { const x = wrap(i * 71 + t * 4 - r.camX * 0.9, W) - 20, y = wrap(i * 109 + t * 7 - r.camY * 0.9, H) - 20, k = Math.max(0, Math.sin(t * 1.8 + i * 1.3)); if (k < 0.1) continue; r.rectAt(Math.round(x), Math.round(y), 1, 1, C.white, k); if (i % 3 === 0) { r.rectAt(Math.round(x) - 1, Math.round(y), 3, 1, C.gold, k * 0.7); r.rectAt(Math.round(x), Math.round(y) - 1, 1, 3, C.gold, k * 0.7); } }
       for (let i = 0; i < 5; i++) { const x = wrap(i * 173 + t * (7 + i * 2) - r.camX * 1.15, W + 180) - 110, y = wrap(i * 131 - r.camY * 1.15, H + 40) - 30, w = 56 + (i % 3) * 22; for (let q = 0; q < 3; q++) r.rectAt(Math.round(x + q * 8), Math.round(y + q * 5), w - q * 14, 5, C.white, 0.05); }
+    });
+    // Sheep that somebody is counting drift by, high up and see-through.
+    else if (kind === 'dream') r.onTop(() => {
+      for (let i = 0; i < 20; i++) { const x = wrap(i * 71 + Math.sin(t * 0.5 + i) * 12 - r.camX * 0.9, W) - 20, y = wrap(i * 109 - t * (5 + (i % 4) * 2) - r.camY * 0.9, H) - 20, k = Math.max(0, Math.sin(t * 1.5 + i * 1.3)); if (k < 0.1) continue; const c = i % 3 ? C.cream : C.pink; r.rectAt(Math.round(x), Math.round(y), 1, 1, c, k); if (i % 4 === 0) { r.rectAt(Math.round(x) - 1, Math.round(y), 3, 1, c, k * 0.6); r.rectAt(Math.round(x), Math.round(y) - 1, 1, 3, c, k * 0.6); } }
+      for (let i = 0; i < 2; i++) { const q = (t * 0.035 + i * 0.53) % 1, x = Math.round(q * (r.width + 80) - 40), y = Math.round(r.height * (0.24 + i * 0.5) - Math.abs(Math.sin(t * 2.2 + i)) * 14), a = 0.2 * Math.sin(q * Math.PI); r.rectAt(x, y, 15, 9, C.white, a); r.rectAt(x - 2, y + 2, 19, 5, C.white, a); r.rectAt(x + 14, y - 1, 6, 6, C.ink, a * 1.4); r.rectAt(x + 2, y + 9, 2, 4, C.ink, a * 1.4); r.rectAt(x + 11, y + 9, 2, 4, C.ink, a * 1.4); }
     });
     else if (kind === 'breeze') r.onTop(() => { for (let i = 0; i < 16; i++) { const z = 0.9 + (i % 3) * 0.15, x = wrap(i * 67 + t * (26 + (i % 4) * 8) - r.camX * z, W) - 20, y = wrap(i * 103 + Math.sin(t * 0.9 + i) * 16 - r.camY * z, H) - 20, k = 0.4 + 0.4 * Math.sin(t * 2 + i); r.rectAt(Math.round(x), Math.round(y), i % 3 ? 1 : 2, 1, i % 4 ? C.cream : C.pink, k); } });
     else if (kind === 'snow') r.onTop(() => { for (let i = 0; i < 46; i++) { const z = 0.6 + (i % 5) * 0.16, x = wrap(i * 53 + Math.sin(t * 0.8 + i) * 14 + t * 9 - r.camX * z, W) - 20, y = wrap(i * 89 + t * (18 + (i % 4) * 9) - r.camY * z, H) - 20; r.rectAt(Math.round(x), Math.round(y), i % 5 === 4 ? 2 : 1, i % 5 === 4 ? 2 : 1, C.white, 0.35 + (i % 5) * 0.12); } });

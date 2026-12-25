@@ -1,7 +1,10 @@
 /** The things a phone does to a game: thumbs, a killed tab, a lost graphics context, the back gesture. */
 export default async ({ page, check, drag }) => {
   const world = (f) => page.evaluate(`(() => { const w = __game.debug.world, d = __game.debug; return ${f}; })()`);
+  // The first night begins with the story, page by page.
   await page.getByText('Los geht’s').tap();
+  for (let i = 0; i < 3; i++) { await page.waitForTimeout(400); await page.locator('.fw-tale-box').tap(); }
+  await page.waitForFunction(() => __game.debug.mode === 'night');
   await page.waitForTimeout(300);
   const thumb = await drag([[0.5, 0.7], [0.8, 0.7]], { hold: true });
   await page.waitForTimeout(700);

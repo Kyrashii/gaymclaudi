@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { parse, type Sketch } from './parse';
-import { look, move, type Level, type Move, type State } from './rules';
+import { look, move, won, type Level, type Move, type State } from './rules';
 
 const board = (map: string, sun: Sketch['sun'], o: Partial<Sketch> = {}) => parse({ name: 'test', map, sun, par: 0, ...o });
 const cell = (l: Level, x: number, y: number) => y * l.w + x;
@@ -84,5 +84,24 @@ describe('crystals and moon holes', () => {
     expect(move(l, l.start, { t: 'step', dir: 1 })).toBe('bright');
     const ok = board('3@h.\n....\n..1h', 'w'), to = go(ok, ok.start, { t: 'step', dir: 1 });
     expect(to.hero).toBe(cell(ok, 3, 2));
+  });
+});
+
+describe('Flocke, the little sister', () => {
+  const pair = (l: Level, s: State) => [s.hero, s.pal].map((c) => [c! % l.w, Math.floor(c! / l.w)]), step = (dir: 0 | 1 | 2 | 3): Move => ({ t: 'step', dir });
+  it('copies every step, and stays behind at things and at the edge of the shade', () => {
+    const l = board('3...\n3@..\n2g..\nx.x.', 'w'); let s = go(l, l.start, step(1));
+    expect(pair(l, s)).toEqual([[2, 1], [2, 2]]);
+    s = go(l, s, step(1)); expect(pair(l, s)).toEqual([[3, 1], [2, 2]]);
+    s = go(l, s, step(3)); expect(pair(l, s)).toEqual([[2, 1], [1, 2]]);
+  });
+  it('is in the way when she cannot move on, for the calf and for crates', () => {
+    const l = board('3@g3', 'w'); expect(move(l, l.start, step(1))).toBe('blocked');
+    const k = board('....\n3@ag\n....', 'w', { clouds: [[3, 1]] }); expect(move(k, k.start, step(1))).toBe('heavy');
+  });
+  it('keeps the sun from turning while she would stand in the light, and both have to get home', () => {
+    const l = board('.1.\n3@.\n.g.\n...', 'n', { clouds: [[1, 2]] }), t = move(l, l.start, { t: 'turn', by: 1 }); expect(t).toBe('bright');
+    const h = board('3x@\n3gx', 'w'), end = go(h, h.start, step(3)); expect(won(h, end)).toBe(false);
+    const k = board('3x@\n3xg', 'w'); expect(won(k, go(k, k.start, step(3)))).toBe(true);
   });
 });

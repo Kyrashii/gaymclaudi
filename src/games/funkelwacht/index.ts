@@ -3,12 +3,13 @@ import atlasJson from './art/atlas.json';
 import colorUrl from './art/atlas.png?url';
 import normalUrl from './art/atlas.n.png?url';
 import { FRESH, Progress } from './progress';
-import { pick, steer } from './sim/bot';
+import { steer } from './sim/bot';
 import { GUESTS, LIGHTS, MOONS, STAGES, TRICKS, type HeroId, type StageId } from './sim/data';
 import { NOVA_COST, World, type Offer, type RunSetup, type SimEvent, type Snapshot } from './sim/world';
 import { SONGS, play } from './sound';
+import { CHAPTERS } from './story';
 import { Ui } from './ui/ui';
-import { View } from './view/view';
+import { View, type Camp } from './view/view';
 
 const create: CreateGame = async (ctx) => {
   const { audio, haptic, input } = ctx;
@@ -18,14 +19,15 @@ const create: CreateGame = async (ctx) => {
   const run = ctx.save<{ night: Snapshot | null }>('nacht', { night: null });
   const stick = new FloatingStick(input, ctx.view);
 
-  let mode: 'title' | 'night' | 'card' | 'over' = 'title', world!: World, clock = 0, saveIn = 0, wait = 0, after: (() => void) | null = null, demo = { x: 0, y: 0 }, novaTold = false, hintAt = 0, beat = 0;
+  let mode: 'title' | 'night' | 'card' | 'over' = 'title', world!: World, clock = 0, saveIn = 0, wait = 0, after: (() => void) | null = null, novaTold = false, hintAt = 0, beat = 0;
   const HINTS: [number, string][] = [[0.6, 'Zieh irgendwo, um zu laufen'], [5.5, 'Geleuchtet wird ganz von allein'], [11, 'Sammle Funkel für neue Gaben'], [17, 'Der Pfeil zeigt zur nächsten Laterne']];
 
   const ui = new Ui(ctx.ui, atlas, {
     sound: (k) => play(audio, k),
-    start: (o) => begin({ ...o, perms: o.perms ?? { ...progress.data.perms } }),
+    start: (o) => launch(o.daily ? { ...o, perms: o.perms ?? {} } : { ...o, perms: { ...progress.data.perms }, bond: progress.rank(o.hero) }),
     resume: () => { const n = run.data.night; if (n) begin(n.setup, n); },
-    look: (hero, stage) => { progress.data.hero = hero; progress.data.stage = stage; progress.write(); backdrop(hero, stage); },
+    look: (hero, stage) => { if (progress.hasHero(hero)) progress.data.hero = hero; if (progress.hasStage(stage)) progress.data.stage = stage; progress.write(); if (world.setup.stage !== stage) backdrop(hero, stage); },
+    touch: (x, y) => view.campAt(x / ctx.view.css, y / ctx.view.css),
     buy: (id) => progress.buy(id),
     befriend: (id) => { progress.data.pal = id; progress.write(); play(audio, id ? 'friend' : 'back'); },
     nova, home: title,
@@ -36,7 +38,7 @@ const create: CreateGame = async (ctx) => {
   ctx.pauseAction('Nacht beenden', () => { if (mode === 'night' || mode === 'card') finish(); });
 
   function setWorld(w: World) { world = w; w.view = { w: ctx.view.width, h: ctx.view.height }; view.reset(w); }
-  function backdrop(hero: HeroId, stage: StageId) { setWorld(new World({ hero, stage, endless: true, perms: { kraft: 3 }, pal: progress.data.pal })); }
+  function backdrop(hero: HeroId, stage: StageId) { setWorld(new World({ hero, stage, endless: true, perms: {}, seed: 11 })); }
 
   function title() {
     mode = 'title'; after = null;
@@ -46,6 +48,13 @@ const create: CreateGame = async (ctx) => {
     ui.title(progress, n && { time: n.time, hero: n.setup.hero });
     audio.play(SONGS.menu);
   }
+  /** Shows what is new of the story, then goes on. */
+  function tell(ids: string[], hero: HeroId, next: () => void) {
+    const id = ids[0];
+    if (!id) { next(); return; }
+    ui.story(CHAPTERS[id], hero, () => tell(ids.slice(1), hero, next));
+  }
+  function launch(setup: RunSetup) { tell(setup.daily ? [] : progress.fresh('start', setup.stage), setup.hero, () => begin(setup)); }
   function begin(setup: RunSetup, from?: Snapshot) {
     setWorld(new World(setup, from));
     mode = 'night'; clock = 0; saveIn = 8; hintAt = 0; novaTold = false; after = null;
@@ -78,7 +87,8 @@ const create: CreateGame = async (ctx) => {
     if (r.quests.length) play(audio, 'chest');
     audio.play(SONGS.menu);
     if (r.friends.length) play(audio, 'friend');
-    ui.over(world, { ...r, opened: r.stage ? `Neuer Ort: ${STAGES[r.stage].name}` : r.moon ? `Neue Mondphase: ${MOONS[r.moon]}` : null }, () => setup.daily ? begin({ ...setup }) : begin({ ...setup, pal: progress.data.pal, stage: r.stage ?? setup.stage, moon: r.stage ? 0 : setup.moon, endless: setup.endless && !r.stage, perms: { ...progress.data.perms }, seed: undefined }), title);
+    if (r.bond?.up) play(audio, 'heartUp');
+    tell(r.won ? progress.fresh(`${setup.stage}!`) : [], setup.hero, () => ui.over(world, { ...r, hearts: progress.data.bond[setup.hero] ?? 0, opened: r.stage ? `Neuer Ort: ${STAGES[r.stage].name}` : r.moon ? `Neue Mondphase: ${MOONS[r.moon]}` : null }, () => setup.daily ? launch({ ...setup }) : launch({ ...setup, bond: progress.rank(setup.hero), pal: progress.data.pal, stage: r.stage ?? setup.stage, moon: r.stage ? 0 : setup.moon, endless: setup.endless && !r.stage, perms: { ...progress.data.perms }, seed: undefined }), title));
   }
 
   function hear(e: SimEvent) {
@@ -104,6 +114,8 @@ const create: CreateGame = async (ctx) => {
       case 'shell': play(audio, e.gone ? 'plopp' : 'shell'); break;
       case 'skin': play(audio, 'plopp'); haptic('bump'); break;
       case 'gust': play(audio, 'gust'); break;
+      case 'ring': play(audio, 'ring'); break;
+      case 'dark': play(audio, 'dark'); ui.toast('Sie pustet dein Licht klein!'); break;
       case 'inhale': play(audio, 'inhale'); ui.toast('Schnauf holt tief Luft!'); break;
       case 'pal': if (e.work !== 'throw' && e.work !== 'fetch') play(audio, 'pal'); break;
       case 'beat': play(audio, 'beat'); ui.toast(e.kind === 'ring' ? 'Sie kommen von allen Seiten!' : 'Ein Schwarm zieht vorbei!'); break;
@@ -117,8 +129,13 @@ const create: CreateGame = async (ctx) => {
       case 'won': wait = 2.6; after = finish; break;
     }
   }
-  function drain(loud: boolean) { const list = world.events; world.events = []; for (const e of list) { view.on(e, world); if (loud) hear(e); } }
+  function drain() { const list = world.events; world.events = []; for (const e of list) { view.on(e, world); hear(e); } }
 
+  /** Who sits at the fire of the title. */
+  function camp(): Camp {
+    const d = progress.data, stage = world.setup.stage, calm = d.best.won.includes(stage);
+    return { ...ui.fireplace(ctx.view.css), sel: ui.hero, open: d.heroes, pals: progress.friends(), pal: d.pal, boss: calm ? STAGES[stage].boss : null, calm };
+  }
   const offView = ctx.view.onResize((v) => { if (world) world.view = { w: v.width, h: v.height }; });
   title();
 
@@ -128,26 +145,18 @@ const create: CreateGame = async (ctx) => {
       if (view.freeze > 0) { view.freeze -= dt; return; }
       // The end of a boss plays at a third of the speed.
       if (view.slow > 0) { view.slow -= dt; if (++beat % 3) return; }
-      if (mode === 'title') {
-        // Behind the title the game plays itself.
-        if (world.phase === 'choose') world.choose(pick(world, world.offers()));
-        if (world.phase === 'dead') backdrop(world.setup.hero, world.setup.stage);
-        if (Math.floor(clock * 8) !== Math.floor((clock - dt) * 8)) demo = steer(world);
-        world.step(dt, demo.x, demo.y); drain(false);
-        return;
-      }
       if (mode !== 'night') return;
       // The world holds its breath for a moment before a card or the result shows.
-      if (after) { drain(true); if ((wait -= dt) <= 0) { const f = after; after = null; f(); } return; }
+      if (after) { drain(); if ((wait -= dt) <= 0) { const f = after; after = null; f(); } return; }
       const m = stick.read();
-      world.step(dt, m.x, m.y); drain(true);
+      world.step(dt, m.x, m.y); drain();
       ui.tick(world);
       if (progress.data.hints) { const h = HINTS[hintAt]; if (!h) { progress.data.hints = false; progress.write(); } else if (clock > h[0]) { ui.toast(h[1], 4); hintAt++; } }
       if (world.nova >= NOVA_COST && !novaTold) { novaTold = true; play(audio, 'novaReady'); if (progress.data.totals.nights < 3) ui.toast('Funkelstoß bereit: doppelt tippen!', 3.5); } else if (world.nova < NOVA_COST) novaTold = false;
       audio.layer('drums', world.time > 25 || world.boss ? 1 : 0); audio.layer('hot', world.boss || world.foes.length > 70 || world.time > 240 ? 1 : 0);
       if ((saveIn -= dt) < 0) { saveIn = 8; store(); }
     },
-    render(alpha, dt) { view.draw(world, mode === 'card' || mode === 'over' || after ? 1 : alpha, Math.min(dt, 0.05), { stick, hud: mode === 'night' || mode === 'card', lift: mode === 'title' ? ui.portraitLift(ctx.view.css) : undefined }); },
+    render(alpha, dt) { view.draw(world, mode === 'card' || mode === 'over' || after ? 1 : alpha, Math.min(dt, 0.05), { stick, hud: mode === 'night' || mode === 'card', camp: mode === 'title' ? camp() : undefined }); },
     pause: store,
     destroy() { offView(); stick.destroy(); view.r.destroy(); },
   };

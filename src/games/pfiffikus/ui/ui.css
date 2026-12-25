@@ -120,7 +120,7 @@
 .pf-toast { position: absolute; z-index: 4; left: 0; right: 0; top: calc(env(safe-area-inset-top) + 86px); margin: 0 auto; width: fit-content; max-width: 86%; padding: 7px 16px 9px; border-radius: 14px; background: #3b2038eb; color: var(--paper); font-size: 1.2rem; font-weight: 600; text-align: center; text-wrap: balance; pointer-events: none !important; opacity: 0; transform: translateY(10px); transition: opacity 0.2s, transform 0.2s; }
 .pf-toast.on { opacity: 1; transform: none; }
 
-@media (max-width: 380px) { .pf-card .pf-nav { gap: 6px; } .pf-card .pf-small { padding: 2px 6px 4px 2px; gap: 2px; font-size: 0.88rem; } .pf-worlds { gap: 4px; } .pf-world { font-size: 0.85rem; padding: 0 5px; min-width: 42px; } .pf-level h3 { font-size: 1.4rem; } }
+@media (max-width: 380px) { .pf-marks { font-size: 0.9rem; margin: 0 -8px; } .pf-marks .pf-icon { margin: 0 -2px; } .pf-marks .pf-icon:nth-child(4) { margin-left: 4px; } .pf-card .pf-nav { gap: 6px; } .pf-card .pf-small { padding: 2px 6px 4px 2px; gap: 2px; font-size: 0.88rem; } .pf-worlds { gap: 4px; } .pf-world { font-size: 0.85rem; padding: 0 5px; min-width: 42px; } .pf-level h3 { font-size: 1.4rem; } }
 @media (max-height: 700px) { .pf-kettle { width: 96px; } .pf-sheet > .pf-kettle, .pf-letter .pf-kettle { margin-top: -62px; } .pf-pot { min-height: 136px; } .pf-level > div { min-height: 74px; } }
 /* Lying down: flat cards. */
 @media (orientation: landscape) and (max-height: 560px) {
@@ -141,3 +141,5 @@
   .pf-kettle { animation: pf-strip 1s steps(8) infinite; }
   @keyframes pf-strip { to { background-position-x: 114.2857%; } }
 }
+.pf-nav.four { gap: 6px; }
+.pf-nav.four .pf-small { flex-direction: column; gap: 0; padding: 4px 2px 7px; min-height: 58px; font-size: 1rem; line-height: 1; }

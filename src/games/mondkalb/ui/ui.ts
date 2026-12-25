@@ -5,17 +5,19 @@ import sunUrl from '../art/sonne.png?url';
 import hatsUrl from '../art/garderobe.png?url';
 import homeUrl from '../art/zuhause.png?url';
 import { HATS, type Hat } from '../hats';
-import { CLOVER, HOME, PAR, TO_OPEN, type Progress } from '../progress';
+import { CLOVER, HOME, PAR, TO_OPEN, TO_SISTER, type Progress } from '../progress';
 import shelfUrl from '../art/moebel.png?url';
 import bricksUrl from '../art/bausteine.png?url';
 import mamaUrl from '../art/mama-bild.png?url';
+import islesUrl from '../art/inseln.png?url';
+import puffsUrl from '../art/wolken.png?url';
 import { ITEMS, type Item } from '../garden';
 import { LETTERS } from '../letters';
 import { BRICKS } from './bricks';
 import { BH, BW, decode } from '../workshop';
 import { LOOKS } from '../view/worlds';
 import { FIRST, dateOf, dayName, monthName, today, weekday } from '../levels/daily';
-import { MAIN, OWN, PER_WORLD, WORLDS, type LevelRef } from '../levels/index';
+import { MAIN, OWN, PER_WORLD, SISTER, WORLDS, type LevelRef } from '../levels/index';
 import { ICONS, type Icon } from './icons';
 
 type Kid = Node | string | null | false | undefined;
@@ -25,6 +27,10 @@ const moon = (n: number, size = 40) => { const m = el('i', 'mk-moon'); m.style.s
 /** The calf with hat number i, or bare for -1. */
 const dressed = (i: number, size = 84) => { const e = el('i', 'mk-hat'); e.style.setProperty('--i', String(i + 1)); e.style.setProperty('--s', `${size}px`); return e; };
 const strip = (cls: string, i: number, n: number) => { const e = el('i', cls); e.style.backgroundPositionX = `${(i / (n - 1)) * 100}%`; e.style.backgroundSize = `${n * 100}% 100%`; return e; };
+/** One world as a floating island. */
+const isle = (w: number, size = 156) => { const e = strip('mk-isle', w, WORLDS.length); e.style.setProperty('--s', `${size}px`); return e; };
+/** The way up, in worlds from the meadow to the moon. Flocke's world lies beside it. x in per cent of the width, y in steps. */
+const WAY: [world: number, x: number, y: number][] = [[0, 30, 0], [1, 69, 0.8], [2, 28, 1.65], [SISTER, 78, 2.25], [3, 34, 2.95], [4, 70, 3.75], [5, 29, 4.6], [6, 68, 5.45], [7, 31, 6.3], [8, 71, 7.1], [9, 33, 7.95]], STEP = 172;
 const marks = (got: number) => el('span', 'mk-marks', ...([[HOME, 'mond'], [CLOVER, 'klee'], [PAR, 'stern']] as const).map(([bit, name]) => { const i = icon(name, 0.75); if (!(got & bit)) i.classList.add('off'); return i; }));
 
 export interface Actions {
@@ -35,7 +41,7 @@ export interface Actions {
   /** Quarter turns the finger has dragged the sun, or null when it lets go. */
   drag(q: number | null): void;
 }
-export interface Result { now: number; fresh: number; all: number; turns: number; par: number; best: number; next: LevelRef | null; opened: number; moon: number; full: boolean; hat: (typeof HATS)[number] | null; clovers: number; streak: number; item: Item | null; own: boolean }
+export interface Result { now: number; fresh: number; all: number; turns: number; par: number; best: number; next: LevelRef | null; opened: number[]; moon: number; full: boolean; hat: (typeof HATS)[number] | null; clovers: number; streak: number; item: Item | null; own: boolean }
 
 export class Ui {
   private screen: HTMLElement | null = null; private hudEl: HTMLElement | null = null;
@@ -43,7 +49,7 @@ export class Ui {
   private toastEl = el('p', 'mk-toast'); private toastTimer = 0;
 
   constructor(private root: HTMLElement, private act: Actions, private haptic: (k: 'tick') => void) {
-    for (const [k, v] of [['--icons', iconsUrl], ['--moons', moonsUrl], ['--sun', sunUrl], ['--home', homeUrl], ['--hats', hatsUrl], ['--shelf', shelfUrl], ['--bricks', bricksUrl], ['--mama', mamaUrl]]) root.style.setProperty(k, `url(${v})`);
+    for (const [k, v] of [['--icons', iconsUrl], ['--moons', moonsUrl], ['--sun', sunUrl], ['--home', homeUrl], ['--hats', hatsUrl], ['--shelf', shelfUrl], ['--bricks', bricksUrl], ['--mama', mamaUrl], ['--isles', islesUrl], ['--puffs', puffsUrl]]) root.style.setProperty(k, `url(${v})`);
     root.style.setProperty('--icon-count', String(ICONS.length)); root.style.setProperty('--hat-count', String(HATS.length + 1));
     this.toastEl.setAttribute('role', 'status'); root.append(this.toastEl);
   }
@@ -63,20 +69,37 @@ export class Ui {
     this.show(el('div', 'mk-title', el('header', '', back, el('span', 'mk-sum', icon('mond'), `${p.marks()}/${WORLDS.length * PER_WORLD * 3}`)),
       el('h2', 'mk-logo', ...[...'Mondkalb'].map((c, i) => { const s = el('span', '', c); s.style.setProperty('--d', String(i)); return s; })), el('p', 'mk-claim', 'Dreh die Sonne, bleib im Schatten'), el('div', 'mk-gap'),
       el('div', 'mk-bottom', el('div', 'mk-phase', moon(p.moon(), 60), el('p', '', p.moon() === MAIN ? 'Der Mond ist voll. Willkommen daheim!' : fresh ? 'Es ist vom Mond gefallen und will nach Hause.' : `${p.moon()} von ${MAIN} Welten ganz gelöst`)),
-        this.button(fresh ? 'Los geht’s' : `Weiter: ${at.world + 1}-${at.n + 1}`, 'key', () => this.act.play(at)), el('div', 'mk-tabs', some('karte', 'Welten', () => this.act.worlds(), false), some('tag', 'Tagesrätsel', () => this.act.calendar(), !fresh && !(p.got({ world: -1, n: day }) & HOME)), some('garten', 'Mondgarten', () => this.act.garden(), p.items() > p.data.itemsSeen || p.hats() > p.data.hatsSeen), some('bauen', 'Werkstatt', () => this.act.workshop(), false)))));
+        this.button(fresh ? 'Los geht’s' : `Weiter: ${at.world + 1}-${at.n + 1}`, 'key', () => this.act.play(at)), el('div', 'mk-tabs', some('karte', 'Karte', () => this.act.worlds(), false), some('tag', 'Tagesrätsel', () => this.act.calendar(), !fresh && !(p.got({ world: -1, n: day }) & HOME)), some('garten', 'Mondgarten', () => this.act.garden(), p.items() > p.data.itemsSeen || p.hats() > p.data.hatsSeen), some('bauen', 'Werkstatt', () => this.act.workshop(), false)))));
   }
 
-  worlds(p: Progress, focus = p.data.at.world) {
+  /** All worlds as islands in the sky, from the meadow at the bottom up to the moon. */
+  map(p: Progress) {
     this.hud(null);
-    const list = el('div', 'mk-list');
-    WORLDS.forEach((w, i) => {
-      const open = p.open(i), card = el('section', `mk-world w${i}${open ? '' : ' shut'}`);
-      card.append(el('div', 'mk-world-top', moon(p.homes(i) === PER_WORLD ? Math.min(i + 1, MAIN) : 0, 40), el('div', '', el('h3', '', w.name), el('p', '', open ? w.idea : `Öffnet sich nach ${TO_OPEN} Rätseln davor`)), open ? el('span', 'mk-sum', p.data.letters & (1 << i) ? this.button(icon('brief'), 'mk-key small', () => this.act.letter(i), 'tap', `Mamas Brief: ${w.name}`) : null, `${p.marks(i)}/${PER_WORLD * 3}`) : icon('schloss')));
-      if (open) card.append(el('div', 'mk-grid', ...w.levels.map((l, n) => { const r = { world: i, n }, can = p.playable(r), b = this.button([el('strong', '', String(n + 1)), can ? marks(p.got(r)) : icon('schloss', 0.75)], `mk-cell${p.got(r) & HOME ? ' done' : ''}${p.data.at.world === i && p.data.at.n === n ? ' here' : ''}`, () => this.act.play(r), 'tap', `${n + 1}: ${l.name}`); b.disabled = !can; return b; })));
-      list.append(card);
+    const at = p.data.at.world, high = STEP * 10.75, y = (n: number) => high - 150 - n * STEP, sky = el('div', 'mk-sky'), full = p.moon();
+    sky.style.height = `${high}px`;
+    const line = (a: number, b: number) => { const [, x0, y0] = WAY[a], [, x1, y1] = WAY[b], open = p.open(WAY[b][0]), dots = el('i', `mk-trail${open ? '' : ' shut'}`), n = 9; dots.append(...Array.from({ length: n }, (_, i) => { const t = (i + 1.7) / (n + 2.4), d = el('b'); d.style.left = `${x0 + (x1 - x0) * t}%`; d.style.top = `${y(y0) + (y(y1) - y(y0)) * t + Math.sin(t * Math.PI) * 16}px`; return d; })); return dots; };
+    const main = WAY.flatMap(([w], i) => (w === SISTER ? [] : [i])), side = WAY.findIndex(([w]) => w === SISTER);
+    sky.append(...Array.from({ length: 13 }, (_, i) => { const c = el('i', `mk-puff${i % 2 ? ' b' : ''}`); c.style.left = `${(i * 41) % 104 - 12}%`; c.style.top = `${240 + i * 113}px`; c.style.setProperty('--t', `${18 + (i % 5) * 5}s`); return c; }), ...main.slice(1).map((b, i) => line(main[i], b)), line(side - 1, side));
+    const top = this.button([moon(full, 132), el('strong', '', full === MAIN ? 'Zu Hause' : 'Mamas Mond'), el('span', '', full === MAIN ? 'Zum Mondgarten' : `${full} von ${MAIN} Welten ganz gelöst`)], 'mk-luna', () => this.act.garden()); sky.append(top);
+    WAY.forEach(([w, x, up], i) => {
+      const open = p.open(w), left = w === SISTER ? TO_SISTER - p.solved() : TO_OPEN - p.homes(w - 1), fresh = open && !(p.data.letters & (1 << w)) && w > 0;
+      const b = this.button([isle(w), at === w ? dressed(p.data.hat ? HATS.findIndex((h) => h.id === p.data.hat) : -1, 70) : null, el('span', 'mk-sign-post', el('strong', '', WORLDS[w].name), open ? el('span', 'mk-sum', icon(p.homes(w) === PER_WORLD ? 'mond' : 'stern', 0.75), `${p.marks(w)}/${PER_WORLD * 3}`) : el('span', 'mk-sum', icon('schloss', 0.75), w !== SISTER && !p.open(w - 1) ? 'noch weit weg' : `noch ${left} Rätsel`)), fresh ? el('em', '', 'Neu!') : null], `mk-stop w${w}${open ? '' : ' shut'}${at === w ? ' here' : ''}`, () => this.act.worlds(w), 'tap', WORLDS[w].name);
+      b.disabled = !open; b.style.left = `${x}%`; b.style.top = `${y(up)}px`; b.style.setProperty('--d', `${-i * 0.7}s`); sky.append(b);
     });
-    this.show(el('div', 'mk-panel', el('header', '', el('h2', '', 'Welten'), el('span', 'mk-legend', icon('mond', 0.75), 'daheim ', icon('klee', 0.75), 'Klee ', icon('stern', 0.75), 'sparsam')), list, this.button('Zurück', 'key quiet', () => this.act.home(), 'back')));
-    list.children[focus]?.scrollIntoView({ block: 'start' });
+    const roll = el('div', 'mk-roll', sky);
+    this.show(el('div', 'mk-map', roll, el('header', '', this.button('‹', 'mk-key small mk-flip', () => this.act.home(), 'back', 'Zurück'), el('span', 'mk-sum', icon('mond', 0.75), `${p.marks()}/${WORLDS.length * PER_WORLD * 3}`))));
+    const spot = WAY.find(([w]) => w === at)!; roll.scrollTop = y(spot[2]) - roll.clientHeight * 0.55;
+  }
+
+  /** The twelve levels of a world. */
+  world(p: Progress, i: number) {
+    this.hud(null);
+    const w = WORLDS[i], home = p.homes(i), next = i + 1 < WORLDS.length && i + 1 !== SISTER && !p.open(i + 1) ? WORLDS[i + 1].name : null;
+    const grid = el('div', 'mk-grid', ...w.levels.map((l, n) => { const r = { world: i, n }, can = p.playable(r), b = this.button([el('strong', '', String(n + 1)), can ? marks(p.got(r)) : icon('schloss', 0.75)], `mk-cell${p.got(r) & HOME ? ' done' : ''}${p.data.at.world === i && p.data.at.n === n ? ' here' : ''}`, () => this.act.play(r), 'tap', `${n + 1}: ${l.name}`); b.disabled = !can; return b; }));
+    const panel = el('div', `mk-panel mk-in w${i}`, el('header', '', el('h2', '', w.name), el('span', 'mk-sum', p.data.letters & (1 << i) ? this.button(icon('brief'), 'mk-key small', () => this.act.letter(i), 'tap', `Mamas Brief: ${w.name}`) : null, `${p.marks(i)}/${PER_WORLD * 3}`)),
+      el('div', 'mk-list', el('div', 'mk-view', isle(i, 208), el('p', '', w.idea)), grid, el('p', 'mk-note', home === PER_WORLD ? (p.marks(i) === PER_WORLD * 3 ? 'Alles gefunden, schöner geht es nicht.' : 'Alle daheim. Klee und Sterne warten noch.') : next ? `Noch ${TO_OPEN - home} Rätsel, dann geht es weiter: ${next}` : `${home} von ${PER_WORLD} Rätseln gelöst`)),
+      this.button('Zur Karte', 'key quiet', () => this.act.worlds(), 'back'));
+    panel.style.setProperty('--sky-a', LOOKS[i].sky[0]); panel.style.setProperty('--sky-b', LOOKS[i].sky[1]); this.show(panel);
   }
 
   /** One month of puzzles; past days stay open. */
@@ -169,7 +192,7 @@ export class Ui {
     this.count = el('span', 'mk-count');
     this.undoKey = this.button(icon('zurueck'), 'mk-key', () => { if (!this.rewound) this.act.undo(); this.rewound = false; }, null, 'Einen Zug zurück'); this.wireRewind(this.undoKey); this.hintKey = this.button(icon('tipp'), 'mk-key', () => this.act.hint(), null, 'Tipp');
     this.low = o.dusk ? this.button([icon('tief'), el('span', '', 'Sonne senken')], 'mk-low', () => this.act.turn(0), null) : null;
-    this.hudEl = el('div', 'mk-hud', el('div', 'mk-top', this.button(icon('karte'), 'mk-key small', () => o.ref.world === OWN ? this.act.workshop() : o.ref.world < 0 ? this.act.calendar() : this.act.worlds(o.ref.world), 'back', o.ref.world === OWN ? 'Zur Werkstatt' : o.ref.world < 0 ? 'Zum Kalender' : 'Zu den Welten'), el('div', '', el('strong', '', o.ref.world < 0 ? o.name : `${o.ref.world + 1}-${o.ref.n + 1} ${o.name}`), this.count)), o.tip ? el('p', 'mk-tip', o.tip) : null,
+    this.hudEl = el('div', 'mk-hud', el('div', 'mk-top', this.button(icon('karte'), 'mk-key small', () => o.ref.world === OWN ? this.act.workshop() : o.ref.world < 0 ? this.act.calendar() : this.act.worlds(o.ref.world), 'back', o.ref.world === OWN ? 'Zur Werkstatt' : o.ref.world < 0 ? 'Zum Kalender' : 'Zur Welt'), el('div', '', el('strong', '', o.ref.world < 0 ? o.name : `${o.ref.world + 1}-${o.ref.n + 1} ${o.name}`), this.count)), o.tip ? el('p', 'mk-tip', o.tip) : null,
       el('div', 'mk-controls', this.low, el('div', 'mk-row', this.undoKey, this.button(icon('links', 1.25), 'mk-key turn', () => this.act.turn(-1), null, 'Sonne gegen den Uhrzeiger'), dial, this.button(icon('rechts', 1.25), 'mk-key turn', () => this.act.turn(1), null, 'Sonne im Uhrzeiger'), this.hintKey)));
     this.root.append(this.hudEl);
   }
@@ -214,8 +237,8 @@ export class Ui {
     const best = r.turns <= r.par ? 'Sparsam' : `Sparsam: ${r.par}×`;
     this.hudEl?.classList.add('away');
     this.show(el('div', 'mk-done', el('div', 'mk-card', el('h2', '', r.now === 7 ? 'Perfekt!' : 'Zu Hause!'), el('div', 'mk-row3', row(HOME, 'mond', 'Daheim'), row(CLOVER, 'klee', 'Mondklee'), row(PAR, 'stern', best)),
-      el('p', '', `Sonne ${r.turns}× bewegt, Bestwert ${r.best}×`), r.moon ? el('p', 'mk-news', moon(r.moon, 40), 'Der Mond nimmt zu!') : null, r.opened >= 0 ? el('p', 'mk-news', `Neue Welt: ${WORLDS[r.opened].name}`) : null, r.streak > 1 ? el('p', 'mk-news', icon('stern'), `${r.streak} Tage in Folge!`) : null, this.hatNews(r), r.item ? el('p', 'mk-news', strip('mk-piece', ITEMS.findIndex((i) => i.id === r.item!.id), ITEMS.length), `Neu im Mondgarten: ${r.item.name}`) : null,
-      r.next ? this.button(['Weiter', icon('vor')], 'key', o.next) : this.button(r.own ? 'Zur Werkstatt' : r.streak ? 'Zum Kalender' : 'Zu den Welten', 'key', o.leave), el('div', 'mk-two', this.button('Nochmal', 'mk-small', o.again), this.button('Welten', 'mk-small', () => this.act.worlds())))));
+      el('p', '', `Sonne ${r.turns}× bewegt, Bestwert ${r.best}×`), r.moon ? el('p', 'mk-news', moon(r.moon, 40), 'Der Mond nimmt zu!') : null, ...r.opened.map((w) => el('p', 'mk-news', isle(w, 62), `Neue Welt: ${WORLDS[w].name}`)), r.streak > 1 ? el('p', 'mk-news', icon('stern'), `${r.streak} Tage in Folge!`) : null, this.hatNews(r), r.item ? el('p', 'mk-news', strip('mk-piece', ITEMS.findIndex((i) => i.id === r.item!.id), ITEMS.length), `Neu im Mondgarten: ${r.item.name}`) : null,
+      r.next ? this.button(['Weiter', icon('vor')], 'key', o.next) : this.button(r.own ? 'Zur Werkstatt' : r.streak ? 'Zum Kalender' : 'Zur Welt', 'key', o.leave), el('div', 'mk-two', this.button('Nochmal', 'mk-small', o.again), this.button('Karte', 'mk-small', () => this.act.worlds())))));
   }
   private hatNews(r: Result) {
     const { hat } = r, next = HATS.find((h) => h.at > r.clovers);

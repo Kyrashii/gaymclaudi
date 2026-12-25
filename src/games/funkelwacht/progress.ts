@@ -1,13 +1,14 @@
 import type { Save } from '@kit/save';
 import { Rng } from '@kit/math';
-import { DREAMS, FRIENDS, HEROES, MOONS, PERMS, QUESTS, STAGE_ORDER, TOP_LEVEL, WEAPONS, type Best, type DreamId, type FoeId, type HeroId, type PermId, type StageId, type Totals, type WeaponId } from './sim/data';
+import { BONDS, DREAMS, FRIENDS, HEROES, MOONS, PERMS, QUESTS, STAGE_ORDER, TOP_LEVEL, WEAPONS, type Best, type DreamId, type FoeId, type HeroId, type PermId, type StageId, type Totals, type WeaponId } from './sim/data';
 import type { RunSetup, World } from './sim/world';
+import { CHAPTERS } from './story';
 
-export interface ProgressData { dust: number; perms: Partial<Record<PermId, number>>; heroes: HeroId[]; totals: Totals; best: Best; done: string[]; hero: HeroId; stage: StageId; hints: boolean; /** Asleep per kind. */ book: Partial<Record<FoeId, number>>; /** Gifts that have been seen shining. */ shone: WeaponId[]; /** Highest moon phase won per place. */ moons: Partial<Record<StageId, number>>; /** The friend who comes along. */ pal: FoeId | null; /** Best result of the last night of the day that was played. */ daily: { day: string; best: number; row: number } }
+export interface ProgressData { dust: number; perms: Partial<Record<PermId, number>>; heroes: HeroId[]; totals: Totals; best: Best; done: string[]; hero: HeroId; stage: StageId; hints: boolean; /** Asleep per kind. */ book: Partial<Record<FoeId, number>>; /** Gifts that have been seen shining. */ shone: WeaponId[]; /** Highest moon phase won per place. */ moons: Partial<Record<StageId, number>>; /** The friend who comes along. */ pal: FoeId | null; /** Best result of the last night of the day that was played. */ daily: { day: string; best: number; row: number }; /** How close each hero is, in points. */ bond: Partial<Record<HeroId, number>>; /** Chapters of the story that were shown. */ told: string[] }
 export const FRESH: ProgressData = {
-  dust: 0, perms: {}, heroes: ['fox'], done: [], hero: 'fox', stage: 'garten', hints: true, book: {}, shone: [], moons: {}, pal: null, daily: { day: '', best: 0, row: 0 },
+  dust: 0, perms: {}, heroes: ['fox'], done: [], hero: 'fox', stage: 'garten', hints: true, book: {}, shone: [], moons: {}, pal: null, daily: { day: '', best: 0, row: 0 }, bond: {}, told: [],
   totals: { sleep: 0, lanterns: 0, dust: 0, bosses: 0, nights: 0, chests: 0, guests: 0, thieves: 0, dailies: 0 },
-  best: { minutes: 0, level: 0, sleep: 0, lanterns: 0, evos: 0, won: [], endless: 0, moon: 0, met: 0, friends: 0, dreams: 0 },
+  best: { minutes: 0, level: 0, sleep: 0, lanterns: 0, evos: 0, won: [], endless: 0, moon: 0, met: 0, friends: 0, dreams: 0, bond: 0 },
 };
 
 export const DAILY_DUST = 60;
@@ -25,6 +26,8 @@ export function nightOfTheDay(day: string, open: StageId[]): RunSetup {
 export class Progress {
   constructor(private save: Save<ProgressData>) {
     this.data.pal ??= null;
+    // Whoever played before there was a story has the chapters of their places in the book.
+    if (this.data.totals.nights && !this.data.told.length) this.data.told = ['start', ...STAGE_ORDER.filter((s) => this.data.best.won.includes(s)).flatMap((s) => [s, `${s}!`])].filter((c) => CHAPTERS[c]);
     // Heroes joined quests that older saves had already finished.
     for (const id of this.data.done) { const hero = QUESTS[id]?.hero; if (hero && !this.hasHero(hero)) this.data.heroes.push(hero); }
   }
@@ -34,6 +37,10 @@ export class Progress {
   hasStage(s: StageId) { const i = STAGE_ORDER.indexOf(s); return i === 0 || this.data.best.won.includes(STAGE_ORDER[i - 1]); }
   isFriend(f: FoeId) { return !!FRIENDS[f] && (this.data.book[f] ?? 0) >= FRIENDS[f]!.need; }
   friends() { return (Object.keys(FRIENDS) as FoeId[]).filter((f) => this.isFriend(f)); }
+  /** Hearts of a hero, 0 to 5. */
+  rank(h: HeroId) { return BONDS.filter((b) => (this.data.bond[h] ?? 0) >= b.need).length; }
+  /** Which of these chapters are still new. They count as told from now on. */
+  fresh(...ids: string[]) { const list = ids.filter((id) => CHAPTERS[id] && !this.data.told.includes(id)); if (list.length) { this.data.told.push(...list); this.write(); } return list; }
   /** Phases open one after the other: win one to try the next. */
   topMoon(s: StageId) { return this.data.best.won.includes(s) ? Math.min(MOONS.length - 1, (this.data.moons[s] ?? 0) + 1) : 0; }
   canBuy(id: PermId) { const cost = PERMS[id].costs[this.data.perms[id] ?? 0]; return cost !== undefined && cost <= this.data.dust; }
@@ -60,6 +67,10 @@ export class Progress {
     b.minutes = Math.max(b.minutes, w.time / 60); b.level = Math.max(b.level, w.level); b.sleep = Math.max(b.sleep, w.sleep); b.lanterns = Math.max(b.lanterns, w.lit); b.evos = Math.max(b.evos, w.evos);
     if (w.setup.endless) b.endless = Math.max(b.endless, w.time / 60);
     if (won && !b.won.includes(w.setup.stage)) b.won.push(w.setup.stage);
+    // Only heroes of your own grow closer. The night of the day may lend one.
+    const { hero } = w.setup, was = this.rank(hero), gained = this.hasHero(hero) ? Math.round(w.time / 60 + w.lit * 0.5 + (won ? 4 : 0)) : 0;
+    if (gained) d.bond[hero] = (d.bond[hero] ?? 0) + gained;
+    b.bond = Math.max(b.bond, this.rank(hero));
     const moonsBefore = this.topMoon(w.setup.stage);
     if (won) { d.moons[w.setup.stage] = Math.max(d.moons[w.setup.stage] ?? 0, w.moon); b.moon = Math.max(b.moon, w.moon); }
     const quests: string[] = [];
@@ -67,6 +78,6 @@ export class Progress {
     const stage = STAGE_ORDER.filter((s) => this.hasStage(s)).length > stagesBefore ? STAGE_ORDER[stagesBefore] : null;
     if (stage) d.stage = stage;
     this.write();
-    return { won, dust: dust + (first ? DAILY_DUST : 0), quests, stage, friends, daily: daily ? { score: w.score, best: d.daily.best, record, row: d.daily.row } : null, moon: this.topMoon(w.setup.stage) > moonsBefore ? this.topMoon(w.setup.stage) : null };
+    return { bond: gained ? { gained, up: this.rank(hero) > was } : null, won, dust: dust + (first ? DAILY_DUST : 0), quests, stage, friends, daily: daily ? { score: w.score, best: d.daily.best, record, row: d.daily.row } : null, moon: this.topMoon(w.setup.stage) > moonsBefore ? this.topMoon(w.setup.stage) : null };
   }
 }

@@ -3,7 +3,7 @@
  *
  * The board is a grid. The sun stands on one of four sides and every thing casts a shadow
  * exactly as many cells long as it is high (twice that when the sun is low). The calf may
- * only stand in the shade. Crystals throw beams that light what they cross. Moving the sun lets time pass: clouds drift, beans grow, cats stroll.
+ * only stand in the shade. Crystals throw beams that light what they cross. On some boards the calf's little sister copies every step it takes. Moving the sun lets time pass: clouds drift, beans grow, cats stroll.
  */
 export const DX = [0, 1, 0, -1], DY = [-1, 0, 1, 0];
 /** Sides of the board; for the sun this is where it stands. */
@@ -33,6 +33,8 @@ export interface Level {
 
 export interface State {
   hero: number;
+  /** Cell of the little sister Flocke, on boards where she comes along. */
+  pal?: number;
   sun: Dir;
   low: boolean;
   star: boolean;
@@ -118,7 +120,7 @@ function stroll(l: Level, s: State) {
     let c = s.cats[i];
     while (f.shade[c]) {
       const to = next(l, c, s.sun);
-      if (to < 0 || to === s.hero || f.block[to] || l.terrain[to] === T.Goal || l.flower[to] || l.beans.includes(to)) break;
+      if (to < 0 || to === s.hero || to === s.pal || f.block[to] || l.terrain[to] === T.Goal || l.flower[to] || l.beans.includes(to)) break;
       c = to;
     }
     s.cats[i] = c;
@@ -147,10 +149,12 @@ export function move(l: Level, s: State, m: Move, f = look(l, s)): State | Refus
   if (m.t === 'turn') {
     if (m.by === 0 && !l.dusk) return 'blocked';
     const to = shine(l, s, m.by);
-    return look(l, to).shade[s.hero] ? to : 'bright';
+    const { shade } = look(l, to);
+    return shade[s.hero] && (s.pal === undefined || shade[s.pal]) ? to : 'bright';
   }
   const to = next(l, s.hero, m.dir);
   if (to < 0) return 'blocked';
+  if (s.pal !== undefined) return together(l, s, m.dir, f);
   const i = s.crates.findIndex((c) => c >> 2 === to);
   if (i < 0) {
     if (f.block[to]) return 'blocked';
@@ -167,20 +171,45 @@ export function move(l: Level, s: State, m: Move, f = look(l, s)): State | Refus
   return look(l, after).shade[to] ? after : 'bright';
 }
 
+/**
+ * One step of both. Flocke copies the calf, but stays where she is when something is in her way or the sun shines there.
+ * She never pushes, and the calf cannot walk through her.
+ */
+function together(l: Level, s: State, dir: Dir, f: Field): State | Refusal {
+  const alone = move(l, { ...s, pal: undefined }, { t: 'step', dir }, f);
+  if (typeof alone === 'string') return alone;
+  const pushed = alone.crates.some((c, i) => c !== s.crates[i]) || alone.crates.length !== s.crates.length, g = pushed ? look(l, alone) : f, pal = s.pal!;
+  if (pushed && g.high[pal]) return 'heavy';
+  const to = land(l, g, pal, dir), end = to < 0 || to === alone.hero ? pal : to;
+  if (alone.hero === end) return 'blocked';
+  return g.shade[end] ? { ...alone, pal: end, star: alone.star || end === l.star } : 'bright';
+}
+
 function crateFits(l: Level, s: State, f: Field, c: number) {
   const t = l.terrain[c];
   if (t === T.Water && !afloat(s, c)) return true;
   return !f.block[c] && (t === T.Ground || t === T.MoonRune || t === T.SunRune || t === T.Water) && c !== l.star && !l.flower[c] && !l.beans.includes(c);
 }
 
-export const won = (l: Level, s: State) => l.terrain[s.hero] === T.Goal;
+export const won = (l: Level, s: State) => l.terrain[s.hero] === T.Goal && (s.pal === undefined || l.terrain[s.pal] === T.Goal);
 
 /** Shortest walk without pushing, as directions. `null` when there is none. */
 export function path(l: Level, s: State, to: number, f = look(l, s)): Dir[] | null {
+  if (s.pal !== undefined) return pathTogether(l, s, to, f);
   const from = new Map<number, [number, Dir] | null>([[s.hero, null]]), queue = [s.hero];
   for (const c of queue) {
     if (c === to) { const out: Dir[] = []; for (let p = from.get(c); p; p = from.get(p[0])) out.unshift(p[1]); return out; }
     for (const d of [0, 1, 2, 3] as Dir[]) { const n = land(l, f, c, d); if (n >= 0 && !from.has(n)) { from.set(n, [c, d]); queue.push(n); } }
+  }
+  return null;
+}
+
+/** The same with Flocke at the calf's heels: where she ends up decides which cells are free. */
+function pathTogether(l: Level, s: State, to: number, f: Field): Dir[] | null {
+  const n = l.w * l.h, id = (q: State) => q.hero * n + q.pal!, from = new Map<number, [number, Dir] | null>([[id(s), null]]), queue = [s];
+  for (const q of queue) {
+    if (q.hero === to) { const out: Dir[] = []; for (let p = from.get(id(q)); p; p = from.get(p[0])) out.unshift(p[1]); return out; }
+    for (const dir of [0, 1, 2, 3] as Dir[]) { const a = next(l, q.hero, dir); if (a < 0 || f.block[a]) continue; const b = move(l, q, { t: 'step', dir }, f); if (typeof b !== 'string' && !from.has(id(b))) { from.set(id(b), [id(q), dir]); queue.push(b); } }
   }
   return null;
 }

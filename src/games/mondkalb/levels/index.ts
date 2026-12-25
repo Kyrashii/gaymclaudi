@@ -9,6 +9,7 @@ import berg from './berg';
 import abend from './abend';
 import see from './see';
 import mond from './mond';
+import watte from './watte';
 import { daily } from './daily';
 import { own } from '../workshop';
 
@@ -19,6 +20,8 @@ export const OWN = -2;
 export const PER_WORLD = 12;
 /** The moon fills up over the first eight worlds. What lies behind it is extra. */
 export const MAIN = 8;
+/** Flocke's world, a side trip. */
+export const SISTER = 10;
 export const WORLDS: World[] = [
   { name: 'Apfelweide', idea: 'Dreh die Sonne', levels: weide },
   { name: 'Heuhof', idea: 'Schieb deinen Schatten vor dir her', levels: hof },
@@ -30,6 +33,7 @@ export const WORLDS: World[] = [
   { name: 'Abendland', idea: 'Tiefe Sonne, lange Schatten', levels: abend },
   { name: 'Spiegelsee', idea: 'Kristalle werfen das Licht um die Ecke', levels: see },
   { name: 'Hinter dem Mond', idea: 'Mondlöcher führen woandershin', levels: mond },
+  { name: 'Wattewolken', idea: 'Flocke macht dir alles nach', levels: watte },
 ];
 /** Key in the save. Levels may change their look, but keep their place. */
 export const levelId = (r: LevelRef) => (r.world === OWN ? 'eigen' : r.world < 0 ? `tag-${r.n}` : `${r.world + 1}-${r.n + 1}`);

@@ -12,10 +12,10 @@ export const CALF_CLIPS = {
 };
 
 /** The moon calf: cream coat with night-blue patches, two golden crescent horns, a star on its forehead. */
-export function calf(k: Kit): Rig & { head: THREE.Object3D } {
-  const fur = k.mat(['#7f7fb8', '#b3b4dc', '#e9e6f7', '#f8f4ff', '#ffffff']), spot = k.mat('#5b63b8'), pink = k.mat('#f7a9bb', { weight: 1.3 }), blush = k.mat('#ff9db4', { weight: 1.2, soft: true });
+export function calf(k: Kit, small = false): Rig & { head: THREE.Object3D } {
+  const fur = small ? k.mat(['#b88fb8', '#dcb9d8', '#fdeef4', '#fff8fb', '#ffffff']) : k.mat(['#7f7fb8', '#b3b4dc', '#e9e6f7', '#f8f4ff', '#ffffff']), spot = k.mat(small ? '#f58fb6' : '#5b63b8'), pink = k.mat('#f7a9bb', { weight: 1.3 }), blush = k.mat('#ff9db4', { weight: 1.2, soft: true });
   const eye = k.mat('#2a1f4a', { flat: true, weight: 3.4, soft: true }), shine = k.mat('#ffffff', { flat: true, weight: 8, glow: 0.4, soft: true });
-  const gold = k.mat(['#d98a2b', '#f3b23f', '#ffd566', '#ffeaa0', '#ffffff'], { glow: 0.55, weight: 1.6 }), hoof = k.mat('#6a4f7d'), scarf = k.mat('#ffb43f', { weight: 1.5 }), closed = k.mat('#2a1f4a', { flat: true, weight: 3.2, soft: true });
+  const gold = k.mat(['#d98a2b', '#f3b23f', '#ffd566', '#ffeaa0', '#ffffff'], { glow: 0.55, weight: 1.6 }), hoof = k.mat('#6a4f7d'), scarf = k.mat(small ? '#6fc6ee' : '#ffb43f', { weight: 1.5 }), closed = k.mat('#2a1f4a', { flat: true, weight: 3.2, soft: true });
 
   const body = k.group([0, 0.36, 0]);
   body.add(k.sdf(S.melt(0.12, S.egg(0, 0, -0.05, 0.27, 0.25, 0.32), S.ball(0, -0.02, 0.1, 0.24)), (x, y, z) => ((x > 0.06 && z < -0.02 && y > -0.12 && z > -0.3) || (x < -0.14 && z < 0.14 && z > -0.08 && y > -0.05) ? spot : fur), [[-0.4, -0.35, -0.5], [0.4, 0.35, 0.45]], 0.035));
@@ -31,7 +31,7 @@ export function calf(k: Kit): Rig & { head: THREE.Object3D } {
     lids.add(k.box(0.13, 0.03, 0.05, closed, [0.165 * s, 0.04, 0.28]));
     head.add(k.ball(0.06, blush, [0.275 * s, -0.045, 0.2], [1, 0.65, 0.5]), k.ball(0.022, eye, [0.07 * s, -0.08, 0.345]));
     // Crescent horns, opening upwards.
-    head.add(k.sdf(S.melt(0.04, S.limb([0.17 * s, 0.32, 0], [0.27 * s, 0.42, 0], 0.062, 0.055), S.limb([0.27 * s, 0.42, 0], [0.235 * s, 0.57, 0], 0.055, 0.02)), gold, [[Math.min(0.08 * s, 0.4 * s), 0.2, -0.12], [Math.max(0.08 * s, 0.4 * s), 0.65, 0.12]], 0.025));
+    if (small) head.add(k.ball(0.075, gold, [0.2 * s, 0.34, 0], [1, 1.25, 1])); else head.add(k.sdf(S.melt(0.04, S.limb([0.17 * s, 0.32, 0], [0.27 * s, 0.42, 0], 0.062, 0.055), S.limb([0.27 * s, 0.42, 0], [0.235 * s, 0.57, 0], 0.055, 0.02)), gold, [[Math.min(0.08 * s, 0.4 * s), 0.2, -0.12], [Math.max(0.08 * s, 0.4 * s), 0.65, 0.12]], 0.025));
   }
   const ears = [-1, 1].map((s) => { const e = k.group([0.31 * s, 0.17, -0.02], k.sdf(S.egg(0.12 * s, -0.01, 0, 0.16, 0.085, 0.06), (_x, y, z) => (z > 0.02 && y < 0.03 ? pink : s > 0 ? spot : fur), [[-0.32, -0.15, -0.12], [0.32, 0.15, 0.12]], 0.03)); head.add(e); return e; });
   head.add(k.ball(0.05, gold, [0, 0.22, 0.255], [1, 1.2, 0.5]), eyes, lids);
@@ -67,6 +67,14 @@ export function calf(k: Kit): Rig & { head: THREE.Object3D } {
       }
     },
   };
+}
+
+/** Flocke, the calf's little sister: smaller, strawberry patches, buds for horns and a big bow. */
+export function flocke(k: Kit): Rig {
+  const c = calf(k, true), bow = k.mat('#6fc6ee', { weight: 1.6 }), knot = k.mat('#ffe27a', { weight: 1.6 }), tie = k.group([0.02, 0.41, 0.06], k.ball(0.065, knot));
+  for (const s of [-1, 1]) tie.add(k.sdf(S.limb([0.05 * s, 0, 0], [0.19 * s, 0.04, 0], 0.04, 0.105), bow, [[Math.min(0, 0.34 * s), -0.15, -0.14], [Math.max(0, 0.34 * s), 0.2, 0.14]], 0.028));
+  c.head.add(tie); const root = k.group([0, 0, 0], c.root); root.scale.setScalar(0.8);
+  return { root, pose: c.pose };
 }
 
 /** Sun-loving house cat; the box's own Krümel. */

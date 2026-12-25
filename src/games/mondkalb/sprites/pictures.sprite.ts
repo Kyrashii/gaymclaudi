@@ -6,6 +6,7 @@ import { ITEMS } from '../garden';
 import { BRICKS } from '../ui/bricks';
 import { WEAR } from './hats';
 import { FURNITURE, mama } from './moebel';
+import { distant, islands } from './inseln';
 import figures from './figures.sprite';
 import things from './things.sprite';
 
@@ -105,4 +106,10 @@ const bricks = sheet({ name: 'bausteine', standalone: true, scale: 22, canvas: 4
   return { root: k.group([0, 0, 0], ...all), pose: ({ frame }) => all.forEach((o, i) => (o.visible = i === frame)) };
 } });
 
-export default [shelf, portrait, bricks, wardrobe, iconSheet, phases, sun, cover, home];
+/** Clouds for the map. */
+const puffs = sheet({ name: 'wolken', standalone: true, scale: 24, canvas: [84, 48], pitch: 20, centerY: 0, contrast: 0.7, outline: 'none', clips: { idle: { frames: 2, fps: 1 } }, build(k) {
+  const m = k.mat(['#c3cdf2', '#dbe2fb', '#f6f8ff', '#ffffff', '#ffffff'], { soft: true }), all = [1, 4].map((q) => k.sdf(S.melt(0.15, ...Array.from({ length: 6 }, (_, i) => S.ball((i - 2.5) * (q > 1 ? 0.36 : 0.44), sin(i * 2.1 + q) * 0.12, 0, 0.24 + 0.18 * sin((i / 5) * PI)))), m, [[-1.7, -0.7, -0.7], [1.7, 0.8, 0.7]], 0.06));
+  return { root: k.group([0, 0, 0], ...all), pose: ({ frame }) => all.forEach((o, i) => (o.visible = i === frame)) };
+} });
+
+export default [puffs, islands, distant, shelf, portrait, bricks, wardrobe, iconSheet, phases, sun, cover, home];

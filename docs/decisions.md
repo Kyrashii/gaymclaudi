@@ -22,6 +22,9 @@
 - Mondkalb's puzzle of the day comes from 53 fixed weeks of boards in the player's own time zone, needs no server, and past days stay open; making them up counts for the streak.
 - Mondkalb's stars unlock furniture for the moon garden: stars had no use before, and the garden is decoration only, so nobody needs them to go on.
 - Home-made Mondkalb puzzles live entirely in their link: no server, no names and no free text, so there is nothing to moderate. They earn no marks.
+- In Mondkalb's eleventh world the little sister copies each step but waits at things and at the edge of the shade. It needs no new buttons, and changing the distance between the two is the puzzle.
+- That world lies beside Mondkalb's way and opens after 20 solved levels anywhere, so people meet the new idea early instead of after ten worlds. It does not count for the moon.
+- With the sister, Mondkalb's hint shows one step at a time: where she ends up depends on every single step, so "walk to the ring" would not be enough.
 - Kullerputt draws live 3D at about a third of the screen resolution instead of sprites, because balls roll, courses tilt and the camera pans. Holes are plain data (`sim/holes`), physics is a pure 240 Hz simulation without a library.
 - Kullerputt stores one known way round every hole in `sim/solutions.json`. The solver prefers putts that still drop when slightly off. The tests replay it, the tip button and the title screen show it. After changing a hole or the physics run `node src/games/kullerputt/tools/solve.mjs [hole]`.
 - Kullerputt's cover comes from the game's own renderer (`tools/cover.mjs`), so it is not part of `npm run sprites`.
@@ -233,3 +236,20 @@
 - Silbenfischchen: every chapter needs its own trick. The night forest got a question mark that becomes any letter once, the castle quotation marks that copy one. Both are characters in the belly string, so the solver, undo and saves work unchanged.
 - Silbenfischchen: spending an odd tile badly can make a page impossible. That is allowed, because undo is free and the hint says how many steps back the page still worked.
 - Silbenfischchen: a begun page carries a signature of its start. A page that was rewritten since then starts anew instead of resuming a state that cannot be solved.
+- Home page: with more than twenty games, shelves follow the mood (`shelf` in `meta.ts`), not the age. A bar of signs at the thumb jumps between them, so nobody scrolls past everything.
+- Home page: a tap opens a preview instead of the game. It costs one tap more, but the pictures are small on a phone and a preview says what kind of game waits. The last played game on top starts from there as before.
+- Home page: "Neu" and the gold star live in the browser only, the dice prefers games that were never opened.
+- Funkelwacht's sixth place is the end of the story and harder than the clouds. A bot with a full workshop wins about two nights in three.
+- Funkelwacht tells its story in chapters of a few taps between nights, never during one. Players from before find the chapters of their places in the dream book instead of being stopped.
+- Funkelwacht's title is a camp in the chosen place, drawn by the game itself. The demo that played behind it is gone, it only made the text hard to read.
+- Funkelwacht's hearts belong to one hero each and come from time, lanterns and won nights, so trying another hero pays off. They do not count in the night of the day.
+- Dampfnudel: the train follows the finger while the rails are laid, instead of a start button afterwards. A mistake shows at once and is undone by sliding back.
+- Dampfnudel: three stamps per ride (arrive, shortest track, gold coin), counted across several tries, because the shortest way and the coin often exclude each other. Stamps are never spent, every fifth one brings a present.
+- Dampfnudel: boards are generated around a random walk and picked by a solver (tools/build.mjs). A test replays all 120 rides and proves every par.
+- Dampfnudel: sim/tage.json holds 400 daily rides, day 0 is 2026-12-25. They repeat after that, append only. A missed day can be ridden for a week, so nobody is punished for a break.
+- Dampfnudel: no timers on the journey. Hurry lives only in the signal box, which is optional.
+- Dampfnudel: rows and columns swap when the phone lies on its side, so cells keep their size.
+- The land behind Pfiffikus' levels is painted by code once per world as two 512 px strips, instead of sprites on flat bands: more detail, fewer draws, and nothing to load.
+- Every Pfiffikus level hides one lost breakfast guest. Finding them counts at once, like a spoon, and they follow only for show, so nobody has to escort them.
+- The long table in Pfiffikus is an ordinary level without foes, so walking, bubbles and the way out need no second set of rules.
+- Foes popped in one go without landing pay growing sugar, at most five a foe, so chains are worth trying but no farm.
