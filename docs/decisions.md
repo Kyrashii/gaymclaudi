@@ -277,3 +277,8 @@
 - Surprises in Café Zimtschnecke use their own random numbers, so they never change who comes to eat, and missing one costs at most the coins the magpie carries.
 - The young snails in Café Zimtschnecke cost coins only and need no level: they are what late coins are for, and all six together end the story without ending the game.
 - Their help at home does not count at midnight, so night records stay comparable.
+- Nachtisch: being caught only puts Bommel back at his hole with empty cheeks. Playing well is what the three stars are for, so nobody gets stuck.
+- Nachtisch: a solver that only sneaks proves that every flat can be emptied unseen. `tools/pruefe.ts` runs it for the thirty flats and writes the times behind the third star, `tools/naechte.ts` builds the 120 flats of the night shift. Run them after changing a map or a guard.
+- Nachtisch measures the push of the thumb itself: the kit's stick is at full tilt after half the way, too soon for a game about sneaking.
+- Nachtisch: other caps are a recoloured copy of Bommel's frames made when the game starts, not eight sheets in the atlas.
+- Nachtisch: a night shift goes on after a reload, but the flat that was open starts again.
