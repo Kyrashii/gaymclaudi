@@ -1,12 +1,14 @@
 import { TAU, clamp, damp, ease, hash2 } from '@kit/math';
 import { Renderer, rgb, type Rgb } from '@kit';
-import { Cell, T } from '../sim/level';
+import { Cell, T, type WorldId } from '../sim/level';
 import { spikeSide } from '../sim/hero';
+import { TABLES, TOP, type Seat } from '../levels/gaeste';
 import { BOSS_NAMES } from '../sim/bosses';
 import { type Ev, type Foe, type World } from '../sim/world';
 import { STEAMS, type SkinId, type SteamId } from '../ui/skins';
 import type { Shade } from '../geist';
 import { C, LOOKS, type Look } from './look';
+import { HIGH, WIDE, paintCave, paintFar, type Strip } from './far';
 import { CHUNK, PAD, Painter, paintCloth, paintSky } from './paint';
 import type { Controls } from './controls';
 
@@ -18,7 +20,7 @@ const calm = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
 const { sin, cos, abs, floor, round, max, min, hypot } = Math;
 const mod = (v: number, n: number) => ((v % n) + n) % n;
 
-export interface Frame { hud: boolean; controls: Controls | null; skin: SkinId; alpha: number; /** Extra text over the picture. */ hint?: string; /** Takes the place of the sugar count. */ note?: string | null; /** Game pixels at the bottom that a menu covers. */ panel?: number; /** Map screens: what every tea light stands for. */ nodes?: MapNode[]; steam?: SteamId; /** An earlier visit that runs along. */ shade?: Shade | null; /** Steam tower: height now, and the best climb. */ tower?: { metres: number; best: number; base: number } | null }
+export interface Frame { hud: boolean; controls: Controls | null; skin: SkinId; alpha: number; /** Extra text over the picture. */ hint?: string; /** Everybody at the long table. */ party?: Seat[]; /** Look of the guest that is lost in this level. */ guest?: string; /** Takes the place of the sugar count. */ note?: string | null; /** Game pixels at the bottom that a menu covers. */ panel?: number; /** Map screens: what every tea light stands for. */ nodes?: MapNode[]; steam?: SteamId; /** An earlier visit that runs along. */ shade?: Shade | null; /** Steam tower: height now, and the best climb. */ tower?: { metres: number; best: number; base: number } | null }
 export interface MapNode { state: 'zu' | 'offen' | 'fertig'; here: boolean }
 
 /** Draws a World and turns its events into sparkle. The rules never look in here. */
@@ -35,6 +37,7 @@ export class View {
   private skyFor = '';
   private anim = 'idle'; private animT = 0; private squash = 1; private squashV = 0;
   private fakeAlpha = 1; private lampPop = 0; private springs = new Map<number, number>(); private bubbles = new Map<number, number>();
+  private trail: { x: number; y: number; ground: boolean }[] = [];
   private gunPop = new Map<number, number>();
   private bossShown = 0; private boundary = 0; private sugarPop = 0; private spoonPop = [0, 0, 0]; private heartPop = 0; private flame = 0;
   private hx = 0; private hy = 0; private px = 0; private py = 0;
@@ -102,6 +105,8 @@ export class View {
       case 'dash': this.puff(h.x - h.face * 8, h.y - 8, 9, -h.face * 130, 0, 6); this.rumble(1.5); this.freeze = 0.03; break;
       case 'updash': this.puff(h.x, h.y - 2, 10, 0, 130, 6); this.rumble(1.5); this.freeze = 0.03; this.kick(6); break;
       case 'pound': this.puff(h.x, h.y - 16, 4, 0, -40, 4); break;
+      case 'chain': this.note(`${e.n === 5 ? 'Riesenkette' : `${e.n}er-Kette`}! +${e.n}`, e.x, e.y, C.gold); this.sugarPop = 1; this.burst(e.x, e.y, 6 + (e.n ?? 0) * 3, C.white, 110, { g: 300, life: 0.7 }); break;
+      case 'gast': this.trail = []; this.burst(e.x, e.y, 22, C.pink, 120, { life: 0.9, kind: 'star' }); this.puff(e.x, e.y, 8, 0, -10, 6, 60); this.rings.push({ x: e.x, y: e.y, r: 34, age: 0, life: 0.4, color: C.cream }); break;
       case 'load': this.gunPop.set(w.level.guns.findIndex((g) => g.x === e.x && g.y === e.y), this.time); this.puff(e.x, e.y, 4, 0, 0, 3, 40); break;
       case 'cannon': { this.rumble(3); this.freeze = 0.03; const dx = h.vx / 335, dy = h.vy / 335; this.puff(e.x + dx * 14, e.y + dy * 14, 12, dx * 90, dy * 90, 6, 60); this.burst(e.x + dx * 14, e.y + dy * 14, 12, C.pink, 120, { kind: 'star', life: 0.6 }); this.rings.push({ x: e.x, y: e.y, r: 28, age: 0, life: 0.3, color: C.cream }); break; }
       case 'spring': { const i = w.level.springs.findIndex((s) => s.x === e.x && s.y === e.y); this.springs.set(i, this.time); this.kick(9); this.burst(e.x, e.y - 10, 8, C.pink, 80); break; }
@@ -144,6 +149,7 @@ export class View {
     if (now) { this.camX = x; this.camY = y; } else { this.camX = damp(this.camX, x, boss ? 4 : 11, dt); this.camY = damp(this.camY, y, 11, dt); }
   }
   viewH = 300;
+  private farFor = ''; private strips: Strip[] = [];
 
   draw(w: World, dt: number, f: Frame) {
     const { r } = this, h = w.hero, t = (this.time += dt), at = r.atlas, lk = this.look, l = w.level;
@@ -176,6 +182,8 @@ export class View {
     this.tiles(w, t, x0, x1, y0, y1);
     w.terrain.movers.forEach((m, i) => { if (m.x < cx - 40 || m.x > cx + VW + 40) return; const d = l.movers[i]; for (let q = 0; q <= 1; q += 1 / max(1, floor(hypot(d.bx - d.ax, d.by - d.ay) / 10))) r.rect(d.ax + (d.bx - d.ax) * q, d.ay + (d.by - d.ay) * q + 5, 2, 2, C.white, 0.35); r.sprite(at.look('keksflug', 'idle', 0).frame, m.x, m.y, {}); });
 
+    if (f.party) this.party(f.party, w, t, cx, VW);
+    if (f.guest) this.guest(f.guest, w, t);
     this.guns(w, t, cx, VW); this.wind(w, t, x0, x1, y0, y1);
     /* things */
     l.lamps.forEach((s, i) => { const node = f.nodes?.[i], on = node ? node.state === 'fertig' : i <= w.lamp, pop = i === w.lamp ? this.lampPop : 0; r.sprite(at.look(on ? 'stoevchen-an' : 'stoevchen-aus', 'idle', t + i).frame, s.x, s.y, { sy: 1 + sin(pop * 9) * pop * 0.25, sx: 1 - sin(pop * 9) * pop * 0.2 }); if (on) { r.light(s.x, s.y - 9, 62 + sin(t * 8 + i) * 2, C.ember, 0.85, 0.5); if (Math.random() < dt * 2) this.add({ x: s.x, y: s.y - 14, vy: -18, color: C.gold, size: 1, life: 0.9, drag: 0 }); } if (node && !node.here) { if (node.state === 'zu') r.onTop(() => r.sprite(at.look('schloss', 'idle', 0).frame, s.x, s.y - 24, { sx: 0.75, sy: 0.75 })); else if (node.state === 'offen') this.arrow(s.x, s.y - 26 + sin(t * 4) * 3, C.gold); } });
@@ -219,11 +227,14 @@ export class View {
     const { r } = this, lk = this.look, at = r.atlas, H = this.viewH, key = `${w.def.world}${H}`;
     if (this.skyFor !== key) { this.skyFor = key; r.setImage('sky', paintSky(w.def.world, H)); }
     if (w.def.dark) {
+      if (this.farFor !== `${w.def.world}-innen`) { this.farFor = `${w.def.world}-innen`; r.setImage('cave', paintCave(w.def.world)); }
       // Inside: the same rock, further back.
       const q = 0.5, ox = mod(cx * q, 256), oy = mod(cy * q, 256);
       for (let y = -oy; y < H; y += 256) for (let x = -ox; x < VW; x += 256) r.imageAt('deep', 0, 0, 256, 256, round(x), round(y), { tint: [0.62, 0.6, 0.72] });
+      for (const [k, tint] of [[0.62, 0.72], [0.78, 1]] as const) { const dy = k < 0.7 ? 60 : 0, X = mod(cx * k + dy * 3, WIDE), Y = mod(cy * k + dy, 256); for (let y = -Y; y < H; y += 256) for (let x = -X; x < VW; x += WIDE) r.imageAt('cave', 0, 0, WIDE, 256, round(x), round(y), { tint: [tint, tint, tint] }); }
       return;
     }
+    if (this.farFor !== w.def.world) { this.farFor = w.def.world; this.strips = [paintFar(w.def.world, 0), paintFar(w.def.world, 1)]; this.strips.forEach((q, i) => r.setImage(`far${i}`, q.image)); }
     for (let x = 0; x < VW; x += 32) r.imageAt('sky', 0, 0, 32, H, x, 0, { glow: 0.5 });
     if (w.def.world === 'eis' || w.def.world === 'kakao') for (let i = 0; i < 40; i++) { const x = mod(hash2(i, 1, 5) * 700 - cx * 0.02, VW + 10), y = hash2(i, 2, 5) * H * 0.5; r.rectAt(round(x), round(y), 1, 1, C.white, 0.35 + 0.5 * abs(sin(t * 1.3 + i))); }
     if (w.def.world === 'wiese') { const x = VW * 0.24, y = H * 0.2; r.disc(cx + x, cy + y, 26, 26, C.cream, 0.4); r.disc(cx + x, cy + y, 19, 19, rgb('#fff6c8'), 1); }
@@ -233,16 +244,13 @@ export class View {
     // Rows of hills. The horizon follows the camera only a little.
     const base = H * 0.7, off = (w.level.h * T + 26 - H - cy);
     lk.far.forEach((f, n) => {
-      const y = round(base - f.lift + off * f.speed * 0.8 + n * 30), first = floor((cx * f.speed - 120) / f.gap), haze = rgb(f.tint);
-      for (let i = first; i <= first + Math.ceil((VW + 240) / f.gap); i++) { const s = f.sheets[floor(hash2(i, n, 31) * f.sheets.length)], x = i * f.gap + hash2(i, n, 32) * f.gap * 0.4 - cx * f.speed; r.spriteAt(at.look(s, 'idle', 0).frame, round(x), y + round(hash2(i, n, 33) * 14) + 4, { flip: hash2(i, n, 34) > 0.5, tint: haze, flash: f.haze }); }
-      r.rectAt(0, y, VW, H - y, rgb(f.ground), 1);
-      const g = rgb(f.ground), shade = (k: number) => [g[0] * k, g[1] * k, g[2] * k] as unknown as Rgb;
-      for (let i = 0; i < 70; i++) { const px = mod(hash2(i, n, 41) * (VW + 40) - cx * f.speed, VW + 40) - 20, py = y + 5 + hash2(i, n, 42) ** 1.6 * 110, k = hash2(i, n, 43); r.rectAt(round(px), round(py), 3 + floor(k * 7), 1 + (k > 0.7 ? 1 : 0), shade(k > 0.45 ? 0.93 : 1.05), 0.9); }
-      if (!f.puffy) { r.rectAt(0, y, VW, 1, shade(1.08)); return; }
-      // The edge of a cloud bank: round heads of two sizes.
-      const from = floor((cx * f.speed) / 2) * 2, head = (X: number, wide: number) => { const q = (mod(X, wide) / wide) * 2 - 1; return Math.sqrt(1 - q * q) * wide * 0.3 * (0.55 + 0.45 * hash2(floor(X / wide), n, 51)); };
-      for (let X = from; X < from + VW + 4; X += 2) { const top = round(max(head(X, 46), head(X + 17, 27), 2)), px = round(X - cx * f.speed); r.rectAt(px, y - top, 2, top + 1, g); r.rectAt(px, y - top, 2, 2, shade(1.07)); if (top > 6) r.rectAt(px, y - top + 6, 2, 1, shade(0.96)); }
+      const strip = this.strips[n], y = round(base - f.lift + off * f.speed * 0.8 + n * 30), ox = round(cx * f.speed), first = floor((cx * f.speed - 120) / f.gap), haze = rgb(f.tint);
+      for (let i = first; i <= first + Math.ceil((VW + 240) / f.gap); i++) { const s = f.sheets[floor(hash2(i, n, 31) * f.sheets.length)], X = round(i * f.gap + hash2(i, n, 32) * f.gap * 0.4); r.spriteAt(at.look(s, 'idle', 0).frame, X - ox, round(y - strip.rise(X)) + 5, { flip: hash2(i, n, 34) > 0.5, tint: haze, flash: f.haze }); }
+      for (let x = -mod(ox, WIDE); x < VW; x += WIDE) r.imageAt(`far${n}`, 0, 0, WIDE, HIGH, x, y - strip.head);
+      r.rectAt(0, y - strip.head + HIGH, VW, max(0, H - y + strip.head - HIGH), [strip.floor[0] / 255, strip.floor[1] / 255, strip.floor[2] / 255], 1);
     });
+    // Sunbeams between the trees.
+    if (w.def.world === 'honig') for (let i = 0; i < 4; i++) { const x = mod(i * 97 - cx * 0.2, VW + 120) - 60, k = 0.05 + 0.03 * sin(t * 0.5 + i * 2); for (let y = 0; y < H * 0.85; y += 3) r.rectAt(round(x - y * 0.3), y, 22 + i * 5, 3, C.gold, k * (1 - y / (H * 0.85))); }
   }
 
   /** Rock and depth outside the map. */
@@ -274,6 +282,54 @@ export class View {
         case Cell.Right: case Cell.Left: spr('band', x, y, { flip: c === Cell.Left }, t); break;
       }
     }
+  }
+
+  /** The lost guest: asleep until found, then hopping along behind the kettle. */
+  private guest(look: string, w: World, t: number) {
+    const { r } = this, at = r.atlas, h = w.hero, s = w.o.guest, name = `gast-${look}`;
+    if (!s) return;
+    if (!w.gotGuest) {
+      const k = mod(t * 0.5, 1);
+      r.light(s.x, s.y - 9, 46, C.pink, 0.6, 0.6); r.sprite(at.look(name, 'schlaf', t).frame, s.x, s.y, { flip: h.x < s.x });
+      r.onTop(() => r.text('z', s.x + 10 + sin(k * 6) * 3, s.y - 22 - k * 14, { color: C.cream, alpha: 1 - k }));
+      return;
+    }
+    // Follows in the kettle's own footsteps, so it never needs to find a way.
+    const last = this.trail[this.trail.length - 1];
+    if (!last || hypot(last.x - this.hx, last.y - this.hy) > 60) this.trail = [{ x: this.hx, y: this.hy, ground: true }]; else if (hypot(last.x - this.hx, last.y - this.hy) > 2) this.trail.push({ x: this.hx, y: this.hy, ground: h.ground });
+    if (this.trail.length > 11) this.trail.splice(0, this.trail.length - 11);
+    if (w.phase === 'dead' || w.phase === 'poof') return;
+    const p = this.trail[0], moving = abs(h.vx) > 14 || !h.ground; r.sprite(at.look(name, 'froh', moving ? t * 1.4 : t * 0.7).frame, p.x, p.y, { flip: h.x < p.x });
+  }
+
+  /** The long table with everybody who came. */
+  private party(list: Seat[], w: World, t: number, cx: number, VW: number) {
+    const { r } = this, at = r.atlas, h = w.hero, floor = 12 * T, seen = (x: number, m = 60) => x > cx - m && x < cx + VW + m, spr = (n: string, x: number, y: number, o = {}) => r.sprite(at.look(n, 'idle', t).frame, x, y, o);
+    let near: Seat | null = null, best = 22;
+    for (const s of list) { const d = abs(s.x - h.x); if (d < best) { best = d; near = s; } }
+    // Lanterns on a string from table to table.
+    for (let x = Math.floor((cx - 40) / 28) * 28; x < cx + VW + 40; x += 28) { const y = 3.6 * T + sin((x / 224) * Math.PI) ** 2 * 26, y2 = 3.6 * T + sin(((x + 28) / 224) * Math.PI) ** 2 * 26, c = [C.gold, C.pink, C.blue, C.mint][mod(x / 28, 4)]; for (let q = 0; q < 14; q++) r.rect(x + q * 2, y + ((y2 - y) * q) / 14, 2, 1, C.ink, 0.8); const sway = sin(t * 1.5 + x) * 1.2; r.rect(x + sway * 0.5, y + 4, 1, 5, C.ink); r.disc(x + sway, y + 12, 5, 6, c, 1); r.rect(x + sway, y + 6, 5, 2, C.ink); r.disc(x + sway - 1, y + 10, 2, 2, C.white, 0.7); r.light(x + sway, y + 12, 34, c, 0.55, 0.4); }
+    for (const s of list) {
+      if (!seen(s.x)) continue;
+      const wide = s.boss ? 30 : 20, back = floor - TOP + (s.boss ? 44 : 27), wood = rgb('#a8643f'), lit = rgb('#c98458'), tall = back - floor + TOP + 16, mid = floor - back + tall / 2; for (const q of [-1, 1]) r.rect(s.x + q * (wide / 2 - 2), floor - back / 2, 3, back, wood); r.rect(s.x, mid, wide, tall, wood); r.rect(s.x, mid - 1, wide - 4, tall - 4, lit); for (const q of [-0.25, 0.25]) r.rect(s.x + wide * q, mid, 2, tall - 6, wood); r.rect(s.x, floor - 12, wide - 4, 2, wood); r.disc(s.x, floor - back, wide / 2, 4, wood); r.disc(s.x, floor - back - 1, 2, 2, s.here ? C.pink : C.cream);
+      if (!s.here) { r.onTop(() => r.text('?', s.x, floor - back - 12 + sin(t * 2 + s.x) * 1.5, { color: C.cream, alpha: 0.8 })); continue; }
+      const hop = s === near ? abs(sin(t * 7)) * 5 : 0, lean = h.x < s.x;
+      if (s.boss) r.sprite(at.look(s.look, s.look === 'baiser' ? 'move' : 'idle', t * 0.6).frame, s.x, TOP + 4 - hop, { flip: lean }); else r.sprite(at.look(s.look, 'froh', (s === near ? t : t * 0.35) + s.x * 0.07).frame, s.x, TOP + 3 - hop, { flip: lean });
+    }
+    const CLOTH: Record<WorldId, [string, string]> = { wiese: ['#fff1e0', '#f0a3a8'], honig: ['#fff0c4', '#f2b552'], eis: ['#f4f8ff', '#a9bdf0'], kakao: ['#f3d9c0', '#b06a58'], sahne: ['#fff4fa', '#c9a6e8'] }, FOOD: Record<WorldId, string[]> = { wiese: ['wiese-hoernchen', 'wiese-erdbeere', 'wiese-korb'], honig: ['honig-topf', 'honig-wabe', 'honig-topf'], eis: ['eis-haufen', 'eis-stange', 'eis-kristall'], kakao: ['kakao-mello', 'kakao-anis', 'kakao-brocken'], sahne: ['sahne-macaron', 'sahne-kirsche', 'sahne-himbeere'] };
+    for (const q of TABLES) {
+      if (q.x > cx + VW || q.x + q.w < cx) continue;
+      const [a, b] = CLOTH[q.world].map(rgb), there = list.filter((s) => s.world === q.world && s.here).length;
+      // The more guests, the more there is to eat.
+      FOOD[q.world].forEach((n, i) => { if (there > i * 2) spr(n, q.x + 41 + i * 76, TOP + 1); }); if (there > 1) spr('stoevchen-an', q.x + 79, TOP + 1);
+      for (const s of list) if (s.world === q.world && s.here) { r.rect(s.x + (s.boss ? -24 : 17), TOP - 3, 7, 6, C.white); r.rect(s.x + (s.boss ? -24 : 17), TOP - 5, 5, 1, rgb('#b8643a')); r.rect(s.x + (s.boss ? -20 : 21), TOP - 3, 2, 3, C.white); }
+      r.rect(q.x + q.w / 2, TOP + 11, q.w + 4, 22, a);
+      for (let x = 0; x < q.w; x += 16) { r.rect(q.x + x + 4, TOP + 11, 8, 22, b, 0.5); r.disc(q.x + x + 8, TOP + 22, 8, 5, x % 32 ? a : b); }
+      for (let y = 0; y < 22; y += 14) r.rect(q.x + q.w / 2, TOP + 4 + y, q.w + 4, 7, b, 0.5);
+      r.rect(q.x + q.w / 2, TOP + 1, q.w + 6, 2, C.white); r.rect(q.x + q.w / 2, TOP + 3, q.w + 4, 1, C.ink, 0.25);
+      for (const x of [10, q.w - 10]) r.rect(q.x + x, TOP + 38, 5, 22, rgb('#8a4f38'));
+    }
+    if (near) { const s = near as Seat; this.bubble(s.text, s.x, TOP - (s.boss ? 58 : 36)); }
   }
 
   /** Piping bags, with a dotted line that shows where the flight goes. */
@@ -470,7 +526,7 @@ export class View {
     for (let i = 0; i < w.maxHp; i++) { const full = i < w.hp, pop = this.heartPop * (i === w.hp || (full && this.lampPop > 0) ? 1 : 0); spr(full ? 'h-herz' : 'h-herz-leer', this.safeLeft + 14 + i * 15, top + (w.hp === 1 && full ? sin(t * 8) * 1.2 : 0), 1 + pop * 0.5); }
     const y = top + 19;
     if (f.note) r.text(f.note, this.safeLeft + 8, y + 1, { align: 0, screen: true });
-    else { r.spriteAt(at.look('zucker', 'idle', 0).frame, this.safeLeft + 14, y + 6, { sx: 1 + this.sugarPop * 0.35, sy: 1 + this.sugarPop * 0.35 }); r.text(String(w.gotSugar.size), this.safeLeft + 24, y + 1, { align: 0, screen: true }); }
+    else { r.spriteAt(at.look('zucker', 'idle', 0).frame, this.safeLeft + 14, y + 6, { sx: 1 + this.sugarPop * 0.35, sy: 1 + this.sugarPop * 0.35 }); r.text(String(w.sugar), this.safeLeft + 24, y + 1, { align: 0, screen: true }); }
     if (w.shield > 0) for (let i = 0; i < w.shield; i++) spr('h-lappen', this.safeLeft + 14 + (w.maxHp + i) * 15, top);
     if (f.tower) this.towerHud(w, t, VW, f.tower, top);
     const n = w.level.spoons.length; for (let i = 0; i < n; i++) spr(w.gotSpoons.has(i) ? 'h-loeffel' : 'h-loeffel-leer', this.safeLeft + 56 + i * 15, y, 1 + sin(this.spoonPop[i] * 6) * this.spoonPop[i] * 0.8);

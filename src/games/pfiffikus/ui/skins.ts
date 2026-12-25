@@ -1,4 +1,4 @@
-interface Skin { id: string; name: string; need: 'loeffel' | 'uhr' | 'turm' | 'torte'; much: number; body: string; dot: string; trim: string; knob: string; cheek: string; shoe: string; plain: boolean }
+interface Skin { id: string; name: string; need: 'loeffel' | 'uhr' | 'turm' | 'torte' | 'gast'; much: number; body: string; dot: string; trim: string; knob: string; cheek: string; shoe: string; plain: boolean }
 /** Kettles to choose from. Golden spoons, clock medals or metres in the steam tower open them. */
 export const SKINS = [
   { id: 'rot', name: 'Emaille', need: 'loeffel', much: 0, body: '#e8504f', dot: '#fff1dc', trim: '#fff1dc', knob: '#ffc83d', cheek: '#ff9b8f', shoe: '#6b3a4a', plain: false },
@@ -12,6 +12,8 @@ export const SKINS = [
   { id: 'taube', name: 'Fliederblau', need: 'uhr', much: 8, body: '#8fa6f0', dot: '#ffe9f4', trim: '#fff6e0', knob: '#ffb14f', cheek: '#ffa3bd', shoe: '#4b4f8f', plain: false },
   { id: 'guss', name: 'Zuckerguss', need: 'loeffel', much: 70, body: '#fff0f4', dot: '#ff8fb4', trim: '#c9a8f0', knob: '#e23b57', cheek: '#ff9bb5', shoe: '#9a6fb0', plain: false },
   { id: 'gold', name: 'Goldkanne', need: 'torte', much: 1, body: '#ffcb4a', dot: '#fff6d0', trim: '#fff3c4', knob: '#e8506f', cheek: '#ff9f6b', shoe: '#a8643a', plain: true },
+  { id: 'marmelade', name: 'Marmelade', need: 'gast', much: 10, body: '#c8315c', dot: '#ffd9e2', trim: '#ffd35c', knob: '#8fd06f', cheek: '#ff93a6', shoe: '#7a2347', plain: false },
+  { id: 'fest', name: 'Festtag', need: 'gast', much: 30, body: '#8fdcd0', dot: '#ff7f9e', trim: '#fff6e0', knob: '#ffc83d', cheek: '#ffa3b5', shoe: '#7f5ac0', plain: false },
 ] as const satisfies readonly Skin[];
 export type SkinId = (typeof SKINS)[number]['id'];
 

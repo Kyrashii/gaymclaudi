@@ -249,3 +249,7 @@
 - Dampfnudel: sim/tage.json holds 400 daily rides, day 0 is 2026-12-25. They repeat after that, append only. A missed day can be ridden for a week, so nobody is punished for a break.
 - Dampfnudel: no timers on the journey. Hurry lives only in the signal box, which is optional.
 - Dampfnudel: rows and columns swap when the phone lies on its side, so cells keep their size.
+- The land behind Pfiffikus' levels is painted by code once per world as two 512 px strips, instead of sprites on flat bands: more detail, fewer draws, and nothing to load.
+- Every Pfiffikus level hides one lost breakfast guest. Finding them counts at once, like a spoon, and they follow only for show, so nobody has to escort them.
+- The long table in Pfiffikus is an ordinary level without foes, so walking, bubbles and the way out need no second set of rules.
+- Foes popped in one go without landing pay growing sugar, at most five a foe, so chains are worth trying but no farm.

@@ -82,4 +82,16 @@ export default async ({ page, check, drag }) => {
   await world('Object.assign(w, { hp: 1, safe: 0 }) && w.hurt(0) && 0');
   await page.waitForSelector('.pf-over .pf-tally');
   check(await page.evaluate(() => { const d = __game.debug; return d.feast === null && d.progress.data.torte.run === null && d.progress.data.torte.wins === 0; }), 'the lost feast is still open');
+
+  // A lost guest: found in a level, seated at the long table, still there after a reload.
+  await page.evaluate(() => { const d = __game.debug; d.start('wiese-2'); Object.assign(d.world.hero, { x: d.world.o.guest.x, y: d.world.o.guest.y }); });
+  await page.waitForFunction(() => __game.debug.world.gotGuest);
+  await page.reload();
+  await page.waitForSelector('[data-ready]');
+  await page.locator('.pf-start .key', { hasText: 'Zur Karte' }).tap();
+  await page.locator('.pf-nav button', { hasText: 'Tisch' }).tap();
+  await page.waitForFunction(() => __game.debug.mode === 'tisch');
+  check(await page.evaluate(() => { const s = __game.debug.party; return s.length === 30 && s.find((q) => q.look === 'gast-butter').here && !s.find((q) => q.look === 'gast-ei').here; }), 'the found guest does not sit at the table');
+  await world('Object.assign(h, { x: w.level.exit.x, y: w.level.exit.y }) && 0');
+  await page.waitForFunction(() => __game.debug.mode === 'map');
 };

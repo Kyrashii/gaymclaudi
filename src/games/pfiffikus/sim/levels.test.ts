@@ -2,8 +2,9 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { LEVELS } from '../levels';
 import { BASIC, inDanger, newHero, stepHero, type Pad } from './hero';
-import { Level, type Spot } from './level';
-import { survey, type Way } from './solver';
+import { Cell, Level, T, type Spot } from './level';
+import { gastOf, spotOf } from '../levels/gaeste';
+import { solve, survey, type Way } from './solver';
 import { Terrain } from './terrain';
 
 /**
@@ -35,7 +36,24 @@ describe.each(LEVELS)('$id $name', (def) => {
     if (works) return;
     const { bad, ways: found } = survey(l, BASIC);
     expect(bad).toEqual([]);
-    ways[def.id] = Object.fromEntries(found.map((w: Way) => [w.name, `${w.from} ${pack(w.pads)}`]));
+    ways[def.id] = { ...(known?.gast ? { gast: known.gast } : {}), ...Object.fromEntries(found.map((w: Way) => [w.name, `${w.from} ${pack(w.pads)}`])) };
     if (process.env.WEGE) writeFileSync(file, `${JSON.stringify(ways, null, 1)}\n`);
+  }, 180000);
+  const guest = gastOf(def.id);
+  it.runIf(guest)('has a lost guest that can be found', () => {
+    const spot = spotOf(guest!), [x, y] = guest!.spot, stops = [l.start, ...l.lamps], known = /^(\d+) (.+)$/.exec(ways[def.id]?.gast ?? '');
+    expect([l.at(x, y), l.at(x, y - 1)]).toEqual([Cell.Air, Cell.Air]);
+    expect([Cell.Solid, Cell.Ice, Cell.Honey, Cell.Plank]).toContain(l.at(x, y + 1));
+    expect(l.foes.every((f) => Math.hypot(f.x - spot.x, f.y - spot.y) > 3 * T)).toBe(true);
+    if (known && walk(l, stops[Number(known[1])], spot, unpack(known[2]), false)) return;
+    const near = stops.map((s, i) => [i, s.x] as const).filter(([, sx]) => sx <= spot.x + 40).map(([i]) => i).reverse().slice(0, 2);
+    for (const i of near) {
+      const r = solve(l, { hero: newHero(stops[i].x, stops[i].y), terrain: new Terrain(l) }, spot, BASIC);
+      if (!r) continue;
+      ways[def.id] = { ...ways[def.id], gast: `${i} ${pack(r.pads)}` };
+      if (process.env.WEGE) writeFileSync(file, `${JSON.stringify(ways, null, 1)}\n`);
+      return;
+    }
+    expect.fail(`nobody can reach ${guest!.name}`);
   }, 180000);
 });
