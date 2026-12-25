@@ -253,3 +253,5 @@
 - Every Pfiffikus level hides one lost breakfast guest. Finding them counts at once, like a spoon, and they follow only for show, so nobody has to escort them.
 - The long table in Pfiffikus is an ordinary level without foes, so walking, bubbles and the way out need no second set of rules.
 - Foes popped in one go without landing pay growing sugar, at most five a foe, so chains are worth trying but no farm.
+- The canvas listens for clicks without doing anything, because Chrome otherwise gives a touch near a button to that button. The price: a thumb that just misses a button plays the game instead, so buttons have to be big enough by themselves.
+- CSS and keyframes of a game are limited to it by the build, because Astro puts the CSS of all games on every game page. Pfiffikus and Pfotenflitzer had both picked the prefix `pf-` and styled each other.
