@@ -66,7 +66,7 @@ export default async ({ page, check, drag }) => {
   await game('d.putt(Math.PI / 2, 0.6)');
   await wait('w.armed');
   await page.touchscreen.tap(180, 400);
-  await wait('!s.treat && b.h > 0.5');
+  await wait('!s.treat && w.ball.h > 0.5');
   check((await game('s.strokes')) === 1 && (await game('d.progress.data.treats')).join() === 'hopp', 'a tap does not use the treat');
   await wait('w.ready || s.mode === "cup"');
   if ((await game('s.mode')) !== 'cup') await game('(b.x = w.c.def.cup[0], b.y = w.c.def.cup[1] - 0.6, b.h = w.c.floorAt(b.x, b.y) + 0.2, d.putt(Math.PI / 2, 0.12))');
@@ -74,7 +74,7 @@ export default async ({ page, check, drag }) => {
   const booked = await game('d.progress.data.totals.holes');
   await page.getByText('Zeitlupe').tap();
   await wait('d.mode === "reel" && s.mode !== "cup"');
-  await page.getByText('Nächste Bahn').waitFor({ timeout: 30000 });
+  await page.getByText('Nochmal', { exact: true }).waitFor({ timeout: 30000 });
   check((await game('d.progress.data.totals.holes')) === booked, 'the slow motion books the hole again');
 
   // Two people: the phone is handed over after each one, and a closed tab keeps the turn.
