@@ -17,7 +17,9 @@ const zahl = (n: number) => Math.round(n).toLocaleString('de-DE');
 const uhr = (s: number) => `${Math.floor(Math.ceil(s) / 60)}:${String(Math.ceil(s) % 60).padStart(2, '0')}`;
 export type Wer = FigurId | 'hilde';
 
+export interface Duell { platz: PlatzId; unten: FigurId[]; oben: FigurId[] }
 export interface Aktionen {
+  zwei(d: Duell): void;
   ton(t: Ton): void; tick(): void; spiele(s: Spiel): void; weiter(): void; tag(): void; endlos(): void; frei(i: number): void; hinten(p: PlatzId): void; farben(): void; trainiert(): void;
 }
 
@@ -90,11 +92,25 @@ export class Ui {
   }
 
   /* ------------------------------------------------------------ extras and changing room */
+  /** Setting up a match for two: one phone in the middle, nothing to unlock. */
+  zuZweit(d: Duell = this.wuerfeln(this.p.data.platz)) {
+    const offen = PLATZ_IDS.filter((x) => this.p.platzOffen(x)), i = offen.indexOf(d.platz), pl = PLAETZE[d.platz]; this.a.hinten(d.platz);
+    const reihe = (ids: FigurId[], art: 'heim' | 'gast', name: string) => el('div', 'hk-mann', el('h3', '', name), el('div', '', ...ids.map((id) => el('span', '', this.kopf(id, art), FIGUREN[id].name)))), pfeil = (n: number, s: string, name: string) => { const b = this.key(s, 'hk-pfeil', () => this.zuZweit({ ...d, platz: offen[i + n] })); b.ariaLabel = name; b.disabled = !offen[i + n]; return b; };
+    this.show(this.seite('Zu zweit', () => this.extras(), 'hk-voll', el('div', 'hk-liste hk-duell', el('p', 'hk-regel', 'Legt das Handy zwischen euch. Jeder spielt auf seiner Hälfte des Bildschirms.'),
+      reihe(d.oben, 'gast', 'Oben'), el('div', 'hk-ort', pfeil(-1, '‹', 'Voriger Platz'), el('div', '', el('h3', '', pl.name), el('p', '', pl.hinweis)), pfeil(1, '›', 'Nächster Platz')), reihe(d.unten, 'heim', 'Unten'),
+      el('div', 'hk-paar', this.key('Neu mischen', 'key quiet', () => this.zuZweit(this.wuerfeln(d.platz))), this.key('Anpfiff', 'key', () => this.a.zwei(d))))));
+  }
+  private wuerfeln(platz: PlatzId): Duell { const l = [...FIGUR_IDS]; for (let i = l.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [l[i], l[j]] = [l[j], l[i]]; } return { platz: this.p.platzOffen(platz) ? platz : 'wiese', unten: l.slice(0, 4), oben: l.slice(4, 8) }; }
+  zweiEnde(w: World, nochmal: () => void, raus: () => void) {
+    const unten = w.tore[0] > w.tore[1], zettel = (um: boolean) => el('div', `hk-stand${um ? ' um' : ''}`, el('span', '', um ? 'Du' : 'Du'), el('b', '', um ? `${w.tore[1]} : ${w.tore[0]}` : `${w.tore[0]} : ${w.tore[1]}`), el('span', '', um !== unten ? 'Gewonnen!' : 'Knapp vorbei'));
+    this.show(el('div', 'hk-hinter', el('div', 'hk-zettel sieg', zettel(true), el('h2', '', unten ? 'Unten gewinnt!' : 'Oben gewinnt!'), zettel(false), this.key('Revanche', 'key', nochmal), this.key('Andere Teams', 'hk-text', raus, 'back'))));
+  }
   extras() {
     const { p } = this, d = p.data, h = heute(), runde = d.tag.datum === h ? d.tag.runde : 0, frei = FREISTOESSE.reduce((n, f) => n + [1, 2, 4].filter((k) => (d.freistoss[f.id] ?? 0) & k).length, 0);
     const reihe = (i: Icon, name: string, text: string, rechts: Kid, run: (() => void) | null) => { const b = this.key([icon(i, 1.5), el('span', 'hk-was', el('strong', '', name), el('small', '', text)), rechts], 'hk-reihe', () => run?.()); b.disabled = !run; return b; };
     this.show(this.seite('Extras', this.home, 'hk-voll', el('div', 'hk-liste',
       reihe('freistoss', 'Freistoßschule', 'Kurven üben: vorbei an Mauern, durch die Blüten, ins Tor.', el('span', 'hk-topf', icon('stern', 0.7), `${frei}/${FREISTOESSE.length * 3}`), () => this.freistoesse()),
+      reihe('team', 'Zu zweit', 'Ein Handy, zwei Daumen, ein Ball.', null, () => this.zuZweit()),
       reihe('tag', 'Tagespokal', runde >= 3 ? 'Heute schon gewonnen. Morgen gibt es einen neuen.' : `Jeden Tag drei neue Gegner. ${runde ? `Weiter mit Runde ${runde + 1}.` : 'Drei Siege, ein Pokal.'}`, el('span', 'hk-topf', icon('pokal', 0.7), String(d.tag.pokale)), runde >= 3 ? null : () => this.a.tag()),
       reihe('endlos', 'Dauerlauf', p.endlosOffen ? 'Immer stärkere Gegner, bis du verlierst.' : 'Öffnet nach dem Rübenfinale.', el('span', 'hk-topf', icon('stern', 0.7), String(d.endlos)), p.endlosOffen ? () => this.a.endlos() : null),
       el('div', 'hk-zahlen', el('h3', '', 'Vereinsbuch'), ...([['Spiele', d.zahlen.spiele], ['Siege', d.zahlen.siege], ['Tore', d.zahlen.tore], ['Brummtore', d.zahlen.brumm], ['Pässe', d.zahlen.paesse]] as const).map(([n, v]) => el('p', '', n, el('b', '', zahl(v))))))));
@@ -112,14 +128,23 @@ export class Ui {
 
   /* ------------------------------------------------------------ during a match */
   hud(w: World | null, gast = '', frei?: Freistoss) {
-    this.hudEl?.remove(); this.hudEl = null; this.bits = {}; this.alt = {}; this.tipp(null); this.rufEl?.remove(); if (!w) return; const b = this.bits, bl = (t: 0 | 1) => { const e = el('span', `hk-bluten t${t}`, ...Array.from({ length: w.braucht(t) }, () => icon('blume', 0.6))); return e; };
+    this.hudEl?.remove(); this.hudEl = null; this.bits = {}; this.alt = {}; this.tipp(null); this.rufEl?.remove(); this.zeitlupe(false); this.zwei = null; if (!w) return;
+    if (w.a.zwei) {
+      this.zwei = ([0, 1] as const).map((t) => { const wir = el('b', '', '0'), die = el('b', '', '0'), z = el('span', 'hk-uhr', ''), blume = el('span', 'hk-bluten t0', ...Array.from({ length: w.braucht(t) }, () => icon('blume', 0.6))); return { e: el('div', `hk-halb t${t}`, el('div', 'hk-tafel', el('span', `hk-seite${t}`, 'Du'), wir, z, die), el('div', 'hk-unter', blume)), wir, die, z, blume }; });
+      this.hudEl = el('div', 'hk-hud', ...this.zwei.map((z) => z.e)); this.root.prepend(this.hudEl); return;
+    }
+    const b = this.bits, bl = (t: 0 | 1) => { const e = el('span', `hk-bluten t${t}`, ...Array.from({ length: w.braucht(t) }, () => icon('blume', 0.6))); return e; };
     if (frei) { b.blumen = el('span', 'hk-bluten t0', ...frei.blumen.map(() => icon('blume', 0.75))); this.hudEl = el('div', 'hk-hud', el('div', 'hk-tafel frei', el('b', '', frei.name)), el('div', 'hk-unter', b.blumen)); this.root.prepend(this.hudEl); return; }
     b.a = el('b', '', '0'); b.b = el('b', '', '0'); b.uhr = el('span', 'hk-uhr', ''); b.f0 = bl(0); b.f1 = bl(1);
     this.hudEl = el('div', 'hk-hud', el('div', 'hk-tafel', el('span', 'hk-seite0', 'Wir'), b.a, b.uhr, b.b, el('span', 'hk-seite1', gast)), el('div', 'hk-unter', b.f0, b.f1)); this.root.prepend(this.hudEl);
   }
+  private zwei: { e: HTMLElement; wir: HTMLElement; die: HTMLElement; z: HTMLElement; blume: HTMLElement }[] | null = null; private lupe: HTMLElement | null = null;
+  /** Black bars while a goal is shown once more. */
+  zeitlupe(an: boolean) { this.lupe?.remove(); this.lupe = null; if (an) { this.rufEl?.remove(); this.lupe = el('div', 'hk-lupe', el('b', '', 'Zeitlupe'), el('span', '', 'Tippen zum Überspringen')); this.root.append(this.lupe); } }
   private put(k: string, v: string, f: () => void) { if (this.alt[k] !== v) { this.alt[k] = v; f(); } }
   tick(w: World) {
     const b = this.bits; if (!this.hudEl) return;
+    if (this.zwei) { const z = w.golden ? 'Gold' : uhr(w.zeit); this.zwei.forEach((h, i) => { const t = i as 0 | 1; this.put(`z${t}`, `${w.tore} ${z} ${w.bluten[t]}`, () => { const neu = String(w.tore[t]); if (h.wir.textContent !== neu) { h.wir.textContent = neu; this.hupf(h.wir); } h.die.textContent = String(w.tore[1 - t]); h.z.textContent = z; h.z.classList.toggle('knapp', !w.golden && w.zeit <= 10); [...h.blume.children].forEach((c, n) => c.classList.toggle('an', n < w.bluten[t])); h.blume.classList.toggle('voll', w.brummt(t)); }); }); return; }
     if (b.blumen) return this.put('bl', String(w.gepflueckt.size), () => [...b.blumen.children].forEach((c, i) => c.classList.toggle('an', i < w.gepflueckt.size)));
     this.put('a', String(w.tore[0]), () => { b.a.textContent = String(w.tore[0]); this.hupf(b.a); }); this.put('b', String(w.tore[1]), () => { b.b.textContent = String(w.tore[1]); this.hupf(b.b); });
     const z = w.schonung ? 'Übung' : w.golden ? 'Gold' : uhr(w.zeit); this.put('u', z, () => { b.uhr.textContent = z; b.uhr.classList.toggle('knapp', !w.golden && !w.schonung && w.zeit <= 10); });
@@ -130,16 +155,16 @@ export class Ui {
   /** A lesson that stays until it is done. */
   tipp(s: { titel: string; text: string; geste: 'ziehen' | 'tippen' | 'wischen' | 'bogen' } | null) { this.tippEl.hidden = !s; if (s) this.tippEl.replaceChildren(el('i', `hk-geste ${s.geste}`, el('b')), el('span', '', el('strong', '', s.titel), s.text)); }
   /** Big banner for goals and special shots. */
-  ruf(gross: string, klein: string, wer: Wer | null, art: 'heim' | 'gast', cls = '', sek = 2) { this.rufEl?.remove(); clearTimeout(this.rufT); const e = el('div', `hk-ruf ${cls}`, wer && this.kopf(wer, art), el('div', '', el('b', '', gross), el('small', '', klein))); this.rufEl = e; this.root.append(e); this.rufT = window.setTimeout(() => { e.classList.add('weg'); this.rufT = window.setTimeout(() => e.remove(), 300); }, sek * 1000); }
+  ruf(gross: string, klein: string, wer: Wer | null, art: 'heim' | 'gast', cls = '', sek = 2) { this.rufEl?.remove(); clearTimeout(this.rufT); const band = (um: string) => el('div', `hk-ruf ${cls}${um}`, wer && this.kopf(wer, art), el('div', '', el('b', '', gross), el('small', '', klein))), e = el('div', 'hk-rufe', band(''), this.zwei && band(' um')); this.rufEl = e; this.root.append(e); this.rufT = window.setTimeout(() => { e.classList.add('weg'); this.rufT = window.setTimeout(() => e.remove(), 300); }, sek * 1000); }
 
   /* ------------------------------------------------------------ after a match */
-  ende(w: World, q: Partie, l: Lohn, o: { nochmal: (() => void) | null; weiter: [string, () => void] | null; raus: () => void }) {
+  ende(w: World, q: Partie, l: Lohn, o: { nochmal: (() => void) | null; weiter: [string, () => void] | null; hilfe?: (() => void) | null; raus: () => void }) {
     const sieg = w.tore[0] > w.tore[1], s = q.modus === 'saison' ? spiel(q.id) : null, topf = el('span', '', '0'), sterne = s ? el('ul', 'hk-ziele', ...[['Gewonnen', 1], [BONUS[s.bonus[0]], 2], [BONUS[s.bonus[1]], 4]].map(([t, k]) => el('li', '', icon('sternleer', 0.95), t as string))) : null;
     const neu = l.frei.map((id) => el('div', 'hk-neu', this.kopf(id), el('span', '', el('b', '', `${FIGUREN[id].name} spielt jetzt bei euch!`), el('small', '', `${SUPERS[FIGUREN[id].super].name} und ${FIGUREN[id].gabe[0]}`))));
     const zahlen = el('div', 'hk-werte', ...([['Schüsse', w.stat.schuesse], ['Pässe', w.stat.paesse], ['Geklaut', w.stat.klau], ['Gehalten', w.stat.gehalten]] as const).map(([n, v]) => el('span', '', el('b', '', String(v)), n)));
     this.show(el('div', 'hk-hinter', el('div', `hk-zettel${sieg ? ' sieg' : ''}`, el('h2', '', sieg ? (s?.pokal ? 'Pokal geholt!' : q.modus === 'tag' && q.runde === 2 ? 'Tagespokal!' : 'Gewonnen!') : 'Verloren'), el('div', 'hk-stand', el('span', '', 'Wir'), el('b', '', `${w.tore[0]} : ${w.tore[1]}`), el('span', '', PLAETZE[q.platz].verein)), sterne,
       l.rekord && el('p', 'hk-rekord', `Neuer Rekord: ${this.p.data.endlos} ${this.p.data.endlos === 1 ? 'Sieg' : 'Siege'} am Stück`), !sieg && el('p', '', 'Kopf hoch! Mit Nektar kannst du dein Team trainieren.'), el('p', 'hk-plusnektar', icon('nektar', 1), topf), zahlen, ...neu,
-      o.weiter && this.key(o.weiter[0], 'key', o.weiter[1]), o.nochmal && this.key('Noch mal', `key${o.weiter ? ' quiet' : ''}`, o.nochmal), this.key(q.modus === 'saison' ? 'Zur Saison' : 'Zurück', 'hk-text', o.raus, 'back'))));
+      o.weiter && this.key(o.weiter[0], 'key', o.weiter[1]), o.hilfe && this.key(['Mit Rückenwind', el('small', '', 'Die anderen lassen es ruhiger angehen')], 'key hk-main', o.hilfe), o.nochmal && this.key('Noch mal', `key${o.weiter || o.hilfe ? ' quiet' : ''}`, o.nochmal), this.key(q.modus === 'saison' ? 'Zur Saison' : 'Zurück', 'hk-text', o.raus, 'back'))));
     [1, 2, 4].forEach((k, i) => { if (s && l.sterne & k) this.timer.push(window.setTimeout(() => { const li = sterne!.children[i] as HTMLElement; li.classList.add('da'); li.firstElementChild!.replaceWith(icon('stern', 0.95)); this.a.ton('stern'); }, 450 + i * 420)); });
     const n = 24; for (let i = 1; i <= n; i++) this.timer.push(window.setTimeout(() => { topf.textContent = `+${Math.round((l.nektar * i) / n)}`; }, 300 + i * 45)); if (l.frei.length) this.timer.push(window.setTimeout(() => this.a.ton('neu'), 1700));
   }

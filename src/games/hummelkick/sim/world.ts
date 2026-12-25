@@ -30,7 +30,7 @@ export type Ereignis =
 export interface Kader { id: FigurId; stats: Stats }
 /** A set piece: one shot at a goal past figures that stand or pace. */
 export interface Szene { x: number; y: number; /** x, y and how far they pace sideways. */ mauer: [number, number, number][]; torwart: boolean; blumen: [number, number][] }
-export interface Aufbau { szene?: Szene; platz: PlatzId; heim: Kader[]; gast: Kader[]; regeln: Regeln; staerke: number; seed: number; /** Skill of our own helpers. */ hilfe?: number }
+export interface Aufbau { szene?: Szene; platz: PlatzId; heim: Kader[]; gast: Kader[]; regeln: Regeln; staerke: number; seed: number; /** Skill of our own helpers. */ hilfe?: number; /** A second thumb steers the guests. */ zwei?: boolean }
 export interface Stand { tore: [number, number]; zeit: number; bluten: [number, number]; stat: Statistik; golden: number }
 
 const neueStatistik = (): Statistik => ({ paesse: 0, klau: 0, brumm: 0, kurve: 0, frueh: 0, fern: 0, schuetzen: [], schuesse: 0, gehalten: 0 });
@@ -41,12 +41,19 @@ export class World {
   phase: 'anstoss' | 'spiel' | 'tor' | 'ende' = 'anstoss'; phaseT = 0;
   zeit: number; uhr = 0; tore: [number, number]; bluten: [number, number] = [0, 0]; stat = neueStatistik(); golden = 0;
   events: Ereignis[] = [];
-  /** The player the thumb steers. */
-  active: Player; auto = false; stick = { x: 0, y: 0 };
+  /** The players the thumbs steer. Without a second thumb only the first one counts. */
+  aktiv: [Player, Player]; auto = false; stick: [{ x: number; y: number }, { x: number; y: number }] = [{ x: 0, y: 0 }, { x: 0, y: 0 }];
+  get active() { return this.aktiv[0]; } set active(p: Player) { this.aktiv[0] = p; }
+  /** Is this side steered by somebody? */
+  hand(t: 0 | 1) { return t ? !!this.a.zwei : !this.auto; }
+  /** Guests led by the machine: weaker or stronger with the difficulty. */
+  private fremd(p: Player) { return p.team === 1 && !this.a.zwei; }
   /** Current half widths of the goals, [top, bottom]. */
   weite: [number, number]; wind = { x: 0, y: 0, t: 6 }; welle = { t: 9, x: W + 40, an: false };
   letzterSchuetze: Player | null = null; ansagen = 0; private lottiZahl = 0; private anstossTeam: 0 | 1 = 0; private nachspiel = 0;
   skill: [number, number];
+  /** Seconds the same player has kept Hilde. She gets dizzy from a long run on one foot and is easier to take. */
+  allein = 0;
   /** First lesson: the clock rests and nobody steals. */
   schonung = false; gepflueckt = new Set<number>(); ausgang: '' | 'tor' | 'daneben' = ''; private ruhe = 0;
 
@@ -56,7 +63,7 @@ export class World {
     [a.heim, a.gast].forEach((k, team) => k.slice(0, a.regeln.feld[team] + 1).forEach((m, slot) => this.players.push({ team: team as 0 | 1, slot, id: m.id, stats: m.stats, talent: FIGUREN[m.id].talent, x: 0, y: 0, vx: 0, vy: 0, dx: 0, dy: team ? 1 : -1, tat: 'lauf', t: 0, cool: 0, sprint: 0, zx: 0, zy: 0, denk: 0, druck: 0 })));
     for (const p of this.players) if (p.talent === 'vorrat') this.bluten[p.team] = 1;
     if (stand) { this.tore = [...stand.tore]; this.zeit = stand.zeit; this.bluten = [...stand.bluten]; this.stat = structuredClone(stand.stat); this.golden = stand.golden; }
-    this.active = this.players[1];
+    this.aktiv = [this.players[1], this.players.find((p) => p.team === 1 && p.slot === 1) ?? this.players[1]];
     if (a.szene) this.aufstellen(); else this.anstoss(0);
   }
   stand(): Stand { return structuredClone({ tore: this.tore, zeit: this.zeit, bluten: this.bluten, stat: this.stat, golden: this.golden }); }
@@ -68,11 +75,13 @@ export class World {
   zielY(t: 0 | 1) { return t ? H : 0; }
   braucht(t: 0 | 1) { return this.a.regeln.brumm ? 2 : this.players.some((p) => p.team === t && p.talent === 'star') ? 3 : 4; }
   brummt(t: 0 | 1) { return this.bluten[t] >= this.braucht(t); }
+  /** 0 = fresh, 1 = as dizzy as it gets. Keepers do not run with her. */
+  get schwindel() { return this.ball.owner?.slot && !this.schonung ? clamp((this.allein - 1.8) / 2.4) : 0; }
   tempo(p: Player) {
     let v = p.slot ? 60 + p.stats.tempo * 5 : 92;
     if (p.team && this.schonung) v *= 0.55;
-    if (p.team) v *= 0.84 + this.skill[1] * 0.2;
-    if (this.ball.owner === p && p.talent !== 'haken') v *= 0.9;
+    if (this.fremd(p)) v *= 0.88 + this.skill[1] * 0.14;
+    if (this.ball.owner === p) v *= (p.talent === 'haken' ? 1 : 0.9) - 0.16 * this.schwindel;
     if (p.sprint > 0) v *= 1.3;
     if (p.talent !== 'wasser' && inOval(this.land.pfuetzen, p.x, p.y)) v *= 0.68;
     if (this.players.some((q) => q.team !== p.team && q.talent === 'schleim' && Math.hypot(q.x - p.x, q.y - p.y) < 34)) v *= 0.78;
@@ -82,22 +91,22 @@ export class World {
 
   /* ------------------------------------------------ the thumb */
   /** Finger lifted quickly without a direction: pass, tackle, or throw. */
-  tipp() {
-    const { ball: b, active: p } = this;
+  tipp(t: 0 | 1 = 0) {
+    const { ball: b } = this, p = this.aktiv[t];
     if (this.a.szene) return;
     if (this.phase !== 'spiel' || b.super) return;
     if (b.owner === p) { const to = this.besterPass(p, p.dx, p.dy, 0.6); if (to) this.pass(p, to); else this.schuss(p, CX, 0.5, 0); }
-    else if (b.owner?.team !== 0) this.graetsche(p, b.x - p.x, b.y - p.y);
+    else if (b.owner?.team !== t) this.graetsche(p, b.x - p.x, b.y - p.y);
   }
   /** A flick. `kraft` 0..1, `bogen` the bend of the finger's path, positive to the right of the direction. */
-  wisch(dx: number, dy: number, kraft: number, bogen: number) {
-    const { ball: b, active: p } = this, l = Math.hypot(dx, dy) || 1; dx /= l; dy /= l;
+  wisch(dx: number, dy: number, kraft: number, bogen: number, t: 0 | 1 = 0) {
+    const { ball: b } = this, p = this.aktiv[t], s = t ? 1 : -1, l = Math.hypot(dx, dy) || 1; dx /= l; dy /= l;
     if (this.a.szene) return this.frei(dx, dy, kraft, bogen);
     if (this.phase !== 'spiel' || b.super) return;
-    if (b.owner !== p) { if (b.owner?.team !== 0) this.graetsche(p, dx, dy); return; }
+    if (b.owner !== p) { if (b.owner?.team !== t) this.graetsche(p, dx, dy); return; }
     p.dx = dx; p.dy = dy;
-    const dist = b.y, hit = dy < -0.15 ? b.x + (dx / -dy) * dist : NaN, half = this.weite[0], extra = 14 + dist * 0.2, atGoal = Math.abs(hit - CX) < half + extra;
-    const to = p.slot || dy > -0.2 ? this.besterPass(p, dx, dy, 1) : this.besterPass(p, dx, dy, 0.8);
+    const vor = dy * s, dist = Math.abs(this.zielY(t) - b.y), hit = vor > 0.15 ? b.x + (dx / vor) * dist : NaN, half = this.weite[t], extra = 14 + dist * 0.2, atGoal = Math.abs(hit - CX) < half + extra;
+    const to = p.slot || vor < 0.2 ? this.besterPass(p, dx, dy, 1) : this.besterPass(p, dx, dy, 0.8);
     if (p.slot && atGoal && (dist < 235 ? kraft > 0.22 || !to : !to || kraft > 0.85)) return this.schuss(p, clamp(hit, CX - half + 7, CX + half - 7), kraft, bogen);
     if (to) return this.pass(p, to, bogen);
     this.kick(p, dx, dy, 190 + kraft * 90, 60 + kraft * 70, 0);
@@ -135,14 +144,14 @@ export class World {
     p.tat = 'schuss'; p.t = 0.24; p.dx = dx; p.dy = dy; p.sprint = 0;
   }
   pass(p: Player, to: Player, bogen = 0) {
-    const b = this.ball, sk = p.team ? 0.5 + this.skill[1] * 0.5 : 1, wackel = (this.rng.next() - 0.5) * 0.16 * (1.15 - p.stats.gefuehl / 11) * (2 - sk);
-    let tx = to.x, ty = to.y, d = Math.hypot(tx - b.x, ty - b.y), t = d / 185;
+    const b = this.ball, sk = this.fremd(p) ? 0.5 + this.skill[1] * 0.5 : 1, wackel = (this.rng.next() - 0.5) * 0.16 * (1.15 - p.stats.gefuehl / 11) * (2 - sk);
+    let tx = to.x, ty = to.y, d = Math.hypot(tx - b.x, ty - b.y), t = d / 215;
     tx = clamp(to.x + to.vx * t * 0.8, 10, W - 10); ty = clamp(to.y + to.vy * t * 0.8, 12, H - 12); d = Math.hypot(tx - b.x, ty - b.y) || 1;
     // A blocked lane or a puddle in between is played over.
     const hoch = this.gasse(p.team, b.x, b.y, tx, ty) < 12 || (d > 60 && this.matsch(b.x, b.y, tx, ty)), a = Math.atan2(ty - b.y, tx - b.x) + wackel;
-    if (hoch) { const v = Math.max(120, Math.min(230, d * 1.5)); t = d / v; const g = this.land.schwer, vz = (g * t) / 2; this.kick(p, Math.cos(a), Math.sin(a), v, g < 300 ? (vz - 18) / 0.75 : vz, 0); b.z = 14; /* clears somebody standing right in front */ }
-    else { const v = 78 + d * 0.95; const spin = clamp(bogen, -1, 1) * 0.9; t = d / (v * 0.75); const w = a - (spin * t) / 2; this.kick(p, Math.cos(w), Math.sin(w), v, 0, spin); }
-    b.ziel = to; if (!p.team && !this.auto) this.active = to; this.emit('pass', b.x, b.y, p);
+    if (hoch) { const v = Math.max(120, Math.min(230, d * 1.5)); t = d / v; const g = this.land.schwer, vz = (g * t) / 2; this.kick(p, Math.cos(a), Math.sin(a), v, g < 300 ? (vz - 18) / 0.75 : vz, 0); b.z = 18; /* clears somebody standing right in front */ }
+    else { const v = 104 + d; const spin = clamp(bogen, -1, 1) * 0.9; t = d / (v * 0.75); const w = a - (spin * t) / 2; this.kick(p, Math.cos(w), Math.sin(w), v, 0, spin); }
+    b.ziel = to; if (this.hand(p.team)) this.aktiv[p.team] = to; this.emit('pass', b.x, b.y, p);
   }
   private matsch(ax: number, ay: number, bx: number, by: number) { for (let i = 1; i < 6; i++) { const x = ax + ((bx - ax) * i) / 6, y = ay + ((by - ay) * i) / 6; if (inOval(this.land.pfuetzen, x, y) || inOval(this.land.laub, x, y) || this.land.pilze.some((m) => Math.hypot(m.x - x, m.y - y) < m.r + 6)) return true; } return false; }
   /** Towards a point on the goal line. */
@@ -150,11 +159,18 @@ export class World {
     const b = this.ball, zy = this.zielY(p.team), d = Math.hypot(zx - b.x, zy - b.y) || 1;
     if (!p.team) this.stat.schuesse++;
     if (this.brummt(p.team)) return this.superschuss(p, zx, zy);
-    const err = (1 - p.stats.gefuehl / 11) * (p.team ? 0.14 * (1.5 - this.skill[1]) : 0.05), a = Math.atan2(zy - b.y, zx - b.x) + (this.rng.next() - 0.5) * 2 * err;
-    let v = 226 + p.stats.schuss * 8 + kraft * 45; if (p.talent === 'wucht' && d > 130) v *= 1.22;
-    const spin = Math.abs(bogen) < 0.12 ? 0 : clamp(bogen, -1, 1) * 2.1, t = d / (v * 0.82), w = clamp((spin * t) / 2, -0.9, 0.9);
-    this.kick(p, Math.cos(a - w), Math.sin(a - w), v, 26 + kraft * 38 + Math.max(0, d - 130) * 0.18, d > 40 ? spin : 0);
+    const err = (1 - p.stats.gefuehl / 11) * (this.fremd(p) ? 0.14 * (1.5 - this.skill[1]) : 0.05), a = Math.atan2(zy - b.y, zx - b.x) + (this.rng.next() - 0.5) * 2 * err;
+    let v = 212 + p.stats.schuss * 8 + kraft * 78; if (p.talent === 'wucht' && d > 130) v *= 1.22;
+    const spin = Math.abs(bogen) < 0.12 || d < 40 ? 0 : clamp(bogen, -1, 1) * 2.1, vz = 26 + kraft * 38 + Math.max(0, d - 130) * 0.18, w = this.vorhalt(b.x, b.y, a, v, vz, spin, zy);
+    this.kick(p, Math.cos(a - w), Math.sin(a - w), v, vz, spin);
     b.schuss = true; this.emit('schuss', b.x, b.y, p, kraft);
+  }
+  /** How far to the side a bent ball has to start so that it still ends where it was aimed. */
+  private vorhalt(x0: number, y0: number, a: number, v: number, vz: number, spin: number, zy: number) {
+    if (!spin) return 0; const s = Math.sign(zy - y0), soll = x0 + (Math.cos(a) / Math.sin(a)) * (zy - y0); const luft = ((this.land.schwer < 300 ? vz * 0.75 + 18 : vz) * 2) / this.land.schwer; let lo = -1.15, hi = 1.15;
+    const landet = (w: number) => { let x = x0, y = y0, r = a - w, u = v; for (let i = 0; i < 150 && (zy - y) * s > 0; i++) { r += spin / 50; u *= i / 50 < luft ? 0.9964 : 0.9812; x += (Math.cos(r) * u) / 50; y += (Math.sin(r) * u) / 50; } return x; };
+    for (let i = 0; i < 12; i++) { const m = (lo + hi) / 2; if ((landet(m) - soll) * s > 0) hi = m; else lo = m; }
+    return (lo + hi) / 2;
   }
   private superschuss(p: Player, zx: number, zy: number) {
     const art = FIGUREN[p.id].super, b = this.ball, a = Math.atan2(zy - b.y, zx - b.x), v = { komet: 470, kringel: 300, hopser: 270, tunnel: 330, drilling: 330, zickzack: 340, blase: 135, frost: 350 }[art];
@@ -164,13 +180,13 @@ export class World {
   }
 
   /* ------------------------------------------------ one tick */
-  step(dt: number, sx = 0, sy = 0) {
-    this.uhr += dt; this.stick.x = sx; this.stick.y = sy;
+  step(dt: number, sx = 0, sy = 0, sx2 = 0, sy2 = 0) {
+    this.uhr += dt; this.stick[0].x = sx; this.stick[0].y = sy; this.stick[1].x = sx2; this.stick[1].y = sy2;
     if (this.phase === 'ende') { this.phaseT += dt; this.rollen(dt); return; }
     if (this.phase === 'anstoss') { if ((this.phaseT -= dt) <= 0) { this.phase = 'spiel'; this.emit('pfiff', CX, H / 2); } this.players.forEach((p) => this.bewegen(p, 0, 0, dt)); return; }
     if (this.phase === 'tor') { this.phaseT -= dt; this.rollen(dt); this.players.forEach((p) => { if (p.t > 0) p.t -= dt; else p.tat = 'lauf'; this.bewegen(p, 0, 0, dt); }); if (this.phaseT <= 0) { if (this.vorbei()) this.schluss(); else this.anstoss(this.anstossTeam); } return; }
     if (this.a.szene) { this.umgebung(dt); this.szeneLauf(dt); return; }
-    this.umgebung(dt); this.uhrLauf(dt); this.waehlen();
+    this.umgebung(dt); this.uhrLauf(dt); this.waehlen(0); if (this.a.zwei) this.waehlen(1);
     for (const p of this.players) this.spieler(p, dt);
     this.abstand(); this.balldt(dt);
   }
@@ -193,20 +209,20 @@ export class World {
     }
     const p = this.players.find((q) => q.team === team && q.slot === 1)!;
     this.ball = { x: p.x, y: p.y + p.dy * 9, z: 0, vx: 0, vy: 0, vz: 0, spin: 0, kurve: false, owner: p, last: p, kicker: null, kickT: 0, ziel: null, schuss: false, fromY: H / 2, sx: p.x, sy: p.y, super: null, loch: 0 };
-    if (!team) this.active = p; else this.active = this.players[1];
+    for (const t of [0, 1] as const) this.aktiv[t] = this.players.find((q) => q.team === t && q.slot === 1) ?? p;
     this.phase = 'anstoss'; this.phaseT = 1.1; this.nachspiel = 0; this.emit('anstoss', CX, H / 2);
   }
 
   /** Who the thumb steers: the one with Hilde, the one a pass goes to, else the closest, without flickering. */
-  private waehlen() {
+  private waehlen(t: 0 | 1) {
     const { ball: b } = this, o = b.owner;
-    if (o?.team === 0) { this.active = o; return; }
-    if (!o && b.ziel?.team === 0) { this.active = b.ziel; return; }
-    if (this.active.tat === 'graetsche') return;
-    let best = this.active, d0 = this.naehe(best) - 26;
+    if (o?.team === t) { this.aktiv[t] = o; return; }
+    if (!o && b.ziel?.team === t) { this.aktiv[t] = b.ziel; return; }
+    if (this.aktiv[t].tat === 'graetsche') return;
+    let best = this.aktiv[t], d0 = this.naehe(best) - 26;
     if (!best.slot || best.tat === 'sturz' || best.tat === 'eis') d0 = Infinity;
-    for (const p of this.players) if (!p.team && p.slot && p.tat === 'lauf') { const d = this.naehe(p); if (d < d0) { d0 = d; best = p; } }
-    this.active = best;
+    for (const p of this.players) if (p.team === t && p.slot && p.tat === 'lauf') { const d = this.naehe(p); if (d < d0) { d0 = d; best = p; } }
+    this.aktiv[t] = best;
   }
   /** Rough time to the ball, in pixels; standing behind the ball counts as closer. */
   naehe(p: Player) { const b = this.ball, x = b.x + b.vx * 0.3, y = b.y + b.vy * 0.3, s = p.team ? -1 : 1; return Math.hypot(p.x - x, p.y - y) - (b.owner && (p.y - y) * s > 0 ? 24 : 0); }
@@ -223,10 +239,10 @@ export class World {
       p.x += p.vx * dt; p.y += p.vy * dt; this.rand(p); return;
     }
     if (!p.slot) { const [x, y] = keeper(this, p, dt); this.bewegen(p, x, y, dt); return; }
-    if (p === this.active && !this.auto) {
-      let { x, y } = this.stick;
+    if (p === this.aktiv[p.team] && this.hand(p.team)) {
+      let { x, y } = this.stick[p.team];
       // A resting thumb: run to the ball if it is ours to get, close down gently otherwise.
-      if (!x && !y && b.owner !== p) { const ex = b.x + b.vx * 0.25 - p.x, ey = b.y + b.vy * 0.25 - p.y, l = Math.hypot(ex, ey) || 1; if (!b.owner && l > 4) { x = ex / l; y = ey / l; } else if (b.owner?.team === 1) { x = (ex / l) * 0.55; y = (ey / l) * 0.55; } }
+      if (!x && !y && b.owner !== p) { const ex = b.x + b.vx * 0.25 - p.x, ey = b.y + b.vy * 0.25 - p.y, l = Math.hypot(ex, ey) || 1; if (!b.owner && l > 4) { x = ex / l; y = ey / l; } else if (b.owner && b.owner.team !== p.team) { x = (ex / l) * 0.55; y = (ey / l) * 0.55; } }
       // Meeting a pass is helped along, so the thumb does not have to be exact.
       else if (b.ziel === p && !b.owner) { const ex = b.x + b.vx * 0.2 - p.x, ey = b.y + b.vy * 0.2 - p.y, l = Math.hypot(ex, ey) || 1; if (l > 6) { x = x * 0.45 + (ex / l) * 0.75; y = y * 0.45 + (ey / l) * 0.75; const m = Math.hypot(x, y); if (m > 1) { x /= m; y /= m; } } }
       this.bewegen(p, x, y, dt);
@@ -251,12 +267,12 @@ export class World {
 
   private nimm(p: Player) {
     const b = this.ball, vorher = b.last, kam = b.ziel !== null || (b.kicker !== null && b.kicker !== p);
-    b.owner = p; b.vx = b.vy = b.vz = b.z = 0; b.spin = 0; b.super = null; b.schuss = false; b.ziel = null; b.kurve = false; p.druck = 0; p.denk = 0.12 + (1 - this.skill[p.team]) * 0.35;
+    this.allein = 0; b.owner = p; b.vx = b.vy = b.vz = b.z = 0; b.spin = 0; b.super = null; b.schuss = false; b.ziel = null; b.kurve = false; p.druck = 0; p.denk = 0.12 + (1 - this.skill[p.team]) * 0.35;
     if (vorher && vorher !== p && vorher.team === p.team && kam && Math.hypot(b.sx - p.x, b.sy - p.y) > 45) {
       if (!p.team) this.stat.paesse++;
       const n = vorher.talent === 'punkte' && ++this.lottiZahl % 2 === 0 ? 2 : 1, max = this.braucht(p.team);
       if (this.bluten[p.team] < max) { this.bluten[p.team] = Math.min(max, this.bluten[p.team] + n); this.events.push({ art: 'bluete', team: p.team, n: this.bluten[p.team], x: p.x, y: p.y }); }
-      if (p.talent === 'anlauf') p.sprint = 1.1;
+      p.sprint = p.talent === 'anlauf' ? 1.3 : 0.65;
       this.emit('annahme', p.x, p.y, p);
     } else if (vorher && vorher.team !== p.team) { if (!p.team && p.slot) this.stat.klau++; if (p.slot) p.druck = -0.9; if (b.kicker !== p) this.bluten[vorher.team] = Math.max(0, this.bluten[vorher.team] - 1); this.emit('klau', p.x, p.y, p); }
     else this.emit('annahme', p.x, p.y, p);
@@ -317,6 +333,7 @@ export class World {
     b.kickT = Math.max(0, b.kickT - dt);
     if (b.loch > 0) { if ((b.loch -= dt) <= 0) { b.loch = 0; const a = this.rng.range(0, Math.PI * 2); b.vx = Math.cos(a) * 95; b.vy = Math.sin(a) * 95; b.vz = 120; b.z = 2; b.kicker = null; this.emit('heraus', b.x, b.y); } return; }
     if (b.owner) {
+      this.allein += dt;
       const p = b.owner, hand = !p.slot, r = hand ? 7 : 9 + Math.sin(this.uhr * 15) * 1.6 * Math.min(1, Math.hypot(p.vx, p.vy) / 50), k = 1 - Math.exp(-dt * 26);
       b.x += (clamp(p.x + p.dx * r, 5, W - 5) - b.x) * k; b.y += (clamp(p.y + p.dy * r * 0.9, 5, H - 5) - b.y) * k; b.z = hand ? 8 : 0; b.vx = p.vx; b.vy = p.vy;
       if (!hand && p.tat === 'lauf') this.klauen(p, dt);
@@ -344,8 +361,8 @@ export class World {
       if (q.team === o.team || q.tat !== 'lauf' || !q.slot || Math.hypot(q.x - b.x, q.y - b.y) > REACH + 1) continue;
       if (q.team && this.schonung) continue;
       nah = true;
-      const base = q.team ? 0.75 + this.skill[1] * 1.8 : q === this.active && !this.auto ? 2.7 : 1.9, rate = base * (1 + (q.stats.abwehr - o.stats.gefuehl) * 0.09) * (o.talent === 'schere' ? 0.45 : 1);
-      if ((o.druck += Math.max(0.3, rate) * dt) >= 1) { o.cool = 0.6; o.tat = 'sturz'; o.t = o.talent === 'feder' ? 0.1 : 0.3; q.cool = 0.4; this.nimm(q); return; }
+      const base = this.fremd(q) ? 1.05 + this.skill[1] * 1.3 : q === this.aktiv[q.team] && this.hand(q.team) ? 2.7 : 1.9, rate = base * (1 + (q.stats.abwehr - o.stats.gefuehl) * 0.09) * (o.talent === 'schere' ? 0.45 : 1);
+      if ((o.druck += Math.max(0.3, rate) * (1 + this.schwindel * 1.1) * dt) >= 1) { o.cool = 0.6; o.tat = 'sturz'; o.t = o.talent === 'feder' ? 0.1 : 0.3; q.cool = 0.4; this.nimm(q); return; }
     }
     if (!nah) o.druck += clamp(-o.druck, -dt * 1.4, dt * 1.2);
   }
@@ -400,8 +417,10 @@ export class World {
       if ((p.team && p.slot && this.schonung) || p.tat === 'sturz' || p.tat === 'eis' || (p === b.kicker && b.kickT > 0) || p.tat === 'schuss') continue;
       const d = Math.hypot(p.x - b.x, p.y - b.y);
       if (!p.slot) { if (this.parade(p, d, v)) return; continue; }
-      if (b.super || b.z > (p.talent === 'sprung' ? 40 : 17) || d > REACH + (b.ziel === p ? 5 : 0) || d >= top) continue;
-      top = d; best = p;
+      // A pass leaves the foot cleanly, also with somebody standing right in front.
+      if (b.ziel && b.kickT > 0.13 && p.team !== b.kicker?.team) continue;
+      if (b.super || b.z > (p.talent === 'sprung' ? 40 : 17) || d > REACH + (b.ziel === p ? 8 : 0)) continue;
+      const e = b.ziel === p ? d - 9 : d; if (e >= top) continue; top = e; best = p;
     }
     if (!best) return;
     const p = best, eigen = b.kicker?.team === p.team;
@@ -412,7 +431,7 @@ export class World {
     this.nimm(p);
   }
   private parade(p: Player, d: number, v: number): boolean {
-    const b = this.ball, s = p.stats.abwehr, hecht = p.tat === 'hecht', reach = 11.5 + s * 0.4 + (hecht ? 4 : 0);
+    const b = this.ball, s = p.stats.abwehr, hecht = p.tat === 'hecht', reach = (b.schuss && b.kicker?.team !== p.team ? 8 : 11.5) + s * 0.4 + (hecht ? 4.5 : 0);
     if (d > reach || b.z > 30 || b.super?.art === 'tunnel' && b.z < 0) return false;
     if (b.kicker?.team === p.team && b.schuss) return false;
     const gegen = b.kicker?.team !== p.team;
