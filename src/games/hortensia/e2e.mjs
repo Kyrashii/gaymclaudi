@@ -56,7 +56,7 @@ export default async ({ page, check, drag }) => {
   await page.locator('.ho-window .key').last().tap();
 
   // Grandmother's mine: a find out of the cart, a killed tab, and the first keepsake.
-  await game('(rooms.game.s.placed = Object.fromEntries(["kamin", "sessel", "teppich", "stehlampe", "holz", "tischchen", "bild"].map((k) => [k, 0])), kept())'.replace('kept()', '__game.debug.kept.data.tips.push("stollen"), app.go("cave")'));
+  await game('(s.placed = Object.fromEntries(["kamin", "sessel", "teppich", "stehlampe", "holz", "tischchen", "bild"].map((k) => [k, 0])), __game.debug.kept.data.tips.push("stollen"), app.go("cave"), 0)');
   await page.locator('[data-nav=stollen]').tap(); await page.locator('.ho-daily.deep .key').tap();
   const mine = (f) => game(`(({ mine }, m = mine) => ${f})(__game.debug)`), spot = await mine('m.dig.board.cells.findIndex((c, i) => m.dig.board.free(i))'), next = await mine('m.dig.next()'), light = await mine('m.dig.s.left');
   await drag([await mine('at(m.cartAt())'), await mine(`at(m.field.mid(${spot}))`)]);
