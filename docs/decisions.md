@@ -181,3 +181,5 @@
 - The rain mode of Pfützenpolka records the next song while the current one plays, and saves only between rounds.
 - The easiest level of Pfützenpolka never asks for two thumbs. New moves are explained when a chart first contains them, not at a fixed song.
 - Songs from the workshop of Pfützenpolka are a number, a style and a tempo, so a link is enough to share one.
+- Otterglück: a piece of hotel furniture is bought once and may stand on every floor, so decorating stays play and the purse only decides what is new.
+- Otterglück: cups lend everybody the same rod per sea, so medals measure hands and not upgrades. Catches count for the logbook but are let go.
