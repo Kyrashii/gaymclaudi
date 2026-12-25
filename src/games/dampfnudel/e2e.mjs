@@ -38,10 +38,16 @@ export default async ({ page, check, drag }) => {
   await page.locator('[data-tool=teich]').tap(); await drag(await cells([62]));
   check((await game('s.tal.ding[62]')) === 'teich', 'the pond is not where it was put');
 
+  // A neighbour's wish: tap the note, put the thing next door.
+  await game('(s.wunsch = { kind: 1, id: "bank" }, __game.debug.go("tal"))');
+  await page.locator('.dn-wunsch').tap(); await drag(await cells([31]));
+  check((await game('s.lieb[1]')) === 1 && (await game('s.tal.ding[31]')) === 'bank', 'a wish next to the house is not granted');
+
   // Nothing may be cut off on the narrowest phone.
   await page.setViewportSize({ width: 320, height: 568 });
+  await game('(s.wunsch = { kind: 1, id: "karussell" }, 0)');
   const wide = () => page.evaluate(() => [...document.querySelectorAll('.dn-in *')].filter((e) => e.getClientRects().length && !e.closest('.dn-band') && (e.getBoundingClientRect().right > innerWidth + 1 || e.scrollWidth > e.clientWidth + 5 && getComputedStyle(e).display !== 'inline' && !e.matches('.dn-name b'))).map((e) => `${e.className || e.tagName} ${e.textContent.slice(0, 20)}`).join());
-  for (const [name, open] of [['map', 'go("karte")'], ['days', 'tageskarte()'], ['shifts', 'werkliste()'], ['shed', 'go("schuppen")'], ['valley', 'go("tal")'], ['ride', 'fahre({ n: 80 })'], ['present', 'belohne(0, 5, () => {})']]) {
+  for (const [name, open] of [['map', 'go("karte")'], ['days', 'tageskarte()'], ['shifts', 'werkliste()'], ['friends', 'buch()'], ['friend', 'freund(5)'], ['shed', 'go("schuppen")'], ['valley', 'go("tal")'], ['ride', 'fahre({ n: 80 })'], ['present', 'belohne(0, 5, () => {})']]) {
     await game(`(__game.debug.${open}, 0)`); await page.waitForTimeout(350);
     check(!(await wide()), `${name} is wider than the screen: ${await wide()}`);
   }

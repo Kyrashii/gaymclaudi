@@ -1,6 +1,7 @@
 /** The rules of a line. No drawing in here. A level is a grid of letters:
  *  `.` free  `#` scenery  `S` shed  `Z` station  `a`-`g` waiting  `A`-`G` their homes  `w` wagon on the track
- *  `+` crossing  `1` `2` tunnel mouths  `~` ice  `x` lever  `u` raft, sunk at first  `o` raft, up at first  `T` water tower  `*` stamp */
+ *  `+` crossing  `1` `2` tunnel mouths  `~` ice  `x` lever  `u` raft, sunk at first  `o` raft, up at first  `T` water tower  `*` stamp
+ *  `=` cloud, carries only an empty train  `^` rainbow, carries only a full one */
 export interface Level {
   w: number; h: number; map: string;
   /** Wagons at the start, one seat each. */
@@ -21,7 +22,7 @@ export const isAnimal = (ch: string) => ch >= 'a' && ch <= 'g';
 export const isHome = (ch: string) => ch >= 'A' && ch <= 'G';
 export const kindOf = (ch: string) => ch.toLowerCase().charCodeAt(0) - 97;
 /** Cells a track may use. */
-export const isTrack = (ch: string) => '.SZw+12~xuo*'.includes(ch);
+export const isTrack = (ch: string) => '.SZw+12~xuo*=^'.includes(ch);
 export function near(l: { w: number; h: number }, c: number, d: number) {
   const x = (c % l.w) + DX[d], y = Math.floor(c / l.w) + DY[d];
   return x < 0 || y < 0 || x >= l.w || y >= l.h ? -1 : y * l.w + x;
@@ -31,7 +32,7 @@ export function mate(l: { map: string }, c: number) { const ch = l.map[c]; if (c
 
 export interface Step { cell: number; /** Direction of travel into this cell. */ dir: number; /** Came out of a tunnel, so it costs no rail. */ jump?: boolean }
 export interface Happening { step: number; t: 'on' | 'off' | 'wagon' | 'lever' | 'steam' | 'stamp'; cell: number; kind?: number; seat?: number }
-export type Why = 'rand' | 'voll' | 'belegt' | 'eis' | 'kreuz' | 'dampf' | 'floss' | 'warten' | 'fertig' | 'weg';
+export type Why = 'rand' | 'voll' | 'belegt' | 'eis' | 'kreuz' | 'dampf' | 'floss' | 'wolke' | 'bogen' | 'warten' | 'fertig' | 'weg';
 
 /** The state after the last rail. Everything follows from the steps, so taking rails back is just a shorter list. */
 export class Track {
@@ -59,6 +60,8 @@ export class Track {
   /** Whether the raft on this cell carries a train right now. */
   up(cell: number, flips = this.flips) { const ch = this.l.map[cell]; return ch === 'o' ? flips % 2 === 0 : ch === 'u' ? flips % 2 === 1 : true; }
 
+  /** Whether a cloud or a rainbow carries the train as it is loaded now. Everything else always does. */
+  bears(ch: string) { return ch === '=' ? this.riders.every((r) => r < 0) : ch === '^' ? this.riders.length > 0 && this.riders.every((r) => r >= 0) : true; }
   /** Why the next rail cannot go this way, or null. */
   why(dir: number): Why | null {
     const { l, tip } = this, here = l.map[tip.cell], c = near(l, tip.cell, dir);
@@ -74,6 +77,7 @@ export class Track {
     if (u && !(ch === '+' && u < 2 && this.crossable(c, dir))) return 'belegt';
     if (l.steam && this.steam < 1) return 'dampf';
     if (!this.up(c)) return 'floss';
+    if (!this.bears(ch)) return ch === '=' ? 'wolke' : 'bogen';
     if (ch === 'Z' && this.home.length < this.waiting.length) return 'warten';
     if ((ch === '1' || ch === '2') && this.used.get(mate(l, c))) return 'belegt';
     return null;

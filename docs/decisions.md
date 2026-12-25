@@ -277,3 +277,7 @@
 - Surprises in Café Zimtschnecke use their own random numbers, so they never change who comes to eat, and missing one costs at most the coins the magpie carries.
 - The young snails in Café Zimtschnecke cost coins only and need no level: they are what late coins are for, and all six together end the story without ending the game.
 - Their help at home does not count at midnight, so night records stay comparable.
+- Dampfnudel: the ninth stretch comes after the delay is worked off and counts days too early, so nobody who had finished is late again. Saves are padded, ride numbers never move.
+- Dampfnudel: clouds carry only an empty train, rainbows only a full one. Both ask for the load instead of the way, which no earlier stretch does.
+- Dampfnudel: friendship follows from the rides that were finished plus granted wishes, so repeating an easy ride brings nothing and old saves have their pages at once.
+- Dampfnudel: one wish at a time in the valley and the next only after another ride, so the valley sends people back on the journey instead of becoming a chore.

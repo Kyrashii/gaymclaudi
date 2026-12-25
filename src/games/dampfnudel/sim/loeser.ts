@@ -45,6 +45,7 @@ export function solve(l: Pick<Level, 'w' | 'h' | 'map' | 'seats' | 'steam' | 'st
       if (used[n] && !(ch === '+' && used[n] < 2 && axis[n] !== d % 2)) continue;
       if (l.steam && steam < 1) continue;
       if (hasRaft && ((ch === 'o' && flips % 2 === 1) || (ch === 'u' && flips % 2 === 0))) continue;
+      if ((ch === '=' && riders.some((x) => x >= 0)) || (ch === '^' && (!riders.length || riders.includes(-1)))) continue;
       if (ch === 'Z') { if (home !== (1 << P) - 1) continue; count++; path.push(d); if (len + 1 < par) { par = len + 1; sol = path.map((x) => DIRS[x]).join(''); } if (stamp && len + 1 < goldLen) { goldLen = len + 1; gold = path.map((x) => DIRS[x]).join(''); } path.pop(); continue; }
       const m = mate[n]; if (m >= 0 && used[m]) continue;
       const keep = axis[n]; used[n]++; if (used[n] === 1) axis[n] = d % 2; path.push(d);

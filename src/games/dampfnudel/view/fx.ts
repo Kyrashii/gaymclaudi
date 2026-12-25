@@ -11,6 +11,7 @@ const PIC: Record<string, string[]> = {
   konfetti: ['.......', '..xx...', '..xxx..', '..xxx..', '...xx..', '.......', '.......'],
   kristall: ['...x...', '.x.x.x.', '..xxx..', 'xxxoxxx', '..xxx..', '.x.x.x.', '...x...'],
   falter: ['xx...xx', 'xxx.xxx', '.xxoxx.', '..xox..', '.xxoxx.', '.xx.xx.', '.......'],
+  feder: ['.....xx', '...xxox', '..xxox.', '.xxox..', '.xox...', '.x.....', 'x......'],
   pfeil: ['..x....', '..xx...', '..xxx..', '..xxxx.', '..xxx..', '..xx...', '..x....'],
 };
 export type Bild = keyof typeof PIC;
@@ -48,12 +49,13 @@ export class Fx {
   }
   /** Weather and small life in front of everything. */
   luft(kind: string, t: number) {
-    const { r } = this, W = this.view.width, H = this.view.height, n = kind === 'schnee' ? 46 : kind === 'sterne' || kind === 'gluehen' ? 16 : kind === 'moewen' ? 3 : kind === 'falter' ? 4 : 11;
+    const { r } = this, W = this.view.width, H = this.view.height, n = kind === 'schnee' ? 46 : kind === 'sterne' || kind === 'gluehen' ? 16 : kind === 'moewen' ? 3 : kind === 'falter' ? 4 : kind === 'federn' ? 9 : 11;
     if (this.air.length !== n) this.air = Array.from({ length: n }, () => ({ x: Math.random(), y: Math.random(), z: Math.random(), t: Math.random() * 50 }));
     for (const [i, a] of this.air.entries()) {
       const q = t + a.t, mod = (v: number, m: number) => ((v % m) + m) % m, img = (pic: Bild, x: number, y: number, c: Rgb, sx = 1, al = 1) => r.imageAt('fx', NAMES.indexOf(pic) * 8, 0, 7, 7, Math.round(x), Math.round(y), { tint: c, sx, alpha: al });
       if (kind === 'schnee') { const s = a.z > 0.8 ? 1.5 : 1; r.rectAt(Math.round(mod(a.x * W + Math.sin(q * 0.8 + i) * 9 - t * 4, W + 8) - 4), Math.round(mod(a.y * H + q * (12 + a.z * 16), H + 8) - 4), s > 1 ? 2 : 1, s > 1 ? 2 : 1, WEISS, 0.95); }
       else if (kind === 'blueten' || kind === 'blaetter') { const x = mod(a.x * W + t * (8 + a.z * 7) + Math.sin(q) * 10, W + 12) - 8, y = mod(a.y * H + q * (8 + a.z * 6), H + 12) - 8; img(kind === 'blueten' ? 'konfetti' : 'blatt', x, y, hexRgb(kind === 'blueten' ? '#ffd3e2' : ['#f5a04a', '#e2665a', '#ffc85a'][i % 3]), 0.45 + Math.abs(Math.sin(q * 2)) * 0.55, 0.9); }
+      else if (kind === 'federn') { const x = mod(a.x * W + Math.sin(q * 1.1) * 18, W + 12) - 8, y = mod(a.y * H + q * (6 + a.z * 5), H + 12) - 8; img('feder', x, y, WEISS, 0.7 + Math.cos(q * 1.1) * 0.3, 0.95); }
       else if (kind === 'staub') r.rectAt(Math.round(mod(a.x * W + t * (20 + a.z * 18), W + 20) - 10), Math.round(a.y * H + Math.sin(q) * 6), 5 + a.z * 6, 1, hexRgb('#ffe6bd'), 0.5);
       else if (kind === 'falter') { const x = mod(a.x * W + Math.sin(q * 0.4) * 60 + q * 6, W + 20) - 10, y = mod(a.y * H + Math.sin(q * 0.9) * 26, H + 10); img('falter', x + 3.5 - 3.5 * Math.abs(Math.sin(q * 9)), y, BUNT[i], Math.max(0.25, Math.abs(Math.sin(q * 9)))); }
       else if (kind === 'moewen') { const x = mod(a.x * W + q * (14 + a.z * 10), W + 40) - 20, y = 40 + a.y * H * 0.7 + Math.sin(q * 0.7) * 10, f = Math.sin(q * 5) > 0 ? -1 : 1; r.rectAt(Math.round(x), Math.round(y + 9), 7, 2, [0.1, 0.3, 0.4], 0.16); r.rectAt(Math.round(x), Math.round(y), 3, 1, WEISS); r.rectAt(Math.round(x - 3), Math.round(y + f), 3, 1, WEISS); r.rectAt(Math.round(x + 3), Math.round(y + f), 3, 1, WEISS); }

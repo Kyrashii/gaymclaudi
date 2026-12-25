@@ -1,4 +1,4 @@
-import { DX, DY, isAnimal, isHome, type Level } from '../sim/regeln';
+import { DX, DY, Track, isAnimal, isHome, type Level } from '../sim/regeln';
 import { solve } from '../sim/loeser';
 import { Rng } from '../../../kit/math';
 export { Rng };
@@ -8,10 +8,10 @@ export interface Recipe { name: string; w: number; h: number; seats: number; thi
 export interface Found extends Level { score: number; hard: number; count: number }
 
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
-/** Eight stretches of fifteen. */
+/** Nine stretches of fifteen. */
 export function recipes(): Recipe[] {
   const out: Recipe[] = [], pick = <T,>(list: T[], i: number) => list[Math.min(list.length - 1, i)];
-  for (let world = 0; world < 8; world++) for (let i = 0; i < 15; i++) {
+  for (let world = 0; world < 9; world++) for (let i = 0; i < 15; i++) {
     const t = i / 14, big = Math.min(1, t * 0.8 + world * 0.09);
     const w = world === 0 && i < 4 ? 5 : big < 0.45 ? 6 : 7, h = world === 0 && i < 4 ? pick([5, 5, 6, 6], i) : Math.round(lerp(6, 9, big));
     let seats = 1 + (i % 3 === 1 && i > 3 ? 1 : 0), folk = '', extra = '', steam = 0, stack = false;
@@ -27,6 +27,7 @@ export function recipes(): Recipe[] {
     if (world === 5) { extra += 'T'.repeat(i < 5 ? 1 : i < 10 ? 2 : 3); steam = i < 5 ? 9 : i % 2 ? 7 : 8; }
     if (world === 6) { folk = 'g' + folk.slice(0, Math.max(1, n - 1)); seats = Math.max(seats, i % 2); if (!seats && !extra.includes('w')) seats = 1; if (i > 8) extra += '++'; }
     if (world === 7) { stack = true; seats = 2 + (i > 6 && i % 2 ? 1 : 0); extra = i % 4 >= 2 ? 'w' : ''; if (folk.length < 3) folk = names.slice(0, 3).join(''); extra += pick(['', '', '+', '11', '~~~~', 'xuo', '++', '11', 'xuuo', '++', '1122', '~~~~~', 'xuo+', '11++', '1122+'], i); }
+    if (world === 8) { seats = i % 3 === 2 ? 2 : 1; extra = '='.repeat(i < 2 ? 2 : i < 7 ? 4 : 3) + '^'.repeat(i < 7 ? 0 : i < 10 ? 2 : 3) + (i % 4 === 3 ? 'w' : '') + pick(['', '', '', '', '+', '', '11', '', '', '+', '11', '++', 'xuo', '11+', '++'], i); }
     const homes = [...new Set(folk)].map((k) => k.toUpperCase()).join('');
     out.push({ name: `${world + 1}-${i + 1}`, w, h, seats, things: folk + homes + extra + '*', free: Math.round(lerp(15, 34, Math.min(1, t * 0.85 + world * 0.05))), hard: lerp(world ? 4 : 1.5, 12.5, t ** 0.8), steam: steam || undefined, stack: stack || undefined, len: Math.round(lerp(world ? 11 : 6, 27, t)) });
   }
@@ -34,7 +35,7 @@ export function recipes(): Recipe[] {
 }
 /** A mixed bag for the journey of the day. */
 export function daily(n: number): Recipe[] {
-  const all = recipes().filter((r) => { const i = Number(r.name.split('-')[1]); return i >= 5 && i <= 13; });
+  const all = recipes().slice(0, 120).filter((r) => { const i = Number(r.name.split('-')[1]); return i >= 5 && i <= 13; });
   return Array.from({ length: n }, (_, d) => { const r = all[(d * 31) % all.length]; return { ...r, name: `t${d}`, hard: r.hard - 1 }; });
 }
 
@@ -67,6 +68,12 @@ function lay(r: Recipe, rng: Rng, border: (c: number) => boolean): string[] | nu
   const beside = (i: number) => [0, 1, 2, 3].map((d) => step(path[i], d)).filter((c) => c >= 0 && !cells[c]), last = new Map<string, number>();
   for (const ch of r.things) if (isAnimal(ch)) { const l = path.flatMap((_, i) => (i > 0 && i < n * 0.7 ? beside(i).map((c) => ({ i, c })) : [])); if (!l.length) return null; const p = rng.pick(l); cells[p.c] = ch; last.set(ch, Math.max(last.get(ch) ?? 0, p.i)); }
   for (const ch of r.things) if (isHome(ch) || ch === 'T') { const from = isHome(ch) ? last.get(ch.toLowerCase())! : 2, l = path.flatMap((_, i) => (i > from && i < n - 1 ? beside(i).map((c) => ({ i, c })) : [])); if (!l.length) return null; cells[rng.pick(l).c] = ch; }
+  // Clouds and rainbows lie where the walk meets them with the right load.
+  if (/[=^]/.test(r.things)) {
+    const map = cells.map((c) => (c === 'p' ? '.' : c || '#')).join(''), t = new Track({ w: r.w, h: r.h, map, seats: r.seats, par: 0, sol: '', gold: '' }), load = [''];
+    for (let i = 1; i < n; i++) { load.push(t.bears('=') ? '=' : t.bears('^') ? '^' : ''); if (!t.tip.jump || t.tip.cell !== path[i]) { if (!t.push(ways[i])) return null; } }
+    for (const ch of r.things) if ((ch === '=' || ch === '^') && !put(take((i) => i > 1 && load[i] === ch), ch)) return null;
+  }
   if (!put(take(() => true), '*')) return null;
   const rest = rng.shuffle([...cells.keys()].filter((c) => !cells[c])); for (const ch of spare) { const c = rest.pop(); if (c !== undefined) cells[c] = ch; }
   let free = r.free - cells.filter((c) => c && !isAnimal(c) && !isHome(c) && c !== 'T').length;
@@ -91,8 +98,8 @@ export function attempt(r: Recipe, rng: Rng, until: number): Found | null {
     if (!s.count || (s.whole && !s.gold)) return null;
     const hard = Math.log2(s.nodes / s.count), specials = new Set<number>(); let x = l.map.indexOf('S');
     // Which special cells does the shortest way really use?
-    for (const m of s.sol) { x += [1, r.w, -1, -r.w]['rdlu'.indexOf(m)]; if ('w+12~xuo'.includes(l.map[x])) specials.add(x); const ch = l.map[x]; if (ch === '1' || ch === '2') { const a = l.map.indexOf(ch); x = a === x ? l.map.indexOf(ch, x + 1) : a; } }
-    const total = [...r.things].filter((c) => 'w+12~xuo'.includes(c)).length, use = total ? specials.size / total : 1;
+    for (const m of s.sol) { x += [1, r.w, -1, -r.w]['rdlu'.indexOf(m)]; if ('w+12~xuo=^'.includes(l.map[x])) specials.add(x); const ch = l.map[x]; if (ch === '1' || ch === '2') { const a = l.map.indexOf(ch); x = a === x ? l.map.indexOf(ch, x + 1) : a; } }
+    const total = [...r.things].filter((c) => 'w+12~xuo=^'.includes(c)).length, use = total ? specials.size / total : 1;
     const score = -Math.abs(hard - r.hard) * 1.2 + Math.min(s.par, r.len! * 1.15) * 0.16 + use * 3 + (s.gold.length > s.sol.length ? 2.6 : s.gold !== s.sol ? 1.2 : 0) - Math.max(0, Math.log2(s.count) - 3.5) * 0.5 - (s.whole ? 0 : 12);
     return { w: r.w, h: r.h, map: l.map, seats: r.seats, steam: r.steam, stack: r.stack, par: s.par, sol: s.sol, gold: s.gold, score, hard, count: s.count };
   };

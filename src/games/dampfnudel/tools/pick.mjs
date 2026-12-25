@@ -16,6 +16,8 @@ const lines = (list) => `[\n${list.map((x) => JSON.stringify(x)).join(',\n')}\n]
 if (what === 'tage') writeFileSync(new URL('../sim/tage.json', import.meta.url), lines(out.map((x) => x.l)));
 else {
   const at = (n) => n.split('-').map(Number); out.sort((a, b) => at(a.name)[0] - at(b.name)[0] || at(a.name)[1] - at(b.name)[1]);
-  writeFileSync(new URL('../sim/reise.json', import.meta.url), lines(out.map((x) => x.l)));
+  // Saves count stations by number, so rides that are already out keep their place; only named ones are replaced or added.
+  const file = new URL('../sim/reise.json', import.meta.url), list = JSON.parse(readFileSync(file, 'utf8')); for (const x of out) list[(at(x.name)[0] - 1) * 15 + at(x.name)[1] - 1] = x.l;
+  writeFileSync(file, lines(list));
 }
 console.log(out.length, 'levels,', out.filter((x) => x.l.gold.length > x.l.sol.length).length, 'with a longer way for the stamp');
