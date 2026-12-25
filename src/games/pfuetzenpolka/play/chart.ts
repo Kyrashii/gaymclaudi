@@ -100,7 +100,7 @@ export function makeChart(score: Score, level: Level, moves: readonly Move[]): C
     const free = Math.min(room, prev ? n.at - prev.end : 9);
     if (can('flick') && free > [0.6, 0.42, 0.3, 0.24][level] && ((tune[i + 1]?.at ?? 1e9) - n.at - n.dur > beat * 0.4 || hash(...key, 2) < 0.16)) { put({ kind: 'flick', at: n.at, end: n.at, lane }); return; }
     const note = put({ kind: 'tap', at: n.at, end: n.at, lane });
-    if (can('pair') && free > [0.8, 0.44, 0.27, 0.2][level] && n.beat % 1 < 0.02 && hash(...key, 3) < [0.14, 0.26, 0.34, 0.42][level] + (p.level === 3 ? 0.12 : 0)) {
+    if (level && can('pair') && free > [0.8, 0.44, 0.27, 0.2][level] && n.beat % 1 < 0.02 && hash(...key, 3) < [0.14, 0.26, 0.34, 0.42][level] + (p.level === 3 ? 0.12 : 0)) {
       const mate = put({ kind: 'tap', at: n.at, end: n.at, lane: lane < 2 ? (lane + 2) : lane - 2 });
       mate.twin = note.id; note.twin = mate.id;
     }

@@ -12,8 +12,8 @@ export const PLACES: Place[] = [
   { id: 'tonne', name: 'Regentonne', about: 'Hinterm Schuppen fängt alles an.', boss: 'wurm', bossName: 'Gräfin Ringel', colors: { sky: '#7fc6c9', card: '#e9f3c9', ink: '#2f5a4d' },
     tracks: [
       { song: 'tropfen', hint: 'Tippe, wenn der Tropfen auf die Trommel fällt.', moves: ['pair'], learn: 'tap' },
-      { song: 'stiefel', hint: 'Zwei Tropfen am Faden: beide Daumen zugleich.', moves: ['pair', 'roll'], learn: 'pair' },
-      { song: 'schneckenpost', hint: 'Lange Strahlen festhalten, bis sie versiegen.', moves: ['pair', 'hold'], learn: 'hold' },
+      { song: 'stiefel', hint: 'Rein in die Stiefel und kräftig stampfen.', moves: ['pair', 'roll'], learn: 'pair' },
+      { song: 'schneckenpost', hint: 'Immer mit der Ruhe. Lange Strahlen festhalten.', moves: ['pair', 'hold'], learn: 'hold' },
       { song: 'wurmwalzer', hint: 'Gräfin Ringel spielt vor, du spielst nach.', moves: ['pair', 'hold', 'roll'], learn: 'duel' },
     ],
     before: [{ who: 'wurm', text: 'Halt! Wer trommelt da auf meinem Dach?' }, { who: 'band', text: 'Der Regen ist stumm geworden. Wir bringen ihm das Klingen wieder bei!' }, { who: 'wurm', text: 'Dann beweist es. Mein Walzer, meine Regeln. Ich spiele vor.' }],
@@ -88,7 +88,7 @@ export const CHARMS: Record<CharmId, { name: string; about: string; price: numbe
   alles: { name: 'Wackelsteg', about: 'Ein Patzer, und das Lied ist aus.', price: 160, pay: 1.6 },
 };
 
-export interface Totals { songs: number; perfect: number; streak: number; stars: number; crowns: number; rainbows: number; days: number; rolls: number; hard: number; places: number }
+export interface Totals { songs: number; perfect: number; streak: number; stars: number; crowns: number; rainbows: number; days: number; rolls: number; hard: number; places: number; rounds: number; own: number }
 export const WISHES: Record<string, { text: string; goal: number; pearls: number; hat?: HatId; read(t: Totals): number }> = {
   lieder5: { text: 'Spiele 5 Lieder', goal: 5, pearls: 40, read: (t) => t.songs },
   serie50: { text: 'Schaffe eine Serie von 50', goal: 50, pearls: 40, read: (t) => t.streak },
@@ -100,5 +100,8 @@ export const WISHES: Record<string, { text: string; goal: number; pearls: number
   sterne: { text: 'Sammle 45 Sterne', goal: 45, pearls: 80, hat: 'stern', read: (t) => t.stars },
   hart: { text: 'Hol 3 Sterne auf Wolkenbruch bei 8 Liedern', goal: 8, pearls: 150, read: (t) => t.hard },
   perfekt5000: { text: 'Triff 5000 Tropfen perfekt', goal: 5000, pearls: 200, read: (t) => t.perfect },
+  dauer4: { text: 'Überstehe 4 Runden Dauerregen', goal: 4, pearls: 60, read: (t) => t.rounds },
+  dauer10: { text: 'Überstehe 10 Runden Dauerregen', goal: 10, pearls: 180, read: (t) => t.rounds },
+  werkstatt: { text: 'Behalte 3 Lieder aus der Werkstatt', goal: 3, pearls: 50, read: (t) => t.own },
   krone: { text: 'Spiele 12 Lieder ganz ohne Patzer', goal: 12, pearls: 200, hat: 'krone', read: (t) => t.crowns },
 };

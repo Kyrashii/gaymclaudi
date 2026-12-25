@@ -2,13 +2,15 @@ import type { Viewport } from '@kit';
 import { CHARMS, HATS, LEVELS, MEMBERS, PLACES, TRACKS, WISHES, placeOf, trackOf, type BossId, type CharmId, type HatId, type Line, type MemberId, type PlaceId } from '../data';
 import { SONGS, type SongId } from '../music/songs';
 import type { SongSpec } from '../music/arrange';
-import type { Level, Move } from '../play/chart';
-import type { Gain, Outcome, Progress } from '../progress';
+import { STYLE_NAMES } from '../music/composer';
+import type { Chart, Level, Move } from '../play/chart';
+import { GIFTS, MOST, newRun, offer, take, type Run } from '../play/endless';
+import { ownId, type Gain, type Outcome, type Own, type Progress } from '../progress';
 import type { SfxName } from '../sound';
 import { h, type Pictures } from './bits';
 
 /** What can be put on stage: a song of the campaign, the song of the day, or one made up on the spot. */
-export interface Piece { spec: SongSpec; song: SongId | null; day: string | null; place: PlaceId }
+export interface Piece { spec: SongSpec; song: SongId | null; day: string | null; place: PlaceId; own?: string; run?: Run }
 export interface App {
   view: Viewport; layer: HTMLElement; pics: Pictures; progress: Progress;
   sound(name: SfxName, pitch?: number): void;
@@ -17,8 +19,8 @@ export interface App {
   /** Puts the band right above an element. */
   under(el: HTMLElement, middle?: boolean): void;
   music(spec: SongSpec | null, part?: string): void;
-  ratings(p: Piece): number[];
-  daily(): Piece; random(): Piece;
+  charts(p: Piece): Chart[];
+  daily(): Piece; made(o: Pick<Own, 'seed' | 'style' | 'pace'> & { title?: string }): Piece; rain(r: Run): void;
   perform(p: Piece, level: Level): void;
   again(): void;
   calibrate(what: 'ear' | 'eye' | null): void;
@@ -57,7 +59,7 @@ export class Ui {
   private stars(n: number, z = 0.75) { return h('span.pp-stars', { 'aria-label': `${n} von 3 Sternen` }, [0, 1, 2].map((i) => this.pic(i < n ? 'i-stern' : 'i-stern-leer', z))); }
   private pearls(n: number | string, cls = '') { return h(`span.pp-pearls${cls && `.${cls}`}`, null, this.pic('i-perle', 1), h('b', null, typeof n === 'number' ? nr(n) : n)); }
 
-  clear() { this.timers.forEach(clearTimeout); this.timers = []; this.box.replaceChildren(); this.over?.remove(); this.over = null; this.back = null; this.a.layer.dataset.screen = ''; }
+  clear() { this.timers.forEach(clearTimeout); this.timers = []; this.box.replaceChildren(); this.over?.remove(); this.over = null; this.a.layer.querySelector('.pp-toast')?.remove(); this.back = null; this.a.layer.dataset.screen = ''; }
   private show(screen: string, back: (() => void) | null, ...kids: HTMLElement[]) { this.clear(); this.a.layer.dataset.screen = screen; this.box.append(...kids); this.back = back; }
   private lay(...kids: (HTMLElement | null)[]) { this.over?.remove(); const box = h('div.pp-over', null, h('div.pp-card', null, kids)); this.over = box; this.a.layer.append(box); return box; }
   private unlay() { this.over?.remove(); this.over = null; }
@@ -76,9 +78,10 @@ export class Ui {
         h('div.pp-tiles', null,
           tile('i-noten', 'Alle Lieder', () => this.place(d.place), `${a.progress.sum()}/${TRACKS.length * 3}`),
           tile('i-tag', 'Lied des Tages', () => this.song(day, () => this.title()), d.days[day.day!] === undefined ? 'neu' : ''),
+          tile('i-schirm', 'Dauerregen', () => this.rain(), d.rain.run ? 'läuft' : d.rain.rounds ? `Runde ${d.rain.rounds + 1}` : 'neu'),
+          tile('i-wuerfel', 'Werkstatt', () => this.workshop()),
           tile('i-hut', 'Garderobe', () => this.wardrobe(), cheap ? 'neu' : ''),
           tile('i-wunsch', 'Wünsche', () => this.wishes(), `${d.wishes.length}/${Object.keys(WISHES).length}`),
-          tile('i-wuerfel', 'Zufallslied', () => this.song(a.random(), () => this.title())),
           tile('i-takt', 'Takt', () => this.takt(() => this.title())))));
     a.under(this.box.querySelector('.pp-low')!);
   }
@@ -107,7 +110,7 @@ export class Ui {
 
   /** One song before the concert: level, charm, start. */
   song(p: Piece, back: () => void) {
-    const { a, d } = this, track = p.song ? trackOf(p.song) : null, place = PLACES.find((x) => x.id === p.place)!, rate = a.ratings(p);
+    const { a, d } = this, track = p.song ? trackOf(p.song) : null, place = PLACES.find((x) => x.id === p.place)!, rate = a.charts(p).map((c) => c.rating);
     if (p.song) { d.song = p.song; d.place = p.place; a.progress.write(); }
     a.scene(p.place, 0.2); a.music(p.spec, 'A');
     const levels = h('div.pp-levels', { role: 'radiogroup', 'aria-label': 'Stufe' });
@@ -115,8 +118,8 @@ export class Ui {
     paint();
     const record = p.day ? d.days[p.day] : undefined, charm = d.charm;
     this.show('song', null, h('div.pp-panel.pp-fit', { '--card': place.colors.card, '--cink': place.colors.ink },
-      this.head(p.day ? 'Lied des Tages' : p.song ? place.name : 'Zufallslied', back),
-      h('div.pp-poster', null, h('h3', null, p.spec.title), h('p', null, track ? track.hint : p.day ? (record === undefined ? 'Heute für alle dasselbe. Beim ersten Mal gibt es 25 Perlen extra.' : `Dein Bestwert heute: ${nr(record)}`) : 'Frisch gewürfelt. Dieses Lied gab es noch nie.'), h('small', null, `${Math.round(p.spec.bpm)} Schläge pro Minute`), !p.song && !p.day && this.btn('pp-dice', { 'aria-label': 'Neu würfeln' }, () => { a.sound('wear'); this.song(a.random(), back); }, this.pic('i-wuerfel', 1.3))),
+      this.head(p.day ? 'Lied des Tages' : p.song ? place.name : 'Werkstatt', back),
+      h('div.pp-poster', null, h('h3', null, p.spec.title), h('p', null, track ? track.hint : p.day ? (record === undefined ? 'Heute für alle dasselbe. Beim ersten Mal gibt es 25 Perlen extra.' : `Dein Bestwert heute: ${nr(record)}`) : 'Aus deiner Werkstatt.'), h('small', null, `${Math.round(p.spec.bpm)} Schläge pro Minute`)),
       levels,
       this.btn('pp-charm', {}, () => { a.sound('tap'); this.pickCharm(p, back); }, charm ? this.pic(`i-${charm}`, 1) : h('i.plus'), h('span', null, h('b', null, charm ? CHARMS[charm].name : 'Glücksbringer'), h('small', null, charm ? CHARMS[charm].about : 'Nichts dabei')), charm ? h('em', null, `Perlen ×${CHARMS[charm].pay.toLocaleString('de-DE')}`) : null),
       this.btn('key.pp-go', {}, () => { a.sound('tap'); this.start(p); }, 'Auf die Bühne!')));
@@ -129,8 +132,8 @@ export class Ui {
 
   /** Everything that comes before the first note: a talk with the boss, and new moves. */
   start(p: Piece) {
-    const { a, d } = this, go = () => a.perform(p, d.level), track = p.song ? trackOf(p.song) : null, place = p.song ? placeOf(p.song) : null;
-    const learn = () => { const l = track?.learn, extra = track?.song === 'stiefel' && !d.seen.includes('lern-roll') ? 'roll' as const : null, cards = [l, extra].filter((x): x is Move | 'tap' | 'duel' => !!x && !d.seen.includes(`lern-${x}`)); const step = () => { const c = cards.shift(); if (!c) return go(); this.teach(c, () => { a.progress.see(`lern-${c}`); step(); }); }; step(); };
+    const { a, d } = this, go = () => (p.run ? a.rain(p.run) : a.perform(p, d.level)), track = p.song ? trackOf(p.song) : null, place = p.song ? placeOf(p.song) : null;
+    const learn = () => { const chart = a.charts(p)[d.level], kinds: (Move | 'tap' | 'duel')[] = ['tap', ...(chart.notes.some((n) => n.twin !== undefined) ? ['pair' as const] : []), ...(['hold', 'slide', 'flick', 'roll'] as const).filter((k) => chart.notes.some((n) => n.kind === k)), ...(track?.learn === 'duel' ? ['duel' as const] : [])], cards = kinds.filter((x) => !d.seen.includes(`lern-${x}`)); const step = () => { const c = cards.shift(); if (!c) return go(); this.teach(c, () => { a.progress.see(`lern-${c}`); step(); }); }; step(); };
     if (track?.learn === 'duel' && place && !d.seen.includes(`vor-${place.id}`)) this.talk(place.before, place.boss, () => { a.progress.see(`vor-${place.id}`); learn(); }); else learn();
   }
   private teach(m: Move | 'tap' | 'duel', done: () => void) {
@@ -159,7 +162,7 @@ export class Ui {
     const { a } = this, { outcome: o, gain: g, piece: p } = r, i = p.song ? TRACKS.findIndex((t) => t.song === p.song) : -1, next = i >= 0 ? TRACKS[i + 1]?.song : undefined, won = o.stars > 0;
     const line = o.crown ? 'Kein einziger Patzer!' : r.over ? 'Platsch! Reingefallen.' : ['Das Publikum hat freundlich gehustet.', 'Die ersten Stiefel wippen mit.', 'Die ganze Pfütze tanzt!', 'Zugabe! Zugabe!'][o.stars], late = median(r.lates), off = r.lates.length > 14 && Math.abs(late) > 0.02;
     const stars = h('div.pp-big', null, [0, 1, 2].map(() => this.pic('i-stern-leer', 2))), pay = h('b', null, '0');
-    const back = () => (p.song ? this.place(p.place) : this.title()), bars = this.spread(r.lates);
+    const back = () => (p.song ? this.place(p.place) : p.own ? this.workshop() : this.title()), bars = this.spread(r.lates);
     const go = won && next && a.progress.has(next) ? this.key('Nächstes Lied', () => this.song(this.piece(next), () => this.place(placeOf(next).id)), 'pp-go') : this.key('Nochmal spielen', () => a.again(), 'pp-go');
     a.scene(p.place, 0.2);
     this.show('result', () => { a.sound('back'); back(); }, h('div.pp-panel.pp-fit.pp-result', { '--card': PLACES.find((x) => x.id === p.place)!.colors.card, '--cink': PLACES.find((x) => x.id === p.place)!.colors.ink },
@@ -168,7 +171,7 @@ export class Ui {
       h('div.pp-counts', null, ['Perfekt', 'Gut', 'Okay', 'Daneben'].map((n, k) => h('span', { 'data-g': 3 - k }, h('b', null, String(r.counts[3 - k])), n))),
       bars && h('div.pp-spread', null, h('span', null, 'zu früh'), bars, h('span', null, 'zu spät')),
       off && !r.fixed ? this.btn('pp-fix', {}, (e) => { a.sound('wear'); a.tune({ sound: late }); (e.currentTarget as HTMLElement).replaceWith(h('p.pp-done', null, 'Angepasst. Beim nächsten Lied sitzt es besser.')); }, h('span', null, `Du triffst meist ${Math.abs(Math.round(late * 1000))} ms zu ${late > 0 ? 'spät' : 'früh'}.`), h('b', null, 'Takt anpassen')) : null,
-      g.wishes.map((w) => h('p.pp-news', null, this.pic(WISHES[w].hat ? `i-hut-${WISHES[w].hat}` : 'i-wunsch', 1.1), h('span', null, h('b', null, 'Wunsch erfüllt: '), WISHES[w].text, ` (+${WISHES[w].pearls} Perlen${WISHES[w].hat ? ` und ${HATS[WISHES[w].hat!].name}` : ''})`))),
+      this.news(g),
       g.opened.place ? h('p.pp-news', null, this.pic('i-schloss', 1), h('span', null, h('b', null, 'Neuer Ort: '), PLACES.find((x) => x.id === g.opened.place)!.name)) : null,
       h('div.pp-acts', null, this.key(p.song ? 'Alle Lieder' : 'Zurück', back, 'quiet', 'back'), won && next && a.progress.has(next) ? this.key('Nochmal', () => a.again(), 'quiet') : null, go)));
     for (let k = 0; k < o.stars; k++) this.later(350 + k * 330, () => { stars.children[k].replaceWith(this.pic('i-stern', 2, 'idle', 'in')); a.sound('star', k * 4); });
@@ -177,11 +180,60 @@ export class Ui {
     if (g.wishes.length) this.later(1700, () => a.sound('wish'));
     for (let k = 1; k <= 14; k++) this.later(500 + k * 45, () => (pay.textContent = nr((g.pearls * k) / 14)));
   }
+  private news(g: Gain) { return g.wishes.map((w) => h('p.pp-news', null, this.pic(WISHES[w].hat ? `i-hut-${WISHES[w].hat}` : 'i-wunsch', 1.1), h('span', null, h('b', null, 'Wunsch erfüllt: '), WISHES[w].text, ` (+${WISHES[w].pearls} Perlen${WISHES[w].hat ? ` und ${HATS[WISHES[w].hat!].name}` : ''})`))); }
   /** How early and late the hits were, as small bars. */
   private spread(lates: readonly number[]) {
     if (lates.length < 8) return null;
     const n = 15, bins = new Array<number>(n).fill(0); for (const l of lates) bins[Math.max(0, Math.min(n - 1, Math.floor(((l + 0.12) / 0.24) * n)))]++;
     const top = Math.max(...bins); return h('div.pp-bars', { 'aria-hidden': 'true' }, bins.map((b, i) => h('i', { '--h': b / top, 'data-mid': i === 7 })));
+  }
+
+  /* ------------------------------------------------ endless rain */
+  rain() {
+    const { a, d } = this, { rain } = d, p = a.daily();
+    a.scene('daecher', 0.2); a.music(null);
+    const levels = h('div.pp-levels', { role: 'radiogroup', 'aria-label': 'Start' }), begin = () => { const run = newRun(Date.now() >>> 0, Math.min(2, d.level) as Level); this.start({ ...p, day: null, run }); };
+    const paint = () => levels.replaceChildren(...LEVELS.slice(0, 3).map((l, i) => this.btn('pp-level', { role: 'radio', 'aria-checked': String(Math.min(2, d.level) === i), '--i': i }, () => { a.sound('tap', i * 3); d.level = i as Level; a.progress.write(); paint(); }, h('b', null, l.name)))); paint(); levels.classList.add('three');
+    this.show('rain', null, h('div.pp-panel.pp-fit', { '--card': '#d6e2f7', '--cink': '#33406f' }, this.head('Dauerregen', () => this.title()),
+      h('div.pp-poster', null, h('p', null, 'Ein kurzes Lied nach dem anderen, immer schneller. Jeder Patzer kostet einen Schirm. Ein Regenbogen bringt einen zurück.')),
+      h('div.pp-score.two', null, h('div', null, h('small', null, 'Weiteste Runde'), h('b', null, rain.score ? String(rain.rounds + 1) : 'noch keine')), h('div', null, h('small', null, 'Meiste Punkte'), h('b', null, rain.score ? nr(rain.score) : 'noch keine'))),
+      h('p.pp-mid', null, 'Womit fängt es an?'), levels,
+      h('div.pp-acts', null, rain.run ? this.key('Von vorn', begin, 'quiet') : null, this.key(rain.run ? `Weiter in Runde ${rain.run.round + 1}` : 'In den Regen!', () => (rain.run ? a.rain(rain.run) : begin()), 'pp-go'))));
+  }
+  private umbrellas(n: number) { return h('div.pp-lives', { 'aria-label': `${n} Schirme` }, Array.from({ length: Math.max(6, n) }, (_, i) => this.pic('i-schirm', 0.9, 'idle', i < n ? 'on' : 'off'))); }
+  /** Between two songs: one of three gifts. */
+  gift(run: Run, on: (r: Run) => void) {
+    const { a } = this; a.scene('daecher', 0.2); a.sound('wish');
+    this.show('gift', () => this.title(), h('div.pp-panel.pp-fit', { '--card': '#d6e2f7', '--cink': '#33406f' }, h('div.pp-poster', null, h('h3', null, `Runde ${run.round} geschafft!`), h('p', null, `${nr(run.carry.score)} Punkte`)), this.umbrellas(run.lives), h('p.pp-mid', null, 'Such dir ein Geschenk aus:'),
+      h('div.pp-options', null, offer(run).map((g) => this.btn('pp-option.pp-giftbox', {}, () => { a.sound('buy'); take(run, g); on(run); }, this.pic(GIFTS[g].icon === 'i-herz' ? 'herz' : GIFTS[g].icon, 1.2), h('span', null, h('b', null, GIFTS[g].name), h('small', null, g === 'schirme' && run.lives > MOST - 3 ? `Füllt deine Schirme auf ${MOST} auf` : GIFTS[g].about)), run.gifts.includes(g) ? h('em', null, `schon ${run.gifts.filter((x) => x === g).length}×`) : null)))));
+  }
+  dry(run: Run, g: Gain) {
+    const { a } = this; a.scene('daecher', 0.2); a.sound('over'); if (g.wishes.length) this.later(1200, () => a.sound('wish'));
+    this.show('dry', () => this.title(), h('div.pp-panel.pp-fit.pp-result', { '--card': '#d6e2f7', '--cink': '#33406f' }, h('small.pp-what', null, 'Dauerregen'), h('h2', null, run.round > 7 ? 'Klatschnass und stolz!' : run.round > 3 ? 'Was für ein Wetter!' : 'Nass bis auf die Socken.'),
+      h('div.pp-score', null, h('div', null, h('small', null, 'Runde'), h('b', null, String(run.round + 1))), h('div', null, h('small', null, 'Punkte'), h('b', null, nr(run.carry.score)), g.better && h('em', null, 'Rekord!')), h('div', null, h('small', null, 'Serie'), h('b', null, String(run.carry.best))), h('div', null, h('small', null, 'Perlen'), h('span', null, this.pic('i-perle', 0.9), h('b', null, String(g.pearls))))),
+      run.gifts.length ? h('div.pp-lives', null, run.gifts.map((x) => this.pic(GIFTS[x].icon === 'i-herz' ? 'herz' : GIFTS[x].icon, 0.9))) : null, this.news(g),
+      h('div.pp-acts', null, this.key('Zurück', () => this.title(), 'quiet', 'back'), this.key('Nochmal', () => a.again(), 'pp-go'))));
+  }
+
+  /* ------------------------------------------------ workshop */
+  workshop(o: { seed: number; style: number; pace: number } = this.bench ?? { seed: 1 + Math.floor(Math.random() * 4e9), style: Math.floor(Math.random() * STYLE_NAMES.length), pace: 1 }) {
+    const { a, d } = this, p = a.made(o), n = STYLE_NAMES.length, id = ownId(o), kept = d.own.some((x) => ownId(x) === id); this.bench = o;
+    a.scene(p.place, 0.2); a.music(p.spec, 'A');
+    const next = (c: Partial<typeof o>, pitch = 0) => { a.sound('tap', pitch); this.workshop({ ...o, ...c }); }, arrow = (by: number, label: string, run: () => void) => this.btn('pp-pm', { 'aria-label': label }, run, h(by < 0 ? 'i.left' : 'i.right'));
+    const top = this.box.querySelector('.pp-scroll')?.scrollTop ?? 0;
+    this.show('workshop', null, h('div.pp-panel', { '--card': '#f6dfc3', '--cink': '#5b3a45' }, this.head('Werkstatt', () => { this.bench = null; this.title(); }), h('div.pp-scroll', null,
+      h('div.pp-bench', null, h('h3', null, p.spec.title), this.btn('pp-dice', { 'aria-label': 'Neue Melodie' }, () => { a.sound('wear'); this.workshop({ ...o, seed: 1 + Math.floor(Math.random() * 4e9) }); }, this.pic('i-wuerfel', 1.3), h('small', null, 'Neue Melodie'))),
+      h('div.pp-row', null, h('span', null, h('b', null, 'Stil')), h('div.pp-step.wide', null, arrow(-1, 'Voriger Stil', () => next({ style: (o.style + n - 1) % n }, -2)), h('b', null, STYLE_NAMES[o.style]), arrow(1, 'Nächster Stil', () => next({ style: (o.style + 1) % n }, 2)))),
+      h('div.pp-row', null, h('span', null, h('b', null, 'Tempo')), h('div.pp-seg', null, ['Ruhig', 'Mittel', 'Flott'].map((t, i) => this.btn('pp-tab', { 'aria-selected': String(o.pace === i) }, () => next({ pace: i }, i * 3), t)))),
+      h('div.pp-acts', null, kept ? this.key('Teilen', () => this.share(id, p.spec.title), 'quiet') : this.key('Behalten', () => { const w = a.progress.keep({ ...o, title: p.spec.title }); if (!w) { this.toast('Das Regal ist voll. Wirf erst ein Lied weg.'); return; } a.sound(w.length ? 'wish' : 'buy'); this.workshop(o); this.toast(w.length ? `Wunsch erfüllt: ${WISHES[w[0]].text}` : 'Steht jetzt in deinem Regal.'); }, 'quiet', null), this.key('Spielen', () => this.song(p, () => this.workshop(o)))),
+      h('h3.pp-shelf', null, 'Dein Regal'), d.own.length ? h('div.pp-options', null, d.own.map((x) => h(`div.pp-option${ownId(x) === id ? '.here' : ''}`, null, this.btn('pp-kept', {}, () => { a.sound('tap'); this.workshop({ seed: x.seed, style: x.style, pace: x.pace }); }, h('b', null, x.title), h('small', null, `${STYLE_NAMES[x.style]}${x.best ? `, Bestwert ${nr(x.best)}` : ', noch nicht gespielt'}`)), this.btn('pp-bin', { 'aria-label': `${x.title} wegwerfen` }, () => this.lay(h('h3', null, 'Wegwerfen?'), h('p', null, `„${x.title}“ ist dann weg.`), h('div.pp-acts', null, this.key('Behalten', () => this.unlay(), 'quiet', 'back'), this.key('Weg damit', () => { a.progress.drop(x); this.workshop(o); }))), h('i.cross'))))) : h('p', null, 'Noch leer. Behalte ein Lied, das dir gefällt.'))));
+    this.box.querySelector('.pp-scroll')!.scrollTop = top;
+  }
+  private bench: { seed: number; style: number; pace: number } | null = null;
+  private async share(id: string, title: string) {
+    const url = `${location.origin}${location.pathname}?lied=${id}`;
+    try { if (navigator.share) await navigator.share({ title: `Pfützenpolka: ${title}`, url }); else { await navigator.clipboard.writeText(url); this.toast('Link kopiert. Wer ihn öffnet, hört dasselbe Lied.'); } }
+    catch (e) { if ((e as Error).name !== 'AbortError') this.toast('Das Teilen hat nicht geklappt.'); }
   }
 
   /* ------------------------------------------------ wardrobe and wishes */
