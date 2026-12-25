@@ -204,3 +204,6 @@
 - Wünschelunke: upright the controls sit on their own panel below the picture, lying down they float over it.
 - Wünschelunke: rock is painted by code, not stored. A worker paints the neighbouring rooms ahead, so doors do not stutter on a phone.
 - Wünschelunke: the bubble jump can be reached before the pebble belly. That order was not planned, but nothing breaks, so it stays.
+- Dachs & Daune: the winter is a second volume after case 8, so the crane story keeps its ending. Badgers sleep in winter, and staying awake for the festival carries all six cases.
+- Dachs & Daune: a clue may hide its secret in one of three ways (turn, rub, piece together). All three share `geheim()`, so rules, hints and tests treat them alike.
+- Dachs & Daune: in a dark room only what the lantern showed when the finger came down can be touched, so nobody finds things by tapping blindly.

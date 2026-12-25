@@ -1,7 +1,7 @@
 import type { Ort, Punkt } from './typen';
 
 export interface Licht { at: Punkt; r: number; farbe: string; kraft: number; flackern?: number }
-export interface Raum { name: string; draussen?: boolean; lampen: Licht[]; nebenbei: { at: Punkt; mass: [number, number]; text: string }[] }
+export interface Raum { name: string; draussen?: boolean; schnee?: boolean; lampen: Licht[]; nebenbei: { at: Punkt; mass: [number, number]; text: string }[] }
 const warm = '#ffd08a', feuer = '#ff9a4a', kalt = '#a9c4ff';
 
 /** What every room has to say, whatever the case. */
@@ -128,5 +128,32 @@ export const RAEUME: Record<Ort, Raum> = {
       { at: [-5.6, 4, -2.4], mass: [1.2, 6], text: `dachs: Finger weg von der Rollleiter, Daune.\ndaune traurig: Ich wollte nur einmal sausen.\ndachs verlegen: Ich auch. Früher. Reden wir nicht darüber.` },
     ],
   },
+  wintermarkt: {
+    name: 'Marktplatz', draussen: true, schnee: true, lampen: [{ at: [-6.6, 3.9, -1.4], r: 105, farbe: warm, kraft: 0.65 }, { at: [6.7, 3.9, -1.4], r: 105, farbe: warm, kraft: 0.65 }, { at: [2, 3, -1], r: 110, farbe: '#ffc0a0', kraft: 0.4, flackern: 0.05 }, { at: [0.1, 4.4, -3.8], r: 80, farbe: warm, kraft: 0.3 }],
+    nebenbei: [
+      { at: [-0.4, 6.1, -4], mass: [1.6, 1.6], text: `daune: Die Rathausuhr hat eine Mütze aus Schnee auf.\ndachs: Drei Minuten vor, und trotzdem gut angezogen.` },
+      { at: [2.0, 2.4, -1.4], mass: [3.4, 3.6], text: `daune: Der Baum ist höher als ein Haus!\n- Ganz unten hängt eine Kugel, in der man sich spiegeln kann. Daune sieht darin aus wie eine Birne.` },
+      { at: [-4.4, 1, -1.2], mass: [2.6, 1.2], text: `- Auf der Bank liegt Schnee. Nur an einer Stelle nicht. Die Stelle hat ungefähr die Form von Schorsch.` },
+      { at: [-4.2, 2.8, -3.6], mass: [3.4, 1], text: `daune: Es riecht nach Zimt!\ndachs froh: Dagegen kann man leider nicht ermitteln.` },
+    ],
+  },
+  eissee: {
+    name: 'Eissee', draussen: true, schnee: true, lampen: [{ at: [-4.6, 3.6, -2], r: 105, farbe: warm, kraft: 0.65 }, { at: [6, 2.6, -2.6], r: 115, farbe: warm, kraft: 0.6, flackern: 0.04 }],
+    nebenbei: [
+      { at: [6, 3, -2.8], mass: [3.2, 1.2], text: `daune: Schlittschuhe in Größe 3! Die passen mir!\n- In Größe 3 passt Daune mit beiden Füßen in einen.` },
+      { at: [-7.8, 2.4, -3], mass: [2.6, 4], text: `- Eine Tanne. Sie trägt so viel Schnee, dass sie beim Atmen aufpassen muss.` },
+      { at: [-6.2, 0.5, -0.9], mass: [3, 1], text: `daune: Im Sommer springt man hier rein.\ndachs: Im Winter springt man hier drauf. Das ist ein großer Unterschied.` },
+      { at: [-8.8, 1.2, 3.8], mass: [2, 2.2], text: `- Rohrkolben. Sie sehen aus wie Würstchen am Spieß. Fridolin hat das nachgeprüft.` },
+    ],
+  },
+  postamt: {
+    name: 'Postamt', lampen: [{ at: [-2.4, 7.6, -0.8], r: 120, farbe: warm, kraft: 0.5 }, { at: [5, 7.6, -0.8], r: 120, farbe: warm, kraft: 0.5 }, { at: [-5.1, 1.3, -1.4], r: 95, farbe: feuer, kraft: 0.8, flackern: 0.12 }],
+    nebenbei: [
+      { at: [1.0, 4.6, -3.5], mass: [6, 3.6], text: `daune: So viele Fächer! In einem wohnt ein Käsebrot.\n- Auf dem Fach steht: „Unzustellbar, seit Dienstag.“` },
+      { at: [1.0, 7.6, -3.7], mass: [1.6, 1.2], text: `- Das alte Posthorn. Fridolin darf nur noch an Feiertagen blasen. Darauf haben sich alle Nachbarn geeinigt.` },
+      { at: [-3.7, 1.8, 2.8], mass: [1.2, 1.2], text: `daune: Ich wiege genau einen großen Brief!\ndachs denkt: Bitte zurück an den Absender.` },
+      { at: [-3.2, 5.7, -3.8], mass: [1.6, 1.4], text: `- Eine Weltkarte. Unterlaub ist genau in der Mitte. Fridolin hat sie selbst gemalt.` },
+    ],
+  },
 };
-export const IN: Record<Ort, string> = { buero: 'In der Detektei', baeckerei: 'In der Backstube', marktplatz: 'Auf dem Marktplatz', waschsalon: 'Im Waschsalon', garten: 'In Hannos Garten', theater: 'Oben im Theater', unterbuehne: 'Unter der Bühne', speisewagen: 'Im Speisewagen', schlafwagen: 'Im Schlafwagen', hafen: 'Am Hafen', leuchtturm: 'Im Leuchtturm', werkstatt: 'In der Werkstatt', troedel: 'Im Trödelladen', bibliothek: 'In der Bibliothek' };
+export const IN: Record<Ort, string> = { buero: 'In der Detektei', baeckerei: 'In der Backstube', marktplatz: 'Auf dem Marktplatz', waschsalon: 'Im Waschsalon', garten: 'In Hannos Garten', theater: 'Oben im Theater', unterbuehne: 'Unter der Bühne', speisewagen: 'Im Speisewagen', schlafwagen: 'Im Schlafwagen', hafen: 'Am Hafen', leuchtturm: 'Im Leuchtturm', werkstatt: 'In der Werkstatt', troedel: 'Im Trödelladen', bibliothek: 'In der Bibliothek', wintermarkt: 'Auf dem Marktplatz', eissee: 'Am Eissee', postamt: 'Im Postamt' };

@@ -50,6 +50,14 @@ export const SONGS = {
   erinnerung: band(76, 'Fmaj G7 Em7 Am7 Dm7 G7 Cmaj Cmaj',
     'A4 - C5 - E5 - C5 - | D5 - B4 - G4 - - - | G4 - B4 - D5 - B4 - | C5 - A4 - E4 - - - | F4 - A4 - C5 - D5 - | B4 - D5 - F5 - - - | E5 - D5 - B4 - G4 - | C5 - - - - - . .',
     { swing: 0, bass: '1.......5.......', comp: '0.1.2.3.2.1.2.1.', lead: 'sine', leadGain: 0.18 }),
+  // Snow on every roof, sleigh bells far away.
+  winter: band(96, 'Cmaj Em7 Fmaj Cmaj Am7 Dm7 Gmaj G7',
+    'E5 - - G5 - - C5 - | B4 - D5 - G4 - - . | A4 - C5 - E5 - - F5 | E5 - - C5 - - . . | C5 - E5 - A5 - G5 - | F5 - - D5 - A4 - . | B4 - D5 - F#5 - E5 D5 | D5 - B4 - G4 - . .',
+    { swing: 0.2, bass: '1.......5.....<.', comp: '....x.......x...', lead: 'sine', leadGain: 0.17, counter: '3.2.3.1.3.2.3.1.', kick: 'x...............', snare: '................', hat: 'x.x.x.x.x.x.x.xx' }),
+  // Good night, Herr Dachs.
+  schlaf: band(60, 'Fmaj Cmaj Dm7 Am7 Bbmaj Fmaj Gm7 C7',
+    'A4 - - C5 - - F5 - | E5 - - C5 - - - . | D5 - - F5 - - A4 - | C5 - - - - - . . | D5 - - F5 - - D5 - | C5 - - A4 - - - . | Bb4 - - D5 - - G4 - | G4 - - - - - . .',
+    { swing: 0, bass: '1...............', comp: '0..1..2..3..2.1.', lead: 'sine', leadGain: 0.16 }),
   // Lanterns over the market square.
   fest: band(112, 'Cmaj G7 Am7 Em7 Fmaj Cmaj Dm7 G7',
     'E5 - G5 - E5 - C5 - | D5 - G5 - D5 - B4 - | C5 - E5 - A5 - G5 E5 | G5 - - E5 B4 - - . | A4 - C5 - F5 - E5 D5 | E5 - C5 - G4 - - . | F4 - A4 - D5 - C5 A4 | B4 - D5 - G5 - - .',
@@ -65,10 +73,11 @@ export const SFX = {
   schnarch: { wave: 'sawtooth', from: 88, to: 62, time: 0.9, gain: 0.12, soft: 420, attack: 0.3, vibrato: 0.05 }, happs: { wave: 'noise', from: 2600, to: 500, time: 0.12, gain: 0.3, and: { wave: 'triangle', from: 240, to: 420, time: 0.12, gain: 0.18 } }, wind: { wave: 'noise', from: 300, to: 1300, time: 1.6, gain: 0.2, attack: 0.6 }, arie: { wave: 'sawtooth', from: 98, time: 2, gain: 0.13, soft: 700, arp: [0, 5, 7, 12, 10, 7], vibrato: 0.04, echo: 0.3 }, geist: { wave: 'sine', from: 330, to: 440, time: 2, gain: 0.18, attack: 0.5, vibrato: 0.08, echo: 0.9 },
   platsch: { wave: 'noise', from: 2400, to: 260, time: 0.35, gain: 0.32, and: { wave: 'sine', from: 420, to: 110, time: 0.2, gain: 0.2 } }, rumms: { wave: 'noise', from: 800, to: 90, time: 0.5, gain: 0.45, and: { wave: 'sine', from: 120, to: 36, time: 0.5, gain: 0.5 } }, glitzer: { wave: 'sine', from: 1319, time: 0.6, gain: 0.12, arp: [0, 4, 7, 12, 16], echo: 0.7 }, voegel: { wave: 'sine', from: 2100, to: 2700, time: 0.7, gain: 0.07, arp: [0, 3, 0, 5, 2, 0], vary: 2, echo: 0.6 }, wusch: { wave: 'noise', from: 3000, to: 300, time: 0.45, gain: 0.24, attack: 0.1 },
   tut: { wave: 'sawtooth', from: 98, time: 1.3, gain: 0.16, soft: 500, attack: 0.08, echo: 0.5 }, pfeif: { wave: 'sine', from: 1568, time: 0.9, gain: 0.16, arp: [0, 4, 7, 12, 12, 12], vibrato: 0.03, echo: 0.3 }, dreh2: { wave: 'square', from: 180, time: 0.4, gain: 0.05, arp: [0, 2, 0, 2, 0, 2], soft: 1400 }, spieldose: { wave: 'sine', from: 1047, time: 2.4, gain: 0.14, arp: [0, 4, 7, 12, 11, 7, 4, 7, 5, 2, 4, 0], echo: 0.8 }, falt: { wave: 'noise', from: 2600, to: 4400, time: 0.3, gain: 0.12, arp: [0, 3, 6] },
+  schalter: { wave: 'square', from: 700, to: 320, time: 0.05, gain: 0.12, and: { wave: 'triangle', from: 880, time: 0.4, gain: 0.12, attack: 0.05, arp: [0, 7] } }, wisch: { wave: 'noise', from: 900, to: 1700, time: 0.09, gain: 0.06, gap: 0.07, vary: 3 },
   schritt: { wave: 'noise', from: 520, to: 300, time: 0.05, gain: 0.05, gap: 0.12, vary: 2 },
 } satisfies Record<string, Sfx>;
 export type Klang = keyof typeof SFX;
 
 /** Everybody mumbles in a voice of their own. */
-const STIMME: Record<Tier, [OscillatorType, number]> = { daune: ['triangle', 720], dachs: ['triangle', 190], pauline: ['triangle', 520], fridolin: ['square', 300], estella: ['sawtooth', 640], pips: ['sine', 1050], kasimir: ['sawtooth', 330], ottilie: ['sine', 430], wendelin: ['triangle', 140], finja: ['square', 560], hanno: ['triangle', 400], schorsch: ['sawtooth', 110], rocco: ['square', 240] };
+const STIMME: Record<Tier, [OscillatorType, number]> = { daune: ['triangle', 720], dachs: ['triangle', 190], pauline: ['triangle', 520], fridolin: ['square', 300], estella: ['sawtooth', 640], pips: ['sine', 1050], kasimir: ['sawtooth', 330], ottilie: ['sine', 430], wendelin: ['triangle', 140], finja: ['square', 560], hanno: ['triangle', 400], schorsch: ['sawtooth', 110], rocco: ['square', 240], olga: ['triangle', 600], schneemann: ['sine', 260] };
 export const murmel = (audio: Audio, wer: Tier) => { const [wave, from] = STIMME[wer]; audio.sfx({ wave, from, to: from * 1.12, time: 0.055, gain: wave === 'square' ? 0.035 : wave === 'sawtooth' ? 0.045 : 0.11, soft: 2200, vary: 3, gap: 0.06 }); };

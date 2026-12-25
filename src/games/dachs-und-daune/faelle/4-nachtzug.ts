@@ -53,6 +53,11 @@ schorsch: Der Zug hat … nirgends … gehalten. Die Kette ist also noch an Bord
     { aussage: 's-hals', spur: 'serviette!', nah: { suppe: `dachs: Die Suppe spielt eine Rolle, da bin ich sicher. Hat sie irgendwo Spuren hinterlassen?`, marke: `dachs: Die Marke gehört zu seinem Mantel, nicht zu seinem Hals. Noch nicht ganz.` }, text: `daune: Moment mal! Wenn die Kette um Ihren Hals hing, warum ist sie dann hier in der Suppe abgedruckt?\nwendelin verlegen: Pssst! Nicht so laut!\nwendelin: Sie … sie ist mir in die Suppe gefallen. Ich habe sie abgewischt und schnell in die Manteltasche gesteckt. Damit es keiner merkt!\ndachs: Und der Mantel?\nwendelin: Hing im Schlafwagen. An Haken drei.`, gibt: ['tasche', 'w-tasche'] },
     { aussage: 's-tunnel', spur: 'haken', nah: { marke: `dachs: Die Marke ist abgerissen, richtig. Aber wovon ist sie heruntergefallen?`, garderobe: `dachs: Im Buch ist alles noch in Ordnung. Und an der Garderobe selbst?` }, text: `daune: Aber die Garderobenhaken sind ganz krumm! Da ist etwas passiert!\nschorsch schreck: Oh je. Oh je, oh je.\nschorsch verlegen: Im Tunnel hat es geruckelt. Da sind alle Mäntel runtergefallen. Und die Nummern sind abgegangen. Im Dunkeln!\nschorsch: Ich habe sie wieder aufgehängt. Irgendwie. Drei graue Mäntel! Die sehen doch alle gleich aus!`, gibt: ['umgehaengt', 'w-tunnel', 'w-vertauscht'] },
   ],
+  reihe: {
+    wenn: ['tasche', 'umgehaengt', 'klimpert', 's-marken'], frage: 'Was ist im Zug der Reihe nach passiert?',
+    karten: [['tee', 'Die Kette fällt in die Suppe'], ['mantel', 'Die Kette kommt in die Manteltasche'], ['haken', 'Im Tunnel fallen alle Mäntel herunter'], ['marke', 'Schorsch hängt sie falsch wieder auf']], falsch: 'Was muss vorher passiert sein?',
+    text: `daune froh: Suppe, Tasche, Tunnel, falscher Haken! Die Kette ist nie gestohlen worden. Sie ist umgezogen!\ndachs froh: Und zwar in einen Mantel, der jetzt woanders wohnt.`, gibt: ['ablauf'],
+  },
   woerter: {
     'w-tasche': { art: 'wo', text: 'in seine Manteltasche' }, 'w-hals': { art: 'wo', text: 'um seinen Hals' }, 'w-briefe': { art: 'wo', text: 'in den Postsack' },
     'w-suppe': { art: 'warum', text: 'sie voller Suppe war' }, 'w-elster': { art: 'warum', text: 'er Angst vor Elstern hatte' },
@@ -61,7 +66,7 @@ schorsch: Der Zug hat … nirgends … gehalten. Die Kette ist also noch an Bord
   },
   bericht: {
     text: 'Niemand hat gestohlen. {wer} hatte die Kette {wo} gesteckt, weil {warum}. {wann} fiel alles herunter, und {schaffner} vertauschte {was}. Jetzt trägt {jetzt} die Kette spazieren.',
-    luecken: { wer: { art: 'wer', loesung: 'wendelin' }, wo: { art: 'wo', loesung: 'w-tasche' }, warum: { art: 'warum', loesung: 'w-suppe' }, wann: { art: 'wie', loesung: 'w-tunnel' }, schaffner: { art: 'wer', loesung: 'schorsch' }, was: { art: 'was', loesung: 'w-vertauscht' }, jetzt: { art: 'wer', loesung: 'fridolin' } }, wenn: ['tasche', 'umgehaengt', 'klimpert', 's-marken'],
+    luecken: { wer: { art: 'wer', loesung: 'wendelin' }, wo: { art: 'wo', loesung: 'w-tasche' }, warum: { art: 'warum', loesung: 'w-suppe' }, wann: { art: 'wie', loesung: 'w-tunnel' }, schaffner: { art: 'wer', loesung: 'schorsch' }, was: { art: 'was', loesung: 'w-vertauscht' }, jetzt: { art: 'wer', loesung: 'fridolin' } }, wenn: ['ablauf'],
   },
   szene: `
 ort speisewagen nacht

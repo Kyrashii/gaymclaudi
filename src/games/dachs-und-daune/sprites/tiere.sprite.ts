@@ -3,7 +3,7 @@ import { TIERE, type Tier } from '../sim/typen';
 import { LAUNEN } from '../sim/typen';
 import { CLIPS, puppe } from './tiere';
 
-const BUESTE: Partial<Record<Tier, [scale: number, middle: number]>> = { daune: [62, 1.22], pips: [66, 1.12], hanno: [50, 1.92], wendelin: [48, 1.9], dachs: [52, 1.84], pauline: [52, 1.86], estella: [54, 1.8], finja: [54, 1.78], schorsch: [54, 1.7] };
+const BUESTE: Partial<Record<Tier, [scale: number, middle: number]>> = { daune: [62, 1.22], pips: [66, 1.12], hanno: [50, 1.92], wendelin: [48, 1.9], dachs: [52, 1.84], pauline: [52, 1.86], estella: [54, 1.8], finja: [54, 1.78], schorsch: [54, 1.7], olga: [54, 1.7], schneemann: [50, 1.86] };
 
 /** The whole figure for the scenes, and a bust with every mood for conversations. */
 const sheets: SheetDef[] = TIERE.flatMap((id) => [
