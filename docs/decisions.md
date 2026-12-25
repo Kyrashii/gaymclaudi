@@ -233,3 +233,9 @@
 - Silbenfischchen: every chapter needs its own trick. The night forest got a question mark that becomes any letter once, the castle quotation marks that copy one. Both are characters in the belly string, so the solver, undo and saves work unchanged.
 - Silbenfischchen: spending an odd tile badly can make a page impossible. That is allowed, because undo is free and the hint says how many steps back the page still worked.
 - Silbenfischchen: a begun page carries a signature of its start. A page that was rewritten since then starts anew instead of resuming a state that cannot be solved.
+- Dampfnudel: the train follows the finger while the rails are laid, instead of a start button afterwards. A mistake shows at once and is undone by sliding back.
+- Dampfnudel: three stamps per ride (arrive, shortest track, gold coin), counted across several tries, because the shortest way and the coin often exclude each other. Stamps are never spent, every fifth one brings a present.
+- Dampfnudel: boards are generated around a random walk and picked by a solver (tools/build.mjs). A test replays all 120 rides and proves every par.
+- Dampfnudel: sim/tage.json holds 400 daily rides, day 0 is 2026-12-25. They repeat after that, append only. A missed day can be ridden for a week, so nobody is punished for a break.
+- Dampfnudel: no timers on the journey. Hurry lives only in the signal box, which is optional.
+- Dampfnudel: rows and columns swap when the phone lies on its side, so cells keep their size.
