@@ -1,5 +1,5 @@
 import type { Spur } from '../sim/typen';
-import { ding, h } from './bits';
+import { ding, h, nurZiehen } from './bits';
 
 interface Ruf { gefunden(): void; ruck(): void }
 const FARBEN = { schnee: ['#ffffff', '#eaf0fd', '#d5e1f6'], staub: ['#b5a69c', '#a3948b', '#8f8079'], eis: ['#d9f1fb', '#bfe3f5', '#a3d2ec'], russ: ['#4d4452', '#3b3441', '#2b2531'] } as const;
@@ -31,7 +31,7 @@ export function wischtuch(w: NonNullable<Spur['wisch']>, schon: boolean, o: Ruf)
   el.addEventListener('pointermove', (e) => { if (alt && !fertig) strich(e); });
   for (const t of ['pointerup', 'pointercancel'] as const) el.addEventListener(t, () => { alt = null; });
   let zeile = 14; el.addEventListener('keydown', (e) => { if ((e.key !== 'Enter' && e.key !== ' ') || fertig) return; e.preventDefault(); for (let x = 8; x < N - 8; x += 5) reib(x, zeile); o.ruck(); zeile = zeile > 58 ? 14 : zeile + 9; });
-  return el;
+  return nurZiehen(el);
 }
 
 /** Scraps of paper that want to be a page again. Every scrap snaps in where it belongs. */
@@ -73,5 +73,5 @@ export function schnipsel(r: NonNullable<Spur['riss']>, schon: boolean, o: Ruf) 
   el.addEventListener('pointermove', (e) => { if (!hand) return; hand.x = e.clientX / mass - start.x; hand.y = e.clientY / mass - start.y; setz(hand); });
   for (const t of ['pointerup', 'pointercancel'] as const) el.addEventListener(t, () => { if (!hand) return; const q = hand; hand = null; q.c.classList.remove('hand'); pruef(q); });
   el.addEventListener('keydown', (e) => { if (e.key !== 'Enter' && e.key !== ' ') return; const t = teile.find((q) => !q.da); if (t) { e.preventDefault(); pruef(t, 9999); } });
-  return el;
+  return nurZiehen(el);
 }

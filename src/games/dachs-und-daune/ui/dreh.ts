@@ -1,6 +1,6 @@
 import { RICHTUNGEN, type Drehding } from '../sim/dinge';
 import { bild } from '../view/bilder';
-import { h } from './bits';
+import { h, nurZiehen } from './bits';
 
 /** A thing to turn round with the thumb. `gefunden` fires once the secret side has been looked at for a moment. */
 export function drehteller(ding: Drehding, seite: number, schon: boolean, o: { gefunden(): void; ruck(): void }) {
@@ -21,5 +21,5 @@ export function drehteller(ding: Drehding, seite: number, schon: boolean, o: { g
   const aus = () => { if (start) vel = Math.max(-26, Math.min(26, vel)); start = null; };
   el.addEventListener('pointerdown', an); el.addEventListener('pointermove', zieh); el.addEventListener('pointerup', aus); el.addEventListener('pointercancel', aus);
   el.addEventListener('keydown', (e) => { const d = e.key === 'ArrowLeft' ? -1 : e.key === 'ArrowRight' ? 1 : 0; if (d) { bewegt = true; lage += d; hand.remove(); mal(); } });
-  mal(); raf = requestAnimationFrame(lauf); void raf; return el;
+  mal(); raf = requestAnimationFrame(lauf); void raf; return nurZiehen(el);
 }

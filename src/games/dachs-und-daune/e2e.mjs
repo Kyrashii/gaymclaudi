@@ -65,7 +65,8 @@ export default async ({ page, check, drag }) => {
   await game(`void F.zeigSpur('kufen')`); const w = await page.locator('.dd-wisch > div').boundingBox();
   await zieh([[w.x + 15, w.y + 15], [w.x + 40, w.y + 30]]); check(!(await game(`A.gedreht('kufen')`)), 'one small stroke already clears the snow');
   await zieh(Array.from({ length: 9 }, (_, i) => [[w.x + 14, 0], [w.x + w.width - 14, 0]].map(([x]) => [i % 2 ? w.x * 2 + w.width - x : x, w.y + 14 + (i * (w.height - 28)) / 8])).flat());
-  await page.waitForSelector('.dd-tipp.fund'); check(await game(`A.gedreht('kufen')`), 'the snow cannot be rubbed away'); await page.waitForTimeout(500);
+  await page.waitForSelector('.dd-tipp.fund'); check(await game(`A.gedreht('kufen')`), 'the snow cannot be rubbed away');
+  // Right after a quick stroke: this tap must count.
   await page.locator('.dd-tisch.spur > .key').tap(); await ruht();
 
   await game(`void F.betritt('waschsalon').then(() => F.tisch())`); await page.waitForFunction(() => __game.debug.fall.ruht && __game.debug.buehne.dunkel);
