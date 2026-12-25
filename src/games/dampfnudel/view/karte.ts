@@ -8,6 +8,8 @@ import { hexRgb } from './farben';
 import { maleGleis, paare } from './gleise';
 import { Reihe, zoom, type Buehne } from './szene';
 
+const RAND = 160;
+
 const ROWS = 14, HOCH = ROWS * TH, SPALTEN = 7;
 /** The whole line as one track, seven cells wide; `KNOTEN` holds the step of every station. */
 const WEG: Step[] = [], KNOTEN: number[] = [];
@@ -26,7 +28,7 @@ export class Karte {
   private get x0() { return Math.round((this.b.view.width - SPALTEN * TW) / 2); }
   private at(cell: number) { return { x: this.x0 + ((cell % SPALTEN) + 0.5) * TW, y: (Math.floor(cell / SPALTEN) + 0.5) * TH }; }
   private knoten(n: number) { return this.at(WEG[KNOTEN[n]].cell); }
-  layout() { for (const w of this.painted.keys()) this.b.r.dropImage(`karte-${w}`); this.painted.clear(); this.clampY(); }
+  layout() { for (const w of this.painted.keys()) this.b.r.dropImage(`karte-${w}`); this.painted.clear(); this.rand = 0; this.clampY(); }
   private top() { return (58 * zoom(this.b.view)) / this.b.view.css + this.b.view.safe.top; }
   private bottom() { return (96 * zoom(this.b.view)) / this.b.view.css + this.b.view.safe.bottom; }
   private clampY() { this.y = clamp(this.y, -this.top(), Math.max(0, WELT * HOCH - this.b.view.height + this.bottom())); }
@@ -47,6 +49,18 @@ export class Karte {
     if (this.hold > 0.5 && this.s < this.goal) { this.s = Math.min(this.goal, this.s + dt * 2.2); this.puff += dt * 7; if (Math.floor(this.s * 2) !== Math.floor((this.s - dt * 2.2) * 2)) this.b.sound('tschu'); }
     this.puff += dt * 1.2; if (this.puff > 1) { this.puff = 0; const p = pose(WEG, SPALTEN, this.s); this.b.fx.rauch(this.b.stand().rauch, this.x0 + (p.x + 0.5) * TW, (p.y + 0.5) * TH - 20); }
   }
+  /** Ground above the first stretch and below the last one, where the bars lie. */
+  private rand = 0;
+  private raender(cam: number) {
+    const { r, view, atlas } = this.b, W = view.width;
+    for (const [w, Y] of [[0, -RAND], [WELT - 1, WELT * HOCH]]) {
+      const v = WELTEN[w]; if (this.rand !== W) r.setImage(`karte-rand-${w}`, maleBoden(W, RAND, null, { ...v, out: v.a, out2: v.b, edge: v.dark, kind: v.kind === 'wasser' ? 'sand' : v.kind }, w + 90));
+      if (Y > cam + view.height || Y + RAND < cam) continue;
+      r.image(`karte-rand-${w}`, 0, 0, W, RAND, 0, Y);
+      for (let j = 0; j < 8; j++) for (let i = 0; i < W / 26 + 1; i++) { if (hash2(i, j, w + 5) > 0.6) continue; const x = i * 26 + (hash2(i, j, 2) - 0.5) * 12, y = Y + 14 + j * 18; if (y > -6 && y < 6) continue; this.reihe.add(y, () => { r.disc(x, y, 10, 3.5, [0.16, 0.1, 0.26], 0.2); r.sprite(atlas.look(`d-${v.far[Math.floor(hash2(i, j, 7) * v.far.length)]}`, 'idle', 0).frame, Math.round(x), y); }); }
+    }
+    this.rand = W;
+  }
   private paint(w: number) {
     const s = this.b.stand(), key = `${this.b.view.width}|${geschafft(s, w)}|${weltOffen(s, w)}`; if (this.painted.get(w) === key) return; this.painted.set(w, key);
     const v = WELTEN[w], W = this.b.view.width, land = { ...v, out: v.a, out2: v.b, edge: v.dark, kind: v.kind === 'wasser' ? ('sand' as const) : v.kind }, img = maleBoden(W, HOCH, null, land, w * 31 + 5), n = parseInt(v.bed.slice(1), 16), bed = [n >> 16, (n >> 8) & 255, n & 255], til = weltOffen(s, w) ? KNOTEN[Math.min(119, naechstes(s))] : -1;
@@ -55,7 +69,7 @@ export class Karte {
   }
   render() {
     const { r, atlas, lack, fx, view } = this.b, s = this.b.stand(), T = this.time, R = this.reihe, cam = Math.round(this.y), at = cam + view.height * 0.45, now = clamp(Math.floor(at / HOCH), 0, WELT - 1);
-    r.begin(0, cam);
+    r.begin(0, cam); this.raender(cam);
     for (let w = 0; w < WELT; w++) {
       const Y = w * HOCH; if (Y > cam + view.height || Y + HOCH < cam) continue;
       this.paint(w); r.image(`karte-${w}`, 0, 0, view.width, HOCH, 0, Y);
