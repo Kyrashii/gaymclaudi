@@ -4,10 +4,11 @@ import type { Welt } from '../sim/welten';
 import { TH, TW, dirAt, hinten, pose, px, winkel, zelle, type Lage } from './bahn';
 import { maleBoden } from './boden';
 import { hexRgb } from './farben';
-import { Reihe, platz, umland, type Buehne } from './szene';
+import { FREUNDE } from '../sim/freunde';
+import { Reihe, blase, platz, umland, type Buehne } from './szene';
 
 const KIND_COLOR = ['#ff8fae', '#6fcf6a', '#ffd34a', '#6f9af0', '#ff9a4a', '#b08af0', '#c8e86a'].map(hexRgb);
-export const SPRUCH: Record<Why, string> = { rand: '', voll: '', belegt: '', weg: '', fertig: '', eis: 'Hier geht es nur geradeaus!', kreuz: 'Über die Kreuzung geht es nur geradeaus!', dampf: 'Der Kessel ist leer. Fahr früher an einem Wasserturm vorbei!', floss: 'Das Floß ist abgetaucht. Ein Hebel holt es hoch!', warten: 'Halt! Es sind noch nicht alle zu Hause.' };
+export const SPRUCH: Record<Why, string> = { rand: '', voll: '', belegt: '', weg: '', fertig: '', eis: 'Hier geht es nur geradeaus!', kreuz: 'Über die Kreuzung geht es nur geradeaus!', dampf: 'Der Kessel ist leer. Fahr früher an einem Wasserturm vorbei!', floss: 'Das Floß ist abgetaucht. Ein Hebel holt es hoch!', wolke: 'Zu schwer! Die Wolke trägt nur einen leeren Zug.', bogen: 'Der Regenbogen hält nur, wenn alle Plätze besetzt sind.', warten: 'Halt! Es sind noch nicht alle zu Hause.' };
 interface Gast { cell: number; kind: number; place: string; x: number; y: number; fx: number; fy: number; t: number; seat: number }
 export interface Melder { changed(): void; why(w: Why): void; won(): void; happened(h: Happening): void }
 
@@ -18,7 +19,7 @@ export class Brett {
   private s = 0; private v = 0; private way: { steps: Step[]; log: Happening[] }; private pops: number[] = [];
   private gaeste: Gast[] = []; private wipp = new Map<number, number>(); private far: ReturnType<typeof umland> = []; private back: string[] = []; private wrote = 0; private wonAt = 0; private turnOver: boolean | null = null;
   private finger: { id: number; cell: number; from: number; moved: boolean; shifts: { i: number; dx: number; dy: number }[]; before: string } | null = null; private shake = { cell: -1, t: 0 };
-  private reihe = new Reihe(); private seed: number; private puff = 0; private flips = 0; private flipT = 1;
+  private reihe = new Reihe(); private seed: number; private puff = 0; private flips = 0; private flipT = 1; private sagt: { g: Gast; text: string; t: number } | null = null;
 
   constructor(private b: Buehne, readonly level: Level, readonly welt: Welt, private m: Melder, moves = '') {
     this.track = new Track(level); this.seed = [...level.map].reduce((h, c) => (h * 31 + c.charCodeAt(0)) | 0, 7);
@@ -30,7 +31,7 @@ export class Brett {
   private mid(c: number) { return px(this.lage, c % this.level.w, Math.floor(c / this.level.w)); }
   layout() {
     const { view, r } = this.b, l = (this.lage = platz(view, this.level.w, this.level.h, 62, 92, 74)), ch = (x: number, y: number) => this.level.map[(l.flip ? y : x) + 0 * this.level.w + (l.flip ? x : y) * this.level.w];
-    r.setImage('boden', maleBoden(view.width, view.height, l, this.welt, this.seed, (x, y) => { const c = ch(x, y); return c === '~' ? '~' : c === 'u' || c === 'o' ? 'o' : ''; }));
+    r.setImage('boden', maleBoden(view.width, view.height, l, this.welt, this.seed, (x, y) => { const c = ch(x, y); return c === '~' ? '~' : c === 'u' || c === 'o' ? 'o' : c === '=' || c === '^' ? 'h' : ''; }));
     this.far = umland(view.width, view.height, l, this.welt, this.seed);
     for (const g of this.gaeste) { g.place = 'x'; g.t = 1; }
   }
@@ -109,7 +110,7 @@ export class Brett {
   private wagon(k: number) { const p = pose(this.way.steps, this.level.w, this.s - hinten(k)), q = px(this.lage, p.x, p.y); return { ...q, a: winkel(this.lage, p.a), hidden: p.hidden || this.s - hinten(k) < 0.25 }; }
   private haus(kind: number, step: number) { const c = this.way.steps[step]?.cell ?? 0; for (let d = 0; d < 4; d++) { const n = near(this.level, c, d); if (n >= 0 && isHome(this.level.map[n]) && kindOf(this.level.map[n]) === kind) return n; } return -1; }
   update(dt: number) {
-    this.time += dt; this.shake.t -= dt; this.flipT = Math.min(1, this.flipT + dt * 4);
+    this.time += dt; this.shake.t -= dt; this.flipT = Math.min(1, this.flipT + dt * 4); if (this.sagt && (this.sagt.t += dt) > 1.7) this.sagt = null;
     for (let i = 0; i < this.pops.length; i++) this.pops[i] = Math.min(1, this.pops[i] + dt * 6);
     for (const [k, v] of this.wipp) { if (v - dt <= 0) this.wipp.delete(k); else this.wipp.set(k, v - dt); }
     const a = this.way.steps, b = this.track.steps; let k = 0; while (k < a.length && k < b.length && a[k].cell === b[k].cell && a[k].dir === b[k].dir) k++;
@@ -132,6 +133,7 @@ export class Brett {
   }
   private happen(h: Happening) {
     const q = this.mid(h.cell), { fx, sound } = this.b;
+    if (h.t === 'on' || h.t === 'off') { const f = FREUNDE[h.kind!], list = h.t === 'on' ? f.rein : f.raus; this.sagt = { g: this.gaeste.find((g) => g.cell === h.cell)!, text: list[Math.floor(Math.random() * list.length)], t: 0 }; }
     if (h.t === 'on') sound('steigt', h.kind ?? 0); if (h.t === 'wagon') { sound('kuppel'); fx.staub(q.x, q.y); } if (h.t === 'steam') { sound('wasser'); fx.jubel(q.x, q.y - 16, 6, 'blase'); this.wipp.set(h.cell, 0.4); }
     if (h.t === 'stamp') { sound('stempel'); fx.jubel(q.x, q.y - 8, 8, 'stern'); }
     if (h.t === 'off') { const c = this.haus(h.kind!, h.step); if (c >= 0) { const m = this.mid(c); this.wipp.set(c, 0.5); for (let i = 0; i < 4; i++) fx.pic('herz', m.x + (Math.random() - 0.5) * 18, m.y - 16, '#ff7f9f', { vy: -22 - Math.random() * 12, vx: (Math.random() - 0.5) * 16, life: 0.9, wob: 8 }); } sound('daheim', this.way.log.filter((x) => x.t === 'off' && x.step <= h.step).indexOf(h) * 2); this.b.haptic('bump'); }
@@ -162,6 +164,7 @@ export class Brett {
       const ch = l.map[c], m = this.mid(c);
       if (ch === '+') gleise.draw(15, m.x, m.y, 'alt');
       if (ch === 'u' || ch === 'o') { const up = t.up(c, this.flips) || used.has(c), q = up ? this.flipT : 1 - this.flipT; spr('floss', m.x, m.y + (up ? (1 - q) * 5 : 0) + Math.sin(T * 2 + c) * 0.6, up && q > 0.4 ? 'oben' : 'unten', 0, { alpha: up ? 1 : 0.75 }); }
+      if (ch === '=' || ch === '^') { const on = used.has(c) || t.bears(ch); spr(ch === '=' ? 'wolkenfeld' : 'bogenfeld', m.x, m.y + (on ? Math.sin(T * 1.6 + c) * 0.7 : 3), 'idle', 0, { alpha: on ? 1 : 0.38 }); }
       if (isAnimal(ch)) spr('bahnsteig', m.x, m.y);
       if (ch === 'x') r.rect(m.x, m.y, TW - 6, TH - 6, hexRgb('#ffd05a'), used.has(c) ? 0.35 : 0.7);
       if (ch === 'S' || ch === 'Z') r.rect(m.x, m.y, TW - 2, TH - 2, hexRgb(ch === 'S' ? '#b9c2ff' : '#ffc9ae'), 0.6);
@@ -203,6 +206,7 @@ export class Brett {
       R.add(sit ? w!.y + 0.5 : g.t < 1 ? g.y + 30 : g.y + 6, () => { const y = sit ? g.y : g.y + 4; if (!sit) shade(g.x, g.t < 1 ? g.y + 16 : y, 6, 2.5); spr(`f-${g.kind}`, g.x, y, sit ? 'sitz' : g.place === 'home' || this.won || g.t < 1 ? 'froh' : near2 ? 'winkt' : 'idle', T + g.cell * 0.37); if (sit && l.stack && g.seat === door) r.onTop(() => r.text('!', g.x, g.y - 25 + Math.sin(T * 5), { color: [1, 0.9, 0.5] })); });
     }
     R.draw(); fx.draw();
+    if (this.sagt && !(this.sagt.g.place[0] === 's' && this.sagt.g.t >= 1 && this.wagon(this.sagt.g.seat).hidden)) blase(this.b, this.sagt.text, Math.round(this.sagt.g.x), Math.round(this.sagt.g.y) - 21, this.sagt.t);
     fx.luft(welt.air, T);
     if (dark) { const c = Math.min(1, 0.5); r.light(this.b.view.width / 2, this.b.view.height / 2, 260, [0.6, 0.65, 1], 0.25 * c, 1.5); }
     r.end({ ambient: welt.day, vignette: dark ? 0.3 : 0.16, haze: [0, 0, 0] });

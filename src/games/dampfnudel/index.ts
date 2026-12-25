@@ -2,7 +2,8 @@ import { Atlas, Renderer, pixelFont, type AtlasJson, type CreateGame } from '@ki
 import atlasJson from './art/atlas.json';
 import colorUrl from './art/atlas.png?url';
 import normalUrl from './art/atlas.n.png?url';
-import { PRO, REISE, bits, frisch, geschafft, hat, heute, levelOffen, naechsterLohn, naechstes, schichtOffen, serie, stempel, tagLevel, verspaetung, weltOffen, type Stand } from './progress';
+import { HEIM, PRO, REISE, WELT, bisSeite, bits, nachtragen, seiten, frisch, geschafft, hat, heute, levelOffen, naechsterLohn, naechstes, schichtOffen, serie, stempel, tagLevel, verspaetung, weltOffen, type Stand } from './progress';
+import { FREUNDE, SEITEN } from './sim/freunde';
 import { ANFANG, DEKO, HUETE, LACKE, LOEHNE, PFIFFE, RAUCH, STUFE, type Art, type Lohn } from './sim/lohn';
 import type { Level } from './sim/regeln';
 import { SCHICHTEN } from './sim/stellwerk';
@@ -26,7 +27,7 @@ type Ziel = { n: number } | { tag: number };
 const create: CreateGame = async (ctx) => {
   const { view, input, audio } = ctx;
   const [atlas, font] = await Promise.all([Atlas.load(atlasJson as AtlasJson, colorUrl, normalUrl), pixelFont('Jersey', 14.5)]);
-  const r = new Renderer(ctx.canvas, atlas, font), save = ctx.save<Stand>('stand', frisch()), st = () => save.data;
+  const r = new Renderer(ctx.canvas, atlas, font), save = ctx.save<Stand>('stand', frisch()), st = () => save.data; nachtragen(save.data);
   const layer = h('div.dn'), root = h('div.dn-in'); layer.append(root); ctx.ui.append(layer); useAtlas(atlasJson as AtlasJson, colorUrl, layer);
   const sound = (n: SfxName, semi = 0) => play(audio, n === 'pfiff' && st().pfiff !== 'tuut' ? (st().pfiff as SfxName) : n, semi);
   let schirm: Schirm = 'titel', time = 0, musik: SongName | null = null, brett: Brett | null = null, ziel: Ziel = { n: 0 }, werk: Werk | null = null, tal: TalView | null = null, dirty = 0, toastT = 0, hand: HTMLElement | null = null, veil = 1, later: { t: number; f: () => void }[] = [];
@@ -64,13 +65,14 @@ const create: CreateGame = async (ctx) => {
 
   function titel() {
     tal = new TalView(b, TITELTAL, () => {}, true); song('karte'); const s = st(), neu = !s.fahrten && !s.sterne.some(Boolean);
-    base.append(h('div.dn-titel', null, h('div.dn-logo', null, 'Dampfnudel'), h('p.dn-unter', null, neu ? 'Sieben Jahre Verspätung, aber jetzt geht es los' : `Verspätung: ${verspaetung(s)}`), h('div.unten', null, pic('schlummer', 0.8, neu ? 'schlaf' : 'winkt'), key(neu ? 'Aufwachen!' : 'Weiterfahren', () => { sound('pfiff'); if (einmal('anfang')) { base.replaceChildren(); rede(WELTEN[0].start, () => fahre({ n: 0 })); einmal('welt0'); } else { go('karte'); karte.show(false); } }), h('p.dn-klein', null, neu ? 'Mit einem Finger, ohne Zeitdruck' : `${s.sterne.filter(Boolean).length} von 120 Halten, ${stempel(s)} Stempel`))));
+    base.append(h('div.dn-titel', null, h('div.dn-logo', null, 'Dampfnudel'), h('p.dn-unter', null, neu ? 'Sieben Jahre Verspätung, aber jetzt geht es los' : s.sterne.slice(0, HEIM).every(Boolean) ? 'Ausgeschlafen und überpünktlich' : `Verspätung: ${verspaetung(s)}`), h('div.unten', null, pic('schlummer', 0.8, neu ? 'schlaf' : 'winkt'), key(neu ? 'Aufwachen!' : 'Weiterfahren', () => { sound('pfiff'); if (einmal('anfang')) { base.replaceChildren(); rede(WELTEN[0].start, () => fahre({ n: 0 })); einmal('welt0'); } else { go('karte'); karte.show(false); } }), h('p.dn-klein', null, neu ? 'Mit einem Finger, ohne Zeitdruck' : `${s.sterne.filter(Boolean).length} von ${WELT * PRO} Halten, ${stempel(s)} Stempel`))));
   }
   function kartenrand() {
     const s = st(), n = naechstes(s), l = naechsterLohn(s), tagNeu = !s.tage[heute()] && s.sterne.filter(Boolean).length >= 3, werkNeu = schichtOffen(s, 0) && !s.schicht[0], neuLohn = Math.floor(stempel(s) / STUFE) > s.gesehen; song('karte');
     const nav = (id: string, p: Node, label: string, run: () => void, o: { neu?: boolean; zu?: string } = {}) => { const e = button(`dn-nav${o.neu ? ' neu' : ''}${o.zu ? ' zu' : ''}`, [p, label], () => { if (o.zu) { sound('nein'); toast(o.zu); return; } tap(); run(); }, { 'data-nav': id }); return e; };
     base.replaceChildren(
-      h('div.dn-kopf', null, h('div.dn-tafel', null, h('small', null, 'Aktuelle Verspätung'), h('b', null, verspaetung(s))), h('div.dn-konto', { 'aria-label': `${stempel(s)} Stempel` }, h('span', null, icon('stern', '#ffb52e', '#fff2b8', 20), stempel(s)), l ? h('div.dn-balken', { '--v': l.teil }, h('i')) : null)),
+      h('div.dn-kopf', null, h('div.dn-tafel', null, h('small', null, s.sterne.slice(0, HEIM).every(Boolean) ? 'Dampfnudel fährt' : 'Aktuelle Verspätung'), h('b', null, s.sterne.slice(0, HEIM).every(Boolean) && !s.sterne[HEIM] ? 'pünktlich!' : verspaetung(s))), h('div.dn-konto', { 'aria-label': `${stempel(s)} Stempel` }, h('span', null, icon('stern', '#ffb52e', '#fff2b8', 20), stempel(s)), l ? h('div.dn-balken', { '--v': l.teil }, h('i')) : null)),
+      button(`dn-buch${seiten(s).some((n, k) => n > s.gelesen[k]) ? ' neu' : ''}`, [pic('p-0', 0.5), 'Freunde'], () => { tap(); buch(); }, { 'data-nav': 'buch' }),
       h('div.dn-leiste', null,
         nav('schuppen', pic('i-schleife', 0.62), 'Lok', () => go('schuppen'), { neu: neuLohn }),
         nav('tag', pic('stempel', 0.9), 'Heute', tageskarte, { neu: tagNeu, zu: s.sterne.filter(Boolean).length < 3 ? 'Nach 3 Halten gibt es jeden Tag eine Extrafahrt.' : '' }),
@@ -97,6 +99,7 @@ const create: CreateGame = async (ctx) => {
     leiste();
     if ('n' in z && einmal(`regel${w}`)) toastLang(WELTEN[w].rule); else if (/w/.test(l.map) && einmal('wagen')) toastLang('Der Wagen da steht frei herum. Fahr drüber, dann hängt er hinten dran und bringt einen Sitzplatz mit.');
     else if (!('n' in z) && einmal(`regel${w}`)) toastLang(WELTEN[w].rule);
+    else if ('n' in z && WELTEN[w].mehr && z.n % PRO >= WELTEN[w].mehr!.ab && einmal(`mehr${w}`)) toastLang(WELTEN[w].mehr!.text);
     else if ('n' in z && z.n === 1 && einmal('stempel')) toastLang('Drei Stempel gibt es: fürs Ankommen, für die kürzeste Strecke und für die goldene Münze. Es geht auch nacheinander.');
     if ('n' in z && z.n === 0 && !s.sterne[0]) { hand = h('div.dn-hand', null, icon('finger', '#5a3a50', '#fff3df', 44)); base.append(hand); }
   }
@@ -114,7 +117,7 @@ const create: CreateGame = async (ctx) => {
     write(); sound('fest'); const nachher = stempel(s);
     warte(1.25, () => {
       const lohn = naechsterLohn(s), st3 = (bit: number, label: string, i: number) => { const da = !!(neu & bit), e = h(da ? 'div.da' : 'div', { '--i': i }, icon('stern', da ? '#ffac1f' : '#d9bfa0', da ? '#fff2b8' : '#d9bfa0', 38), label); if (da) warte(0.25 + i * 0.22, () => sound('stempel', i * 3)); return e; };
-      const weiter = () => { tap(); if ('n' in z) nachFahrt(z.n, vorher, nachher, alt); else { zu(); belohne(vorher, nachher, () => { go('karte'); karte.show(false); }); } };
+      const weiter = () => { tap(); if ('n' in z) nachFahrt(z.n, vorher, nachher, alt); else { zu(); belohne(vorher, nachher, () => neueSeite(() => { go('karte'); karte.show(false); })); } };
       karteAuf([h('h2', null, neu === 7 && alt !== 7 ? 'Alle Stempel!' : 'Alle daheim!'), h('p.dn-durchsage', null, DURCHSAGEN[(s.fahrten * 7 + l.par) % DURCHSAGEN.length]), h('div.dn-stempel', null, st3(1, 'Angekommen', 0), st3(2, `${got & 2 ? t.rails : l.par} Gleise`, 1), st3(4, 'Goldmünze', 2)),
         'n' in z ? null : h('p', null, `${serie(s)} ${serie(s) === 1 ? 'Tag' : 'Tage'} in Folge gefahren`),
         lohn ? h('div.dn-lohn', null, lohnBild(lohn.lohn, true), h('div', null, nachher > vorher && Math.floor(nachher / STUFE) > Math.floor(vorher / STUFE) ? 'Ein Geschenk ist da!' : `Noch ${lohn.rest} Stempel bis zum nächsten Geschenk`, h('div.dn-balken', { '--v': lohn.teil }, h('i')))) : null,
@@ -124,15 +127,15 @@ const create: CreateGame = async (ctx) => {
   /** Presents first, then what the stretch has to tell, then the next station. */
   function nachFahrt(n: number, vorher: number, nachher: number, alt: number) {
     const s = st(), w = Math.floor(n / PRO);
-    zu(); belohne(vorher, nachher, () => {
+    zu(); belohne(vorher, nachher, () => neueSeite(() => {
       const heim = () => { go('karte'); karte.show(!alt); };
-      if (geschafft(s, w) === PRO && einmal(`ende${w}`)) { rede(WELTEN[w].end, () => { if (w === 7 || s.sterne.every(Boolean)) abspann(heim); else heim(); }); return; }
-      if (w < 7 && weltOffen(s, w + 1) && einmal(`auf${w + 1}`)) { heim(); warte(1.2, () => toast(`Neue Strecke: ${WELTEN[w + 1].name}!`)); return; }
+      if (geschafft(s, w) === PRO && einmal(`ende${w}`)) { rede(WELTEN[w].end, () => { if (w >= 7 || s.sterne.every(Boolean)) abspann(heim); else heim(); }); return; }
+      if (w < WELT - 1 && weltOffen(s, w + 1) && einmal(`auf${w + 1}`)) { heim(); warte(1.2, () => toast(`Neue Strecke: ${WELTEN[w + 1].name}!`)); return; }
       if (n === 4 || n === 2) { heim(); if (n === 4) warte(1.2, () => toast('Das Stellwerk hat jetzt geöffnet!')); else warte(1.2, () => toast('Ab jetzt gibt es jeden Tag eine Extrafahrt!')); return; }
       const next = n + 1; if (!alt && next % PRO && levelOffen(s, next) && !s.sterne[next]) fahre({ n: next }); else heim();
-    });
+    }));
   }
-  function abspann(done: () => void) { const s = st(); b.fx.jubel(view.width / 2, view.height / 2, 40); karteAuf([h('h2', null, s.sterne.every(Boolean) ? 'Verspätung: keine!' : 'Endstation Zuhause'), h('div.dn-bild', null, pic('schlummer', 0.72, 'froh')), h('p', null, `${s.heim} Fahrgäste sicher nach Hause gebracht, ${stempel(s)} Stempel gesammelt. Danke, dass du mit Dampfnudel gefahren bist.`), h('p', null, s.sterne.every(Boolean) ? 'Jeden Tag wartet eine neue Extrafahrt.' : 'Ein paar Halte sind noch offen. Die warten gern.'), key('Weiterfahren', () => { tap(); zu(); done(); })]); sound('fest'); }
+  function abspann(done: () => void) { const s = st(); b.fx.jubel(view.width / 2, view.height / 2, 40); karteAuf([h('h2', null, s.sterne.every(Boolean) ? 'Überpünktlich!' : s.sterne.slice(0, HEIM).every(Boolean) ? 'Verspätung: keine!' : 'Endstation Zuhause'), h('div.dn-bild', null, pic('schlummer', 0.72, 'froh')), h('p', null, `${s.heim} Fahrgäste sicher nach Hause gebracht, ${stempel(s)} Stempel gesammelt. Danke, dass du mit Dampfnudel gefahren bist.`), h('p', null, s.sterne.every(Boolean) ? 'Jeden Tag wartet eine neue Extrafahrt.' : s.sterne.slice(0, HEIM).every(Boolean) ? 'Frau Schlummer gähnt schon wieder. Da oben, war das nicht eine Wolke?' : 'Ein paar Halte sind noch offen. Die warten gern.'), key('Weiterfahren', () => { tap(); zu(); done(); })]); sound('fest'); }
 
   /* ----------------------------------------------------------- presents */
   const artName: Record<Art, string> = { lack: 'Neuer Lack', hut: 'Neuer Hut', rauch: 'Neuer Dampf', pfiff: 'Neuer Pfiff', deko: 'Für dein Tal' };
@@ -149,6 +152,26 @@ const create: CreateGame = async (ctx) => {
     karteAuf([h('h2', null, artName[l.art]), h('div.dn-bild', null, lohnBild(l)), h('p', null, l.name), nutze, key(nutze ? 'Später' : 'Wie schön!', () => { tap(); zu(); belohne((a + 1) * STUFE, to, done); }, nutze ? 'quiet' : '')]);
   }
   function trage(art: Art, id: string) { const s = st(); if (art === 'lack') s.lack = id; if (art === 'hut') s.hut = id; if (art === 'rauch') s.rauch = id; if (art === 'pfiff') { s.pfiff = id; sound('pfiff'); } dirty = 0.1; }
+
+  /* ------------------------------------------------------ friends' book */
+  const herzen = (n: number, size = 16) => h('span.dn-sterne', null, Array.from({ length: SEITEN }, (_, i) => icon('herz', i < n ? '#ff6f8f' : '#00000026', i < n ? '#ffd0da' : '#00000026', size)));
+  /** One new page a ride is enough, the others wait in the book. */
+  function neueSeite(done: () => void) {
+    const s = st(), n = seiten(s), k = n.findIndex((x, i) => x > s.gelesen[i]); if (k < 0) { done(); return; }
+    const f = FREUNDE[k], i = s.gelesen[k]++; dirty = 0.1; sound('blaettern');
+    karteAuf([h('h2', null, i ? `${f.name} erzählt` : `Neuer Freund: ${f.name}`), h('div.dn-bild', null, pic(`f-${k}`, 1.9, i + 1 === SEITEN ? 'froh' : 'winkt')), herzen(i + 1, 22), h('p.dn-seite', null, f.seiten[i]), key('Weiter', () => { tap(); zu(); done(); })]);
+  }
+  function buch() {
+    const s = st(), n = seiten(s);
+    karteAuf([h('h2', null, 'Freundebuch'), h('p', null, 'Was haben alle sieben Jahre lang gemacht? Bring sie heim, dann erzählen sie es.'),
+      h('div.dn-liste', null, FREUNDE.map((f, k) => button(`dn-zeile${n[k] > s.gelesen[k] ? ' neu' : ''}`, [h('span.dn-kopfbild', null, pic(`p-${k}`, 0.52, '', n[k] ? '' : 'dark')), h('div', null, n[k] ? f.name : '???', h('small', null, n[k] ? f.ist : 'Noch nicht kennengelernt')), herzen(n[k], 13)], () => { tap(); freund(k); }, { 'data-freund': k }))), key('Zurück', () => { sound('zu'); zu(); kartenrand(); }, 'quiet')], { schliessbar: false });
+  }
+  function freund(k: number) {
+    const s = st(), f = FREUNDE[k], n = seiten(s)[k], rest = bisSeite(s, k); if (n > s.gelesen[k]) { s.gelesen[k] = n; dirty = 0.1; } sound('blaettern');
+    karteAuf([h('h2', null, n ? f.name : '???'), n ? h('p', null, f.ist) : null, h('div.dn-bild', null, n ? pic(`f-${k}`, 1.9, n === SEITEN ? 'froh' : 'idle') : pic(`p-${k}`, 1.6, '', 'dark')), herzen(n, 22),
+      ...f.seiten.slice(0, n).map((t) => h('p.dn-seite', null, t)), rest ? h('div.dn-lohn', null, h('div', null, `Noch ${rest.fehlt} Mal nach Hause bringen, dann geht es weiter.`, h('div.dn-balken', { '--v': rest.teil }, h('i')))) : h('p', null, 'Ihr seid jetzt richtig dicke Freunde.'),
+      n ? h('p.dn-klein2', null, 'Erfüllte Wünsche in deinem Tal zählen doppelt.') : null, key('Zurück', () => { sound('zu'); buch(); }, 'quiet')]);
+  }
 
   /* --------------------------------------------------------- the shed */
   let reiter: Art = 'lack';
@@ -194,7 +217,7 @@ const create: CreateGame = async (ctx) => {
 
   /* --------------------------------------------------------- own valley */
   function talrand() {
-    const s = st(); tal = new TalView(b, s.tal, () => { dirty = 0.6; }); song('wiese'); const band = h('div.dn-band'), fest = h('div.dn-fest');
+    const s = st(); tal = new TalView(b, s.tal, () => { dirty = 0.6; erfuellt(); }); song('wiese'); const band = h('div.dn-band'), fest = h('div.dn-fest');
     const fuelle = () => {
       const t = tal!, w = (id: string, kids: Node[], run?: () => void) => button(`dn-wahl${t.tool === id ? ' an' : ''}`, kids, run ?? (() => { t.tool = id; tap(); fuelle(); }), { 'data-tool': id });
       fest.replaceChildren(w('gleis', [h('span', null, 'Gleise')]), w('weg', [h('span', null, 'Weg')]), w('boden', [h('span', null, 'Boden')], () => { const auf = WELTEN.filter((_, i) => weltOffen(s, i)), i = auf.findIndex((x) => x.id === s.tal.boden); s.tal.boden = auf[(i + 1) % auf.length].id; sound('blaettern'); t.layout(); dirty = 0.3; toast(auf.length > 1 ? t.welt.name : 'Neue Böden gibt es mit neuen Strecken.'); }), w('wagen', [h('span', null, `Wagen ${s.tal.wagen}`)], () => { s.tal.wagen = (s.tal.wagen + 1) % 5; tap(); dirty = 0.3; fuelle(); }));
@@ -203,7 +226,23 @@ const create: CreateGame = async (ctx) => {
       band.scrollLeft = x; band.scrollTop = y;
     };
     const rang = (id: string) => (ANFANG.includes(id) ? ANFANG.indexOf(id) - 9 : LOEHNE.findIndex((l) => l.id === id && l.art === 'deko'));
-    base.append(h('div.dn-oben', null, button('dn-rund', icon('karte'), () => { sound('zu'); write(); go('karte'); karte.show(false); }, { 'aria-label': 'Zur Karte' }), h('div.dn-name', null, h('b', null, 'Mein Tal'), h('span.dn-nurhoch', null, 'Bau, was dir gefällt'))), h('div.dn-palette', null, fest, band)); fuelle();
+    base.append(h('div.dn-oben', null, button('dn-rund', icon('karte'), () => { sound('zu'); write(); go('karte'); karte.show(false); }, { 'aria-label': 'Zur Karte' }), h('div.dn-name', null, h('b', null, 'Mein Tal'), h('span.dn-nurhoch', null, 'Bau, was dir gefällt'))), h('div.dn-palette', null, fest, band)); fuelle(); wuensche();
+    /** A neighbour asks for one thing at a time; the next wish comes after another ride. */
+    function wuensche() {
+      if (s.wunsch && !s.tal.ding.includes(`h-${s.wunsch.kind}`)) s.wunsch = null;
+      if (!s.wunsch && s.fahrten >= s.wunschAb) {
+        const wer = [...new Set(s.tal.ding.filter((d) => d.startsWith('h-')).map((d) => Number(d[2])))], was = Object.keys(DEKO).filter((d) => !d.startsWith('h-') && hat(s, 'deko', d)), wahl = wer.flatMap((kind) => was.filter((id) => !daneben(kind, id)).map((id) => ({ kind, id })));
+        if (wahl.length) { s.wunsch = wahl[Math.floor(Math.random() * wahl.length)]; dirty = 0.1; }
+      }
+      base.querySelector('.dn-wunsch')?.remove(); const w = s.wunsch; if (!w) return;
+      base.append(button('dn-wunsch', [pic(`p-${w.kind}`, 0.38), h('span', null, h('small', null, FREUNDE[w.kind].bitte), DEKO[w.id]), pic(`d-${w.id}`, 0.55)], () => { tal!.tool = w.id; tap(); fuelle(); toast(`Stell es direkt neben das Haus von ${FREUNDE[w.kind].name}.`); }));
+    }
+    function erfuellt() {
+      const w = s.wunsch; if (!w) { wuensche(); return; } if (!daneben(w.kind, w.id)) { if (!s.tal.ding.includes(`h-${w.kind}`)) wuensche(); return; }
+      const c = s.tal.ding.indexOf(`h-${w.kind}`), l = tal!.lage; s.wunsch = null; s.wunschAb = s.fahrten + 1; s.lieb[w.kind]++; sound('daheim'); ctx.haptic('cheer'); toast(`${FREUNDE[w.kind].name} freut sich riesig!`);
+      const cx = c % s.tal.w, cy = Math.floor(c / s.tal.w); b.fx.jubel(l.x + ((l.flip ? cy : cx) + 0.5) * 30, l.y + ((l.flip ? cx : cy) + 0.5) * 26 - 10, 18, 'herz'); wuensche(); warte(1.4, () => neueSeite(() => {}));
+    }
+    function daneben(kind: number, id: string) { const { w, h: hh, ding } = s.tal; return ding.some((d, c) => d === `h-${kind}` && [-1, 0, 1].some((y) => [-1, 0, 1].some((x) => { const u = (c % w) + x, v = Math.floor(c / w) + y; return u >= 0 && v >= 0 && u < w && v < hh && ding[v * w + u] === id; }))); }
     if (einmal('tal')) toastLang('Das ist dein Tal. Zieh mit dem Finger neue Gleise und stell auf, was du magst. Wer am Gleis wohnt, fährt mit.');
   }
 
@@ -232,7 +271,7 @@ const create: CreateGame = async (ctx) => {
     },
     pause() { merke(); }, destroy() { ab(); ctx.canvas.removeEventListener('wheel', rad); r.destroy(); },
     /** Handles for ?debug and the phone checks. */
-    debug: { save, karte, go, fahre, schicht, tageskarte, werkliste, abspann, belohne, get brett() { return brett; }, get werk() { return werk; }, get tal() { return tal; }, get schirm() { return schirm; }, bits, r },
+    debug: { save, karte, go, fahre, schicht, tageskarte, werkliste, buch, freund, neueSeite, abspann, belohne, get brett() { return brett; }, get werk() { return werk; }, get tal() { return tal; }, get schirm() { return schirm; }, bits, r },
   };
   return game;
 };

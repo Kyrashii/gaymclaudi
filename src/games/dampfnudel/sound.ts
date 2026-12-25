@@ -40,6 +40,10 @@ export const SONGS = {
   nacht: band(72, 'Dm Bb F C Gm Dm Bb A Dm Gm C F Bb Gm A Dm',
     'A4 - D5 - F5 - E5 D5 | D5 - - F4 Bb4 - . . | C5 - A4 - F5 - C5 - | E5 - - - G4 - . . | Bb4 - D5 - G5 - F5 D5 | A4 - - - F4 - . . | D5 - F5 - Bb5 - A5 F5 | E5 - - - C#5 - . . | D5 - F5 - A5 - F5 - | G5 - D5 - Bb4 - . . | E5 - G5 - C5 - E5 - | F5 - - C5 A4 - . . | D5 - Bb4 - F4 - Bb4 D5 | G4 - Bb4 - D5 - . . | C#5 - E5 - A4 - C#5 - | D5 - - - - - . .',
     { lead: 'sine', bass: '1.......2.......', pluck: '..1...2...3...2.', bells: '....3.....2...1.', pad: true, hat: '........x.......' }),
+  // Cloud seven: a lullaby that has slept enough.
+  wolke: band(84, 'F C Dm Bb F Am Bb C Dm Am Bb F Gm C F F',
+    'C5 - F5 - A5 - G5 F5 | E5 - G5 - C5 - . . | D5 - F5 - A5 - F5 - | D5 - - Bb4 - . . . | C5 - A5 - F5 - C5 - | E5 - - C5 A4 - . . | D5 - F5 - Bb5 - A5 G5 | G5 - - - E5 - . . | F5 - A5 - D5 - F5 - | E5 - C5 - A4 - . . | Bb4 - D5 - F5 - D5 - | C5 - - - F5 - . . | G5 - Bb5 - A5 - G5 - | E5 - G5 - C5 - E5 - | F5 - - - . . . . | . . C5 - F5 - . .',
+    { swing: 0.12, lead: 'sine', bass: '1.......2.......', pluck: '0.1.2.3.2.1.2.1.', bells: '3.....2.....1...', pad: true }),
   // Signal box: busy hands.
   werk: band(126, 'Am F C G Am F G E Am Dm G C F Dm E Am',
     'A4 . C5 . E5 . C5 A4 | F5 . E5 . C5 - . . | G4 . C5 . E5 . G5 E5 | D5 . B4 . G4 - . . | A4 . C5 . E5 . A5 G5 | F5 . A5 . F5 . C5 . | D5 . G5 . F5 . D5 B4 | E5 - G#4 - B4 - . . | C5 . E5 . A5 . E5 C5 | D5 . F5 . A5 - . . | G5 . F5 . D5 . B4 D5 | E5 - C5 - G4 - . . | A4 . C5 . F5 . A5 F5 | D5 . F5 . D5 . A4 . | B4 . E5 . G#5 . E5 B4 | A4 - - - . . . .',

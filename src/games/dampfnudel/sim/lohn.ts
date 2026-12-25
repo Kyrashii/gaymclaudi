@@ -15,6 +15,7 @@ export const DEKO: Record<string, string> = {
   baum: 'Baum', busch: 'Blumenbusch', bank: 'Bank', teich: 'Teich', 'h-0': 'Hasenhaus', bluete: 'Blütenbaum', heu: 'Heuballen', kuh: 'Kuh', 'h-1': 'Froschhaus', tanne: 'Tanne', pilz: 'Pilze', stumpf: 'Baumstumpf', 'h-2': 'Kükenhaus', apfel: 'Apfelbaum', farn: 'Farn', brunnen: 'Brunnen',
   fels: 'Fels', enzian: 'Enzian', huette: 'Almhütte', 'h-3': 'Pinguinhaus', windrad: 'Windmühle', schneetanne: 'Schneetanne', schneemann: 'Schneemann', eis: 'Eiszapfen', iglu: 'Iglu', 'h-4': 'Fuchshaus', palme: 'Palme', burg: 'Sandburg', faesser: 'Fässer', boot: 'Boot', leuchtturm: 'Leuchtturm',
   kaktus: 'Kaktus', tafel: 'Tafelberg', knochen: 'Alter Schädel', karussell: 'Karussell', 'h-5': 'Fledermausturm', herbst: 'Herbstbaum', morchel: 'Morcheln', kuerbis: 'Kürbis', schilf: 'Schilf', 'h-6': 'Miefs Haus', laterne: 'Laterne', kristall: 'Kristall', sternbaum: 'Sternenbaum', mond: 'Mond', ballon: 'Heißluftballon',
+  watte: 'Wattebaum', schaf: 'Wolkenschaf', bett: 'Himmelbett', sternblume: 'Sternblume', bogen: 'Regenbogen',
 };
 /** Free from the start. */
 export const ANFANG = ['baum', 'busch', 'bank', 'teich', 'h-0'];

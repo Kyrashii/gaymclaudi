@@ -21,7 +21,7 @@ const WEG: Step[] = [], KNOTEN: number[] = [];
     add(m(5), Y + 12); if (w < WELT - 1) add(m(5), Y + 13);
   }
 }
-/** The branch line, all eight stretches of it, to scroll through. */
+/** The branch line, all nine stretches of it, to scroll through. */
 export class Karte {
   y = 0; private vy = 0; private s = 0; private finger: { id: number; y: number; last: number; from: number; moved: boolean } | null = null; private painted = new Map<number, string>(); private time = 0; private reihe = new Reihe(); private puff = 0; private goal = 0; private hold = 0;
   constructor(private b: Buehne, private open: (n: number) => void, private no: (n: number) => void) { this.s = KNOTEN[naechstes(b.stand())] - 1; }
@@ -63,7 +63,7 @@ export class Karte {
   }
   private paint(w: number) {
     const s = this.b.stand(), key = `${this.b.view.width}|${geschafft(s, w)}|${weltOffen(s, w)}`; if (this.painted.get(w) === key) return; this.painted.set(w, key);
-    const v = WELTEN[w], W = this.b.view.width, land = { ...v, out: v.a, out2: v.b, edge: v.dark, kind: v.kind === 'wasser' ? ('sand' as const) : v.kind }, img = maleBoden(W, HOCH, null, land, w * 31 + 5), n = parseInt(v.bed.slice(1), 16), bed = [n >> 16, (n >> 8) & 255, n & 255], til = weltOffen(s, w) ? KNOTEN[Math.min(119, naechstes(s))] : -1;
+    const v = WELTEN[w], W = this.b.view.width, land = { ...v, out: v.a, out2: v.b, edge: v.dark, kind: v.kind === 'wasser' ? ('sand' as const) : v.kind }, img = maleBoden(W, HOCH, null, land, w * 31 + 5), n = parseInt(v.bed.slice(1), 16), bed = [n >> 16, (n >> 8) & 255, n & 255], til = weltOffen(s, w) ? KNOTEN[Math.min(WELT * PRO - 1, naechstes(s))] : -1;
     WEG.forEach((st, i) => { const y = Math.floor(st.cell / SPALTEN) - w * ROWS; if (y < 0 || y >= ROWS) return; const next = WEG[i + 1], mask = (i ? 1 << ((st.dir + 2) % 4) : 0) | (next ? 1 << next.dir : 0); maleGleis(img.data, W, this.x0 + (st.cell % SPALTEN) * TW, y * TH, paare(mask), i <= til || geschafft(s, w) >= PRO ? 'gleis' : 'matt', bed); });
     this.b.r.setImage(`karte-${w}`, img);
   }
@@ -96,7 +96,7 @@ export class Karte {
     });
     for (let k = -1; k < 2; k++) { const p = pose(WEG, SPALTEN, this.s - (k < 0 ? 0 : hinten(k))), x = this.x0 + (p.x + 0.5) * TW, y = (p.y + 0.5) * TH; if (this.s - (k < 0 ? 0 : hinten(k)) > -0.3) R.add(y + 0.5, () => { r.disc(x, y + 1, 12, 6, [0.16, 0.1, 0.26], 0.22); lack.draw(k < 0 ? 'lok' : 'wagen', x, y - (k < 0 ? Math.abs(Math.sin(T * 2.5)) * 0.8 : 0), p.a, this.s * 0.6, { lack: s.lack, hut: s.hut }); }); }
     const start = this.at(WEG[0].cell), end = this.at(WEG[WEG.length - 1].cell);
-    R.add(start.y - 14, () => r.sprite(atlas.look('schuppen', 'idle', 0).frame, start.x, start.y - 10)); R.add(end.y + 6, () => r.sprite(atlas.look('bahnhof', s.sterne[119] ? 'frei' : 'rot', 0).frame, end.x, end.y + 2));
+    R.add(start.y - 14, () => r.sprite(atlas.look('schuppen', 'idle', 0).frame, start.x, start.y - 10)); R.add(end.y + 6, () => r.sprite(atlas.look('bahnhof', s.sterne[WELT * PRO - 1] ? 'frei' : 'rot', 0).frame, end.x, end.y + 2));
     R.draw(); fx.draw();
     // Signs with the names, and dusk over what is still closed.
     for (let w = 0; w < WELT; w++) {

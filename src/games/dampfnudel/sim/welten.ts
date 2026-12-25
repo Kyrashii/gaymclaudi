@@ -1,13 +1,15 @@
-/** Eight stretches of the old branch line. Colours, scenery, names and what Frau Schlummer has to say. */
+/** Nine stretches of the old branch line. Colours, scenery, names and what Frau Schlummer has to say. */
 export type Rgb3 = string;
 export interface Welt {
   id: string; name: string; rule: string;
+  /** A second rule and the station of the stretch where it first shows. */
+  mehr?: { ab: number; text: string };
   /** Ground: two checker tones, a dark and a light speck, tufts; `out` is the country around the board. */
   a: Rgb3; b: Rgb3; dark: Rgb3; light: Rgb3; out: Rgb3; out2: Rgb3; edge: Rgb3; bed: Rgb3;
-  kind: 'gras' | 'schnee' | 'sand' | 'wasser' | 'moor' | 'nacht';
+  kind: 'gras' | 'schnee' | 'sand' | 'wasser' | 'moor' | 'nacht' | 'himmel';
   props: string[]; far: string[];
-  song: 'wiese' | 'berge' | 'meer' | 'nacht';
-  air: 'blueten' | 'blaetter' | 'schnee' | 'moewen' | 'staub' | 'gluehen' | 'sterne' | 'falter';
+  song: 'wiese' | 'berge' | 'meer' | 'nacht' | 'wolke';
+  air: 'blueten' | 'blaetter' | 'schnee' | 'moewen' | 'staub' | 'gluehen' | 'sterne' | 'falter' | 'federn';
   /** Light on everything, 0..1 per channel; lamps count more when it is low. */
   day: [number, number, number];
   start: string[]; end: string[]; names: string[];
@@ -53,6 +55,12 @@ export const WELTEN: Welt[] = [
     start: ['Die Sternenlinie. Die letzte Strecke. Und so gemütlich dunkel ...', 'Schnarch. Wie? Ich bin wach! Im Schlafwagen kommt nur heraus, wer an der Tür sitzt. Also der Letzte.'],
     end: ['Alle sind zu Hause. Sieben Jahre Verspätung, aufgeholt bis auf die Minute.', 'Danke, dass du mich wach gehalten hast. Und jetzt? Jetzt fahren wir einfach weiter. Weil es so schön ist.'],
     names: ['Der Letzte zuerst', 'Gute Nacht, Gleis 1', 'Schnarchabteil', 'Sternschnuppe steigt zu', 'Zweimal umdrehen', 'Kissen im Gang', 'Mondbahnhof', 'Bitte nicht wecken', 'Schlafsack mit Umstieg', 'Traum mit Anschluss', 'Drei im Bett', 'Milchstraßenbahn', 'Fast schon hell', 'Der große Bogen', 'Endstation Zuhause'] },
+  { id: 'himmel', name: 'Wolke Sieben', rule: 'Wolken sind weich. Sie tragen Dampfnudel nur, wenn niemand mitfährt. Bring erst alle nach Hause, dann ab auf die Wolke!',
+    mehr: { ab: 7, text: 'Der Regenbogen hält nur, wenn jeder Platz im Zug besetzt ist. Erst voll machen, dann drüber!' },
+    a: '#fff0f3', b: '#fbe6ee', dark: '#e9c6da', light: '#ffffff', out: '#a4d8f7', out2: '#96cef3', edge: '#ffffff', bed: '#e6cbd2', kind: 'himmel', props: ['watte', 'schaf', 'bett', 'sternblume', 'watte'], far: ['wolke', 'wolke', 'wolke', 'wolke', 'ballon', 'wolke', 'wolke', 'wolke', 'wolke'], song: 'wolke', air: 'federn', day: [1.03, 1.01, 1.04],
+    start: ['Schnarch ... Oh! Dampfnudel, warum sind unter uns keine Schienen? Und warum riecht es hier nach Waffeln?', 'Das ist Wolke Sieben! Davon träume ich seit sieben Jahren. Alle sind schon da und haben ihre Betten mitgebracht.', 'Aber Vorsicht, die Wolken sind furchtbar weich. Mit Fahrgästen sinken wir ein.'],
+    end: ['So früh war ich noch nie irgendwo. Und so ausgeschlafen!', 'Weißt du was? Wir verraten keinem, ob das ein Traum war. Kissen einpacken, Türen schließen, tuut!'],
+    names: ['Weicher Einstieg', 'Schäfchen zählen', 'Erst raus, dann rauf', 'Kopfkissen, Gleis 7', 'Federleicht', 'Schaf mit Fahrschein', 'Halb geträumt', 'Bitte alle Plätze besetzen', 'Regen mit Bogen', 'Himmelbett', 'Luftloch mit Marmelade', 'Leer hin, voll zurück', 'Der siebte Himmel', 'Aufwachen verboten', 'Traumziel'] },
 ];
 export const KINDS = ['Hase', 'Frosch', 'Küken', 'Pinguin', 'Fuchs', 'Fledermaus', 'Stinktier'];
 /** One line over the loudspeaker after an arrival. */
@@ -61,5 +69,5 @@ export const DURCHSAGEN = [
   'Das Bordbistro hat jetzt wieder Kuchen.', 'Türen schließen selbsttätig und mit viel Gefühl.', 'Nächster Halt: gleich.', 'Heute mit umgekehrter Wagenreihung und guter Laune.', 'Die Weiche war eingeschlafen. Wir auch.',
   'Bitte beachten Sie das Eichhörnchen.', 'Pünktlich! Bis auf sieben Jahre.', 'Dieser Zug endet, weil alle da sind.', 'Herzlichen Glückwunsch, Sie haben Ihren Sitzplatz gefunden.', 'Das WLAN ist leider eine Spinne.',
   'Reisende mit Möhren bitte nach vorn.', 'Wir bitten, das Schnarchen zu entschuldigen.', 'Es hat jemand ein Küken im Ruheabteil gefunden.', 'Gepäck bitte nur auf dem eigenen Schoß.', 'Dampfnudel pfeift auf den Fahrplan. Tuut!',
-  'Sänk ju for träwelling.', 'Auf Gleis 1 fährt jetzt ein: große Freude.', 'Der Zug hatte heute mehr Beinfreiheit als Beine.', 'Vorsicht, die Kekse sind heiß.', 'Der Fuchs sagt Danke. Das kommt nicht oft vor.',
+  'Sänk ju for träwelling.', 'Auf Gleis 1 fährt jetzt ein: große Freude.', 'Der Zug hatte heute mehr Beinfreiheit als Beine.', 'Vorsicht, die Kekse sind heiß.', 'Fine sagt Danke. Das kommt nicht oft vor.',
 ];

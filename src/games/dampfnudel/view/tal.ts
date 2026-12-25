@@ -88,6 +88,8 @@ export class TalView {
     if (this.steps.length) for (let k = -1; k < t.wagen; k++) { const u = this.s - (k < 0 ? 0 : hinten(k)); if (u < -0.4) continue; const p = pose(this.steps, t.w, u), q = px(this.lage, p.x, p.y), a = winkel(this.lage, p.a); R.add(q.y, () => { shade(q.x, q.y + 1, 12, 6); lack.draw(k < 0 ? 'lok' : 'wagen', q.x, q.y - Math.abs(Math.sin(u * 9)), a, this.s * 0.6, { lack: s.lack, hut: s.hut }); }); if (dark && k < 0) r.light(q.x + Math.cos(a) * 26, q.y + Math.sin(a) * 22, 46, [1, 0.92, 0.7], 1); }
     for (const g of this.wer) { const sit = g.seat >= 0 && g.t >= 1; R.add(sit ? g.y + 8.5 : g.y + 6, () => { if (!sit) shade(g.x, g.y + 4, 6, 2.5); spr(`f-${g.kind}`, g.x, g.y + (sit ? 0 : 4), sit ? 'sitz' : g.t < 1 ? 'froh' : g.since < 2.5 ? 'winkt' : 'idle', this.time + g.cell * 0.4); }); }
     R.draw(); fx.draw(); fx.luft(w.air, this.time);
+    // Whoever has a wish thinks of it out loud.
+    const wish = this.still ? null : s.wunsch; if (wish) { const c = t.ding.indexOf(`h-${wish.kind}`); if (c >= 0) { const m = this.mid(c), y = m.y - 40 + Math.sin(this.time * 2.4) * 1.5; r.disc(m.x + 5, y + 16, 2, 2, [1, 1, 1], 1); r.disc(m.x + 7, y + 11, 3, 3, [1, 1, 1], 1); r.disc(m.x + 10, y - 2, 14, 12, [1, 1, 1], 0.95); r.sprite(atlas.look(`d-${wish.id}`, 'idle', 0).frame, Math.round(m.x + 10), Math.round(y + 6), { sx: 0.6, sy: 0.6 }); } }
     if (this.finger && this.tool === 'gleis' && this.finger.cell >= 0) { const m = this.mid(this.finger.cell); r.disc(m.x, m.y, 5, 4, hexRgb('#ffffff'), 0.6); }
     r.end({ ambient: w.day, vignette: dark ? 0.3 : 0.14, haze: [0, 0, 0] });
   }
