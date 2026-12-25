@@ -29,10 +29,14 @@ const icon = (k: Kit): THREE.Object3D[] => {
   const kern = k.sdf(S.box(0, 0, 0, 0.6, 0.42, 0.3, 0.1), (x, y, z) => (z > 0.24 && (abs(x) > 0.42 || abs(y) > 0.25) ? wood : z > 0.24 ? cream : pink), [[-0.8, -0.6, -0.5], [0.8, 0.6, 0.5]]);
   const medal = (m: ReturnType<Kit['mat']>) => k.group([0, 0, 0], k.box(0.5, 0.6, 0.08, red, [0, 0.5, -0.05]), k.ball(0.5, m, [0, -0.2, 0], [1, 1, 0.3]), k.cookie(star(5, 0.28, 0.13), 0.08, cream, [0, -0.2, 0.15]));
   const foam = k.group([0, 0, 0], u(0.42, [0, -0.1, 0]), u(0.32, [-0.42, -0.25, 0]), u(0.3, [0.44, -0.22, 0]), u(0.26, [0.18, 0.36, 0]), u(0.2, [-0.28, 0.3, 0]));
-  return [heart(k, red), magnet, soapBar(k), foam, shine, drop, lemon, lav, mint, salt, kern, cal, cup, inf, cabinet, lock, book, tub, golden(k), medal(k.mat('#d08a5a')), medal(steel), medal(gold), spray(k), k.cookie(star(5, 0.6, 0.28), 0.16, gold)];
+  const sponge = k.sdf(S.cut(S.box(0, 0, 0, 0.62, 0.45, 0.28, 0.1), S.melt(0.01, ...[[-0.36, 0.2, 0.1], [0.1, 0.24, 0.08], [0.4, -0.02, 0.12], [-0.12, -0.12, 0.11], [-0.42, -0.24, 0.08], [0.2, -0.3, 0.08]].map(([x, y, r]) => S.ball(x, y, 0.28, r)))), (_x, y) => (y > 0.28 ? green : gold), [[-0.8, -0.6, -0.5], [0.8, 0.6, 0.5]]);
+  const flame = k.group([0, -0.1, 0], k.sdf(S.melt(0.15, S.ball(0, -0.2, 0, 0.48), S.limb([0, 0, 0], [0.12, 0.85, 0], 0.32, 0.03), S.limb([-0.25, -0.1, 0], [-0.4, 0.42, 0], 0.2, 0.03)), (x, y, z) => (z > 0.2 && hypot(x, y + 0.28) < 0.27 ? gold : red), [[-0.8, -0.8, -0.6], [0.8, 1, 0.6]]));
+  const ice = k.group([0, 0, 0], ...Array.from({ length: 6 }, (_, i) => { const a = k.tube(0.09, 0.07, 0.78, white, [0, 0, 0], 8); a.add(k.box(0.36, 0.09, 0.1, blue, [0, 0.5, 0])); a.rotation.z = (i / 6) * PI * 2; return a; }));
+  const bubble = k.group([0, 0, 0], k.ball(0.74, k.mat(['#2f7fb8', '#58b4e0', '#8fdcf0', '#c8f6ff', '#ffffff'])), k.ball(0.17, k.mat('#ffffff', { flat: true, weight: 3 }), [-0.28, 0.32, 0.6]));
+  return [heart(k, red), magnet, soapBar(k), foam, shine, drop, lemon, lav, mint, salt, kern, cal, cup, inf, cabinet, lock, book, tub, golden(k), medal(k.mat('#d08a5a')), medal(steel), medal(gold), spray(k), k.cookie(star(5, 0.6, 0.28), 0.16, gold), sponge, flame, ice, bubble];
 };
 /** Order of the pictures; ui/icons.ts reads it. */
-const icons = sheet({ name: 'icons', standalone: true, scale: 14, canvas: 28, pitch: 12, centerY: 0, clips: { idle: { frames: 24, fps: 1 } }, build(k) { const list = icon(k), root = k.group([0, 0, 0], ...list); return { root, pose: ({ frame }) => list.forEach((o, i) => (o.visible = i === frame)) }; } });
+const icons = sheet({ name: 'icons', standalone: true, scale: 14, canvas: 28, pitch: 12, centerY: 0, clips: { idle: { frames: 28, fps: 1 } }, build(k) { const list = icon(k), root = k.group([0, 0, 0], ...list); return { root, pose: ({ frame }) => list.forEach((o, i) => (o.visible = i === frame)) }; } });
 
 /* big scenery that drifts by in the distance */
 const deco = (name: string, scale: number, build: (k: Kit) => THREE.Object3D) => sheet({ name, scale, canvas: 130, pitch: 16, centerY: 0, dirs: [0], outline: 'none', clips: { move: { frames: 1, fps: 1 } }, build: (k) => ({ root: build(k) }) });

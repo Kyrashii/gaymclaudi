@@ -83,4 +83,15 @@ export function paintBullets() {
   const glint = ((ROW.seife * CELL + CELL / 2 - 3) * w + CELL + CELL / 2 - 3) * 4; for (const o of [0, 4, w * 4]) { d[glint + o] = d[glint + o + 1] = d[glint + o + 2] = d[glint + o + 3] = 255; }
   return img;
 }
+/** Spilt milk: a wobbly flat puddle with a bright rim. */
+export function paintPuddle() {
+  const s = 96, img = new ImageData(s, s), d = img.data, milk: Px = [214, 224, 250], rim: Px = [255, 255, 255];
+  for (let y = 0, i = 0; y < s; y++) for (let x = 0; x < s; x++, i += 4) {
+    const u = x - s / 2 + 0.5, v = y - s / 2 + 0.5, a = Math.atan2(v, u), q = 42 + Math.sin(a * 7 + 1) * 1.2 + Math.sin(a * 3) * 1.4 - Math.hypot(u, v);
+    if (q < 0) continue;
+    const wave = Math.abs(Math.sin(v * 0.42 + Math.sin(u * 0.16) * 0.9)) > 0.975 && Math.sin(u * 0.21 + v * 0.5) > 0.35 && q > 9, shine = q < 2 || (q > 5 && q < 7 && a > -2.6 && a < -1.4), c = shine ? rim : milk;
+    d[i] = c[0]; d[i + 1] = c[1]; d[i + 2] = c[2]; d[i + 3] = shine ? 190 : wave ? 110 : 66 + (BAYER[(x & 3) + (y & 3) * 4] > 9 ? 16 : 0);
+  }
+  return img;
+}
 export const turnOf = (a: number) => ((Math.round((a / Math.PI) * TURNS) % TURNS) + TURNS) % TURNS;

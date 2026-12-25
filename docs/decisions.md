@@ -170,6 +170,9 @@
 - The midnight café counts points instead of coins and costs no day, so it can be played endlessly without upsetting the balance. Presents come once, for the round reached.
 - At midnight the helpers sleep. The charms decide how the kitchen plays, and records stay comparable.
 - Café stories after closing time come at most one per evening and never on an evening with a new friendship heart.
+- Sternputzer: every world has one kind of thing that floats through and changes the rules (fluff, milk, scrap, glass, ice, whirl). Friendly ones are aqua, and none of them has open eyes, so nobody takes them for a foe.
+- Sternputzer: the endless flight stops every third section for one of three finds. Its danger keeps growing past the point where the finds run out.
+- Sternputzer: hints sit right under the hearts, because the middle of the screen belongs to the foes.
 - Purzelwerk: its own small physics at 240 steps a second with its own sine, so a machine runs the same on every phone and stored solutions stay true.
 - Purzelwerk: the 3D models are drawn live at low resolution with the sprite pipeline's ramps, because every piece turns freely. Sheets for all angles would be far larger.
 - Purzelwerk: puzzles are found backwards by tools/build.mjs from tools/recipes.json: let Purzel run, hang a piece in his way, repeat. Each keeps its known way, the tests replay it and the hint shows it.
