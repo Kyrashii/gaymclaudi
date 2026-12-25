@@ -253,3 +253,6 @@
 - Every Pfiffikus level hides one lost breakfast guest. Finding them counts at once, like a spoon, and they follow only for show, so nobody has to escort them.
 - The long table in Pfiffikus is an ordinary level without foes, so walking, bubbles and the way out need no second set of rules.
 - Foes popped in one go without landing pay growing sugar, at most five a foe, so chains are worth trying but no farm.
+- Surprises in Café Zimtschnecke use their own random numbers, so they never change who comes to eat, and missing one costs at most the coins the magpie carries.
+- The young snails in Café Zimtschnecke cost coins only and need no level: they are what late coins are for, and all six together end the story without ending the game.
+- Their help at home does not count at midnight, so night records stay comparable.

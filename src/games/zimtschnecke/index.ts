@@ -6,12 +6,14 @@ import colorUrl from './art/atlas.png?url';
 import { FRESH, Progress } from './progress';
 import { Bot, SKILLS } from './sim/bot';
 import { wishHave, wishText } from './sim/album';
-import { EVENTS, FRIENDS, PLACES, dish, furniture, type FurnitureId, type PlaceId } from './sim/data';
+import { EVENTS, FRIENDS, PLACES, PLACE_ORDER, dish, furniture, type FurnitureId, type PlaceId } from './sim/data';
 import { CUP_LINE, Day, type DayEvent, type DaySetup, type DayState } from './sim/day';
 import { freeSpot, placeable, type Placed } from './sim/room';
-import { nextTale, TALES } from './sim/geschichten';
+import { nextTale, TALES, type Line } from './sim/geschichten';
 import { roundPlan, twistOf, type CharmId } from './sim/nacht';
 import { feastShare } from './sim/feste';
+import { PUPILS } from './sim/lehrlinge';
+import { FUN } from './sim/trubel';
 import { SONGS, play, type Sound } from './sound';
 import { Pictures } from './ui/dom';
 import { Ui, type Page } from './ui/ui';
@@ -38,6 +40,7 @@ const create: CreateGame = async (ctx) => {
     feast() { const s = progress.invite(); if (s) start(new Day(s)); },
     midnight() { start(new Day(progress.midnight())); },
     tale(id) { mode = 'talk'; showRoom(); ui.talk(TALES.find((t) => t.id === id)!.lines, () => page('gaeste')); },
+    teach,
     page, travel, changed: showRoom,
     glue(id) { const r = progress.glue(id); if (r) { sound('glue'); haptic('bump'); } return r; },
     reset() { progress.reset(); run.reset(); location.reload(); },
@@ -74,11 +77,29 @@ const create: CreateGame = async (ctx) => {
     if (progress.next === 'blueten' && !progress.data.seen.includes('brief')) { progress.data.seen.push('brief'); progress.write(); mode = 'talk'; edit = null; ui.hud(false); ctx.pausable(false); showRoom(); audio.play(SONGS.abend); sound('coo'); return ui.talk([{ who: 'nelke', text: 'Zimta, da ist Post für dich! Der Umschlag klebt ein bisschen.' }, { who: 'zimta', text: 'Das ist aus dem Blütental. Dort bin ich geschlüpft! Meine kleinste Nichte schreibt: „Komm heim, Tante. Bring Kuchen mit.“' }, { who: 'nelke', text: 'Dann packen wir. Kuchen haben wir ja.' }], hub); }
     if (progress.level >= 5 && !progress.data.seen.includes('feste')) { progress.data.seen.push('feste'); progress.write(); mode = 'talk'; edit = null; ui.hud(false); ctx.pausable(false); showRoom(); audio.play(SONGS.abend); return ui.talk([{ who: 'nelke', text: 'Zimta, ich habe eine Idee! Eine eigene Torte. Unsere Torte. Mit Guss und Krönung und einem richtigen Namen.' }, { who: 'zimta', text: 'Schreib sie auf die Karte, beim Ofen. Und dann feiern wir! An jedem Ort gibt es doch ein Fest. Schau mal bei der Reise nach.' }], hub); }
     if (!progress.nightLock && !progress.data.seen.includes('nacht')) { progress.data.seen.push('nacht'); progress.write(); mode = 'talk'; edit = null; ui.hud(false); ctx.pausable(false); showRoom(); audio.play(SONGS.abend); return ui.talk([{ who: 'nelke', text: 'Zimta, hörst du das? Da draußen tuschelt jemand. Um diese Zeit!' }, { who: 'zimta', text: 'Das sind die, die nicht schlafen können. Sie haben unser Licht gesehen.' }, { who: 'nelke', text: 'Dann machen wir eben um Mitternacht noch mal auf. Nur wir zwei. Bis keiner mehr kann!' }], hub); }
+    const fresh = PLACE_ORDER.filter((id) => progress.pupilOpen(id) && !progress.data.seen.includes(`kind:${id}`));
+    if (fresh.length) {
+      const first = !progress.data.seen.some((s) => s.startsWith('kind:')); progress.data.seen.push(...fresh.map((id) => `kind:${id}`)); progress.write(); mode = 'talk'; edit = null; ui.hud(false); ctx.pausable(false); showRoom(); audio.play(SONGS.abend); sound('hello', 5);
+      return ui.talk([...fresh.map((id): Line => ({ who: `kl-${id}-0`, text: PUPILS[id].hello })), ...(first ? [{ who: 'zimta', text: 'Ein Schneckenkind, das ein Café tragen will! Dabei können wir helfen.' }, { who: 'nelke', text: 'Fang klein an, mit einem Zelt! Schau bei der Reise unter Schneckenkinder nach.' }] as Line[] : [])], hub);
+    }
     mode = 'hub'; edit = null; ctx.pausable(false); ui.hud(false); showRoom(); company(); progress.keepGoals(); ui.hub(progress); audio.layer('voll', 0); audio.play(SONGS.abend); }
   function page(p: Page | null) {
     if (!p) return hub();
     mode = p === 'einrichten' ? 'edit' : 'page';
     if (p === 'einrichten') ui.shop(progress, null); else ui[p](progress);
+  }
+  /** Another storey for one of the small cafés, and a party when the sixth is done. */
+  function teach(id: PlaceId): boolean {
+    const n = progress.teach(id);
+    if (!n) return false;
+    mode = 'talk'; showRoom(); sound('buy'); sound('won'); haptic('cheer'); ui.toast(`${PUPILS[id].name} trägt jetzt ${n === 1 ? 'ein Zelt' : n === 2 ? 'eine Bude' : 'ein Café'}!`, 3);
+    ui.talk([{ who: `kl-${id}-${n}`, text: PUPILS[id].says[n - 1] }], () => (progress.allTaught && !progress.data.reunion ? reunion() : page('reise')));
+    return true;
+  }
+  function reunion() {
+    const gift = progress.reunite()!, wald: Line['who'] = 'kl-wald-3';
+    ui.talk([{ who: wald, text: 'Tante Zimta, dreh dich mal um. Wir sind alle da!' }, { who: 'zimta', text: 'Sechs kleine Cafés … Nelke, siehst du das? Ich glaube, mein Schleim läuft wieder.' }, { who: 'nelke', text: 'Ich sehe es, Zimta. Und weißt du was? Überall riecht es nach uns.' }],
+      () => { sound('level'); audio.play(SONGS.blueten); ui.reunion(progress, () => { sound('won'); ui.gift(gift, 'Die ganze Schneckenbande', hub); }); });
   }
   function travel(to: PlaceId) {
     const fresh = progress.next === to;
@@ -105,7 +126,7 @@ const create: CreateGame = async (ctx) => {
 
   /* ------------------------------------------------ a day */
   /** What is in the till: everything earned except coins still on tables. */
-  const owed = () => Math.round(day.s.stats.sales + day.s.stats.tips) - day.s.coins.reduce((a, b) => a + b, 0) - day.s.guests.reduce((n, g) => n + g.pays, 0);
+  const owed = () => Math.round(day.s.stats.sales + day.s.stats.tips) - day.s.coins.reduce((a, b) => a + b, 0) - day.s.guests.reduce((n, g) => n + g.pays, 0) - (day.s.fun?.loot ?? 0);
   function start(d: Day) {
     granted = new Set(progress.data.wishes.map((_, i) => i).filter((i) => reached(i, d)));
     day = d; place = d.setup.place; mode = 'play'; after = null; saveIn = 5; noShows = 0; purse = d.s.night ? d.s.night.score : owed();
@@ -176,6 +197,11 @@ const create: CreateGame = async (ctx) => {
       case 'life': sound('burnt'); haptic('thud'); ui.toast(e.left ? `Noch ${e.left} ${e.left > 1 ? 'Herzen' : 'Herz'}` : 'Ladenschluss für heute Nacht'); break;
       case 'dozed': sound('coo', -5); break;
       case 'breath': sound('won'); haptic('cheer'); breath(); break;
+      case 'fun': sound(e.id === 'hickser' ? 'hick' : e.id === 'kueken' ? 'piep' : e.id === 'elster' ? 'coo' : 'wish'); haptic('bump'); ui.toast(FUN[e.id].text, 3.6); break;
+      case 'hick': sound('hick'); haptic('tick'); break;
+      case 'funTap': sound(e.id === 'kueken' ? 'piep' : 'hello', e.id === 'kueken' ? 6 - e.left * 2 : 0); haptic('tick'); if (e.id === 'hickser' && e.left) ui.toast(e.left > 1 ? 'Noch zweimal streicheln' : 'Noch einmal!', 1.4); break;
+      case 'funDone': purse += e.pay; sound('wish'); haptic('cheer'); ui.toast(`${FUN[e.id].done} +${e.pay} Taler`, 2); break;
+      case 'funMissed': purse = Math.max(0, Math.min(purse, owed())); sound('back'); ui.toast(FUN[e.id].missed); break;
       case 'round': { const n = day.s.night!, t = twistOf(n.round); sound('bell'); ui.toast(t ? `${t.name}: ${t.text}` : `Runde ${n.round}`, t ? 3.6 : 1.6); break; }
       case 'over': if (day.s.night) { run.data.day = null; run.write(); } wait = 0.9; after = evening; break;
       case 'toss': sound('toss'); break;
@@ -262,6 +288,7 @@ const create: CreateGame = async (ctx) => {
     if (best) (st === 'ofen' ? day.tapOven(best.i) : day.tapIron(best.i));
   }
   function room(t: Touch) {
+    const f = view.funNear(t.x, t.y, day); if (f >= 0 && day.tapFun(f)) return;
     if (sweep(t.x, t.y)) return;
     const seat = view.seatNear(t.x, t.y, day, (i) => day.s.guests.some((g) => g.seat === i && g.phase === 'wait'), 22), g = day.s.guests.find((q) => q.seat === seat && q.phase === 'wait');
     if (seat >= 0 && g && day.light(g.id)) return;
@@ -293,7 +320,7 @@ const create: CreateGame = async (ctx) => {
 
   // Room and kitchen need about 372 pixels of height when stacked, so a squat tablet shows more of them.
   /** Game pixels come in whole steps, so on some screens the next size would make the buttons tiny. */
-  const roomy = (w: number, want: number) => { const px = w * (devicePixelRatio || 1); return px / fitScale(px, want) > 262 ? 210 : want; };
+  const roomy = (w: number, want: number) => { const dpr = devicePixelRatio || 1; return fitScale(w * dpr, want) / dpr < 1.45 ? 210 : want; };
   let short = 210;
   /** Returns true when the scale changed; the viewport then calls back with the new size. */
   function fit() {
@@ -321,13 +348,14 @@ const create: CreateGame = async (ctx) => {
       if ((saveIn -= dt) < 0) { saveIn = 5; store(); }
     },
     render(_alpha, dt) {
-      const covered = mode === 'hub' || mode === 'edit' ? (view.l.portrait ? ui.board / ctx.view.css : 0) : mode === 'talk' && view.l.portrait ? 150 / ctx.view.css : mode === 'title' ? view.l.H * 0.2 : 0;
-      view.draw({ day, place, mode: mode === 'play' ? 'play' : mode === 'title' || ctx.ui.querySelector('.cz-crawl') ? 'world' : 'room', covered, edit, pressed, hold: grip?.what === 'plate' && grip.t > 0.15 ? { plate: grip.i, t: grip.t } : null, hint: mode === 'play' ? hint : null }, Math.min(dt, 0.05));
+      const meadow = ctx.ui.querySelector<HTMLElement>('.cz-meadow'), kids = ctx.ui.querySelector<HTMLElement>('.cz-title.kids .cz-start');
+      const covered = meadow ? (ctx.ui.clientHeight - meadow.offsetTop + 14) / ctx.view.css : mode === 'hub' || mode === 'edit' ? (view.l.portrait ? ui.board / ctx.view.css : 0) : mode === 'talk' && view.l.portrait ? 150 / ctx.view.css : mode === 'title' ? (kids && view.l.portrait ? kids.offsetHeight + 4 : ctx.ui.clientHeight * 0.2) / ctx.view.css : 0;
+      view.draw({ day, place, mode: mode === 'play' ? 'play' : mode === 'title' || ctx.ui.querySelector('.cz-crawl') ? 'world' : 'room', party: !!meadow, covered, edit, pressed, hold: grip?.what === 'plate' && grip.t > 0.15 ? { plate: grip.i, t: grip.t } : null, hint: mode === 'play' ? hint : null }, Math.min(dt, 0.05));
     },
     pause: store,
     destroy() { offView(); offs.forEach((f) => f()); view.r.destroy(); },
   };
-  if (ctx.debug) Object.assign(game, { debug: { progress, view, ui, get day() { return day; }, get mode() { return mode; }, hub, page, start, evening, travel, lesson, bot: (on: boolean, skill: keyof typeof SKILLS = 'casual') => { bot = on ? new Bot(SKILLS[skill]) : null; } } });
+  if (ctx.debug) Object.assign(game, { debug: { progress, view, ui, get day() { return day; }, get mode() { return mode; }, hub, page, teach, reunion, start, evening, travel, lesson, bot: (on: boolean, skill: keyof typeof SKILLS = 'casual') => { bot = on ? new Bot(SKILLS[skill]) : null; } } });
   return game;
 };
 export default create;

@@ -5,6 +5,7 @@ import { DISH_IDS, KINDS, PLACE_ORDER, TAGS, dish, furniture, rankOf, type DishI
 import type { DayStats } from './day';
 import { TALES } from './geschichten';
 import { PART_COUNT } from './haus';
+import { FUN_IDS } from './trubel';
 
 export type WishKey = 'served' | 'calm' | 'perfect' | 'streak' | 'tops' | 'magic' | 'parcels' | 'greeted' | 'dish' | 'tag';
 export interface Wish { key: WishKey; n: number; dish?: DishId; tag?: Tag; pay: number }
@@ -59,6 +60,8 @@ export const STICKERS: Sticker[] = [
   st('schwung', 'kellner', 'Fünf auf einen Streich', 'Fünf Teller in einem Schwung', 5, (p) => p.data.best.combo, 500),
   st('nacht1', 'i-nachtlaterne', 'Nachteule', 'Runde 6 im Mitternachtscafé', 6, (p) => p.data.night.round, 600), st('nacht2', 'i-mondsofa', 'Bis der Hahn kräht', 'Runde 12 im Mitternachtscafé', 12, (p) => p.data.night.round, 5000), st('nacht3', 'eule-s', 'Schlaflos', '500 Teller um Mitternacht', 500, (p) => p.data.night.plates, 3000),
   st('plausch', 'ic-freunde', 'Große Runde', 'Alle Geschichten nach Ladenschluss gehört', TALES.length, (p) => p.data.tales.length, 4000),
+  st('trubel1', 'kueken', 'Schnelle Pfoten', '5 Überraschungen gemeistert', 5, total('fun'), 150), st('trubel2', 'elster', 'Nichts entgeht dir', '50 Überraschungen gemeistert', 50, total('fun'), 3000), st('trubel3', 'goldfalter', 'Immer was los', 'Jede Art von Überraschung erlebt', FUN_IDS.length, (p) => p.data.met.length, 600),
+  st('schule1', 'kl-wald-1', 'Lehrmeisterin', 'Ein Schneckenkind trägt ein Zelt', 1, (p) => Object.keys(p.data.pupils).length, 200), st('schule2', 'kl-blueten-3', 'Sieben auf einen Streich', 'Alle sechs Schneckenkinder tragen ein Café', 6, (p) => Object.values(p.data.pupils).filter((n) => n === 3).length, 15000),
   st('kasse', 'talerberg', 'Klingeling', '3.000 Taler an einem Tag', 3000, (p) => p.data.best.coins, 1000), st('heim', 'i-sofa', 'Wohlfühlort', '100 Gemütlichkeit', 100, (p) => p.cosy, 800),
 ];
 /** Stickers needed for each present. */

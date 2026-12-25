@@ -19,13 +19,14 @@
 
 /* title */
 .cz-title { position: absolute; inset: 0; padding: inherit; display: flex; flex-direction: column; align-items: center; text-align: center; }
-.cz-home { align-self: flex-start; min-height: 44px; display: flex; align-items: center; padding: 4px 16px; color: #5b3a3f; text-decoration: none; }
+.cz-home { align-self: flex-start; min-height: 40px; display: flex; align-items: center; margin: 6px 0 0 10px; padding: 2px 14px 4px 11px; border-radius: 99px; background: #fff6e6d9; color: #5b3a3f; text-decoration: none; }
+.cz-title .cz-link { background: #fff6e6d9; border-radius: 99px; padding: 0 16px 3px; opacity: 1; }
 .cz-logo { font-family: var(--font); display: grid; justify-items: center; margin-top: clamp(0px, 3vh, 30px); }
 .cz-logo small { font-size: clamp(1.5rem, 7vw, 2.4rem); color: #5b3a3f; line-height: 0.8; background: #fff6e6; padding: 6px 14px 8px; border-radius: 10px; box-shadow: 0 3px 0 var(--edge); transform: rotate(-4deg); z-index: 1; }
 .cz-logo span { display: flex; font-size: clamp(2.4rem, 13.6vw, 5rem); color: #fff6e6; }
 .cz-logo b { font-weight: 700; text-shadow: 0 4px 0 #c0472f, 3px 0 0 #7a3a35, -3px 0 0 #7a3a35, 0 -3px 0 #7a3a35, 0 7px 0 #7a3a35, 3px 5px 0 #7a3a35, -3px 5px 0 #7a3a35; }
 .cz-art { width: min(100vw, 52vh, 528px); aspect-ratio: 176 / 168; flex: none; image-rendering: pixelated; background: var(--img) 0 0 / 800% 100% no-repeat; }
-.cz-title .cz-art { margin: auto 0; min-height: 0; }
+.cz-title .cz-art { margin: auto 0; min-height: 0; } @media (max-aspect-ratio: 96/100) { .cz-title.kids .cz-art { width: min(78vw, 40vh, 480px); margin-bottom: clamp(84px, 15vw, 130px); } }
 .cz-start { width: min(100%, 420px); padding: 14px 20px 26px; display: grid; gap: 10px; justify-items: center; }
 .cz-start p { background: #fff6e6; border-radius: 12px; padding: 6px 14px; text-wrap: balance; }
 
@@ -198,3 +199,11 @@
   .cz-dawn > .cz-news, .cz-dawn > .cz-soft, .cz-dawn > .cz-link { grid-column: 2; } .cz-dawn > p:not(.cz-news) { grid-row: 4; }
  }
 @media (prefers-reduced-motion: no-preference) { .cz-logo b { animation: cz-bob 2.4s calc(var(--d) * 0.1s) ease-in-out infinite; } @keyframes cz-bob { 50% { transform: translateY(-4px); } } .cz-art { animation: cz-strip 1.14s steps(8) infinite; } @keyframes cz-strip { to { background-position-x: 114.2857%; } } }
+
+/* the young snails */
+.cz-tab { position: relative; } .cz-kid { align-items: center; } .cz-kid .cz-small { justify-self: start; margin-top: 4px; } .cz-perk { color: #3f7d4d !important; }
+.cz-reunion { display: flex; flex-direction: column; align-items: center; } .cz-reunion h2 { margin-top: 7vh; font-size: 2.3rem; } .cz-reunion .cz-art { width: min(74vw, 38vh); margin-top: auto; } .cz-meadow { height: clamp(96px, 20vw, 170px); flex: none; }
+.cz-reunion > p { background: #fff6e6; border-radius: 12px; padding: 5px 14px 7px; font-size: 1.1rem; }
+.cz-thanks { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; width: 100%; } .cz-thanks span { background: #fff6e6; border-radius: 12px; display: grid; justify-items: center; padding: 6px 2px 8px; } .cz-thanks b { font-size: 1.35rem; font-weight: 600; } .cz-thanks small { color: var(--soft); }
+@media (max-height: 620px) and (orientation: portrait) { .cz-title.kids .cz-art { width: min(66vw, 34vh); margin-bottom: 72px; } .cz-title.kids .cz-logo { margin-top: 0; } .cz-title.kids .cz-start { padding-block: 6px 12px; gap: 6px; } .cz-reunion h2 { margin-top: 3vh; font-size: 2rem; } .cz-reunion .cz-art { width: min(70vw, 31vh); } .cz-reunion .cz-start { padding-block: 8px 14px; } }
+@media (orientation: landscape) and (max-height: 560px) { .cz-reunion h2 { margin-top: 6px; } .cz-reunion .cz-art { width: 34vh; } .cz-meadow { height: 92px; } .cz-reunion .cz-start { width: min(100%, 640px); grid-template-columns: 1fr 1fr; align-items: center; } }
