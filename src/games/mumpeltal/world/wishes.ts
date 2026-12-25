@@ -38,6 +38,7 @@ export const WISHES: Wish[] = [
 export const granted = (f: Flags, id: string) => f[`w:${id}`] === 9;
 /** The bubble above someone: a new wish, or one that can be granted now. */
 export function bubble(p: Pockets, from: string): 'neu' | 'bereit' | null {
+  if (from === 'mumpelwiese:masche' && p.flags.masche && !p.flags.heim) return 'neu';
   const w = WISHES.find((x) => x.from === from); if (!w || granted(p.flags, w.id) || (w.when && !w.when(p.flags))) return null;
   if (!p.flags[`w:${w.id}`]) return 'neu';
   return w.ready(p) ? 'bereit' : null;

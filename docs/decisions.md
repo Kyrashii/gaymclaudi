@@ -183,6 +183,10 @@
 - Mumpeltal: golden buttons are placed by a rule (quiet, reachable, off the path), not by hand; a test walks to every one of them.
 - Mumpeltal: breeding is a ball of yarn that unrolls by walking. One at a time, and one cannot buy it, so it stays a small gift instead of a grind.
 - Mumpeltal: affection has a use now: from 60 on a friend may hold on with one point of strength, once in a fight.
+- Mumpeltal: the meadow is furnished freely with one finger, but a piece only fits where nobody gets locked in (world/heim.ts floods the way from the gate).
+- Mumpeltal: guests come by play time and by the clock while the game is closed, at most eight at once, so a day away is a nice surprise and never a duty.
+- Mumpeltal: new furniture is unlocked by different guests, not by story progress, so it can be collected at any point of the adventure.
+- Mumpeltal: how creatures move on a swing or a slide is code in model units (world/play.ts), so all fifty fit on everything without extra sprites.
 - The midnight café counts points instead of coins and costs no day, so it can be played endlessly without upsetting the balance. Presents come once, for the round reached.
 - At midnight the helpers sleep. The charms decide how the kitchen plays, and records stay comparable.
 - Café stories after closing time come at most one per evening and never on an evening with a new friendship heart.

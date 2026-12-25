@@ -20,6 +20,10 @@ export interface Story {
   wish(id: string, step: 1 | 2 | 9): Promise<void>;
   /** Lets yarn appear on the meadow, picks it up, or gets the very first one. */
   yarn(what: 'look' | 'take' | 'first' | 'gold'): Promise<boolean>;
+  /** Opens the meadow for furnishing and guests, with a first piece in the hand. */
+  heim(): Promise<void>;
+  /** Empties the letter box of the guests. */
+  post(): Promise<void>;
   take(item: ItemId, n?: number): boolean;
   count(item: ItemId): number;
   has(id: SpeciesId): boolean;

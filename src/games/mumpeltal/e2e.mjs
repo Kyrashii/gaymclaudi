@@ -65,9 +65,22 @@ export default async ({ page, check, drag }) => {
   await D("await story.go('mumpelwiese', 17, 15, 's')"); await listen('!world.busy');
   const heart = await D('return d.team[0].heart'); await page.locator('.mt-act').tap(); await until('!!world.ball'); await until('!world.ball');
   check((await D('return d.team[0].heart')) > heart, 'nobody is happy about the ball');
-  await D("void story.use({ t: 'npc', a: world.actor('masche') })"); await listen('d.wolle && !world.busy');
+  await D("void story.use({ t: 'npc', a: world.actor('masche') })"); await listen("d.wolle && document.querySelector('.mt-bau:not([hidden])')");
+
+  // The first swing: put down with a button, pushed elsewhere with a finger, and still there after a closed tab.
+  await page.getByText('Hinstellen').tap(); const from = await D('return d.moebel[1]');
+  const spot = await D("const [, x, y] = d.moebel[1], c = document.querySelector('canvas'), b = c.getBoundingClientRect(), k = b.width / c.width, r = D.view.r; return [(((x + 1) * 16 - r.camX) * k) / innerWidth, (((y + 0.4) * 16 - r.camY) * k) / innerHeight, (16 * k) / innerHeight]");
+  await drag([[spot[0], spot[1]], [spot[0], spot[1] + spot[2] * 3]]); await page.waitForTimeout(100);
+  check((await D('return d.moebel[1].join()')) === ['schaukel', from[1], from[2] + 3].join(), `the swing went from ${from} to ${await D('return d.moebel[1]')}`);
+  await page.getByText('Fertig').tap(); await until('!world.busy');
+  // Somebody smells the berry, says hello and is written into the book.
+  await until('d.besuch.here.length'); await page.waitForTimeout(400);
+  await D("void story.use({ t: 'guest', r: world.roamers.find((r) => r.guest) })"); await listen('!world.busy');
+  check(await D('return Object.keys(d.besuch.book).length === 1 && d.besuch.here[0].met'), 'the guest was not greeted');
+
   await D('d.wolle.left = 40; story.save()'); await page.reload(); await page.waitForSelector('[data-ready]');
   await page.getByText('Weiterspielen').first().tap(); await until('!world.busy');
   const walk = await drag([[0.5, 0.6], [0.2, 0.6]], { hold: true }); await until('world.busy'); await walk.up();
-  await listen('!d.wolle && !world.busy'); check((await D('return d.team.map((m) => m.id).join()')) === 'gluehmster,bimmelzick', 'nobody came out of the yarn');
+  await listen('!d.wolle && !world.busy'); check((await D('return d.moebel.length')) === 2, 'the furniture is gone after a reload');
+  check((await D('return d.team.map((m) => m.id).join()')) === 'gluehmster,bimmelzick', 'nobody came out of the yarn');
 };

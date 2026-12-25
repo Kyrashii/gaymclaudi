@@ -14,7 +14,7 @@ export interface Run { flags: Flags; bag: Partial<Record<string, number>>; fough
 function story(run: Run, map: GameMap): Story {
   const s: Story = {
     flags: run.flags, player: 'Test', team: [],
-    say: async () => {}, read: async () => {}, ask: async (q) => (q.includes('Witz') ? 2 : 0), find: async () => {}, yarn: async () => true, wish: async (id, step) => { run.flags[`w:${id}`] = step; },
+    say: async () => {}, read: async () => {}, ask: async (q) => (q.includes('Witz') ? 2 : 0), find: async () => {}, yarn: async () => true, heim: async () => {}, post: async () => {}, wish: async (id, step) => { run.flags[`w:${id}`] = step; },
     give: async (i, n = 1) => { run.bag[i] = (run.bag[i] ?? 0) + n; }, take: () => true, count: (i: ItemId) => run.bag[i] ?? 0,
     has: () => true, receive: async (id) => { run.met.add(id); },
     fight: async (id, _n, _w, t) => { if (!run.fought.has(id)) run.onFight?.(id, t, map); run.fought.add(id); await t.won?.(s); return true; },

@@ -2,16 +2,16 @@ import { S, THREE, seeded, sheet, star, type SheetDef } from '@sprites';
 import { Mo, sin, cos, PI, abs, hypot, max, type Mat, type Paint, type V } from './mo';
 import { flame } from './bits';
 
-type O = { canvas?: number | [number, number]; centerY?: number; frames?: number; fps?: number; scale?: number; pitch?: number; dirs?: number[]; contrast?: number };
+export type O = { canvas?: number | [number, number]; centerY?: number; frames?: number; fps?: number; scale?: number; pitch?: number; dirs?: number[]; contrast?: number };
 /** Scenery: one unit is one tile of 16 pixels. */
-const thing = (name: string, build: (o: Mo) => void, p: O = {}): SheetDef => sheet({
+export const thing = (name: string, build: (o: Mo) => void, p: O = {}): SheetDef => sheet({
   name, scale: p.scale ?? 16, canvas: p.canvas ?? 96, pitch: p.pitch ?? 34, centerY: p.centerY ?? 1, dirs: p.dirs, contrast: p.contrast, clips: { idle: { frames: p.frames ?? 1, fps: p.fps ?? 6 } },
   build(k) { const o = new Mo(k, false); build(o); return { root: o.root, pose: (q) => o.pose({ ...q, clip: 'none' }, 0) }; },
 });
 const out: SheetDef[] = [];
 const add = (name: string, build: (o: Mo) => void, p?: O) => out.push(thing(name, build, p));
-const blobs = (n: number, seed: number, rx: number, ry: number, rz: number, r0: number, r1: number) => { const rnd = seeded(seed); return S.melt(0.1, S.egg(0, 0, 0, rx, ry, rz), ...Array.from({ length: n }, () => { const a = rnd() * PI * 2, y = rnd() * 2 - 1, q = Math.sqrt(1 - y * y); return S.ball(cos(a) * q * rx, y * ry, sin(a) * q * rz, r0 + rnd() * (r1 - r0)); })); };
-const speck = (o: Mo, a: string, b: string, s = 0, t = 0.42): Paint => (x, y, z) => (sin(x * 9 + s) * sin(y * 11 + s) * sin(z * 9 + 1) > t ? o.m(b) : o.m(a));
+export const blobs = (n: number, seed: number, rx: number, ry: number, rz: number, r0: number, r1: number) => { const rnd = seeded(seed); return S.melt(0.1, S.egg(0, 0, 0, rx, ry, rz), ...Array.from({ length: n }, () => { const a = rnd() * PI * 2, y = rnd() * 2 - 1, q = Math.sqrt(1 - y * y); return S.ball(cos(a) * q * rx, y * ry, sin(a) * q * rz, r0 + rnd() * (r1 - r0)); })); };
+export const speck = (o: Mo, a: string, b: string, s = 0, t = 0.42): Paint => (x, y, z) => (sin(x * 9 + s) * sin(y * 11 + s) * sin(z * 9 + 1) > t ? o.m(b) : o.m(a));
 
 /* ------------------------------------------------ trees and plants */
 const tree = (name: string, seed: number, leaf: string, light: string, bark: string, size = 1, bloom?: string) => add(name, (o) => {
@@ -51,8 +51,8 @@ add('stalagmit', (o) => { for (const [x, z, h, r] of [[0, 0, 1.0, 0.27], [0.3, 0
 add('dornen', (o) => { const s = o.m('#5f7a48'), d = o.m('#8f5a78'), rnd = seeded(4); for (let i = 0; i < 6; i++) { const x = (i / 5 - 0.5) * 0.8, pts = [0, 0.33, 0.66, 1].map((q) => new THREE.Vector3(x + sin(q * 5 + i) * 0.24, sin(q * PI) * (0.55 + rnd() * 0.3), (q - 0.5) * 0.7)); o.add(o.k.geo(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 16, 0.06, 6), i % 2 ? s : d)); for (const p of pts.slice(1, 3)) { const t = o.k.tube(0.05, 0.005, 0.17, o.m('#e8d0b0', { weight: 1.6 }), [p.x, p.y, p.z], 6); t.rotation.set(rnd() * 2, 0, rnd() * 3); o.add(t); } } }, { canvas: 40, centerY: 0.35 });
 
 /* ------------------------------------------------ houses */
-const plank = (o: Mo, a: string, b: string, n = 4): Fn => (_x, y) => (((y + 4) * n) % 1 < 0.16 ? o.m(b) : o.m(a));
-type Fn = (x: number, y: number, z: number) => Mat;
+export const plank = (o: Mo, a: string, b: string, n = 4): Fn => (_x, y) => (((y + 4) * n) % 1 < 0.16 ? o.m(b) : o.m(a));
+export type Fn = (x: number, y: number, z: number) => Mat;
 const tiles = (o: Mo, a: string, b: string): Fn => (x, y) => { const r = Math.floor((y + 9) * 4.2); return ((y + 9) * 4.2) % 1 < 0.2 || ((x + (r % 2) * 0.12 + 9) * 4) % 1 < 0.12 ? o.m(b) : o.m(a); };
 interface House { w: number; h: number; d: number; wall: string; wall2: string; roof: string; roof2: string; roofH?: number; door?: string; sign?: (o: Mo) => THREE.Object3D; chimney?: boolean; windows?: number[]; timber?: string; base?: string; round?: boolean; gable?: boolean; dormers?: number[] }
 const windowPane = (o: Mo, w = 0.34, h = 0.36) => o.group([0, 0, 0], o.sdf(S.box(0, 0, 0, w * 0.68, h * 0.68, 0.05, 0.03), o.m('#fff3df')), o.sdf(S.box(0, 0, 0.04, w * 0.5, h * 0.5, 0.04, 0.01), o.m(['#4a78a8', '#6fb0d8', '#a9ddf2', '#d8f4ff', '#ffffff'], { glow: 0.35, soft: true })), o.k.box(0.045, h, 0.04, o.m('#fff3df', { weight: 2 }), [0, 0, 0.09]), o.k.box(w, 0.045, 0.04, o.m('#fff3df', { weight: 2 }), [0, 0, 0.09]), o.k.box(w * 1.5, 0.08, 0.16, o.m('#a0694a'), [0, -h * 0.72, 0.08]), ...[-0.13, 0, 0.13].map((x, i) => o.ball(0.075, o.m(['#f0647f', '#fff0c0', '#f0647f'][i], { weight: 1.5 }), [x, -h * 0.55, 0.12])));

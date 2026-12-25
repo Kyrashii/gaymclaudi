@@ -166,17 +166,23 @@ export const mapsA = (): GameMap[] => {
     out.push(b.done());
   }
   {
-    const b = new Builder('mumpelwiese', 'Mumpelwiese', 30, 24, DORF, 'baum', 5);
-    b.open(15, 12, 12.5, 9).path([[29, 12], [20, 12]]).water(8, 8, 3.4, 2.2).put('seerose', 7, 8).put('seerose', 9, 7);
+    const b = new Builder('mumpelwiese', 'Mumpelwiese', 30, 29, DORF, 'baum', 5);
+    b.open(15, 14, 12.5, 11.4).path([[29, 12], [20, 12]]).water(8, 8, 3.4, 2.2).put('seerose', 7, 8).put('seerose', 9, 7);
     b.put('bank', 20, 9).put('laterne', 23, 9).put('fass', 24, 14).put('baum-rosa', 14, 6).put('baum-rosa', 5, 15);
     b.map.onEnter = async (s) => { await s.yarn('look'); };
     b.put('fx-knaeuel', 13, 14, { free: true, when: (f) => !!f.wolleda, label: 'Aufheben', use: async (s) => { await s.yarn('take'); } });
     b.npc({ id: 'masche', who: 'oma', name: 'Oma Masche', x: 21, y: 14.5, face: 'w', talk: async (s) => {
       const M = (...l: string[]) => s.say('oma', 'Oma Masche', ...l);
-      if (s.flags.masche) return M('Wenn hier mindestens zwei Mumpel wohnen, kuscheln sie. Und wo gekuschelt wird, bleibt Wolle liegen. Schau öfter mal vorbei!', 'Trag das Knäuel spazieren, bis es abgerollt ist. Was herauskommt, hat das Beste von beiden Eltern.', 'Und wirf ruhig den Ball! Sie lieben das. Wer dich sehr gern hat, hält im Kampf für dich durch.');
+      const home = async () => {
+        await M('Hübsch ist es hier, nicht wahr? Aber ein bisschen leer.', 'Ich habe aufgeräumt und eine Decke gefunden. Und eine Schaukel! Die ist nichts mehr für meine Hüfte.', 'Such du ihr einen schönen Platz. Ab heute ist das deine Wiese!', 'Leg Leckereien auf die Decke, dann kommen wilde Mumpel zu Besuch. Manche wollen gar nicht mehr weg.');
+        s.flags.heim = 1; await s.heim();
+      };
+      if (s.flags.masche && !s.flags.heim) return home();
+      if (s.flags.masche) return M('Na, wer war heute zu Besuch? Je mehr verschiedene Gäste, desto dicker wird der Möbelkatalog.', 'Jedes Mumpel mag etwas anderes. Die mit den Schwimmflossen muss man nicht lange zum Planschbecken bitten.', 'Wenn hier zwei Mumpel wohnen, kuscheln sie. Und wo gekuschelt wird, bleibt Wolle liegen. Schau öfter mal vorbei!', 'Trag das Knäuel spazieren, bis es abgerollt ist. Was herauskommt, hat das Beste von beiden Eltern.', 'Und wirf ruhig den Ball! Sie lieben das. Wer dich sehr gern hat, hält im Kampf für dich durch.');
       await M('Weißt du, woher kleine Mumpel kommen? Aus Wolle!', 'Wenn große Mumpel lange kuscheln, verfilzt ihr Fell zu einem Knäuel. Mittendrin schläft jemand.', 'Man muss es nur weit genug rollen. Das hier hat gestern noch gekichert. Nimm es mit!');
-      if (await s.yarn('first')) s.flags.masche = 1;
+      if (await s.yarn('first')) s.flags.masche = 1; if (s.flags.masche) await home();
     } });
+    b.put('mb-briefkasten', 25, 9, { when: (f) => !!f.heim, label: 'Post holen', use: async (s) => { await s.post(); } });
     b.sign(24, 10, 'Mumpelwiese', 'Bitte streicheln!'); b.exit(29.3, 10, 0.7, 4, 'knoepfingen', 1.8, 19, 'o'); b.scatter(DORF.flowers, 60);
     out.push(b.done());
   }

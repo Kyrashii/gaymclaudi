@@ -7,7 +7,12 @@ import { alive, canEvolve, evolve, gainXp, heal, makeMon, maxHp, nameOf, type Mo
 import { RING, type Scene } from './fight/scene';
 import { SONGS, cry, play } from './sound';
 import { DAY, isNight, type State } from './state';
+import { FAMILIES, GUESTS } from './data/gaeste';
+import { PIECES, piece } from './data/moebel';
+import { TREATS, claim, familyOf, pass, settled, type Letter } from './sim/gaeste';
+import { giftIcon, giftText, guests, offered, type HomeUi } from './ui/heim';
 import type { Icon } from './ui/icons';
+import { near } from './world/heim';
 import type { Ui } from './ui/ui';
 import { BUTTONS, type Button } from './world/buttons';
 import type { Exit, Face, TrainerDef } from './world/builder';
@@ -36,7 +41,10 @@ export class Director implements Story {
     this.world.busy = true; this.world.route = []; this.ctx.input.release();
     await f(); this.calm();
   }
-  calm() { for (const k of this.done.splice(0)) delete this.flags[k]; this.world.busy = false; this.view.focus = null; this.ctx.input.release(); this.ui.showHud(true); this.song(); this.save(); }
+  /** Set from outside, because both need each other. */
+  home!: HomeUi; furnish: (id: 'schaukel') => void = () => {};
+  private first = false;
+  calm() { for (const k of this.done.splice(0)) delete this.flags[k]; this.world.busy = false; this.view.focus = null; this.ctx.input.release(); this.ui.showHud(true); this.song(); this.save(); if (this.first) { this.first = false; this.furnish('schaukel'); } }
   song() { const { biome } = this.world.map; this.ctx.audio.play(this.flags.walzer && !biome.indoor && isNight(this.st.d.time) ? SONGS.schlaflied : SONGS[biome.song]); }
   save() { this.world.save(); this.st.write(); }
 
@@ -88,6 +96,47 @@ export class Director implements Story {
       this.flags[b.id] = 1; const n = Object.keys(this.flags).filter((k) => k.startsWith('gk:')).length; this.view.puff(b.x * 16 + 8, b.y * 16 + 8, 'fx-goldknopf', 1, { v: 0, up: 60, g: 110, life: 1 }); this.view.puff(b.x * 16 + 8, b.y * 16 + 8, 'fx-funkeln', 8, { v: 34 }); this.sfx('truhe'); this.ctx.haptic('cheer'); this.world.pal.hop = 1; await this.wait(0.55);
       if (n === 1) await this.find('goldknopf', 'Ein Goldknopf!', `Riesengroß und uralt. ${this.st.lead ? nameOf(this.st.lead) : 'Dein Mumpel'} hat ihn gerochen. Perle in Knöpfingen sammelt so etwas.`); else { this.sfx('fund'); this.ui.toast(n === BUTTONS ? 'Alle 24 Goldknöpfe!' : `Goldknopf! ${n} von ${BUTTONS}`, 'goldknopf'); }
     });
+  }
+  /* ---------------------------------------------- the meadow and its guests */
+  async heim() {
+    const { d } = this.st, spot = near(this.world.map, d.moebel, 'decke', 18, 14); d.moebel.push(['decke', ...spot]); d.lager.schaukel = (d.lager.schaukel ?? 0) + 1; d.besuch = { ...d.besuch, play: d.time, clock: Date.now(), part: 0.93, food: { id: 'beere', n: 1 } };
+    this.world.furnish(); this.world.refresh(); this.save(); await this.give('beere', 4); this.first = true;
+  }
+  /** Time passes for the guests, also while the game was closed. */
+  visits(live: boolean) {
+    const { st, world, view } = this, { d } = st; if (!d.flags.heim) return;
+    const { came, left } = pass(d.besuch, st.place, d.time, Date.now(), st.rng); if (!live) return;
+    for (const g of left) { const r = world.roamers.find((x) => x.guest === g); if (r) { view.puff(r.x, r.y - 6, 'fx-staub', 6, { v: 20, life: 0.5 }); world.remove(r); } }
+    for (const g of came) { world.arrive(g, true); this.cry(g.id); this.sfx('besuch'); this.ui.toast(`${g.gold ? 'Ein goldenes ' : ''}${SPECIES[g.id].name} kommt zu Besuch!`, 'gast'); }
+  }
+  /** Puts what a guest left into the bag and tells what is new because of it. */
+  private unwrap(list: Letter[], before: number) {
+    const { st } = this, now = guests(st.d.besuch.book); for (const l of list) { st.see(l.id); if (l.gift.item === 'knoepfe') st.d.knoepfe += l.gift.n; else st.add(l.gift.item, l.gift.n); }
+    const news = Array.from({ length: now - before }, (_, i) => offered(before + i + 1)).flat(); if (news.length) { this.ctx.haptic('cheer'); this.ui.toast(`Neu im Katalog: ${news.map((id) => piece(id).name).join(', ')}`, 'haus'); } else if (now > before) this.ui.toast(`Neu im Gästebuch! ${now} von ${FAMILIES.length}`, 'gast');
+  }
+  async post() {
+    const { d } = this.st, { post } = d.besuch; if (!post.length) { this.sfx('tuer'); await this.read('Der Briefkasten ist leer. Wer dich nicht antrifft, wirft hier etwas ein.'); return; }
+    const added = new Set(post.filter((l) => l.first).map((l) => familyOf(l.id))).size; this.sfx('fund'); await this.home.letters(post); d.besuch.post = []; this.unwrap(post, guests(d.besuch.book) - added); this.save();
+  }
+  private async greet(r: Roamer) {
+    const { st, world, view, ui } = this, { d } = st, g = r.guest!, f = familyOf(g.id), name = SPECIES[g.id].name, talk = GUESTS[f]!, before = guests(d.besuch.book);
+    if (r.play) { r.x = r.play.x; r.y = r.play.y; r.play = null; } r.route = undefined; r.want = null; r.idle = 2; r.heading = Math.atan2(world.y - r.y, world.x - r.x);
+    this.cry(g.id); this.sfx('streicheln'); this.ctx.haptic('tick'); view.puff(r.x, r.y - 16, 'fx-herz', 6, { g: -10, v: 16, up: 22, life: 1.1 });
+    const l = claim(d.besuch, g); this.unwrap([l], before); this.save(); await this.wait(0.3);
+    await this.read(`${name} ${talk.hello}`); this.sfx('fund'); ui.toast(`${name} schenkt dir: ${giftText(l.gift)}`, giftIcon(l.gift.item));
+    if (l.keepsake) await this.find('gast', talk.gift, `Ein Andenken von ${name}. ${talk.about}`);
+    if (!settled(d.besuch, g)) return;
+    if (await this.ask(`${name} schaut die Wiese an, dann dich, dann wieder die Wiese. Es möchte hierbleiben!`, ['Willkommen zu Hause!', 'Heute noch nicht']) !== 0) return;
+    const lvl = Math.max(5, Math.round((this.team.reduce((s, m) => s + m.lvl, 0) / Math.max(1, this.team.length)) * 0.7), SPECIES_IDS.reduce((n, x) => (SPECIES[x].evo?.to === g.id ? SPECIES[x].evo!.at : n), 0)), m = makeMon(st.rng, g.id, lvl, 'Mumpelwiese', { heart: 60, gold: g.gold || undefined, gifts: [2, 2, 2, 2] });
+    d.besuch.stayed[f] = (d.besuch.stayed[f] ?? 0) + 1; d.besuch.here = d.besuch.here.filter((x) => x !== g); st.own(m.id); d.meadow.push(m); Object.assign(r, { mon: m, guest: undefined, lvl }); this.save();
+    this.sfx('gefangen'); this.ctx.haptic('cheer'); await ui.portrait(m, `${name} zieht ein!`, 'Es wohnt jetzt auf der Mumpelwiese und kommt mit, wann immer du magst.');
+  }
+  private async piece(i: number) {
+    const { d } = this.st, { world } = this, p = d.moebel[i];
+    if (p[0] === 'decke') { const id = await this.home.treat(); if (!id) return; this.st.add(id, -1); d.besuch.food = { id, n: TREATS[id].feeds }; this.save(); this.sfx('pfluecken'); this.view.puff((p[1] + 1) * 16, (p[2] + 0.5) * 16, 'fx-funkeln', 7); this.ui.toast('Das riecht man bis in den Wald!', 'gast'); return; }
+    const m = this.st.lead; if (!m) return; world.playPal(i); this.cry(m.id); this.sfx(p[0] === 'becken' ? 'platsch' : 'boing'); this.ctx.haptic('tick');
+    if (world.time - this.lastPet > 25) { this.lastPet = world.time; m.heart = Math.min(100, m.heart + 3); this.view.puff(world.pal.x, world.pal.y - 20, 'fx-herz', 4, { g: -10, v: 12, up: 18, life: 1 }); }
+    this.ui.toast(`${nameOf(m)}: ${PIECES[p[0]].name}!`, 'herz');
   }
   /** Somebody proudly drops the ball at your feet. */
   fetched(m: Mon, x: number, y: number) { m.heart = Math.min(100, m.heart + 3); this.cry(m.id); this.sfx('streicheln'); this.ctx.haptic('tick'); this.view.puff(x, y - 14, 'fx-herz', 5, { g: -10, v: 14, up: 20, life: 1 }); this.ui.toast(`${nameOf(m)} bringt den Ball zurück!`, 'herz'); }
@@ -183,6 +232,8 @@ export class Director implements Story {
       switch (t.t) {
         case 'npc': { const { npc } = t.a, h = t.a.heading; if (npc.trainer) return this.trainer(t.a, false); this.turnTo(t.a); if (typeof npc.talk === 'function') await npc.talk(this); else await this.say(npc.who, npc.name, ...(npc.talk ?? ['…'])); if (!npc.wander) t.a.heading = h; return; }
         case 'thing': return t.o.use!(this);
+        case 'guest': return this.greet(t.r);
+        case 'piece': return this.piece(t.i);
         case 'pickup': st.d.picked.push(t.p.id); this.sfx(t.p.chest ? 'truhe' : 'fund'); view.puff(t.p.x * 16 + 8, t.p.y * 16 + 6, 'fx-funkeln', 7); await this.wait(t.p.chest ? 0.45 : 0.1); return this.give(t.p.item, t.p.n);
         case 'berry': { const n = st.rng.int(2, 3); st.d.berries[t.b.id] = st.d.time + DAY * 0.4; st.add('beere', n); this.sfx('pfluecken'); this.ctx.haptic('tick'); view.puff(t.b.x * 16 + 8, t.b.y * 16 + 6, 'fx-blatt', 5); this.ui.toast(`${n} Waldbeeren`, 'beere'); return; }
         case 'pet': {
@@ -226,6 +277,7 @@ export class Director implements Story {
         case 'use': case 'end': break;
         case 'hit': {
           const strong = e.crit || e.eff > 1.05, m = b.mon(e.who); scene.pop(e.who, String(e.dmg), e.crit ? [1, 0.85, 0.35] : e.who === 'me' ? [1, 0.72, 0.72] : [1, 1, 1], strong ? 2 : 1.4); if (e.crit) scene.pop(e.who, 'Volltreffer!', [1, 0.85, 0.35]);
+          ui.cheer(e.who === 'foe' ? 'jubel' : 'schreck');
           this.sfx(strong ? 'stark' : e.eff < 0.95 ? 'schwach' : 'treffer'); ctx.haptic(strong ? 'thud' : 'bump'); ui.plate(b, e.who); if (m.hp <= 0) { scene.shine(e.who, [1, 1, 1]); if (b.s[e.who].team.every((x) => x.hp <= 0)) scene.impact(e.who, true); else scene.impact(e.who, false); } else if (strong) scene.impact(e.who, false); await scene.knock(e.who, strong); if (e.last) await rest(0.12); break;
         }
         case 'hurt': scene.pop(e.who, String(e.dmg), [1, 0.6, 0.45], 1.2); this.sfx(e.why === 'brand' ? 'glut' : 'schwach'); ui.plate(b, e.who); await scene.knock(e.who, false); if (e.why === 'brand') await line(`${nameOf(b.mon(e.who))} ist noch versengt.`, 0.5); break;
