@@ -199,6 +199,10 @@
 - Hortensia: visitors never leave in anger, "Später" costs nothing, and anything put on the hoard can be taken back once.
 - Hortensia: the puzzle box uses the same board rules. All riddles were generated and picked by a solver; `rules.test.ts` proves the number of moves again.
 - Hortensia: sprites on the board are never scaled. Tablets and desktops show more of the cave and get larger menus instead.
+- Hortensia: the mine adds a limit (light) to the same board, because there the place of a merge can matter: moving is free, every merge breaks the rubble around it, a glow also hits the corners, and three links blast rock.
+- Hortensia: every dig is drawn from its number and gets its light from a bot that has just won it, so endless levels are always possible and a second try is the same dig.
+- Hortensia: losing in the mine costs nothing. Treasures pay once per level, so digging cannot replace the visitors.
+- Hortensia: late prices were cut and visitors ask more for what has been begun, because ten sorts clogged the board (bot: 150 minutes instead of 220 to 340).
 - Wünschelunke: Pfiffikus has levels and Moosherz looks from above, so the metroidvania is one connected side view world where abilities open old places.
 - Wünschelunke: `data/ways.json` holds a way through every door and to every find; the test replays them in the normal and the mirrored world. After changing rooms or movement: `WAYS=1 npx vitest run src/games/wuenschelunke/sim/ways.test.ts`.
 - Wünschelunke: upright the controls sit on their own panel below the picture, lying down they float over it.

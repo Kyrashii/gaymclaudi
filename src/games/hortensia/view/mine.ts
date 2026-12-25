@@ -206,7 +206,7 @@ export class MineView {
       const left = s.left - (carried ? 1 : 0), first = this.dig.next(carried ? 1 : 0), row = Math.min(3, left - 1);
       if (left > 0) show(`g-${first.k}-${first.l}`, cx + shake, cy - 34 + Math.round(Math.sin(this.time * 2.5) * 1.5), this.roll > 0 ? ease.back(clamp(1 - this.roll / 0.3)) : 1);
       if (row > 0) { const [nx, ny] = l.next, w = row * 19 + 5; box(r, nx - w / 2, ny - 11, w, 22, CREAM); for (let i = 0; i < row; i++) { const n = this.dig.next(i + 1 + (carried ? 1 : 0)); show(`m-${n.k}-${n.l}`, nx + (((l.wide ? i : row - 1 - i) - (row - 1) / 2) * 19), ny); } }
-      const [lx, ly] = l.lamp, beat = low ? 1 + 0.12 * Math.sin(this.time * 8) : 1; half = r.measure(String(left)); show('z-licht', lx - half - 5, ly, beat); r.text(String(left), lx + 8, ly + 1, { color: low ? RED : CREAM, scale: 2, screen: true });
+      const [lx, ly] = l.lamp, beat = low ? 1 + 0.12 * Math.sin(this.time * 8) : 1, half = r.measure(String(left)); show('z-licht', lx - half - 5, ly, beat); r.text(String(left), lx + 8, ly + 1, { color: low ? RED : CREAM, scale: 2, screen: true });
       f.draw(r); this.o.fx.draw(r, this.time);
       if (f.drag?.far && f.drag.from >= 0) r.ring(hx, hy - 28, 26, 26, WHITE, 0.35 + 0.2 * Math.sin(this.time * 6), 2);
       if (shade) r.rectAt(0, 0, l.W, l.H, DARK, shade);

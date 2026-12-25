@@ -9,6 +9,7 @@ import { FIRE, PARTY, type Fx } from './fx';
 import { menu } from './scale';
 import { paint } from './paint';
 import { ambientNow } from './light';
+import { Weather, dress, outsideNow } from './outside';
 
 export interface CaveHost {
   r: Renderer; atlas: Atlas; view: Viewport; fx: Fx; game: Game;
@@ -23,6 +24,8 @@ export interface CaveHost {
   sold(n: number, k: Kind, l: number): void;
   hatched(dragon: string, first: boolean): void;
   toast(text: string): void;
+  /** The picture of the gate as it was painted: a summer day. */
+  gate: ImageData;
   hatOf(): string;
 }
 interface Layout {
@@ -58,6 +61,14 @@ export class Cave {
       quick: true, act: (a, b) => this.act(a, b), tap: (i) => this.tap(i), give: (i, x, y) => this.give(i, x, y),
     });
     this.guests = o.game.s.wishes.map((w) => w && { who: w.who, t: 9, gone: 0, happy: 0 });
+  }
+  private weather: Weather | null = null; private outside = ''; private checked = -99;
+  /** Follows the seasons and the time of day, also when the game stays open for hours. */
+  private window() {
+    if (this.time - this.checked < 20 && this.weather) return;
+    this.checked = this.time; const { season, phase } = outsideNow(), key = season + phase;
+    if (key === this.outside) return;
+    this.outside = key; this.weather = new Weather(season, phase); this.o.r.setImage('tor', dress(this.o.gate, season, phase));
   }
   private look(sheet: string, clip = 'idle', t = this.time) { return this.o.atlas.look(sheet, clip, t).frame; }
 
@@ -230,6 +241,7 @@ export class Cave {
   private get throne() { const z = this.o.atlas.size(this.look(`hort-${this.stage}`)); return { x: this.l.hort.x, y: this.l.hort.y - Math.round(z.oy * 0.42) }; }
 
   render(r: Renderer, shade = 0) {
+    this.window();
     const l = this.l, { game, fx } = this.o, amb = ambientNow();
     r.begin(0, 0);
     r.imageAt('grund', 0, 0, l.W, l.H, 0, 0);
@@ -237,6 +249,8 @@ export class Cave {
     const s = l.scene, gx = l.wide ? 128 : 60 - Math.max(0, Math.floor((l.W - 250) / 2)), gy = 214 - (l.floor - s.y), u = clamp(gx, 0, Math.max(0, 420 - s.w)), v = Math.max(0, gy), w = Math.min(s.w, 420), h = Math.min(s.h - Math.max(0, -gy), 245 - v);
     if (gy < 0) for (let y = -gy - 160; y > -160; y -= 160) r.imageAt('wand', 0, 0, s.w, 160, 0, y);
     r.imageAt('tor', u, v, w, h, s.x + Math.max(0, Math.floor((s.w - 420) / 2)), s.y + Math.max(0, -gy));
+    const ox = s.x + Math.max(0, Math.floor((s.w - 420) / 2)) - u, oy = s.y + Math.max(0, -gy) - v;
+    this.weather!.each(this.time, (x, y, q, c, a) => { if (x + ox < s.x + s.w - 1) r.rectAt(Math.round(x + ox), Math.round(y + oy), q, q, c, a); });
     r.rectAt(s.x, s.y + s.h, s.w, 2, DARK);
     if (l.wide) { r.rectAt(s.w, 0, 2, l.H, DARK); for (const g of l.guests) { r.rectAt(g.x - 20, g.y - 1, Math.min(84, s.w - g.x + 14), 4, PLANK); r.rectAt(g.x - 20, g.y + 3, Math.min(84, s.w - g.x + 14), 2, PLANK2); } }
     for (const [x, y] of LAMPS) r.light(x - u + s.x, y - v, 66, [1, 0.72, 0.36], amb.lamp * (0.9 + 0.1 * Math.sin(this.time * 3 + x)), 0.7);
@@ -266,11 +280,13 @@ export class Cave {
 
   /** Behind the logo: the same cave, seen from a few steps back. */
   renderTitle(r: Renderer, shade = 0) {
+    this.window();
     const { W, H, wide } = this.l, amb = ambientNow(), floor = Math.round(wide ? H * 0.86 : H * 0.6), x0 = wide ? Math.round(W * 0.7 - 247) : Math.max(0, Math.floor((W - 420) / 2)), u = wide ? 0 : clamp(Math.round(60 - (W - 214) / 2), 0, Math.max(0, 420 - W)), top = floor - 214, w = Math.min(420, W - Math.min(0, x0)), t = this.time;
     r.begin(0, 0);
     if (wide && (x0 > 0 || x0 + 420 < W)) for (let y = floor - 5; y > -160; y -= 160) r.imageAt('wand', 0, 0, W, 160, 0, y - 160);
     if (top > 0) { r.imageAt('wand', 0, 0, W, 160, 0, Math.max(0, top - 160)); for (const [x] of LAMPS) r.rectAt(x - u + x0 - 1, 0, 1, top, DARK, 0.8); }
     r.imageAt('tor', u, Math.max(0, -top), w, 245 - Math.max(0, -top), x0, Math.max(0, top));
+    this.weather!.each(t, (x, y, q, c, a) => r.rectAt(Math.round(x - u + x0), Math.round(y + top), q, q, c, a));
     for (let y = floor + 31; y < H; y += 26) r.imageAt('tor', u, 218, w, 26, x0, y);
     if (x0 > 0) for (let y = floor - 5; y < H; y += 36) for (const x of [x0 - 420, x0 + 420]) if (x < W) r.imageAt('tor', 0, 209, 420, 36, x, y);
     for (const [x, y] of LAMPS) r.light(x - u + x0, y + top, 70, [1, 0.72, 0.36], amb.lamp + 0.2, 0.7);

@@ -27,7 +27,7 @@ const dayNumber = () => { const d = new Date(); return Math.round(Date.UTC(d.get
 const create: CreateGame = async (ctx) => {
   const { audio, input, view } = ctx;
   const [atlas, font, gate] = await Promise.all([Atlas.load(atlasJson as AtlasJson, colorUrl, normalUrl), pixelFont('Jersey', 14.5), pixels(gateUrl)]);
-  const r = new Renderer(ctx.canvas, atlas, font); r.setImage('tor', gate);
+  const r = new Renderer(ctx.canvas, atlas, font); 
   const kept = ctx.save<{ s: State; at: number; tips: string[] }>('hort', { s: fresh((Date.now() ^ (Math.random() * 2 ** 31)) >>> 0), at: 0, tips: [] });
   const game = new Game(kept.data.s), layer = h('div.ho'); ctx.ui.append(layer); useAtlas(atlasJson as AtlasJson, colorUrl, layer);
   const sound = (name: SfxName, semi = 0) => play(audio, name, semi), haptic = ctx.haptic;
@@ -49,7 +49,7 @@ const create: CreateGame = async (ctx) => {
   const report = () => { for (const e of game.take()) tell(e); changed(); };
 
   const cave = new Cave({
-    r, atlas, view, fx, game, sound, haptic, changed, tell, hatOf: () => game.s.hat,
+    r, atlas, view, fx, game, gate, sound, haptic, changed, tell, hatOf: () => game.s.hat,
     wish: (i) => ui.wish(i), select: (i) => ui.select(i), sold: (n, k, l) => ui.sold(n, k, l), hatched: (d, first) => ui.hatched(d, first), toast: (t) => ui.toast(t),
   });
   const rooms = new RoomView({ r, atlas, view, fx, game, sound, toast: (t, sheet) => ui.toast(t, sheet ? pic(sheet) : undefined), pick, turn });
