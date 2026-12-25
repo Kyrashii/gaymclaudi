@@ -1,16 +1,19 @@
 import { clamp } from '@kit/math';
 import { DRIFT_BASE, DRIFT_SPAN, TIERS, TURN, toMain, type Drive, type Kart } from './kart';
+import { MANNERS } from './data';
 import type { Race } from './race';
 import { GAP, wrap } from './track';
 
 /** Steers like a person would: looks ahead, picks a side, drifts through long bends. */
 export function think(race: Race, k: Kart, dt: number): Drive {
-  const { track } = race, main = track.main, path = track.paths[k.path], b = k.bot, d: Drive = { steer: 0, drift: false, use: false, back: false, brake: false };
+  const { track } = race, main = track.main, path = track.paths[k.path], b = k.bot, ways = MANNERS[k.racer], d: Drive = { steer: 0, drift: false, use: false, back: false, brake: false };
   b.think -= dt; b.use -= dt;
   if (b.think <= 0) {
     b.think = race.rng.range(0.25, 0.55);
     b.lat = (1 - k.skill) * race.rng.range(-2.6, 2.6);
     const s = toMain(track, k.path, k.s);
+    // Some cannot drive past anybody without a nudge.
+    if (!k.human && race.rng.chance(ways.shove * 0.5)) { const o = race.karts.find((o) => o !== k && !o.gone && o.path === k.path && Math.abs(o.prog - k.prog) < 5 && Math.abs(o.lat - k.lat) < 5); if (o) b.lat = o.lat - path.sample(path.line, k.s); }
     // Out of the way of glue, or towards a box when the paws are empty.
     for (const e of race.ents) if (e.kind === 'marmelade' && e.path === k.path) { const f = ahead(path.len, path.closed, k.s, e.s); if (f > 2 && f < 26 && Math.abs(e.lat - k.lat) < 2.4 && race.rng.chance(0.35 + k.skill * 0.6)) b.lat = e.lat > (path.sample(path.line, k.s)) ? -3.4 : 3.4; }
     if (!k.item && k.path === 0) {
@@ -20,7 +23,7 @@ export function think(race: Race, k: Kart, dt: number): Drive {
     // Side roads: decided once, well before the fork.
     if (k.path === 0) {
       const next = track.paths.findIndex((p, i) => i > 0 && (() => { const f = ahead(main.len, true, s, main.wrapS(p.from)); return f > 0 && f < 45; })());
-      if (next < 1) b.branch = 0; else if (b.branch === 0) b.branch = race.rng.chance(0.12 + k.skill * 0.4) ? next : -1;
+      if (next < 1) b.branch = 0; else if (b.branch === 0) b.branch = race.rng.chance(0.08 + k.skill * 0.22 + ways.cut * 0.34) ? next : -1;
     }
   }
   const look = 6 + k.v * 0.42;
@@ -61,7 +64,7 @@ function wants(race: Race, k: Kart, bend: number, d: Drive): boolean {
     case 'wolke': return k.place > 3;
     case 'knaeuel': if (gap(-1) < 30 && bend < 0.7) return true; if (k.place === 1 && gap(1) < 14) { d.back = true; return true; } return false;
     case 'biene': return k.place > 1 && gap(-1) < 90;
-    case 'marmelade': return gap(1) < 22 || race.rng.chance(0.04);
+    case 'marmelade': return gap(1) < 14 + MANNERS[k.racer].mess * 20 || race.rng.chance(0.04 + MANNERS[k.racer].mess * 0.1);
     case 'blase': return race.ents.some((e) => (e.kind === 'biene' && e.target === k.id) || e.kind === 'knaeuel') || race.rng.chance(0.03);
     case 'troete': return race.karts.some((o) => o !== k && Math.hypot(o.x - k.x, o.z - k.z) < 7) || race.ents.some((e) => e.kind === 'biene' && e.target === k.id && Math.hypot(e.x - k.x, e.z - k.z) < 14);
     default: return false;

@@ -64,3 +64,12 @@ test('an exam or a time trial leaves a cup under way alone', () => {
   b.finish(ended({ track: 'butterblume', cls: 'flott', racer: 'kruemel', body: 'seifenkiste', mode: 'time' }, 1), 'time', null);
   expect(open().running.data.cup?.cup).toBe('wiese');
 });
+test('rivals ease off after two bad races, and one good race ends it', () => {
+  const b = open(), single = { track: 'butterblume', cls: 'flott', racer: 'kruemel', body: 'seifenkiste', mode: 'race' } as const, go = (place: number) => { b.finish(ended(single, place), 'single', null); return b.ease; };
+  expect([go(7), go(6), go(8), go(8), go(3)]).toEqual([0, 1, 2, 2, 0]);
+});
+test('a race for two pays, but touches no record, no cup under way and no streak', () => {
+  const b = open(), run = b.startCup('wiese', 'ruhig'); b.store('cup', null, run); b.p.unlucky = 2; const had = structuredClone({ best: b.p.best, wins: b.p.stats.wins, taler: b.p.taler });
+  b.together(ended({ track: 'butterblume', cls: 'ruhig', racer: 'fauch', body: 'komet', mode: 'race', second: { racer: 'pips', body: 'wanne' } }, 1));
+  expect(b.p.taler).toBeGreaterThan(had.taler); expect({ best: b.p.best, wins: b.p.stats.wins }).toEqual({ best: had.best, wins: had.wins }); expect(b.p.unlucky).toBe(2); expect(open().running.data.cup).not.toBeNull(); expect(b.p.racers).not.toContain('fauch');
+});

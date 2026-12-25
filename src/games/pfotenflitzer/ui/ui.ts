@@ -1,8 +1,7 @@
 import './ui.css';
 import type { GameContext } from '@kit/game';
-import { CHAPTER, KINDS, MISSIONS, missionOf, starsFor, type MissionKind } from '../sim/missions';
-import { BODIES, BODY_IDS, CLASSES, CLASS_IDS, CUPS, CUP_IDS, HATS, HAT_IDS, ITEMS, mixStats, RACERS, RACER_IDS, SKIES, SKY_OF, THEME_NAMES, type BodyId, type ClassId, type CupId, type HatId, type RacerId, type Sky } from '../sim/data';
-import { tierOf } from '../sim/kart';
+import { CHAPTER, KINDS, MISSIONS, missionOf, type MissionKind } from '../sim/missions';
+import { BODIES, BODY_IDS, CLASSES, CLASS_IDS, CUPS, CUP_IDS, HATS, HAT_IDS, mixStats, RACERS, RACER_IDS, SKIES, SKY_OF, THEME_NAMES, type BodyId, type ClassId, type CupId, type HatId, type RacerId, type Sky } from '../sim/data';
 import type { Race } from '../sim/race';
 import { buildTrack } from '../sim/track';
 import { TRACKS } from '../sim/tracks';
@@ -10,7 +9,9 @@ import type { Controls } from '../control';
 import { clock, cupOrder, cupPlace, duelOf, hatOpen, medal, medalTimes, skyOn, starsOf, TASKS, type Book, type CupRun, type Kind, type Outcome } from '../progress';
 import type { View } from '../view/view';
 import { themeOf } from '../view/themes';
-import { mapShape, type MapShape } from './map';
+import { panes } from '../pane';
+import { Hud, star, stars } from './hud';
+import { mapShape } from './map';
 
 export type Pictures = ReturnType<View['pictures']>;
 export interface App {
@@ -20,9 +21,6 @@ export interface App {
 const track = (id: string) => TRACKS.find((t) => t.id === id)!;
 const cupSvg = (n: number) => `<svg class="pf-cup n${n}" viewBox="0 0 16 16"><path d="M4 1h8v1h3v4l-2 2h-1.4L9.500 10v2H12v3H4v-3h2.500v-2L4.400 8H3L1 6V2h3z"/><path class="hi" d="M5.500 2.500H7v4H5.500z"/></svg>`;
 const lock = '<svg class="pf-lock" viewBox="0 0 16 16"><path d="M5 7V5a3 3 0 0 1 6 0v2h1.500v7h-9V7zm1.600 0h2.800V5a1.400 1.400 0 0 0-2.800 0z"/></svg>';
-const star = '<svg class="pf-star" viewBox="0 0 16 16"><path d="M8 1.200l2.100 4.500 4.900.600-3.600 3.400 1 4.900L8 12.200l-4.400 2.400 1-4.900L1 6.300l4.900-.600z"/></svg>';
-/** Three stars, the first `n` of them lit. */
-const stars = (n: number, more = '') => `<span class="pf-stars ${more}" aria-label="${n} von 3 Sternen">${[0, 1, 2].map((i) => star.replace('pf-star', `pf-star${i < n ? ' on' : ''}" style="--i:${i}`)).join('')}</span>`;
 const SIGN: Record<MissionKind, string> = {
   tore: '<path d="M3 14V4m10 10V4M3 4c3 2 7 2 10 0" fill="none" stroke="#fff" stroke-width="1.800" stroke-linecap="round"/><circle cx="3" cy="3.500" r="1.500"/><circle cx="13" cy="3.500" r="1.500"/>',
   taler: '<circle cx="6.500" cy="9.500" r="4.500"/><circle cx="11" cy="5.500" r="3.500" opacity=".7"/>',
@@ -34,18 +32,20 @@ const sign = (k: MissionKind) => `<svg class="pf-sign ${k}" viewBox="0 0 16 16">
 const MEDALS = ['', 'Gold', 'Silber', 'Bronze'];
 
 export class UI {
-  private screen = document.createElement('div'); private hud = document.createElement('div');
+  private screen = document.createElement('div'); readonly huds: Hud[];
   private maps = new Map<string, string>();
   pics!: Pictures;
   private pick: { kind: Kind; cls: ClassId; cup?: CupId; track?: string; mission?: string } = { kind: 'cup', cls: 'ruhig' };
   private tab: 'racer' | 'body' | 'hat' = 'racer'; private look!: { racer: RacerId; body: BodyId; hat: HatId | '' }; private from: () => void = () => {};
   private acts: Record<string, (arg: string) => void> = {};
 
-  constructor(private ctx: GameContext, private book: Book, private app: App, private controls: Controls) {
-    ctx.ui.append(this.hud, this.screen); this.hud.className = 'pf-hud'; this.hud.hidden = true;
-    this.screen.addEventListener('click', (e) => { const b = (e.target as Element).closest<HTMLElement>('[data-do]'); if (!b) return; const [name, arg = ''] = b.dataset.do!.split(':'); this.acts[name]?.(arg); });
-    this.buildHud();
+  constructor(private ctx: GameContext, private book: Book, private app: App, controls: Controls[]) {
+    this.huds = controls.map((c) => new Hud(ctx.ui, c, () => this.pics)); ctx.ui.append(this.screen); ctx.view.onResize(() => this.shape());
+    this.screen.addEventListener('click', (e) => { const b = (e.target as Element).closest<HTMLElement>('[data-do]'); if (b) this.run(b); });
+    // A second finger that comes down while another one rests makes no click.
+    this.screen.addEventListener('pointerup', (e) => { const b = e.isPrimary ? null : (e.target as Element).closest<HTMLElement>('.pf-side [data-do]'); if (b) this.run(b); });
   }
+  private run(b: HTMLElement) { const [name, arg = ''] = b.dataset.do!.split(':'); this.acts[name]?.(arg); }
 
   private show(name: string, html: string, acts: typeof this.acts) { const same = this.screen.className === `pf-screen pf-${name}`, y = same ? this.screen.querySelector('.pf-scroll')?.scrollTop : 0, x = same ? this.screen.querySelector('.pf-strip')?.scrollLeft : 0; this.screen.className = `pf-screen pf-${name}`; this.screen.innerHTML = html; this.screen.hidden = false; this.acts = acts; this.screen.classList.toggle('still', same); if (y) this.screen.querySelector('.pf-scroll')!.scrollTop = y; if (x) this.screen.querySelector('.pf-strip')!.scrollLeft = x; }
   hide() { this.screen.hidden = true; this.screen.innerHTML = ''; }
@@ -66,11 +66,11 @@ export class UI {
       <div class="pf-menu">
         ${can ? `<button class="key pf-go" data-do="resume">Weiterfahren<small>${where}</small></button><button class="key quiet" data-do="cups">Neuer Cup</button>` : '<button class="key pf-go" data-do="cups">Cup fahren</button>'}
         <button class="pf-tile pf-exam" data-do="exams"><span><b>Pfotenprüfung</b><small>25 kurze Fahrten, 5 Duelle</small></span><em>${star}${starsOf(p)}/${MISSIONS.length * 3}</em></button>
-        <div class="pf-pair"><button class="pf-tile" data-do="single"><b>Einzelrennen</b><small>Strecke aussuchen</small></button><button class="pf-tile pf-knock" data-do="knock"><b>Letzter fliegt</b><small>Der Ballon holt dich</small></button></div>
+        <div class="pf-pair"><button class="pf-tile pf-two" data-do="duo"><b>Zu zweit</b><small>Ein Handy, zwei Daumen</small></button><button class="pf-tile" data-do="single"><b>Einzelrennen</b><small>Strecke aussuchen</small></button><button class="pf-tile pf-knock" data-do="knock"><b>Letzter fliegt</b><small>Der Ballon holt dich</small></button><button class="pf-tile" data-do="time"><b>Zeitfahren</b><small>Nur du und die Uhr</small></button></div>
         <button class="pf-tile pf-day" data-do="daily"><img src="${this.pics.racer[daily.racer]}" alt=""><span><b>Rennen des Tages</b><small>${track(daily.track).name}${daily.sky === 'tag' ? '' : daily.sky === 'nacht' ? ' bei Nacht' : ' im Regen'} mit ${RACERS[daily.racer].name}</small></span>${p.daily.day === daily.day ? `<em>Platz ${p.daily.place}</em>` : '<em class="new">+30</em>'}</button>
-        <div class="pf-nav"><button data-do="time">Zeitfahren</button><button data-do="garage">Garage</button><button data-do="tasks">Aufgaben${open ? `<small>${p.tasks.length}/${TASKS.length}</small>` : ''}</button><button data-do="options">Optionen</button></div>
+        <div class="pf-nav"><button data-do="garage">Garage</button><button data-do="tasks">Aufgaben${open ? `<small>${p.tasks.length}/${TASKS.length}</small>` : ''}</button><button data-do="options">Optionen</button></div>
       </div>`, {
-      resume: this.tap(() => this.app.resume()), cups: this.tap(() => this.cups()), single: this.tap(() => this.tracks('single')), time: this.tap(() => this.tracks('time')), knock: this.tap(() => this.tracks('knock')),
+      resume: this.tap(() => this.app.resume()), cups: this.tap(() => this.cups()), single: this.tap(() => this.tracks('single')), time: this.tap(() => this.tracks('time')), knock: this.tap(() => this.tracks('knock')), duo: this.tap(() => { this.wins = [0, 0]; this.tracks('duo'); }),
       exams: this.tap(() => this.exams()), daily: this.tap(() => this.app.start('daily')), garage: this.tap(() => this.garage(null, () => this.title())), tasks: this.tap(() => this.tasks()), options: this.tap(() => this.options()),
     });
   }
@@ -90,16 +90,49 @@ export class UI {
       cup: (c) => { if (!this.book.cupOpen(c as CupId)) return this.app.sound('nope'); this.app.sound('tap'); this.pick = { kind: 'cup', cls: p.cls, cup: c as CupId }; this.garage(this.pick, () => this.cups()); },
     });
   }
-  tracks(kind: 'single' | 'time' | 'knock') {
+  tracks(kind: 'single' | 'time' | 'knock' | 'duo') {
     const p = this.book.p, time = kind === 'time'; this.app.garage(false);
-    this.show('tracks', `${this.head(time ? 'Zeitfahren' : kind === 'knock' ? 'Letzter fliegt' : 'Einzelrennen')}<div class="pf-panel">${time ? '<p class="pf-note">Drei Turbokekse, keine Gegner, nur die Uhr.</p>' : `${this.classes(p.cls)}<div class="pf-seg">${(Object.keys(SKIES) as Sky[]).map((k) => `<button data-do="sky:${k}" class="${k === p.sky ? 'on' : ''}">${SKIES[k]}</button>`).join('')}</div><p class="pf-note">${{ tag: CLASSES[p.cls].line, nacht: 'Mit Scheinwerfern und Laternen.', regen: 'Drifts laden auf nasser Straße schneller.' }[p.sky]}</p>`}<div class="pf-scroll pf-grid">
-      ${TRACKS.map((t) => { const open = this.book.trackOpen(t.id), sky = time ? 'tag' : skyOn(t.id, p.sky), look = themeOf(t.theme, sky), best = time ? p.trial[t.id] : kind === 'knock' ? 0 : p.best[`${p.cls}:${t.id}${sky === 'regen' ? ':regen' : ''}`], m = time ? medal(t.id, best) : 0; return `<button class="pf-track ${open ? '' : 'shut'}" data-do="track:${t.id}" style="--a:${look.sky[0]};--b:${look.dark && sky === 'nacht' ? look.fog : look.ground[0]}"><img src="${this.map(t.id)}" alt=""><b>${t.name}</b><small>${open ? (best ? `${m ? `<i class="pf-medal m${m}"></i>` : ''}${clock(best)}` : THEME_NAMES[t.theme]) : `${lock}${CUPS[CUP_IDS.find((c) => CUPS[c].tracks.includes(t.id))!].name}`}</small></button>`; }).join('')}
+    this.show('tracks', `${this.head(time ? 'Zeitfahren' : { knock: 'Letzter fliegt', duo: 'Zu zweit', single: 'Einzelrennen' }[kind as 'duo'])}<div class="pf-panel">${time ? '<p class="pf-note">Drei Turbokekse, keine Gegner, nur die Uhr.</p>' : `${this.classes(p.cls)}<div class="pf-seg">${(Object.keys(SKIES) as Sky[]).map((k) => `<button data-do="sky:${k}" class="${k === p.sky ? 'on' : ''}">${SKIES[k]}</button>`).join('')}</div><p class="pf-note">${{ tag: CLASSES[p.cls].line, nacht: 'Mit Scheinwerfern und Laternen.', regen: 'Drifts laden auf nasser Straße schneller.' }[p.sky]}</p>`}<div class="pf-scroll pf-grid">
+      ${TRACKS.map((t) => { const open = this.book.trackOpen(t.id), sky = time ? 'tag' : skyOn(t.id, p.sky), look = themeOf(t.theme, sky), best = time ? p.trial[t.id] : kind === 'knock' || kind === 'duo' ? 0 : p.best[`${p.cls}:${t.id}${sky === 'regen' ? ':regen' : ''}`], m = time ? medal(t.id, best) : 0; return `<button class="pf-track ${open ? '' : 'shut'}" data-do="track:${t.id}" style="--a:${look.sky[0]};--b:${look.dark && sky === 'nacht' ? look.fog : look.ground[0]}"><img src="${this.map(t.id)}" alt=""><b>${t.name}</b><small>${open ? (best ? `${m ? `<i class="pf-medal m${m}"></i>` : ''}${clock(best)}` : THEME_NAMES[t.theme]) : `${lock}${CUPS[CUP_IDS.find((c) => CUPS[c].tracks.includes(t.id))!].name}`}</small></button>`; }).join('')}
     </div></div>`, {
       back: this.back(() => this.title()), cls: (c) => this.chooseClass(c, () => this.tracks(kind), '.pf-note'),
       sky: this.tap((k) => { p.sky = k as Sky; this.book.write(); this.tracks(kind); }),
-      track: (t) => { if (!this.book.trackOpen(t)) return this.app.sound('nope'); this.app.sound('tap'); this.pick = { kind, cls: time ? 'flott' : p.cls, track: t }; this.garage(this.pick, () => this.tracks(kind)); },
+      track: (t) => { if (!this.book.trackOpen(t)) return this.app.sound('nope'); this.app.sound('tap'); this.pick = { kind, cls: time ? 'flott' : p.cls, track: t }; if (kind === 'duo') this.lobby(); else this.garage(this.pick, () => this.tracks(kind)); },
     });
   }
+  /* ------------------------------------------------ two players */
+  /** Races won since the two sat down. */
+  private wins = [0, 0]; private ready = [false, false];
+  /** Both choose at once, each from their own side of the phone. Everybody may drive everything here. */
+  private lobby() {
+    const p = this.book.p, pair = p.pair; this.ready = [false, false];
+    if (pair.length < 2) p.pair = [{ racer: p.racer, body: p.body }, { racer: p.racer === 'mochi' ? 'kruemel' : 'mochi', body: 'teetasse' }];
+    this.drawLobby();
+  }
+  private drawLobby() {
+    const { pair } = this.book.p, { ready } = this;
+    const side = (i: number) => { const L = pair[i], rest = ready[i]; return `<section class="pf-side s${i} ${rest ? 'ready' : ''}">
+      <div class="pf-mine"><img src="${this.pics.racer[L.racer]}" alt=""><div><h3>${RACERS[L.racer].name}</h3><p>${BODIES[L.body].name}</p></div><div class="pf-kart"><button data-do="kart:${i},-1" aria-label="Voriges Kart">‹</button><img src="${this.pics.body[L.body]}" alt=""><button data-do="kart:${i},1" aria-label="Nächstes Kart">›</button></div></div>
+      <div class="pf-faces">${RACER_IDS.map((r) => `<button data-do="face:${i},${r}" class="${r === L.racer ? 'on' : ''} ${r === pair[1 - i].racer ? 'shut' : ''}" aria-label="${RACERS[r].name}"><img src="${this.pics.racer[r]}" alt=""></button>`).join('')}</div>
+      <button class="key ${rest ? 'quiet' : ''}" data-do="ready:${i}">${rest ? 'Wartet auf dich gegenüber' : 'Bereit!'}</button></section>`; };
+    this.show('lobby', `${side(1)}<div class="pf-mid"><button class="pf-back" data-do="back" aria-label="Zurück"></button><b>${track(this.pick.track!).name}</b><span>${CLASSES[this.pick.cls].name}</span></div>${side(0)}`, {
+      back: this.back(() => this.tracks('duo')),
+      face: (a) => { const [i, r] = a.split(','), n = Number(i); if (ready[n] || pair[1 - n].racer === r) return this.app.sound('nope'); pair[n].racer = r as RacerId; this.book.write(); this.app.sound('tap'); this.app.voice(r as RacerId); this.drawLobby(); },
+      kart: (a) => { const [n, d] = a.split(',').map(Number); if (ready[n]) return this.app.sound('nope'); const L = pair[n]; L.body = BODY_IDS[(BODY_IDS.indexOf(L.body) + d + BODY_IDS.length) % BODY_IDS.length]; this.book.write(); this.app.sound('tap'); this.drawLobby(); },
+      ready: (a) => { const n = Number(a); ready[n] = !ready[n]; this.app.sound('tap'); if (ready[0] && ready[1]) this.app.start('duo', this.pick); else this.drawLobby(); },
+    });
+  }
+  /** After a race for two: each half tells its own story. */
+  versus(race: Race, out: Outcome) {
+    const place = [0, 1].map((i) => out.rows.findIndex((r) => r.id === i) + 1), best = place[0] < place[1] ? 0 : 1; this.wins[best]++;
+    const secs = Math.abs(out.rows[place[0] - 1].time - out.rows[place[1] - 1].time), gap = secs.toFixed(1).replace('.', ','), other = (i: number) => RACERS[race.karts[1 - i].racer].name;
+    const side = (i: number) => `<section class="pf-side s${i} ${i === best ? 'won' : ''}"><div class="pf-mine"><img src="${this.pics.racer[race.karts[i].racer]}" alt=""><div><h3>${i === best ? 'Gewonnen!' : secs < 3 ? 'Knapp dahinter' : 'Diesmal nicht'}</h3><p>Platz ${place[i]}, ${gap} s ${i === best ? 'vor' : 'hinter'} ${other(i)}</p></div></div>
+      <div class="pf-score"><b>${this.wins[i]}</b><i>:</i><b>${this.wins[1 - i]}</b></div><button class="key" data-do="again">Revanche!</button></section>`;
+    this.show('lobby', `${side(1)}<div class="pf-mid"><button class="pf-link" data-do="other">Andere Strecke</button><span class="pf-taler"><img src="${this.pics.coin}" alt="Taler">+${out.pay.reduce((a, b) => a + b.n, 0)}</span><button class="pf-link" data-do="done">Fertig</button></div>${side(0)}`, {
+      again: this.tap(() => this.app.again()), other: this.tap(() => { this.app.title(); this.tracks('duo'); }), done: this.back(() => this.app.title()),
+    });
+  }
+
   private map(id: string) {
     let m = this.maps.get(id);
     if (!m) { const c = document.createElement('canvas'); c.width = 240; c.height = 150; mapShape(buildTrack(track(id)), 240, 150, 16).paint(c.getContext('2d')!, '#fff6e6', '#3a254655', 7); this.maps.set(id, (m = c.toDataURL())); }
@@ -173,7 +206,7 @@ export class UI {
       <button class="pf-choice ${two ? '' : 'on'}" data-do="two:"><b>Ein Daumen</b><small>Ziehen lenkt, weit ziehen driftet, Tippen wirft</small></button>
       <button class="pf-choice ${two ? 'on' : ''}" data-do="two:1"><b>Zwei Daumen</b><small>Links lenken, rechts Knöpfe für Drift und Item</small></button>
       <h3>Lenkhilfe</h3><button class="pf-choice ${p.assist ? 'on' : ''}" data-do="assist"><b>${p.assist ? 'An' : 'Aus'}</b><small>Hält dich sanft auf der Straße und fängt dich am Abgrund ab</small></button>
-      <p class="pf-note">Ton, Musik und Vibration stellst du in der Pause ein. Mit Tastatur: Pfeile lenken, Leertaste driftet, E wirft.</p></div>`, {
+      <p class="pf-note">Ton, Musik und Vibration stellst du in der Pause ein. Mit Tastatur: Pfeile lenken, Leertaste driftet, E wirft. Zu zweit: links WASD, Leertaste und E, rechts Pfeile, Pfeil hoch und Enter.</p></div>`, {
       back: this.back(() => this.title()), two: this.tap((v) => { p.two = !!v; this.book.write(); this.options(); }), assist: this.tap(() => { p.assist = !p.assist; this.book.write(); this.options(); }),
     });
   }
@@ -205,54 +238,14 @@ export class UI {
   }
 
   /* ------------------------------------------------ in the race */
-  private el: Record<string, HTMLElement> = {}; private last: Record<string, unknown> = {};
-  private shape: MapShape | null = null; private paper: HTMLCanvasElement | null = null; private g!: CanvasRenderingContext2D; private beat = 0;
-  private buildHud() {
-    this.hud.innerHTML = `<div class="pf-place" data-h="place"></div><div class="pf-lap" data-h="lap"></div><div class="pf-coins" data-h="coins"></div><div class="pf-clock" data-h="clock"></div><div class="pf-fuse" data-h="fuse"></div><div class="pf-aim" data-h="aim"></div>
-      <div class="pf-slot" data-h="slot"><img alt=""><b></b></div><canvas class="pf-map" data-h="map" width="192" height="192"></canvas>
-      <div class="pf-shout" data-h="shout"></div><div class="pf-toast" data-h="toast"></div><div class="pf-tip" data-h="tip"></div><div class="pf-wash" data-h="wash"></div>
-      <div class="pf-stick" data-h="stick"><i></i></div><button class="pf-b pf-drift" data-h="drift" aria-label="Drift"><span>Drift</span></button><button class="pf-b pf-throw" data-h="throw" aria-label="Item"><img alt=""><b></b></button>`;
-    this.hud.querySelectorAll<HTMLElement>('[data-h]').forEach((e) => { this.el[e.dataset.h!] = e; });
-    this.g = (this.el.map as HTMLCanvasElement).getContext('2d')!;
-    const hold = (el: HTMLElement, down: () => void, up?: () => void) => { el.addEventListener('pointerdown', (e) => { e.preventDefault(); try { el.setPointerCapture(e.pointerId); } catch { /* synthetic */ } el.classList.add('on'); down(); }); for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) el.addEventListener(n, () => { el.classList.remove('on'); up?.(); }); };
-    hold(this.el.drift, () => { this.controls.drift = true; }, () => { this.controls.drift = false; }); hold(this.el.throw, () => this.controls.use(false));
-  }
-  private set(key: string, value: string | number, f: (e: HTMLElement) => void) { if (this.last[key] !== value) { this.last[key] = value; f(this.el[key.split('.')[0]]); } }
-  startHud(race: Race) {
-    this.hud.hidden = false; this.last = {}; this.hud.classList.toggle('two', this.controls.two); this.hud.classList.toggle('solo', race.solo); this.hud.classList.toggle('knock', race.knock); this.hud.classList.toggle('exam', !!race.job); this.el.aim.innerHTML = ''; this.el.toast.textContent = this.el.shout.textContent = this.el.tip.textContent = ''; this.el.shout.className = 'pf-shout';
-    this.shape = mapShape(race.track, 192, 192, 18); const c = (this.paper = document.createElement('canvas')); c.width = c.height = 192; this.shape.paint(c.getContext('2d')!, '#fff6e6', '#2b1d3399', 9);
-  }
-  stopHud() { this.hud.hidden = true; }
-  shout(text: string, kind = '') { const e = this.el.shout; e.className = 'pf-shout'; void e.offsetWidth; e.textContent = text; e.className = `pf-shout go ${kind}`; }
-  toast(text: string, kind = '') { const e = this.el.toast; e.className = 'pf-toast'; void e.offsetWidth; e.textContent = text; e.className = `pf-toast go ${kind}`; }
-  tip(text: string) { this.set('tip.text', text, (e) => { e.innerHTML = text; e.classList.toggle('go', !!text); }); }
-  drawHud(race: Race, time: number) {
-    const k = race.me, last = race.laps, lapNow = Math.min(last, k.laps.length + 1);
-    if (!race.solo) this.set('place.n', k.place, (e) => { e.innerHTML = `${k.place}<small>.</small>`; e.dataset.n = String(Math.min(4, k.place)); e.classList.remove('hop'); void e.offsetWidth; e.classList.add('hop'); });
-    if (race.knock) {
-      const left = race.left, over = left < 2 || k.finish > 0, me = !over && k.place === left;
-      this.set('lap.n', left, (e) => { e.innerHTML = `Noch <b>${left}</b> dabei`; });
-      this.set('fuse.n', over ? -1 : Math.ceil(race.fuse) + (me ? 100 : 0), (e) => { e.innerHTML = over ? '' : `${me ? 'Du fliegst' : 'Letzter fliegt'} in <b>${Math.ceil(race.fuse)}</b>`; e.classList.toggle('me', me); });
-    } else if (race.job && race.job.mission.kind !== 'duell') {
-      const j = race.job, x = j.mission, left = j.left(race.time), text = { tore: `Tor <b>${Math.min(j.next + 1, j.gates.length)}</b>/${j.gates.length}${j.missed ? ` <em>+${j.missed * 3} s</em>` : ''}`, taler: `<b>${j.coins}</b> Taler`, drift: `<b>${j.points}</b> Punkte${j.pending > 40 ? ` <em>+${Math.round(j.pending / 10) * 10}</em>` : ''}`, marmelade: `<b>${j.hits}</b> ${j.hits === 1 ? 'Klecks' : 'Kleckse'}`, duell: '' }[x.kind];
-      this.set('lap.n', text, (e) => { e.innerHTML = text; });
-      this.set('aim.n', starsFor(x, j.score(k.finish || Math.max(0, race.time), 0)), (e) => { const n = this.last['aim.n'] as number, first = !e.innerHTML; e.innerHTML = stars(n); if (!first) { e.classList.remove('hop'); void e.offsetWidth; e.classList.add('hop'); } });
-      if (left !== null) this.set('clock.n', Math.ceil(left * 10), (e) => { e.textContent = left.toFixed(1).replace('.', ','); e.classList.toggle('low', left < 8); });
-    } else this.set('lap.n', lapNow, (e) => { e.innerHTML = `Runde <b>${lapNow}</b>/${last}`; });
-    this.set('coins.n', k.coins, (e) => { e.innerHTML = `<img src="${this.pics.coin}" alt="Taler">${k.coins}`; });
-    if (race.solo && !race.job?.mission.limit) this.set('clock.n', Math.floor(Math.max(0, k.finish || race.time) * 10), (e) => { e.textContent = clock(Math.max(0, k.finish || race.time)); });
-    const spin = k.roll > 0, shown = spin ? Object.keys(ITEMS)[Math.floor(time * 13) % 9] : k.item ?? '';
-    for (const key of ['slot', 'throw']) this.set(`${key}.i`, `${shown}${spin}${k.count}`, (e) => { const img = e.querySelector('img')!; if (shown) img.src = this.pics.item[shown as keyof Pictures['item']]; img.hidden = !shown; e.querySelector('b')!.textContent = !spin && k.item && k.count > 1 ? `×${k.count}` : ''; e.classList.toggle('full', !spin && !!k.item); e.classList.toggle('spin', spin); });
-    this.set('drift.t', tierOf(k.charge) + (k.drift ? 10 : 0), (e) => { e.dataset.t = k.drift ? String(tierOf(k.charge)) : ''; });
-    const b = this.controls.base, st = this.el.stick;
-    this.set('stick.on', b ? 1 : 0, () => { st.classList.toggle('on', !!b); });
-    if (b) { st.style.transform = `translate(${b.x.toFixed(1)}px,${b.y.toFixed(1)}px)`; (st.firstElementChild as HTMLElement).style.transform = `translate(${Math.max(-70, Math.min(70, b.k)).toFixed(1)}px,0)`; this.set('stick.t', k.drift ? tierOf(k.charge) + 1 : 0, () => { st.dataset.t = k.drift ? String(tierOf(k.charge)) : ''; }); }
-    this.set('wash.on', k.small > 0 ? 'rain' : k.boost > 0 && k.rocket <= 0 ? 'fast' : k.star > 0 ? 'star' : '', (e) => { e.dataset.on = String(this.last['wash.on']); });
-    if (this.beat++ % 3 === 0 && this.shape && this.paper) {
-      const { g, shape: s } = this; g.clearRect(0, 0, 192, 192); g.drawImage(this.paper, 0, 0);
-      const dot = (x: number, z: number, r: number, c: string, edge: string) => { g.beginPath(); g.arc(s.x + x * s.k, s.z + z * s.k, r, 0, 7); g.fillStyle = c; g.fill(); g.lineWidth = 3; g.strokeStyle = edge; g.stroke(); };
-      if (race.job) for (const [i, q] of race.job.gates.entries()) if (!q.state) { const at = race.track.main.place(q.s, q.lat); dot(at.x, at.z, i === race.job.next ? 7 : 3.5, i === race.job.next ? '#ff8a4a' : '#cfe6f8', '#2b1d33'); }
-      for (let i = race.order.length - 1; i >= 0; i--) { const o = race.order[i]; if (!o.human && !o.gone) dot(o.x, o.z, 7, RACERS[o.racer].color, '#2b1d33'); } dot(k.x, k.z, 10, '#ffd35c', '#3a2546');
-    }
-  }
+  startHud(race: Race) { this.huds.forEach((h, i) => (race.karts[i]?.human && (i === 0 || race.setup.second) ? h.start(race) : h.stop())); this.shape(); }
+  stopHud() { this.huds.forEach((h) => h.stop()); }
+  /** Puts each HUD over the part of the picture it belongs to. */
+  shape() { const { width: w, height: h } = this.ctx.view, on = this.huds.filter((x) => x.on); panes(on.length, w, h).forEach((p, i) => on[i]?.fit(on.length > 1 ? p : null)); }
+  /** Without a player it goes to everybody. */
+  shout(text: string, kind = '', who?: number) { this.huds.forEach((h, i) => { if (h.on && (who ?? i) === i) h.shout(text, kind); }); }
+  toast(text: string, kind = '', who?: number) { this.huds.forEach((h, i) => { if (h.on && (who ?? i) === i) h.toast(text, kind); }); }
+  say(who: RacerId, text: string, to: number) { this.huds[to].say(this.pics.racer[who], RACERS[who].name, text); }
+  tip(text: string, who = 0) { this.huds[who].tip(text); }
+  drawHud(race: Race, time: number) { this.huds.forEach((h) => { if (h.on) h.draw(race, time); }); }
 }

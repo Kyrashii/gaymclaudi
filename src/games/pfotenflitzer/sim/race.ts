@@ -6,7 +6,7 @@ import { drive, ground, lap, toMain, turbo, type Bump, type Drive, type Kart } f
 import { buildTrack, GAP, OPEN, wrap, type Track } from './track';
 import { TRACKS } from './tracks';
 
-export interface Setup { track: string; cls: ClassId; racer: RacerId; body: BodyId; mode: 'race' | 'time' | 'knock' | 'exam'; mission?: string; sky?: Sky; seed?: number; assist?: boolean; /** Rivals of a running cup, so they stay the same. */ rivals?: { racer: RacerId; body: BodyId; skill: number }[]; /** Starting places by kart id. */ grid?: number[] }
+export interface Setup { track: string; cls: ClassId; racer: RacerId; body: BodyId; mode: 'race' | 'time' | 'knock' | 'exam'; mission?: string; sky?: Sky; seed?: number; assist?: boolean; /** Second player on the same phone. */ second?: { racer: RacerId; body: BodyId }; /** 0..2, rivals go easier on somebody who lost a few times. */ ease?: number; /** Rivals of a running cup, so they stay the same. */ rivals?: { racer: RacerId; body: BodyId; skill: number }[]; /** Starting places by kart id. */ grid?: number[] }
 export interface Ent { id: number; kind: 'knaeuel' | 'biene' | 'marmelade'; x: number; y: number; z: number; a: number; v: number; vy: number; path: number; s: number; lat: number; own: number; age: number; hits: number; target: number }
 export type RaceEvent =
   | { t: Bump; k: number; n?: number }
@@ -42,14 +42,19 @@ export class Race {
   /** Seconds each walker stays away after it was sent flying. */
   critters: number[];
   events: RaceEvent[] = [];
-  input: Drive = { ...IDLE };
-  /** The player holds the road from the start, for the flying start. */
-  held = false;
+  /** What each player wants. */
+  inputs: Drive[] = [{ ...IDLE }, { ...IDLE }];
+  get input() { return this.inputs[0]; }
+  set input(d: Drive) { this.inputs[0] = d; }
+  /** The players hold the road from the start, for the flying start. */
+  holds = [false, false];
+  get held() { return this.holds[0]; }
+  set held(on: boolean) { this.holds[0] = on; }
   /** Knockout: seconds until the last one is taken away. */
   fuse = FUSE_FIRST;
   /** The exam under way. */
   readonly job: Job | null = null;
-  private heldAt = -9; private fresh = 0;
+  private heldAt = [-9, -9]; private fresh = 0;
   private started = false;
   private next = 1;
 
@@ -68,9 +73,11 @@ export class Race {
       this.time = f.time; this.rng.state = f.rng; this.karts = f.karts; this.ents = f.ents; this.next = f.next; this.started = f.started; this.fuse = f.fuse ?? FUSE_FIRST;
       if (f.boxes.length === this.boxes.length) this.boxes = f.boxes; if (f.coins.length === this.coins.length) this.coins = f.coins; if (f.critters.length === this.critters.length) this.critters = f.critters;
     } else {
-      const crew = this.solo ? [] : exam ? [exam.boss!] : (setup.rivals ?? rivals(setup.racer, setup.cls, this.rng));
-      const all = [{ racer: setup.racer, body: setup.body, skill: 1 }, ...crew], grid = setup.grid ?? all.map((_, i) => (i === 0 ? all.length - 1 : i - 1));
+      const crew = this.solo ? [] : exam ? [exam.boss!] : setup.second ? [{ ...setup.second, skill: 1 }, ...rivals(setup.racer, setup.cls, this.rng, setup.second.racer).filter((_, i) => i % 2 === 0)] : (setup.rivals ?? rivals(setup.racer, setup.cls, this.rng));
+      const all = [{ racer: setup.racer, body: setup.body, skill: 1 }, ...crew], grid = setup.grid ?? all.map((_, i) => (i === 0 ? all.length - 1 : setup.second ? (i === 1 ? all.length - 2 : i - 2) : i - 1));
       all.forEach((c, i) => this.karts.push(this.place(i, c, grid[i])));
+      if (setup.second) this.karts[1].human = true;
+      if (setup.ease) for (const k of this.karts) if (!k.human) k.skill = Math.max(0, k.skill - setup.ease * 0.12);
       if (exam?.boss) this.karts[1].big = true;
       if (exam?.kind === 'marmelade') for (const q of puddles(this.track, this.rng)) { const at = this.track.main.place(q.s, q.lat); this.ents.push({ id: this.next++, kind: 'marmelade', ...at, v: 0, vy: 0, path: 0, s: q.s, lat: q.lat, own: -1, age: -1e6, hits: 0, target: -1 }); }
       if (setup.mode === 'time') { this.karts[0].item = 'keks'; this.karts[0].count = 3; }
@@ -79,6 +86,8 @@ export class Race {
   }
 
   get me() { return this.karts[0]; }
+  /** Everybody with a thumb on this phone. */
+  get players() { return this.setup.second ? this.karts.slice(0, 2) : this.karts.slice(0, 1); }
   get knock() { return this.setup.mode === 'knock'; }
   /** How many are still driving. */
   get left() { return this.karts.filter((k) => !k.gone).length; }
@@ -101,16 +110,16 @@ export class Race {
     this.time += dt;
     if (this.time < 0) {
       for (const n of [3, 2, 1]) if (before < -n && this.time >= -n) this.events.push({ t: 'count', n });
-      if (this.held && this.heldAt < -8) this.heldAt = this.time; else if (!this.held) this.heldAt = -9;
+      this.holds.forEach((on, i) => { if (on && this.heldAt[i] < -8) this.heldAt[i] = this.time; else if (!on) this.heldAt[i] = -9; });
       return;
     }
     if (!this.started) {
       this.started = true; this.events.push({ t: 'go' });
-      for (const k of this.karts) if (k.human ? this.heldAt > -1.15 : this.rng.chance(k.skill * 0.45)) { k.v = this.base * 0.5; turbo(k, k.human ? 1.1 : 0.7, 1.28); if (k.human) this.events.push({ t: 'rocketstart', k: k.id }); }
+      for (const k of this.karts) if (k.human ? this.heldAt[k.id] > -1.15 : this.rng.chance(k.skill * 0.45)) { k.v = this.base * 0.5; turbo(k, k.human ? 1.1 : 0.7, 1.28); if (k.human) this.events.push({ t: 'rocketstart', k: k.id }); }
     }
     for (const k of this.karts) {
       if (k.gone) { k.gone += dt; if (k.gone < 4) k.y += (1.5 + k.gone * 2.2) * dt; continue; }
-      const auto = !k.human || k.finish > 0 || k.rocket > 0, d = auto ? think(this, k, dt) : this.input;
+      const auto = !k.human || k.finish > 0 || k.rocket > 0, d = auto ? think(this, k, dt) : this.inputs[k.id];
       if (k.finish > 0) d.use = false;
       const say = (t: Bump, n?: number) => this.events.push({ t, k: k.id, n });
       drive(k, k.rocket > 0 ? { ...d, drift: false, use: false } : d, this.track, this.pace(k), this.setup.assist ?? true, dt, say);
@@ -152,9 +161,9 @@ export class Race {
   /** Rivals drive at their own level and quietly wait for the field to stay together. */
   private pace(k: Kart) {
     if (k.human) return this.base;
-    const gap = k.prog - this.me.prog, own = lerp(0.885, 1.005, k.skill);
+    const lead = this.setup.second && this.karts[1].prog > this.me.prog ? this.karts[1] : this.me, gap = k.prog - lead.prog, own = lerp(0.885, 1.005, k.skill);
     if (this.job) return this.base * own * (this.me.finish > 0 ? 1 : 1 - clamp((gap - 12) / 110) * 0.16);
-    return this.base * own * (this.me.finish > 0 ? 1 : gap > 0 ? 1 - clamp((gap - 25) / 160) * CLASSES[this.setup.cls].wait : 1 + clamp((-gap - 30) / 160) * 0.06);
+    return this.base * own * (lead.finish > 0 ? 1 : gap > 0 ? 1 - clamp((gap - 25) / 160) * (CLASSES[this.setup.cls].wait + (this.setup.ease ?? 0) * 0.03) : 1 + clamp((-gap - 30) / 160) * 0.06);
   }
 
   private count(k: Kart) {
@@ -343,7 +352,7 @@ export class Race {
 }
 
 /** Seven rivals out of everybody the player did not take, spread from slow to fast. */
-export function rivals(racer: RacerId, cls: ClassId, rng: Rng) {
-  const [lo, hi] = CLASSES[cls].skill, crew = rng.shuffle(RACER_IDS.filter((r) => r !== racer)).slice(0, 7);
+export function rivals(racer: RacerId, cls: ClassId, rng: Rng, other?: RacerId) {
+  const [lo, hi] = CLASSES[cls].skill, crew = rng.shuffle(RACER_IDS.filter((r) => r !== racer && r !== other)).slice(0, 7);
   return crew.map((r, i) => ({ racer: r, body: rng.pick(BODY_IDS), skill: lerp(hi, lo, i / (crew.length - 1)) }));
 }

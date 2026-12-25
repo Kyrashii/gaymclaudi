@@ -136,6 +136,7 @@ export const SFX = s({
   miss: { wave: 'square', from: 240, to: 165, time: 0.22, gain: 0.08, soft: 1000 },
   bank: { wave: 'triangle', from: 698, time: 0.34, gain: 0.2, arp: [0, 4, 7, 11], echo: 0.4 },
   sternchen: { wave: 'triangle', from: 1046, time: 0.4, gain: 0.24, arp: [0, 7, 12], echo: 0.5 },
+  crowd: { wave: 'noise', from: 900, to: 1700, time: 1.5, gain: 0.2, attack: 0.25, soft: 2600, gap: 1, and: { wave: 'triangle', from: 740, to: 990, time: 0.9, gain: 0.07, arp: [0, 4, 2, 7, 4, 9], vibrato: 0.05, echo: 0.4 } },
   float: { wave: 'sine', from: 330, to: 990, time: 0.9, gain: 0.18, vibrato: 0.04, echo: 0.4 },
   task: { wave: 'triangle', from: 587, time: 0.6, gain: 0.24, arp: [0, 7, 12, 19], echo: 0.6 },
 });
