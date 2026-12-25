@@ -207,3 +207,8 @@
 - Dachs & Daune: the winter is a second volume after case 8, so the crane story keeps its ending. Badgers sleep in winter, and staying awake for the festival carries all six cases.
 - Dachs & Daune: a clue may hide its secret in one of three ways (turn, rub, piece together). All three share `geheim()`, so rules, hints and tests treat them alike.
 - Dachs & Daune: in a dark room only what the lantern showed when the finger came down can be touched, so nobody finds things by tapping blindly.
+- Silbenfischchen: a word is a thing with a picture. 320 things are drawn, and 433 more words float as clouds so that ways between pictures exist. Any other word is refused, because it could not stand on the page.
+- Silbenfischchen: pages are only data (seiten/seiten.ts). The par is the shortest way, and a test solves every page and its secret word. The same solver gives the hints, so a hint works from any state.
+- Silbenfischchen: the word ladder accepts 33,908 words of three to six letters from the CC0 list enz/german-wordlist, without insults. The list is loaded only when a page or ladder opens.
+- Silbenfischchen: hints are free to use but cost the third star. There are no timers and no lost pages.
+- Silbenfischchen: the daily page is rolled from the date, day 0 is 2026-12-24. Changing the word lists or the dice changes every later day.
