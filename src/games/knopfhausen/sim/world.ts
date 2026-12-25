@@ -1,5 +1,6 @@
 import { Rng } from '@kit/math';
 import { BAU, DAY, GLAD_UP, GOODS, GOOD_IDS, NAMES, NEEDS, NODES, SEASONS, SEASON_DAYS, TIERS, WAYS, bau, isWay, type BauId, type Bundle, type Good, type Need, type NodeKind, type Plan, type Plant, type Season, type WayId } from './data';
+import { drop, festTick, guestTick, type Guest } from './besuch';
 import { T, makeLand, type Land } from './maps';
 import type { Chapter, Goal, Scene } from './scenes';
 import { Paths } from './path';
@@ -53,11 +54,14 @@ export interface State {
   crow: { here: boolean; t: number; deals: Deal[]; visits: number }; coming: number; weather: Weather; weatherT: number;
   made: Bundle; stats: Record<string, number>; peak: number;
   /** Chapter of the story, bonus goals reached, whether the last chapter is done. */ step: number; bonus: boolean[]; won: boolean; wish: Wish | null; wishT: number;
+  /* Since the second round; older saves do not have these. */
+  /** Visitor from the big world, how many came, seconds to the next. */ guest?: Guest | null; visits?: number; guestT?: number;
+  /** Running feast, when the next may start, seconds of good mood left. */ fest?: { b: number; t: number } | null; festT?: number; cheer?: number; fundT?: number;
 }
 export type Ev =
   | { t: 'built' | 'up' | 'placed' | 'gone' | 'removed' | 'lack'; b: House } | { t: 'made'; b: House; g: Good; n: number } | { t: 'stored'; x: number; y: number; g: Good; n: number }
   | { t: 'pick'; x: number; y: number; k: NodeKind } | { t: 'hammer'; x: number; y: number } | { t: 'born' | 'left'; w: Wusel; b: House } | { t: 'season'; s: Season } | { t: 'weather'; w: Weather }
-  | { t: 'crow'; here: boolean } | { t: 'dance'; w: Wusel } | { t: 'fund'; x: number; y: number; n: number } | { t: 'stage'; b: House; n: number }
+  | { t: 'crow'; here: boolean } | { t: 'dance'; w: Wusel } | { t: 'fund'; x: number; y: number; n: number; by?: 'schnecke' } | { t: 'guest'; g: Guest; what: 'kommt' | 'da' | 'hand' | 'froh' | 'geht' } | { t: 'fest'; on: boolean; b: House } | { t: 'stage'; b: House; n: number }
   | { t: 'chapter'; n: number } | { t: 'won' } | { t: 'bonus'; g: Goal } | { t: 'wish'; done: boolean; wish: Wish };
 
 const WAY_NO: Record<WayId, number> = { weg: 1, knopfweg: 2, steg: 3 };
@@ -73,7 +77,7 @@ export class World {
   version = 0; dirt = new Set<number>();
   /** Made and used per minute, a sliding average. */
   readonly plus: Bundle = {}; readonly minus: Bundle = {};
-  private rng: Rng; private paths: Paths; private lost = 0; private low = new Set<number>(); private sec = 0; private index = new Map<number, House>(); private wake = 0;
+  readonly rng: Rng; private paths: Paths; private lost = 0; private low = new Set<number>(); private sec = 0; private index = new Map<number, House>(); private wake = 0;
 
   constructor(scene: Scene, saved?: State | null) {
     this.scene = scene; this.land = makeLand(scene.place); const n = (this.size = this.land.size);
@@ -318,6 +322,7 @@ export class World {
     this.sec += TICK; if (this.sec >= 1) { this.sec -= 1; this.second(); }
     for (const w of s.folk) { w.px = w.x; w.py = w.y; this.act(w); }
     for (const h of s.houses) if (h.hum > 0) h.hum -= TICK;
+    guestTick(this, TICK); festTick(this, TICK);
   }
 
   private second() {
@@ -339,12 +344,19 @@ export class World {
       if ((this.wake + h.id) % 2) continue; const l = this.lackOf(h); if (l !== h.lack) { h.lack = l; h.seen = s.t; }
     }
   }
+  /** Ground that somebody heavy has flattened. */
+  tread(t: number) { if (this.ways[t] || this.occ[t] || !this.cost[t]) return; const o = this.trail(t); this.wear[t] = 58; if (this.trail(t) !== o) { this.dirt.add(t); this.recost(t); } }
+  /** New plants came from somewhere else than a gardener. */
+  replant() { this.around.clear(); this.remap(); this.version++; }
   /** 0 grass, 1 a few prints, 2 trampled path. */
   trail(t: number) { const w = this.wear[t]; return w > 34 ? 2 : w > 12 ? 1 : 0; }
 
   /* ------------------------------------------------ the story */
   get chapter(): Chapter { return this.scene.chapters[Math.min(this.s.step, this.scene.chapters.length - 1)]; }
-  private open() { this.allow = [...new Set([...this.scene.allow, ...this.scene.chapters.slice(0, this.s.step + 1).flatMap((c) => c.open ?? [])])]; }
+  /** Plans from the collection, open in every village. */
+  private extra: Plan[] = [];
+  unlock(l: Plan[]) { this.extra = l; this.open(); }
+  private open() { this.allow = [...new Set([...this.extra, ...this.scene.allow, ...this.scene.chapters.slice(0, this.s.step + 1).flatMap((c) => c.open ?? [])])]; }
   private story() {
     const s = this.s;
     this.scene.bonus.forEach((g, i) => { if (!s.bonus[i] && g.read(this) >= g.n) { s.bonus[i] = true; this.events.push({ t: 'bonus', g }); } });
@@ -352,6 +364,8 @@ export class World {
       if (s.step >= this.scene.chapters.length - 1) { s.won = true; this.events.push({ t: 'won' }); }
       else { s.step++; this.open(); const g = this.chapter.gift; if (g) { s.knopf += g.knopf ?? 0; if (g.stock) this.refund(g.stock); } this.events.push({ t: 'chapter', n: s.step }); }
     }
+    // The wind keeps bringing lost things.
+    if ((s.fundT = (s.fundT ?? 90) - 1) <= 0) { s.fundT = 95; let n = 0; for (const d of this.nodes.values()) if (d.k === 'fund') n++; if (n < 4) drop(this, this.boot.x, this.boot.y, 15); }
     if (!s.wish) { if ((s.wishT -= 1) <= 0 && s.folk.length >= 10) this.wishFor(); return; }
     if (s.wish.build && this.count(s.wish.build) >= s.wish.from + s.wish.n) this.grant();
   }
@@ -374,6 +388,7 @@ export class World {
       const n = live.get(h.id) ?? 0, needs = this.needsOf(h); let a = 0, all = 0;
       for (const k of needs) { const l = (h.larder[k] = Math.max(0, (h.larder[k] ?? 0) - n)); const m = (h.mood[k] ??= 0.65); h.mood[k] = m + ((l > 0 ? 1 : 0) - m) * (l > 0 ? 0.07 : 0.028); a += h.mood[k]! * NEEDS[k].weight; all += NEEDS[k].weight; }
       let g = (a / all) * 0.88 + h.charm * 0.22; if (h.mood.essen! < 0.2) g *= 0.55; if (this.winter && h.k === 'haus' && (h.mood.waerme ?? 0) < 0.2) g *= 0.75;
+      if ((s.cheer ?? 0) > 0) g += 0.1;
       h.glad = n ? Math.min(1, g) : 0.6;
       if (!n) { for (const k of needs) { h.larder[k] = Math.max(h.larder[k] ?? 0, h.tier * 30); h.mood[k] = 0.7; } }
       s.knopf += (TIERS[h.tier].rent * h.glad * n) / 60; if (n) this.stat('miete', (TIERS[h.tier].rent * h.glad * n) / 60);
@@ -381,7 +396,7 @@ export class World {
       if (n && h.glad < 0.22 && s.folk.length > 6) { if ((h.sad += 1) > 75) { h.sad = 20; const w = s.folk.find((q) => q.home === h.id)!; this.cancel(w); s.folk.splice(s.folk.indexOf(w), 1); this.events.push({ t: 'left', w, b: h }); } } else h.sad = Math.max(0, h.sad - 2);
     }
     // Word gets around: content villages grow faster.
-    if (best && beds > 0 && s.folk.length < 170 && fed >= Math.min(12, s.folk.length * 0.25) && this.glad > 0.4) { s.coming += 0.5 + this.glad; if (s.coming > 11) { s.coming = 0; this.born(best, false); } }
+    if (best && beds > 0 && s.folk.length < 170 && fed >= Math.min(20, s.folk.length * 0.25) && this.glad > 0.4) { s.coming += (0.5 + this.glad) * ((s.cheer ?? 0) > 0 ? 1.3 : 1); if (s.coming > 11) { s.coming = 0; this.born(best, false); } }
     s.peak = Math.max(s.peak, s.folk.length);
   }
   private born(h: House, first: boolean) {
@@ -410,6 +425,7 @@ export class World {
     for (const g of r.shuffle(brings).slice(0, 3)) { const n = GOODS[g].price > 6 ? r.int(3, 6) : r.int(8, 16); out.push({ give: 'knopf', giveN: Math.max(4, Math.round(n * GOODS[g].price * r.range(1.1, 1.6))), get: g, getN: n, done: false }); }
     return out;
   }
+  known() { return GOOD_IDS.filter((g) => this.knows(g)); }
   /** Goods this village can make or has ever had. */
   knows(g: Good) { return this.allow.some((p) => !isWay(p) && bau(p).makes === g) || this.stock(g) > 0; }
 
@@ -517,6 +533,7 @@ export class World {
 
   private think(w: Wusel) {
     if (w.hold) { this.toStore(w); return; }
+    if (this.s.fest && this.party(w)) return;
     if (this.errand(w)) return;
     const j = w.job ? this.house(w.job) : undefined;
     if (j?.ok && !j.off && this.reach(w, j) && this.work(w, j)) return;
@@ -534,7 +551,10 @@ export class World {
       const need = NEEDS[k] as { goods?: readonly Good[]; at?: BauId; worth: number }, l = h.larder[k] ?? 0;
       if (l > n * 38 || this.s.folk.some((q) => q.errand?.b === h.id && q.errand.k === k)) continue;
       if (need.goods) {
-        let g: Good | null = null; for (const c of need.goods) if (this.stock(c) >= 1 && (!g || (k === 'essen' && g !== 'brot' && c !== 'brot' && this.stock(c) > this.stock(g)))) g = c;
+        let g: Good | null = null, q = 0;
+        // What the story or a wonder is waiting for is only eaten when there is nothing else.
+        for (const c of need.goods) { const have = this.stock(c); if (have < 1) continue; const v = this.wanted(c) ? 0.5 : k === 'essen' && c !== 'brot' ? 10 + have : 5; if (v > q) { q = v; g = c; } }
+        if (g && q < 1 && k !== 'essen' && k !== 'tau' && k !== 'waerme') continue;
         if (!g) continue;
         const s = this.storeNear(w); if (!s) return false;
         const m = Math.min(3, Math.floor(this.stock(g)), Math.max(1, Math.ceil((n * 150 - l) / need.worth)));
@@ -551,6 +571,8 @@ export class World {
     return false;
   }
 
+  /** Goods that are being saved up right now. */
+  private wanted(g: Good) { return (!this.s.won && this.chapter.goals.some((q) => q.save === g && this.stock(g) < q.n)) || this.s.houses.some((h) => h.works && bau(h.k).stages && (h.works.got[g] ?? 0) < (h.works.need[g] ?? 0)); }
   private haul(w: Wusel, h: House, least: number): boolean {
     for (const g of keys(h.out)) {
       const n = Math.min(LOAD, h.out[g]!); if (n < least || n <= 0 || this.stock(g) >= this.cap()) continue;
@@ -646,8 +668,17 @@ export class World {
     return false;
   }
 
+  /** Everybody finds a place around the fire and dances. */
+  private party(w: Wusel): boolean {
+    const f = this.s.fest!, h = this.house(f.b); if (!h || f.t < 4) return false; const here = this.comp[this.at(w.x, w.y)];
+    for (let i = 0; i < 5; i++) { const a = w.id * 2.4 + i * 1.3, d = 1.7 + ((w.id * 7 + i * 3) % 10) * (0.12 + this.pop * 0.0022), x = h.x + 1 + Math.cos(a) * d * 1.15, y = h.y + 1.2 + Math.sin(a) * d; if (!this.inside(x, y) || this.occ[this.at(x, y)] || this.comp[this.at(x, y)] !== here) continue; w.steps = [{ o: 'go', x, y }, { o: 'rest', s: 5 + (w.id % 3), how: 'dance' }]; return true; }
+    return false;
+  }
   /** Strolling, sitting on dominoes, looking at things. */
   private idle(w: Wusel) {
+    const big = this.s.guest; if (big?.k === 'kater' && big.phase === 'da' && Math.hypot(big.x - w.x, big.y - w.y) < 22 && this.rng.chance(0.75)) {
+      const x = big.x + this.rng.range(-3.2, 3), y = big.y + this.rng.range(0.15, 0.75); if (this.inside(x, y) && this.cost[this.at(x, y)] && !this.occ[this.at(x, y)] && this.comp[this.at(x, y)] === this.comp[this.at(w.x, w.y)]) { w.steps = [{ o: 'go', x, y }, { o: 'rest', s: this.rng.range(6, 12), how: 'sit' }]; return; }
+    }
     const r = this.rng, nice = this.s.houses.filter((h) => h.ok && (bau(h.k).kind === 'schmuck' || h.k === 'spieluhr') && Math.hypot(h.x - w.x, h.y - w.y) < 12), spot = nice.length && r.chance(0.55) ? r.pick(nice) : null;
     if (spot) { const b = bau(spot.k), x = spot.x + b.w / 2 + r.range(-0.9, 0.9), y = spot.y + b.h + r.range(0.1, 0.5); if (this.inside(x, y) && this.comp[this.at(x, y)] === this.comp[this.at(w.x, w.y)]) { w.steps = [{ o: 'go', x, y }, { o: 'rest', s: r.range(3, 6), how: spot.k === 'spieluhr' ? 'dance' : spot.k === 'domino' ? 'sit' : 'look' }]; return; } }
     const home = this.house(w.home) ?? this.boot, [hx, hy] = this.door(home), a = r.next() * 6.28, d = 1 + r.next() * 3.5, x = hx + Math.cos(a) * d, y = hy + Math.sin(a) * d;

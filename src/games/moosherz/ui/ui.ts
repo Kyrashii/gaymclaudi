@@ -2,11 +2,12 @@ import './ui.css';
 import iconsUrl from '../art/icons.png?url';
 import heldUrl from '../art/held.png?url';
 import { GOODS, NAMES, type Good } from '../data/talk';
+import { RUNS, medal, type RunId } from '../data/races';
 import { PAGES } from '../data/book';
 import type { Gift, ItemId } from '../sim/area';
 import { FOES } from '../sim/foes';
 import { PINS, PIN_TEXT, ownsPin, pinRoom, togglePin } from '../sim/pins';
-import { BOOK, SKY, GIFTS, ITEM_ORDER, MOOS_ALL, goal, wishes, type State } from '../sim/state';
+import { BOOK, GLOW_ALL, SKY, GIFTS, ITEM_ORDER, MOOS_ALL, goal, wishes, type State } from '../sim/state';
 import { REST, type World } from '../sim/world';
 import { ICONS, type Icon } from './icons';
 
@@ -22,6 +23,7 @@ export function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', ...k
 const icon = (name: Icon, size = 1) => { const i = el('i', 'mh-icon'); i.style.setProperty('--i', String(ICONS.indexOf(name))); i.style.setProperty('--z', String(size)); return i; };
 const KEYS: Record<string, ItemId> = { Digit1: 'ahorn', Digit2: 'nuss', Digit3: 'ranke', Digit4: 'glut', KeyK: 'ahorn', KeyL: 'nuss', KeyI: 'ranke', KeyO: 'glut' };
 const ITEM_NAMES: Record<ItemId, string> = { nadel: 'Grasnadel', ahorn: 'Ahornflügler', nuss: 'Knallnuss', ranke: 'Hakenranke', glut: 'Glutlaterne' };
+export const seconds = (s: number) => `${s.toFixed(1).replace('.', ',')} s`;
 export const clock = (s: number) => { const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60); return h ? `${h} Std ${m} Min` : `${m} Min`; };
 
 export interface Actions {
@@ -99,13 +101,13 @@ export class Ui {
       b.addEventListener('click', (e) => { if (e.detail === 0) { down(); up?.(); } });
       b.addEventListener('contextmenu', (e) => e.preventDefault());
     };
-    const b = (this.bits = { hearts: el('div'), coins: el('span'), keys: el('span', 'mh-keys'), honey: el('span', 'mh-keys'), boss: el('div', 'mh-boss', el('b'), el('div', '', el('i'))), attack: el('button', 'mh-attack'), roll: el('button', 'mh-roll', icon('rolle', 1.2)), items: el('div', 'mh-items'), bag: el('button', 'mh-bag', icon('tasche', 1.15)) });
-    (b.attack as HTMLButtonElement).type = (b.bag as HTMLButtonElement).type = (b.roll as HTMLButtonElement).type = 'button'; b.roll.ariaLabel = 'Rollen'; b.roll.hidden = true; b.bag.ariaLabel = 'Tasche und Karte'; b.boss.hidden = true;
+    const b = (this.bits = { hearts: el('div'), coins: el('span'), keys: el('span', 'mh-keys'), honey: el('span', 'mh-keys'), race: el('div', 'mh-race'), boss: el('div', 'mh-boss', el('b'), el('div', '', el('i'))), attack: el('button', 'mh-attack'), roll: el('button', 'mh-roll', icon('rolle', 1.2)), items: el('div', 'mh-items'), bag: el('button', 'mh-bag', icon('tasche', 1.15)) });
+    (b.attack as HTMLButtonElement).type = (b.bag as HTMLButtonElement).type = (b.roll as HTMLButtonElement).type = 'button'; b.roll.ariaLabel = 'Rollen'; b.roll.hidden = true; b.bag.ariaLabel = 'Tasche und Karte'; b.boss.hidden = b.race.hidden = true;
     press(b.attack, () => this.act.attack(), () => this.act.release());
     press(b.roll, () => this.act.roll());
     (b.bag as HTMLButtonElement).onclick = () => this.act.bag();
     for (const id of ITEM_ORDER) { const x = el('button', `mh-item ${id}`, el('span'), icon(id, 1.05)); x.type = 'button'; x.ariaLabel = ITEM_NAMES[id]; x.dataset.id = id; press(x, () => this.act.item(id)); b.items.append(x); }
-    this.hudEl = el('div', 'mh-hud', el('div', 'mh-top', b.hearts, el('div', 'mh-purse', el('span', '', icon('taler', 0.75), b.coins), b.keys, b.honey)), b.boss, b.bag, el('div', 'mh-pad', b.items, b.roll, b.attack));
+    this.hudEl = el('div', 'mh-hud', el('div', 'mh-top', b.hearts, el('div', 'mh-purse', el('span', '', icon('taler', 0.75), b.coins), b.keys, b.honey)), b.boss, b.race, b.bag, el('div', 'mh-pad', b.items, b.roll, b.attack));
     this.root.prepend(this.hudEl);
   }
   private put(key: string, v: string, f: () => void) { if (this.shown[key] !== v) { this.shown[key] = v; f(); } }
@@ -116,20 +118,22 @@ export class Ui {
     this.put('coins', String(s.coins), () => { b.coins.textContent = String(s.coins); });
     this.put('keys', `${s.keys[id] ?? 0}${s.big[id] ? 'b' : ''}`, () => { b.keys.replaceChildren(...Array.from({ length: s.keys[id] ?? 0 }, () => icon('key', 0.75)), ...(s.big[id] && !s.flags[`boss:${id}`] ? [icon('big', 0.75)] : [])); });
     this.put('honey', String(s.honey), () => { b.honey.replaceChildren(...Array.from({ length: s.honey }, () => icon('honig', 0.75))); });
-    const label = f ? (f.k === 'npc' ? 'Reden' : f.k === 'sign' ? 'Lesen' : f.k === 'hole' ? 'Loch' : 'Öffnen') : '';
-    this.put('act', `${label}${s.items.nadel}`, () => { const i: Icon | null = f ? (f.k === 'npc' ? 'reden' : f.k === 'sign' ? 'lesen' : f.k === 'hole' ? 'loch' : 'oeffnen') : s.items.nadel ? 'nadel' : null; b.attack.replaceChildren(...(i ? [icon(i, 1.5)] : []), ...(label ? [el('small', '', label)] : [])); b.attack.hidden = !i; b.attack.ariaLabel = label || 'Nadel'; b.attack.classList.toggle('use', !!label); });
+    const label = f ? (f.k === 'npc' ? 'Reden' : f.k === 'sign' ? 'Lesen' : f.k === 'hole' ? 'Loch' : f.k === 'start' ? 'Laufen' : 'Öffnen') : '';
+    this.put('act', `${label}${s.items.nadel}`, () => { const i: Icon | null = f ? (f.k === 'npc' ? 'reden' : f.k === 'sign' ? 'lesen' : f.k === 'hole' ? 'loch' : f.k === 'start' ? 'rolle' : 'oeffnen') : s.items.nadel ? 'nadel' : null; b.attack.replaceChildren(...(i ? [icon(i, 1.5)] : []), ...(label ? [el('small', '', label)] : [])); b.attack.hidden = !i; b.attack.ariaLabel = label || 'Nadel'; b.attack.classList.toggle('use', !!label); });
     this.put('charge', w.hero.charge > w.full && s.spin ? '1' : '', () => b.attack.classList.toggle('charged', w.hero.charge > w.full));
     this.put('roll', `${s.items.nadel}${w.rollRest > 0}`, () => { b.roll.hidden = !s.items.nadel; b.roll.classList.toggle('busy', w.rollRest > 0); });
     for (const x of b.items.children as HTMLCollectionOf<HTMLElement>) {
       const k = x.dataset.id as ItemId, busy = (k === 'ahorn' && !!w.wing) || (k === 'nuss' && w.bombs.length >= (w.wears('zwilling') ? 2 : 1)), rest = REST[k] > 0.5 ? Math.ceil((w.rest[k] / REST[k]) * 20) * 5 : 0;
       this.put(k, `${s.items[k]}${busy}${rest}`, () => { x.hidden = !s.items[k]; x.classList.toggle('busy', busy || rest > 0); x.style.setProperty('--rest', `${rest}%`); });
     }
+    const race = w.race;
+    this.put('race', race ? `${Math.max(0, race.time).toFixed(1)}|${race.n}` : '', () => { b.race.hidden = !race; if (race) { const { par, gates } = RUNS[race.id], now = Math.max(0, race.time), at = par.findIndex((p) => now <= p); b.race.replaceChildren(...(at >= 0 ? [icon(`medaille-${(3 - at) as 1 | 2 | 3}`, 0.9)] : []), el('b', '', seconds(now)), el('small', '', `Tor ${Math.min(race.n + 1, gates.length)}/${gates.length}`)); } });
     const boss = w.boss;
     this.put('boss', boss ? String(Math.round((boss.hp / boss.max) * 100)) : '', () => { b.boss.hidden = !boss; if (boss) { b.boss.querySelector('b')!.textContent = FOES[boss.kind].name; (b.boss.querySelector('i') as HTMLElement).style.width = `${(boss.hp / boss.max) * 100}%`; } });
   }
   swap(left: boolean) { this.root.classList.toggle('mh-left', left); }
   toast(text: string, seconds = 2.6) { clearTimeout(this.timers.toast); this.toastEl.textContent = text; this.toastEl.classList.add('on'); this.timers.toast = window.setTimeout(() => this.toastEl.classList.remove('on'), seconds * 1000); }
-  banner(text: string) { clearTimeout(this.timers.banner); this.bannerEl.textContent = text; this.bannerEl.classList.add('on'); this.timers.banner = window.setTimeout(() => this.bannerEl.classList.remove('on'), 2200); }
+  banner(text: string, big = false) { this.bannerEl.classList.toggle('big', big); clearTimeout(this.timers.banner); this.bannerEl.textContent = text; this.bannerEl.classList.add('on'); this.timers.banner = window.setTimeout(() => this.bannerEl.classList.remove('on'), 2200); }
 
   /* ------------------------------------------------ talking */
   say(lines: Line[], done: () => void, choices: Choice[] = [], coins = 0) {
@@ -189,7 +193,7 @@ export class Ui {
     if (s.flags.kreisel && !s.flags.kreiselzurueck) add('kreisel', 'Bunter Kreisel.', GIFTS.kreisel.text);
     if (s.flags.hut && !s.flags.hutzurueck) add('hut', 'Nasser Hut.', GIFTS.hut.text);
     page.append(el('div', 'mh-map', map), note, items,
-      el('div', 'mh-facts', el('span', '', icon('herzblatt', 0.8), `${s.leaves}/4`), el('span', '', icon('moos', 0.8), `${s.moos}/${MOOS_ALL}`), el('span', '', icon('taler', 0.8), String(s.coins)), el('span', '', icon('honig', 0.8), String(s.honey))),
+      el('div', 'mh-facts', el('span', '', icon('herzblatt', 0.8), `${s.leaves}/4`), el('span', '', icon('moos', 0.8), `${s.moos}/${MOOS_ALL}`), ...(s.flags.lichter || s.glow ? [el('span', '', icon('glow', 0.8), `${s.glow}/${GLOW_ALL}`)] : []), el('span', '', icon('taler', 0.8), String(s.coins)), el('span', '', icon('honig', 0.8), String(s.honey))),
       el('div', 'mh-row', this.button('Knöpfe links/rechts', 'mh-link', swap)));
   }
   private pinPage(page: HTMLElement, s: State, pinned: () => void) {
@@ -207,7 +211,7 @@ export class Ui {
       }, null);
       b.ariaLabel = own ? PIN_TEXT[p].name : 'Unbekannter Anstecker'; return b;
     }));
-    note.append(PINS.some((p) => ownsPin(s, p)) ? 'Antippen steckt einen Anstecker an oder nimmt ihn ab.' : 'Dein Umhang hat Platz für Anstecker. Im Tal liegen vierzehn Stück herum.');
+    note.append(PINS.some((p) => ownsPin(s, p)) ? 'Antippen steckt einen Anstecker an oder nimmt ihn ab.' : 'Dein Umhang hat Platz für Anstecker. Im Tal warten sechzehn Stück.');
     page.append(slots, note, grid);
     if (all < 4) page.append(el('p', 'mh-small', `Mehr Haken gibt es ${[!s.flags['boss:d2'] && 'nach der Tropfenmühle', !s.flags.haken && 'für ein volles Käferbuch'].filter(Boolean).join(' und ')}.`));
     draw();
@@ -247,6 +251,14 @@ export class Ui {
     draw();
     const sheet = el('div', 'mh-panel', el('header', '', el('h2', '', 'Schnecks Laden'), purse), list);
     this.show(sheet); sheet.append(this.back(() => { this.close(); done(); }));
+  }
+
+  /** The card at a race post: what to beat, and after a run how it went. */
+  course(id: RunId, best: number | undefined, run: { time: number; record: boolean; prize: boolean } | null, go: () => void, done: () => void) {
+    const c = RUNS[id], m = run ? medal(id, run.time) : 0, cups = el('div', 'mh-cups', ...[3, 2, 1].map((n) => el('div', best !== undefined && medal(id, best) >= n ? 'won' : '', icon(`medaille-${n as 1 | 2 | 3}`, 1.3), el('span', '', seconds(c.par[3 - n])))));
+    const start = this.button(run ? 'Noch mal' : 'Los geht’s', 'key', () => { this.close(); go(); }), back = this.button(run ? (run.prize ? 'Und deine Belohnung!' : 'Fertig') : 'Lieber nicht', 'key quiet', () => { this.close(); done(); }, 'back');
+    this.show(el('div', 'mh-nap mh-course', run && m ? icon(`medaille-${m as 1 | 2 | 3}`, 3) : null, el('h2', '', run ? seconds(run.time) : c.name), el('p', '', run ? (run.record ? (m ? ['', 'Bronze, und deine beste Zeit!', 'Silber, und deine beste Zeit!', 'Gold! Schneller war hier noch keiner.'][m] : 'Deine beste Zeit bisher.') : `Deine beste Zeit bleibt ${seconds(best!)}.`) : `${c.text}. ${best === undefined ? 'Lauf durch alle Tore, zwei Runden lang.' : `Deine beste Zeit: ${seconds(best)}.`}`), cups, el('div', 'mh-row', back, run?.prize ? null : start)));
+    this.escape = () => back.click(); this.next = () => (run ? back : start).click();
   }
 
   nap(text: string, done: () => void, title = 'Kurz weggenickt') { const b = this.button('Aufwachen', 'key', () => { this.close(); done(); }); this.show(el('div', 'mh-nap', el('h2', '', title), el('p', '', text), b)); this.next = () => b.click(); }

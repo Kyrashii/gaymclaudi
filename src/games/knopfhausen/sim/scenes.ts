@@ -1,4 +1,5 @@
 import { BAU, GOODS, SEASON_NAME, TIERS, isWay, type BauId, type Bundle, type Good, type Plan, type Season } from './data';
+import type { GuestKind } from './besuch';
 import type { Place } from './maps';
 import type { World } from './world';
 
@@ -8,6 +9,7 @@ export interface Chapter { who?: Who; say: string; goals: Goal[]; /** New plans 
 export interface Scene {
   id: string; name: string; sub: string; place: Place; stock: Bundle; knopf: number; season: Season; calm?: boolean; dark?: boolean; weather?: boolean;
   allow: Plan[]; chapters: Chapter[]; bonus: Goal[]; end: string; free?: boolean;
+  /** Who drops by, in this order; everybody when left out. */ guests?: GuestKind[]; guestEvery?: number; /** An extra story opens after this chapter instead of the one above it. */ after?: string;
 }
 
 /* ------------------------------------------------ kinds of goals */
@@ -26,11 +28,14 @@ const finds = (n: number): Goal => ({ text: `${n} Fundstücke antippen`, sign: '
 const winter = (n = 1): Goal => ({ text: n > 1 ? `${n} Winter überstehen` : 'Den Winter überstehen', sign: 'schnee', n, read: (w) => w.s.stats.winter ?? 0 });
 const plants = (n: number): Goal => ({ text: `${n} Pflanzen nachpflanzen`, sign: 'bau-gaertner', n, read: (w) => w.s.stats.gepflanzt ?? 0, plan: 'gaertner' });
 
+const fest = (n: number): Goal => ({ text: n > 1 ? `${n} Feste feiern` : 'Ein Fest am Lagerfeuer feiern', sign: 'fest', n, read: (w) => w.s.stats.fest ?? 0, plan: 'feuer' });
+const guest = (k: GuestKind, n: number, text: string): Goal => ({ text, sign: k, n, read: (w) => w.s.stats[k] ?? 0 });
+
 /* ------------------------------------------------ what a village can already do */
 const START: Plan[] = ['haus', 'beerler', 'zweigler', 'brunnen'];
 const WOOD: Plan[] = [...START, 'spitzer', 'weg', 'lager', 'blumen'];
 const BREAD: Plan[] = [...WOOD, 'kiesler', 'hafer', 'muehle', 'toaster', 'spieluhr', 'domino', 'laterne'];
-const SHORE: Plan[] = [...BREAD, 'steg', 'angler', 'ente'];
+const SHORE: Plan[] = [...BREAD, 'feuer', 'steg', 'angler', 'ente'];
 const WOOL: Plan[] = [...SHORE, 'puster', 'spule', 'strick', 'gaertner', 'knopfweg', 'kreisel'];
 const TEA: Plan[] = [...WOOL, 'minze', 'teestube', 'badetasse', 'zwerg'];
 const POST: Plan[] = [...TEA, 'post', 'murmeln'];
@@ -38,9 +43,11 @@ const BEES: Plan[] = [...POST, 'hummeln', 'glas'];
 const LIGHT: Plan[] = [...BEES, 'kerzler'];
 export const ALL: Plan[] = [...LIGHT, 'papierer', 'tinte', 'buecherei', 'leuchtturm', 'ballon', 'lichterbaum'];
 
+/** Whether a chapter may be played with these stars. */
+export const isOpen = (i: number, stars: Record<string, number>): boolean => { const s = SCENES[i], q = s.after ?? SCENES[i - 1]?.id; return !q || !!((stars[s.id] ?? 0) & 1) || !!((stars[q] ?? 0) & 1); };
 export const SCENES: Scene[] = [
   {
-    id: 'stiefel', name: 'Der alte Stiefel', sub: 'Aller Anfang ist klein', season: 'fruehling', calm: true, weather: false, knopf: 40, stock: { zweige: 26, beeren: 14, tau: 12 },
+    id: 'stiefel', name: 'Der alte Stiefel', sub: 'Aller Anfang ist klein', season: 'fruehling', calm: true, weather: false, guests: [], knopf: 40, stock: { zweige: 26, beeren: 14, tau: 12 },
     place: { size: 32, seed: 11, lakes: [[25, 8, 3.4]], groups: [['beere', 3, 6, 5, 8], ['busch', 4, 6, 5, 10], ['fund', 4, 1, 6, 12], ['blume', 3, 4, 7, 12]] },
     allow: ['beerler'],
     chapters: [
@@ -61,7 +68,7 @@ export const SCENES: Scene[] = [
       { say: 'Hafer mag dunkle Erde, darauf wächst er doppelt so gut. Das Windrad mahlt ihn zu Mehl, und bei Wind geht es noch schneller.', open: ['hafer', 'muehle'], goals: [build('hafer'), build('muehle')] },
       { say: 'Jetzt der große Moment. Mehl und Tau hinein, Hebel runter ...', open: ['toaster'], goals: [build('toaster'), made('brot', 10)] },
       { say: 'Pling! Mit Toast und Musik wollen die Wusel schönere Häuser. Tipp ein zufriedenes Eichelhaus an und lass es zum Pilzhaus wachsen.', open: ['spieluhr', 'domino', 'laterne'], goals: [build('spieluhr'), homes(2, 3)] },
-      { say: 'Es duftet durchs ganze Dorf! Alle wollen herziehen.', goals: [folk(32), homes(2, 6)] },
+      { say: 'Es duftet durchs ganze Dorf! Das müssen wir feiern. Ein Lagerfeuer, etwas zu essen, und dann wird getanzt. Nach einem Fest sind alle eine Weile glücklicher, und das spricht sich herum.', open: ['feuer'], goals: [fest(1), folk(32), homes(2, 6)] },
     ],
     bonus: [glad(96), store('brot', 30)], end: 'Jeden Morgen macht es jetzt Pling, und ganz Knopfhausen steht auf.',
   },
@@ -72,7 +79,7 @@ export const SCENES: Scene[] = [
     chapters: [
       { say: 'Nach dem großen Regen steht alles unter Wasser. Nur ein paar Inseln schauen heraus. In der Sardinenbüchse am Ufer kann man prima angeln.', goals: [build('angler'), folk(12)] },
       { say: 'Wir brauchen mehr Platz. Aus Eisstielen lassen sich Stege bauen: auswählen und mit dem Finger übers Wasser ziehen.', open: ['kiesler'], goals: [{ text: '6 Felder Steg bauen', sign: 'steg', n: 6, read: (w) => w.ways.reduce((a, k) => a + (k === 3 ? 1 : 0), 0), plan: 'steg' }, build('kiesler')] },
-      { say: 'Auf der Insel im Osten ist die Erde ganz dunkel. Ein Lager auf jeder Insel spart nasse Füße.', open: ['hafer', 'muehle', 'toaster', 'spieluhr', 'domino', 'laterne'], goals: [build('lager', 2), build('toaster'), folk(24)] },
+      { say: 'Auf der Insel im Osten ist die Erde ganz dunkel. Ein Lager auf jeder Insel spart nasse Füße.', open: ['hafer', 'muehle', 'toaster', 'spieluhr', 'domino', 'laterne', 'feuer'], goals: [build('lager', 2), build('toaster'), folk(24)] },
       { say: 'Das ist ja fast schon Urlaub hier. Fehlt nur noch eine Ente.', open: ['ente'], goals: [build('ente'), homes(2, 6), folk(36)] },
     ],
     bonus: [store('fisch', 40), glad(96)], end: 'Fünf Inseln, ein Dorf. Und die Ente hat alles im Blick.',
@@ -160,6 +167,41 @@ export const SCENES: Scene[] = [
     ],
     bonus: [glad(95), { text: 'Alle drei Wunderwerke', sign: 'stern', n: 3, read: (w) => w.count('leuchtturm') + w.count('ballon') + w.count('lichterbaum') }], end: 'Frohes Lichterfest, Knopfhausen! Und danke, dass du immer auf uns aufgepasst hast.',
   },
+  {
+    id: 'kater', name: 'Krümel kommt', sub: 'Ein sehr, sehr großer Besuch', season: 'sommer', calm: true, knopf: 150, stock: { zweige: 50, bretter: 34, beeren: 34, tau: 26, kiesel: 24 }, guests: ['kater', 'kater', 'schnecke'], guestEvery: 110, after: 'sand',
+    place: { size: 46, seed: 131, lakes: [[36, 13, 4.2], [10, 35, 3.8]], soil: [[13, 14, 4.4], [33, 31, 4.4]], groups: [['busch', 9, 6, 6, 17], ['beere', 5, 6, 6, 14], ['fels', 4, 4, 8, 15], ['puste', 7, 6, 7, 16], ['blume', 5, 5, 8, 16], ['fund', 8, 1, 6, 18]] },
+    allow: POST,
+    chapters: [
+      { say: 'Hast du das gespürt? Der Boden wackelt! Flöckchen sagt, da schläft ein Berg, und der Berg schnurrt.', goals: [folk(18), build('toaster')] },
+      { say: 'Das ist kein Berg. Das ist Krümel! Streich ihm mit dem Finger übers Fell, wenn er sich hinlegt. Er ist riesig, aber sehr vorsichtig mit den Pfoten.', goals: [guest('kater', 2, 'Krümel 2-mal kraulen')] },
+      { say: 'Krümel liebt Garn. Wir spinnen ihm das größte Knäuel der Welt! Er darf es nur nicht durchs Dorf rollen.', goals: [made('garn', 40), homes(3, 3)] },
+      { say: 'Er kommt jetzt immer wieder, und alle schlafen am liebsten an seinem Bauch. Lass uns das Dorf richtig schön für ihn machen.', goals: [guest('kater', 5, 'Krümel 5-mal kraulen'), folk(50)] },
+    ],
+    bonus: [guest('schnecke', 1, 'Selma 6-mal anstupsen'), glad(97)], end: 'Krümel hat sich das Dorf als Kissen ausgesucht. Größeres Lob gibt es nicht.',
+  },
+  {
+    id: 'igel', name: 'Igelwinter', sub: 'Ein Gast mit großem Hunger', season: 'herbst', knopf: 180, stock: { zweige: 60, bretter: 40, beeren: 40, tau: 30, kiesel: 30, muetzen: 6 }, guests: ['igel', 'igel', 'kater'], guestEvery: 100, after: 'hummel',
+    place: { size: 46, seed: 149, lakes: [[12, 11, 4.2], [35, 34, 4.2]], soil: [[32, 13, 4.4], [13, 33, 4.4]], groups: [['busch', 11, 6, 5, 18], ['beere', 4, 5, 6, 14], ['fels', 4, 4, 7, 15], ['puste', 6, 5, 6, 16], ['blume', 6, 6, 8, 17], ['fund', 7, 1, 7, 19]] },
+    allow: BEES,
+    chapters: [
+      { say: 'Im Laub raschelt es. Und es schmatzt! Das ist Ignaz. Ein Igel muss sich vor dem Winter richtig satt essen, sonst kann er nicht schlafen.', goals: [folk(22), guest('igel', 1, 'Ignaz füttern')] },
+      { say: 'Er sagt, das war die Vorspeise. Zum Dank hat er Beeren gepflanzt. Heb gut Vorräte auf, für uns und für ihn.', goals: [store('beeren', 45), build('strick'), guest('igel', 3, 'Ignaz 3-mal füttern')] },
+      { say: 'Es schneit! Jetzt halten wir alle warm, und wenn Krümel vorbeikommt, heizt er mit.', goals: [winter(), homes(3, 4), folk(45)] },
+    ],
+    bonus: [guest('igel', 6, 'Ignaz 6-mal füttern'), store('marmelade', 25)], end: 'Ignaz schläft jetzt unterm Laub neben der Bäckerei. Man hört ihn bis zum Frühling schnarchen.',
+  },
+  {
+    id: 'fest', name: 'Die lange Nacht', sub: 'Drei Feste und alle Gäste', season: 'fruehling', knopf: 240, stock: { zweige: 70, bretter: 50, beeren: 60, tau: 40, kiesel: 40 }, guestEvery: 110, after: 'buch',
+    place: { size: 50, seed: 167, lakes: [[12, 13, 4.4], [39, 36, 4.4], [38, 10, 3.2]], soil: [[27, 9, 4.4], [13, 35, 4.6]], groups: [['busch', 11, 6, 5, 20], ['beere', 7, 6, 5, 16], ['fels', 5, 4, 7, 16], ['puste', 6, 5, 6, 17], ['blume', 7, 6, 7, 18], ['fund', 12, 1, 6, 21]] },
+    allow: ALL,
+    chapters: [
+      { say: 'Ich habe geträumt, dass alle zusammen feiern, Große und Kleine. Fangen wir mit einem Feuer an!', goals: [folk(25), fest(1)] },
+      { who: 'kora', say: 'Krah, ein Fest ohne Einladung? Ich sage allen Bescheid. Aber dann müsst ihr auch alle bewirten!', goals: [guest('kater', 1, 'Krümel kraulen'), guest('igel', 1, 'Ignaz füttern'), guest('schnecke', 1, 'Selma 6-mal anstupsen')] },
+      { say: 'Jetzt wird aufgedreht. Kerzen, Marmelade, Musik! Die Nacht soll gar nicht mehr aufhören.', goals: [made('kerzen', 30), made('marmelade', 30), fest(3)] },
+      { say: 'Schau, wie viele wir geworden sind. Weißt du noch, der Stiefel?', goals: [folk(85), homes(4, 2)] },
+    ],
+    bonus: [fest(6), glad(98)], end: 'Und wenn man ganz leise ist, hört man sie noch singen. Danke für das Dorf.',
+  },
 ];
 
 /* ------------------------------------------------ free play */
@@ -185,7 +227,7 @@ export function freeScene(p: FreePick): Scene {
     stock: { zweige: 44, bretter: 22, beeren: 24, tau: 20, kiesel: 10 }, allow: [...WOOD, ...shore, 'kiesler', 'domino'],
     chapters: [
       { say: 'Ein freies Fleckchen, nur für uns! Hier gibt es keine Eile. Je mehr Wusel einziehen, desto mehr können wir bauen.', goals: [folk(10)] },
-      { say: `Wir sind jetzt ein ${RANKS[1]}! Zeit für Toast und Musik.`, open: ['hafer', 'muehle', 'toaster', 'spieluhr', 'laterne', 'steg', 'angler'], gift: { knopf: 30 }, goals: [folk(18), build('toaster')] },
+      { say: `Wir sind jetzt ein ${RANKS[1]}! Zeit für Toast und Musik.`, open: ['hafer', 'muehle', 'toaster', 'spieluhr', 'laterne', 'steg', 'angler', 'feuer'], gift: { knopf: 30 }, goals: [folk(18), build('toaster')] },
       { say: `Ein ${RANKS[2]}, wie im Bilderbuch. Kora hat schon gefragt, ob sie landen darf.`, open: ['post', 'gaertner', 'ente', 'knopfweg', 'puster', 'spule', 'strick'], gift: { knopf: 40 }, goals: [folk(28), homes(2, 4), build('strick')] },
       { say: `Ab heute sind wir ein richtiges ${RANKS[3]}. Ein bisschen Kultur wäre fein: Tee und ein heißes Bad.`, open: ['minze', 'teestube', 'badetasse', 'kreisel', 'zwerg'], gift: { knopf: 60 }, goals: [folk(42), homes(3, 2)] },
       { say: `${RANKS[4]}! Hörst du die Hummeln?`, open: ['hummeln', 'glas', 'kerzler', 'murmeln'], gift: { knopf: 80 }, goals: [folk(56), made('marmelade', 20), made('kerzen', 20)] },

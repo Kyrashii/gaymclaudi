@@ -12,6 +12,8 @@ export const FRESH = {
   ship: 'wanda' as ShipId, scent: 'keiner' as ScentId, dust: 0, hints: true, world: 'staub' as WorldId,
   shelf: { herz: 0, magnet: 0, seife: 0, schaum: 0, nachglanz: 0, politur: 0 } as Record<ShelfId, number>,
   stages: {} as Record<string, StageLog>, scents: ['keiner'] as ScentId[], met: {} as Record<string, number>, knownShips: ['wanda'] as ShipId[],
+  /** Floating things that were explained already. */
+  seen: [] as string[],
   day: { seed: 0, best: 0, runs: 0 }, dauer: 0, dauerSection: 0, parade: 0,
   totals: { flights: 0, foes: 0, graze: 0, swapped: 0, stars: 0, groups: 0, time: 0 },
 };
@@ -35,7 +37,7 @@ export class Progress {
   open(s: StageDef) { if (!this.hasWorld(s.world)) return false; const n = Number(s.id.at(-1)); return n === 1 || this.log(`${s.world}-${n - 1}`).done; }
   /** The next flight that has not been finished. */
   get next() { return STAGES.find((s) => this.open(s) && !this.log(s.id).done) ?? null; }
-  extra(m: Mode) { return m === 'flug' || m === 'tag' || (m === 'parade' ? this.log('rost-4').done : this.log('milch-4').done); }
+  extra(m: Mode) { return m === 'flug' || m === 'tag' || (m === 'parade' ? this.log('rost-4').done : this.log('staub-4').done); }
 
   cost(id: ShelfId) { return SHELF[id].cost[this.data.shelf[id]] ?? null; }
   buy(id: ShelfId) { const c = this.cost(id); if (c === null || this.data.dust < c) return false; this.data.dust -= c; this.data.shelf[id]++; this.write(); return true; }
@@ -54,7 +56,7 @@ export class Progress {
         if (!t.patched) { out.medal = medalFor(t.stage, t.hard, w.score); out.record = w.score > l[key]; l[key] = Math.max(l[key], w.score); }
         if (t.hard) l.hardDone = true; else l.done = true;
         if (first && !t.hard && s.boss && at + 1 < STAGES.length) out.news.push(`Neue Gegend: ${WORLDS[STAGES[at + 1].world].name}`);
-        if (first && t.stage === 'milch-4') out.news.push('Neuer Extraflug: Dauerputz');
+        if (first && t.stage === 'staub-4') out.news.push('Neuer Extraflug: Dauerputz');
         if (first && t.stage === 'rost-4') out.news.push('Neuer Extraflug: Bossparade');
       }
       out.best = t.hard ? l.hard : l.best;

@@ -13,6 +13,8 @@ interface Bau {
   gesicht: GesichtO;
   schmuck?(b: THREE.Group, h: THREE.Group, x: { armL: THREE.Group; armR: THREE.Group; wedel: THREE.Object3D[] }): void;
   beinlos?: boolean;
+  /** Twigs instead of arms. */
+  aeste?: boolean;
   kopfY?: number;
 }
 export interface Puppe { root: THREE.Group; gesicht: Gesicht; akt(p: Pose): void }
@@ -219,7 +221,35 @@ const BAU: Record<Tier, (k: Kit) => Bau> = {
       },
     };
   },
+  olga(k) {
+    const fell = k.mat('#9a6a4c'), dunkel = k.mat('#7a5040'), hell = k.mat('#f7e2c6'), pulli = k.mat('#c9505f'), weiss = k.mat('#fff6ea', { weight: 1.4 }), mz = k.mat('#4f9a9a'), mz2 = k.mat('#fff3dc');
+    return {
+      rumpf: [0.52, 0.6, 0.46], kopf: [0.6, 0.47, 0.5], aermel: pulli, hand: dunkel, fuss: k.mat('#5a4452'),
+      kleid: (x, y) => { const u = rest(x, 0.24) - 0.12, w = rest(y - 0.02, 0.4) - 0.2; return y < -0.44 ? mz : abs(w) > 0.155 && abs(w) < 0.19 ? weiss : abs(u) + abs(w) < 0.075 ? weiss : pulli; },
+      fell: (x, y, z) => (z > 0 && y < 0.02 && hypot(x, (y + 0.2) * 1.2) < 0.36 ? hell : fell), schnauze: { at: [0, -0.13, 0.38], r: [0.27, 0.17, 0.2] },
+      gesicht: { x: 0.26, y: 0.06, z: 0.43, r: 0.1, mund: [0, -0.24, 0.54], breit: 1.2, wange: '#f59a88', wimpern: true, braue: '#5f3d30' },
+      schmuck(b, h, x) {
+        h.add(nase(k, [0, -0.04, 0.6], 0.095), ...ohren(k, [0.55, 0.12, -0.04], [0.12, 0.12, 0.08], dunkel, hell, 0.5));
+        for (const s of [-1, 1]) for (const y of [0, 1]) h.add(dreh(k.box(0.26, 0.022, 0.022, k.mat('#fff6ea', { ...flach, weight: 1.6 }), [0.36 * s, -0.14 - y * 0.07, 0.47]), 0, -s * 0.4, s * (0.12 - y * 0.24)));
+        // Knitted hat with a bobble.
+        const m = k.group([0, 0.2, -0.02], k.sdf(S.cut(S.egg(0, 0, 0, 0.62, 0.52, 0.55), S.box(0, -0.5, 0, 1, 0.5, 1)), (X, y, z) => (y < 0.13 ? mz2 : sin(Math.atan2(z, X) * 12) * 0.05 + y > 0.24 && sin(Math.atan2(z, X) * 12) * 0.05 + y < 0.33 ? mz2 : mz), [[-0.75, -0.1, -0.7], [0.75, 0.65, 0.7]], 0.04), k.ball(0.17, mz2, [0, 0.57, 0])); m.rotation.set(-0.12, 0, 0.1); h.add(m);
+        const tail = k.group([0.05, -0.36, -0.36], k.sdf(S.limb([0, 0, 0], [0.62, 0.02, -0.45], 0.2, 0.07), fell, [[-0.3, -0.3, -0.8], [0.9, 0.3, 0.25]], 0.045)); b.add(tail); x.wedel.push(tail);
+      },
+    };
+  },
+  schneemann(k) {
+    const weiss = k.mat('#f5f8ff'), blau = k.mat('#dfe9fa'), kohle = k.mat('#3c3850', { weight: 1.6 }), topf = k.mat('#5f6f9a'), rand = k.mat('#7f90ba'), ast = k.mat('#7a5448'), rot = k.mat('#d9535c'), gruen = k.mat('#5fa88a'), moehre = k.mat('#f5832f', { weight: 1.6 });
+    return {
+      s: 1.08, rumpf: [0.74, 0.64, 0.68], kopf: [0.52, 0.5, 0.5], beinlos: true, aeste: true, kleid: (_x, y) => (y < -0.4 ? blau : weiss), aermel: ast, hand: ast, fuss: blau, fell: weiss,
+      gesicht: { x: 0.2, y: 0.07, z: 0.45, r: 0.085, mund: [0, -0.22, 0.47], breit: 1.3, wange: '#f7b8c4' },
+      schmuck(b, h) {
+        h.add(dreh(k.tube(0.09, 0.015, 0.42, moehre, [0, -0.04, 0.44], 14), PI / 2 + 0.06), k.group([0.03, 0.36, -0.02], k.lathe([[0, 0.42], [0.36, 0.41], [0.31, 0.02], [0.35, 0], [0.37, 0.05]], (_x, y) => (y < 0.09 ? rand : topf), [0, 0, 0], 32), k.torus(0.1, 0.03, rand, [0.4, 0.24, 0])));
+        b.add(dreh(k.torus(0.4, 0.13, rot, [0, 0.52, 0.02]), PI / 2), k.sdf(S.limb([0.2, 0.46, 0.42], [0.3, 0.0, 0.62], 0.1, 0.12), (_x, y) => (rest(y, 0.2) < 0.1 ? gruen : rot), [[-0.05, -0.2, 0.2], [0.55, 0.65, 0.85]], 0.04), ...[0.18, -0.06, -0.3].map((y) => k.ball(0.07, kohle, [-0.04, y, 0.6 + (y < 0 ? 0.05 : 0)], [1, 1, 0.6])));
+      },
+    };
+  },
 };
+const rest = (a: number, n: number) => ((a % n) + n) % n;
 const GANG = 6;
 
 export function puppe(k: Kit, id: Tier): Puppe {
@@ -228,11 +258,12 @@ export function puppe(k: Kit, id: Tier): Puppe {
   const skull = d.schnauze ? S.melt(0.12, S.egg(0, 0, 0, ...H), S.egg(...d.schnauze.at, ...d.schnauze.r)) : S.egg(0, 0, 0, ...H);
   const head = k.group([0, hy, 0.04], k.sdf(skull, d.fell, [[-H[0] - 0.15, -H[1] - 0.15, -H[2] - 0.15], [H[0] + 0.15, H[1] + 0.15, H[2] + 0.35]], 0.04)), f = gesicht(k, d.gesicht);
   head.add(f.g);
-  const arm = (s: number) => k.group([R[0] * 0.72 * s, 1.08, 0.04], k.sdf(S.limb([0, 0, 0], [0.2 * s, -0.42, 0.08], 0.135, 0.145), (_x, y) => (y < -0.36 ? d.hand : d.aermel), [[-0.5, -0.7, -0.3], [0.5, 0.3, 0.35]], 0.045)), armL = arm(-1), armR = arm(1);
+  const arm = (s: number) => d.aeste ? k.group([R[0] * 0.8 * s, 1.0, 0.1], k.tube(0.05, 0.035, 0.62, d.aermel, [0, 0, 0], 8), dreh(k.tube(0.03, 0.02, 0.22, d.aermel, [0, 0.42, 0], 6), 0, 0, 0.7), dreh(k.tube(0.03, 0.02, 0.2, d.aermel, [0, 0.36, 0], 6), 0, 0, -0.8)) : k.group([R[0] * 0.72 * s, 1.08, 0.04], k.sdf(S.limb([0, 0, 0], [0.2 * s, -0.42, 0.08], 0.135, 0.145), (_x, y) => (y < -0.36 ? d.hand : d.aermel), [[-0.5, -0.7, -0.3], [0.5, 0.3, 0.35]], 0.045)), armL = arm(-1), armR = arm(1);
   const leg = (s: number) => k.group([R[0] * 0.45 * s, 0.32, 0.02], ...(d.beinlos ? [] : [k.tube(0.13, 0.13, 0.26, d.fuss, [0, -0.22, 0], 14)]), k.sdf(S.egg(0.02 * s, -0.22, 0.09, 0.17, 0.115, 0.25), d.fuss, [[-0.3, -0.4, -0.3], [0.3, 0, 0.45]], 0.04)), beine = [leg(-1), leg(1)];
   const wedel: THREE.Object3D[] = []; d.schmuck?.(body, head, { armL, armR, wedel });
+  if (d.aeste) { for (const [a, s] of [[armL, -1], [armR, 1]] as const) a.children.forEach((c) => { const q = c.position.clone().applyAxisAngle(new THREE.Vector3(0, 0, 1), -s * 1.15); c.position.copy(q); c.rotation.z -= s * 1.15; }); }
   const w0 = wedel.map((w) => w.rotation.clone()), oben = k.group([0, 0, 0], body, head, armL, armR), root = k.group([0, 0, 0], oben, ...beine), z = d.s ?? 1; root.scale.setScalar(z);
-  const schwer = id === 'wendelin' || id === 'schorsch' ? 0.6 : id === 'daune' || id === 'pips' ? 1.5 : 1;
+  const schwer = id === 'wendelin' || id === 'schorsch' || id === 'schneemann' ? 0.6 : id === 'daune' || id === 'pips' ? 1.5 : 1;
   return {
     root, gesicht: f,
     akt({ clip, a, frame }) {

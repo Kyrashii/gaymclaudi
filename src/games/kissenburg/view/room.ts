@@ -36,7 +36,7 @@ function paintRoom() {
   return { color, normal };
 }
 const LAMPS: Rgb[] = ['#ffcf4f', '#ff8f7a', '#7fe3d6', '#c9b6ff', '#8fe08a'].map(rgb);
-const SEATS: [number, number, number][] = [[-34, 28, 0], [30, 30, Math.PI], [-66, 12, 0], [64, 14, Math.PI], [-8, 46, Math.PI / 2], [-92, 34, 0], [90, 36, Math.PI], [52, 52, Math.PI]];
+const SEATS: [number, number, number][] = [[-34, 28, 0], [30, 30, Math.PI], [-66, 12, 0], [64, 14, Math.PI], [-8, 46, Math.PI / 2], [-92, 34, 0], [90, 36, Math.PI], [52, 52, Math.PI], [8, 20, Math.PI / 2]];
 
 /** The pillow fort with everybody who lives there. */
 export class Room {
@@ -44,7 +44,7 @@ export class Room {
   constructor(private r: Renderer) { const p = paintRoom(); r.setImage('zimmer', p.color, p.normal); }
   /** Someone in the fort is glad about a tap. */
   tap(sx: number, sy: number, team: HeroId[]) { for (const [i, h] of team.entries()) { const [x, y] = SEATS[i]; if (Math.abs(sx + this.r.camX - (W / 2 + x)) < 14 && Math.abs(sy + this.r.camY - (532 + y - 12)) < 18) { this.hop.set(h, this.time); return h; } } return null; }
-  draw(dt: number, team: HeroId[], extra: boolean, o: { mid: number; shift?: number }) {
+  draw(dt: number, team: HeroId[], o: { mid: number; shift?: number }) {
     const { r } = this, t = (this.time += dt), at = r.atlas, cx = W / 2, look = (n: string, time = t, head?: number) => at.look(n, 'idle', time, head), want = 512 - o.mid;
     this.y = this.first ? want : damp(this.y, want, 6, dt); this.first = false;
     r.begin(cx - r.width / 2 + (o.shift ?? 0), Math.max(0, Math.min(H - r.height, this.y)));
@@ -54,9 +54,8 @@ export class Room {
     r.disc(cx, 536, 60, 12, rgb('#120c26'), 0.35); r.sprite(look('burg').frame, cx, 534);
     r.light(cx, 516, 92, rgb('#ffcf8a'), 0.95 + Math.sin(t * 2.3) * 0.04, 0.6); r.light(cx + 74, 300, 150, rgb('#a9c4ff'), 0.7, 0.7); r.light(cx, 470, 230, rgb('#ffcf9a'), 0.55, 1);
     const list = team.map((h, i) => ({ h: h as string, x: cx + SEATS[i][0], y: 532 + SEATS[i][1], head: SEATS[i][2], i }));
-    if (extra) list.push({ h: 'schnuffel', x: cx + 8, y: 552, head: Math.PI / 2, i: 9 });
     for (const a of list.sort((p, q) => p.y - q.y)) {
-      const since = t - (this.hop.get(a.h) ?? -9), rnd = Math.max(0, Math.sin(t * 0.9 + a.i * 2.1) - 0.93) * 60, z = since < 0.5 ? Math.abs(Math.sin(since * Math.PI * 4)) * 10 : rnd, f = look(a.h, t + a.i * 0.6, a.h === 'schnuffel' ? undefined : a.head);
+      const since = t - (this.hop.get(a.h) ?? -9), rnd = Math.max(0, Math.sin(t * 0.9 + a.i * 2.1) - 0.93) * 60, z = since < 0.5 ? Math.abs(Math.sin(since * Math.PI * 4)) * 10 : rnd, f = look(a.h, t + a.i * 0.6, a.head);
       r.disc(a.x, a.y + 1, 9, 3.6, rgb('#120c26'), 0.32); r.sprite(f.frame, a.x, a.y - z, { flip: f.flip, glow: a.h === 'luna' ? 0.5 : 0 });
       if (a.h === 'luna') r.light(a.x, a.y - 14, 60, rgb('#ffe08a'), 0.8, 0.6);
       if (since < 0.8) r.onTop(() => r.sprite(look('herzchen').frame, a.x, a.y - 34 - since * 18, { alpha: 1 - since }));

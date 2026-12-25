@@ -57,6 +57,9 @@
 - The fifth dungeon of Moosherz opens after the ending, so old saves that are finished have a reason to come back.
 - Gliding in Moosherz sits on the roll button: roll over an edge and the dandelion opens. A press up to 0.18 seconds late still counts.
 - The sky foes of Moosherz have pages in the beetle book but do not count for the professor's reward, so a finished book stays finished.
+- Time in Moosherz passes only outdoors and not during a race. A day takes nine minutes, and Oma's bed skips to the evening or the morning, so nobody has to wait for the night.
+- The medal times of the races in Moosherz come from a bot that runs each course in the tests: gold is just within its reach.
+- The bot in Moosherz takes a nap when it runs out of hearts, as the player does. More than three naps in a whole game fail the test.
 - Pfotenflitzer is live 3D with three.js. Every model is built in code from painted clay shapes, so there are no model files to load.
 - Pfotenflitzer accelerates by itself. One thumb steers, pulls far out to drift and taps for items; buttons for a second thumb are optional.
 - Pfotenflitzer lowers its resolution by itself when frames get slow, before anything stutters.
@@ -142,8 +145,12 @@
 - Knopfhausen: paths appear where many walk and make walking a little faster; paved ways are a choice, never a duty.
 - Knopfhausen: a plan starts as a ghost on a good free spot nearby. Most buildings then need a single tap on the check mark.
 - Knopfhausen: nobody dies. Unhappy Wusel move away, but the first six always stay, so no village is ever lost.
-- Knopfhausen: a building bot plays all ten chapters in the tests; numbers may change as long as it still wins each of them.
+- Knopfhausen: a building bot plays all chapters in the tests; numbers may change as long as it still wins each of them.
 - Knopfhausen: demo.json, the village behind the title, is a save of that bot. Make a new one if the shape of a save changes.
+- Knopfhausen: visitors from the big world only give. Ignoring them costs nothing, so they are a surprise and never a chore.
+- Knopfhausen: the collection belongs to the player, not to a village. Full pages open decorations everywhere, never anything that makes a chapter easier.
+- Knopfhausen: the three extra chapters open after chapters 6, 7 and 9, so players who are stuck still find something new.
+- Knopfhausen: goods that a goal or a wonder waits for are used up last. Otherwise a big village eats its own savings.
 - Sternputzer: the field is a fixed 212 by 372 px on every screen, so patterns, scores and medals mean the same on every phone.
 - Sternputzer: lifting the thumb slows time to a tenth and drains the shine multiplier. It is a rest for the hand, not a way to score.
 - Sternputzer: the ship fires by itself and follows the thumb relatively; the special sits on the left, away from the steering thumb, and also on double tap.
@@ -166,8 +173,42 @@
 - The midnight café counts points instead of coins and costs no day, so it can be played endlessly without upsetting the balance. Presents come once, for the round reached.
 - At midnight the helpers sleep. The charms decide how the kitchen plays, and records stay comparable.
 - Café stories after closing time come at most one per evening and never on an evening with a new friendship heart.
+- Sternputzer: every world has one kind of thing that floats through and changes the rules (fluff, milk, scrap, glass, ice, whirl). Friendly ones are aqua, and none of them has open eyes, so nobody takes them for a foe.
+- Sternputzer: the endless flight stops every third section for one of three finds. Its danger keeps growing past the point where the finds run out.
+- Sternputzer: hints sit right under the hearts, because the middle of the screen belongs to the foes.
 - Purzelwerk: its own small physics at 240 steps a second with its own sine, so a machine runs the same on every phone and stored solutions stay true.
 - Purzelwerk: the 3D models are drawn live at low resolution with the sprite pipeline's ramps, because every piece turns freely. Sheets for all angles would be far larger.
 - Purzelwerk: puzzles are found backwards by tools/build.mjs from tools/recipes.json: let Purzel run, hang a piece in his way, repeat. Each keeps its known way, the tests replay it and the hint shows it.
 - Purzelwerk: berries add up over several runs, so nobody has to catch all three at once.
 - Purzelwerk: KINDS, the letters in sim/share.ts and days.json only grow at the end. Shared links and the calendar depend on their order.
+- The rain mode of Pfützenpolka records the next song while the current one plays, and saves only between rounds.
+- The easiest level of Pfützenpolka never asks for two thumbs. New moves are explained when a chart first contains them, not at a fixed song.
+- Songs from the workshop of Pfützenpolka are a number, a style and a tempo, so a link is enough to share one.
+- Otterglück: a piece of hotel furniture is bought once and may stand on every floor, so decorating stays play and the purse only decides what is new.
+- Otterglück: cups lend everybody the same rod per sea, so medals measure hands and not upgrades. Catches count for the logbook but are let go.
+- Kissenburg: friends join in only on plain blows with a foe between them, so friendship rewards good positions instead of making everything stronger.
+- Kissenburg: riddles came from a search that plays random boards, sets the watte of foes to what the found way takes off, and drops boards with more than five ways. Only the boards and one way each are stored; a test walks every way.
+- Kissenburg: riddles are not saved midway and never touch a battle that waits; they need everybody in the crew who appears in them.
+- Hummelkick: the whole match is played with one thumb and no buttons: drag runs, a tap passes, a flick shoots, a bent flick curves. Time slows for a moment after the thumb lifts, so there is time to aim.
+- Hummelkick: shirts are rendered in two key colours and dyed at runtime (`view/faerben.ts`), so one sheet per animal serves every team and the player's own shirt.
+- Hummelkick: opponents never field the four starting animals, because the same animal in both teams was hard to tell apart.
+- Hummelkick: there are no fouls, corners or throw-ins; boards keep Hilde in play. A draw goes into golden goal with goals that grow until one falls.
+- Hummelkick: the simulation is deterministic and a bot can play both sides, so the tests play whole matches and solve every free kick.
+- Hortensia: a merge game without energy. Chests never run dry; rested ones only give better finds, so nobody has to wait or come back at a set time.
+- Hortensia: merging pulls in an equal neighbour of the new thing, and so on. That chain glow is what makes the place on the board matter, and it is previewed while dragging.
+- Hortensia: visitors never leave in anger, "Später" costs nothing, and anything put on the hoard can be taken back once.
+- Hortensia: the puzzle box uses the same board rules. All riddles were generated and picked by a solver; `rules.test.ts` proves the number of moves again.
+- Hortensia: sprites on the board are never scaled. Tablets and desktops show more of the cave and get larger menus instead.
+- Wünschelunke: Pfiffikus has levels and Moosherz looks from above, so the metroidvania is one connected side view world where abilities open old places.
+- Wünschelunke: `data/ways.json` holds a way through every door and to every find; the test replays them in the normal and the mirrored world. After changing rooms or movement: `WAYS=1 npx vitest run src/games/wuenschelunke/sim/ways.test.ts`.
+- Wünschelunke: upright the controls sit on their own panel below the picture, lying down they float over it.
+- Wünschelunke: rock is painted by code, not stored. A worker paints the neighbouring rooms ahead, so doors do not stutter on a phone.
+- Wünschelunke: the bubble jump can be reached before the pebble belly. That order was not planned, but nothing breaks, so it stays.
+- Dachs & Daune: the winter is a second volume after case 8, so the crane story keeps its ending. Badgers sleep in winter, and staying awake for the festival carries all six cases.
+- Dachs & Daune: a clue may hide its secret in one of three ways (turn, rub, piece together). All three share `geheim()`, so rules, hints and tests treat them alike.
+- Dachs & Daune: in a dark room only what the lantern showed when the finger came down can be touched, so nobody finds things by tapping blindly.
+- Silbenfischchen: a word is a thing with a picture. 320 things are drawn, and 433 more words float as clouds so that ways between pictures exist. Any other word is refused, because it could not stand on the page.
+- Silbenfischchen: pages are only data (seiten/seiten.ts). The par is the shortest way, and a test solves every page and its secret word. The same solver gives the hints, so a hint works from any state.
+- Silbenfischchen: the word ladder accepts 33,908 words of three to six letters from the CC0 list enz/german-wordlist, without insults. The list is loaded only when a page or ladder opens.
+- Silbenfischchen: hints are free to use but cost the third star. There are no timers and no lost pages.
+- Silbenfischchen: the daily page is rolled from the date, day 0 is 2026-12-24. Changing the word lists or the dice changes every later day.

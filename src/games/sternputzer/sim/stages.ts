@@ -2,6 +2,7 @@ import { Rng } from '@kit/math';
 import { BOSSES } from './bosses';
 import { WORLD_IDS, W, type BossId, type FoeId, type WorldId } from './data';
 import { aim, burst, chain, curtain, drip, once, petal, ring, spiral, stare } from './fire';
+import { GROUND } from './ground';
 import { cross, dive, dock, fall, hook, loop, orbit, snake, sway, swoop, wedge, zig, type PathOf } from './paths';
 import type { Script, Section, Stage, Wave } from './world';
 
@@ -175,6 +176,8 @@ export const STAGES: StageDef[] = [
     s(w(0, 'loechlein', 1, 0, dock(M, M, 82, 12), spiral(5, 0.14, 0.27, 72, 30, 0.6), soap), w(3, 'motte', 10, 0.2, orbit(M, 82, 66, 8, 1.4), once(), heart))),
 ];
 
+for (const x of STAGES) for (const [n, props] of Object.entries(GROUND[x.id] ?? {})) x.sections[Number(n)].props = props;
+
 export const stageOf = (id: string) => STAGES.find((x) => x.id === id)!;
 export const PIECES = STAGES.reduce((n, x) => n + x.pieces, 0);
 const plain = (sec: Section): Section => ({ ...sec, gold: false, waves: sec.waves.map((x) => ({ ...x, gold: undefined })) });
@@ -193,10 +196,12 @@ export const parade = (): Stage => ({ theme: 'loch', sections: WORLD_IDS.flatMap
 export function endless(seed: number): Stage {
   const make = (n: number): Section => {
     const rng = new Rng(seed + n * 7919);
-    if (n % 7 === 6) return { waves: [], boss: (['mama', 'wal', 'krabbe', 'tinto', 'yeti', 'schmuddel'] as const)[Math.floor(n / 7) % 6] };
-    const world = WORLD_IDS[Math.min(5, Math.floor(n / 5) + rng.int(0, 1))], sec = plain(rng.pick(rng.pick(STAGES.filter((x) => !x.boss && x.world === world)).sections));
+    const lap = Math.floor(n / 7);
+    if (n % 7 === 6) return { waves: [], boss: (['mama', 'wal', 'krabbe', 'tinto', 'yeti', 'schmuddel'] as const)[lap % 6] };
+    // Now and then somebody from the next sky drops in.
+    const world = WORLD_IDS[(lap + (n % 7 > 2 && rng.next() < 0.4 ? 1 : 0)) % 6], sec = plain(rng.pick(rng.pick(STAGES.filter((x) => !x.boss && x.world === world)).sections));
     return sec;
   };
   // Restored flights need the sections before them to count.
-  return { theme: 'staub', sections: [make(0)], more: make };
+  return { theme: 'staub', themeAt: (n) => WORLD_IDS[Math.floor(n / 7) % 6], sections: [make(0)], more: make };
 }

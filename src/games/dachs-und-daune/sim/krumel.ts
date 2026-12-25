@@ -6,8 +6,8 @@ export type Zufall = () => number;
 export const zufall = (seed: number): Zufall => { let a = seed >>> 0; return () => { a = (a + 0x6d2b79f5) >>> 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };
 export const mische = <T>(l: readonly T[], z: Zufall): T[] => { const a = [...l]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(z() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 const nimm = <T>(l: readonly T[], z: Zufall) => l[Math.floor(z() * l.length)];
-export const RUF: Record<Tier, string> = { daune: 'Daune', dachs: 'Herr Dachs', pauline: 'Pauline', fridolin: 'Fridolin', estella: 'Estella', pips: 'Pips', kasimir: 'Kasimir', ottilie: 'Ottilie', wendelin: 'Wendelin', finja: 'Finja', hanno: 'Hanno', schorsch: 'Schorsch', rocco: 'Rocco' };
-const GAESTE = TIERE.filter((t) => t !== 'daune' && t !== 'dachs');
+export const RUF: Record<Tier, string> = { daune: 'Daune', dachs: 'Herr Dachs', pauline: 'Pauline', fridolin: 'Fridolin', estella: 'Estella', pips: 'Pips', kasimir: 'Kasimir', ottilie: 'Ottilie', wendelin: 'Wendelin', finja: 'Finja', hanno: 'Hanno', schorsch: 'Schorsch', rocco: 'Rocco', olga: 'Olga', schneemann: 'Der Schneemann' };
+const GAESTE = TIERE.filter((t) => t !== 'daune' && t !== 'dachs' && t !== 'schneemann');
 
 /* ---- Wer sitzt wo? ---- */
 export interface Gabe { ding: Ding; wen: string }
@@ -84,8 +84,8 @@ export function flunkerfall(stufe: number, z: Zufall): Flunkerfall {
 
 /* ---- Fundbüro ---- */
 export interface Fundfall { art: 'fund'; stufe: number; ort: Ort; liegt: { ding: Ding; at: Punkt; links: boolean }[]; gesucht: Ding[] }
-export const FUNDSACHEN: Ding[] = ['torte', 'muetze', 'kanne', 'tee', 'buch', 'feder', 'stoepsel', 'spieldose', 'schluessel', 'kranich', 'socke', 'flasche', 'kette', 'lok', 'turm', 'teekanne', 'globus', 'fischglas', 'kaktus', 'radio', 'pokal', 'vase', 'wecker', 'laterne', 'schere', 'oel', 'keks', 'hut', 'koffer', 'marke'];
-const FUNDORTE: Ort[] = ['baeckerei', 'marktplatz', 'waschsalon', 'garten', 'theater', 'unterbuehne', 'speisewagen', 'schlafwagen', 'hafen', 'leuchtturm', 'werkstatt', 'troedel', 'bibliothek', 'buero'];
+export const FUNDSACHEN: Ding[] = ['torte', 'muetze', 'kanne', 'tee', 'buch', 'feder', 'stoepsel', 'spieldose', 'schluessel', 'kranich', 'socke', 'flasche', 'kette', 'lok', 'turm', 'teekanne', 'globus', 'fischglas', 'kaktus', 'radio', 'pokal', 'vase', 'wecker', 'laterne', 'schere', 'oel', 'keks', 'hut', 'koffer', 'marke', 'schlitten', 'moehre', 'wachs', 'paket', 'leim', 'stern', 'rakete', 'wolle', 'stecker'];
+const FUNDORTE: Ort[] = ['baeckerei', 'marktplatz', 'waschsalon', 'garten', 'theater', 'unterbuehne', 'speisewagen', 'schlafwagen', 'hafen', 'leuchtturm', 'werkstatt', 'troedel', 'bibliothek', 'buero', 'wintermarkt', 'eissee', 'postamt'];
 /** `feste`: places in a room where things can stand, besides the floor. */
 export function fundfall(stufe: number, z: Zufall, feste: (ort: Ort) => Punkt[]): Fundfall {
   const ort = nimm(FUNDORTE, z), viele = [9, 13, 17][stufe], n = [4, 5, 6][stufe], dinge = mische(FUNDSACHEN, z).slice(0, viele), orte: Punkt[] = [];

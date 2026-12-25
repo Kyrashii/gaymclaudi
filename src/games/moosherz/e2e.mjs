@@ -58,6 +58,18 @@ export default async ({ page, check, drag }) => {
   await page.waitForTimeout(300);
   check((await game('w.time')) > t, 'the bag does not close');
 
+  // A race: from the post through the card to a medal that is kept.
+  await page.evaluate(() => { const g = __game.debug, t = g.world.area.things.find((q) => q.k === 'start' && q.s.run === 'dorf'); g.enter('welt', { x: t.x, y: t.y + 12 }); g.world.hero.aim = -Math.PI / 2; g.world.hero.safe = 99; });
+  await page.waitForTimeout(400);
+  await page.locator('.mh-attack').tap();
+  await page.getByText('Los geht’s').tap();
+  await page.waitForFunction(() => __game.debug.world.race?.time > 0);
+  // The course itself is run by the bot in the unit tests.
+  await page.evaluate(() => { const w = __game.debug.world; w.emit({ t: 'finish', run: 'dorf', time: 25 }); w.race = null; });
+  await page.getByText('Fertig', { exact: true }).tap();
+  await page.waitForFunction(() => __game.debug.mode === 'play');
+  check((await game('s.runs.dorf')) === 25, 'a race leaves no time behind');
+
   // A closed tab costs nothing.
   await game('(s.coins = 77, g.store())');
   const at = await game('[w.hero.x, w.hero.y]');
@@ -66,5 +78,5 @@ export default async ({ page, check, drag }) => {
   await page.locator('.mh-bottom .key').first().tap();
   await page.waitForFunction(() => __game.debug.mode === 'play');
   const now = await game('[w.hero.x, w.hero.y]');
-  check((await game('s.coins')) === 77 && Math.hypot(now[0] - at[0], now[1] - at[1]) < 40, 'the walk does not go on where it stopped');
+  check((await game('s.coins')) === 77 && (await game('s.runs.dorf')) === 25 && Math.hypot(now[0] - at[0], now[1] - at[1]) < 40, 'the walk does not go on where it stopped');
 };

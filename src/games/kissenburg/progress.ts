@@ -3,6 +3,7 @@ import { HERO_ORDER, MAX_LEVEL, PATCHES, SECOND_PATCH, TALENT_LEVELS, type FoeId
 import type { Recruit, State } from './sim/battle';
 import { MISSIONS, missionIndex, missionOf, type Chapter } from './sim/maps';
 import { towerLevel } from './sim/tower';
+import { HEARTS, PAIRS, heartsFor, type Pair } from './sim/friends';
 
 export interface Grown { level: number; xp: number; talents: number[]; patches: string[] }
 /** Stars as bits: 1 won, 2 nobody out, 4 in time. */
@@ -10,8 +11,9 @@ export interface ProgressData {
   heroes: Partial<Record<HeroId, Grown>>; stars: Record<string, number>; hard: Record<string, number>;
   /** Buttons already collected, as tile numbers per mission. */ found: Record<string, number[]>;
   buttons: number; owned: string[]; squad: HeroId[]; tower: { best: number; paid: number }; met: FoeId[]; tips: string[]; told: string[]; speed: number; threat: boolean; ended: boolean;
+  /** Friendship points by pair, talks already heard, riddles solved. */ bonds: Record<string, number>; heard: string[]; nuts: string[];
 }
-export const FRESH: ProgressData = { heroes: {}, stars: {}, hard: {}, found: {}, buttons: 0, owned: [], squad: ['oskar', 'lotte'], tower: { best: 0, paid: 0 }, met: [], tips: [], told: [], speed: 1, threat: false, ended: false };
+export const FRESH: ProgressData = { heroes: {}, stars: {}, hard: {}, found: {}, buttons: 0, owned: [], squad: ['oskar', 'lotte'], tower: { best: 0, paid: 0 }, met: [], tips: [], told: [], speed: 1, threat: false, ended: false, bonds: {}, heard: [], nuts: [] };
 /** A battle that was left. Undo steps are not kept. */
 export type Saved =
   | { kind: 'karte'; id: string; hard: boolean; squad: Recruit[]; seed: number; state: State; picked: number[] }
@@ -22,7 +24,11 @@ const count = (bits: number) => (bits & 1) + ((bits >> 1) & 1) + ((bits >> 2) & 
 
 /** Everything that outlives a battle. */
 export class Progress {
-  constructor(private save: Save<ProgressData>) { for (const h of ['oskar', 'lotte'] as const) this.data.heroes[h] ??= { level: 1, xp: 0, talents: [], patches: [] }; }
+  constructor(private save: Save<ProgressData>) { for (const h of ['oskar', 'lotte'] as const) this.data.heroes[h] ??= { level: 1, xp: 0, talents: [], patches: [] };
+    // Older saves know neither friendship nor riddles, and Schnuffel only as a guest.
+    this.data.bonds ??= {}; this.data.heard ??= []; this.data.nuts ??= [];
+    if (this.finished) this.data.heroes.schnuffel ??= { level: 11, xp: 0, talents: [], patches: [] };
+  }
   get data() { return this.save.data; }
   write() { this.save.write(); }
 
@@ -69,6 +75,24 @@ export class Progress {
       if (level > g.level || (level === g.level && xp > g.xp)) Object.assign(g, { level, xp: level >= MAX_LEVEL ? 0 : xp });
     }
   }
+  /* friends */
+  hearts(id: string) { return heartsFor(this.data.bonds[id]); }
+  get bondLevels() { return Object.fromEntries(Object.entries(this.data.bonds).map(([id, n]) => [id, heartsFor(n)])); }
+  /** Everybody who came along got closer, and those who helped each other most of all. Returns pairs with a new heart. */
+  befriend(team: string[], near: Record<string, number>) {
+    const up: { pair: Pair; hearts: number }[] = [];
+    for (const pair of PAIRS) {
+      if (!team.includes(pair.a) || !team.includes(pair.b)) continue;
+      const old = this.data.bonds[pair.id] ?? 0, now = Math.min(HEARTS[2], old + 2 + (near[pair.id] ?? 0)); this.data.bonds[pair.id] = now;
+      if (heartsFor(now) > heartsFor(old)) up.push({ pair, hearts: heartsFor(now) });
+    }
+    return up;
+  }
+  /** Talks that wait to be heard. */
+  get talks() { return PAIRS.filter((p) => this.hearts(p.id) > 0 && !this.data.heard.includes(p.id) && this.data.heroes[p.a] && this.data.heroes[p.b]); }
+  heard(id: string) { if (!this.data.heard.includes(id)) { this.data.heard.push(id); this.write(); } }
+  crack(id: string) { if (this.data.nuts.includes(id)) return false; this.data.nuts.push(id); this.data.buttons++; this.write(); return true; }
+
   /** Books a won mission. Returns what is new. */
   finish(m: Chapter, hard: boolean, bits: number, picked: number[]) {
     const book = hard ? this.data.hard : this.data.stars, before = book[m.id] ?? 0, fresh = count(before | bits) - count(before), first = !(before & 1);

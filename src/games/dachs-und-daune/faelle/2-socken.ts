@@ -28,7 +28,7 @@ rocco: Jeden Montagabend ist die Kiste mit den einzelnen Socken leer. Seit drei 
   ],
   spuren: {
     schild: { name: 'Schild an der Kiste', ding: 'schild', text: 'Ein Holzschild an einer Schnur. Vorne ist ein Geschenk aufgemalt: „Zu verschenken!“', dreh: { ding: 'schild', seite: 8, tipp: 'Was steht wohl auf der Rückseite?', fund: '„Einzelne Socken. Bitte NICHT mitnehmen!“ Das Schild hat zwei Seiten!', gibt: ['w-schild'] } },
-    ventilator: { name: 'Ventilator', ding: 'ventilator', text: 'Er hängt genau über der Sockenkiste. An der Zeitschaltuhr klebt ein Zettel: „Nur montags, Trockentag.“' },
+    ventilator: { name: 'Ventilator', ding: 'ventilator', text: 'Er hängt genau über der Sockenkiste. Die Zeitschaltuhr ist völlig eingestaubt.', wisch: { ding: 'ventilator', decke: 'staub', tipp: 'Reib den Staub mit dem Finger weg.', fund: 'An der Uhr klebt ein Zettel: „Nur montags, Trockentag!“' } },
     erde: { name: 'Gartenerde', ding: 'erde', text: 'Krümel von dunkler Erde neben der Sockenkiste. Darin stecken kleine Salatsamen. Im Waschsalon wächst sonst nur Schimmel.' },
     waschkarte: { name: 'Waschkarte', ding: 'waschkarte', text: 'Sie lag halb unter der Maschine. „Zehnmal waschen, einmal gratis.“', dreh: { ding: 'waschkarte', seite: 8, tipp: 'Hinten sind Stempel. Dreh sie um.', fund: '„H. L.“, dazu drei frische Stempel. Alle von einem Montag!' } },
     frost: { name: 'Thermometer', ding: 'thermometer', text: 'Der blaue Zeiger zeigt die kälteste Nacht: zwei Grad unter null. Brrr.' },
@@ -37,7 +37,7 @@ rocco: Jeden Montagabend ist die Kiste mit den einzelnen Socken leer. Seit drei 
   },
   fragen: [
     { id: 'kiste', wer: 'rocco', frage: 'Was ist das für eine Kiste?', text: `rocco: Meine Waisenkiste! Da warten einzelne Socken, bis ihr Partner wieder auftaucht.\nrocco: Und auf dem Schild steht klipp und klar, dass man sie nicht mitnehmen darf!`, gibt: ['s-schild', 'w-klau'] },
-    { id: 'montag', wer: 'rocco', frage: 'Was ist montags anders?', wenn: ['ventilator'], text: `rocco: Montags ist Trockentag. Da läuft oben der große Ventilator, damit die Leine schneller trocknet. Finja hat ihn eingebaut.`, gibt: ['w-tag'] },
+    { id: 'montag', wer: 'rocco', frage: 'Was ist montags anders?', wenn: ['ventilator!'], text: `rocco: Montags ist Trockentag. Da läuft oben der große Ventilator, damit die Leine schneller trocknet. Finja hat ihn eingebaut.`, gibt: ['w-tag'] },
     { id: 'maschine', wer: 'finja', frage: 'Fressen die Maschinen Socken?', text: `finja: Quatsch! Ich habe alle vier auseinandergebaut. Drei Knöpfe, ein Löffel, ein halber Keks. Keine einzige Socke.\nfinja: Aber der Ventilator pustet jetzt wie ein Drache. Montags fliegt hier alles rum, was nicht festgenagelt ist!`, gibt: ['s-maschine', 'w-wind'] },
     { id: 'estella', wer: 'estella', frage: 'Haben Sie die Kiste gesehen?', text: `estella: Letzten Montag, ja. „Zu verschenken“ stand auf dem Schild. Ich habe mich noch gewundert. Rocco verschenkt sonst nicht mal Seifenblasen.`, gibt: ['s-geschenk'] },
     { id: 'pips', wer: 'pips', frage: 'Hast du jemanden gesehen?', text: `pips: Ganz viele! Die mit den nassen Haaren und die mit der Decke und den mit den langen Ohr…\npips verlegen: Hihi. Also ich sage immer: Detektive müssen selber gucken!`, gibt: [] },

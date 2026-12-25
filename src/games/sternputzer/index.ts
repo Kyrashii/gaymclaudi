@@ -3,6 +3,8 @@ import atlasJson from './art/atlas.json';
 import colorUrl from './art/atlas.png?url';
 import normalUrl from './art/atlas.n.png?url';
 import { FRESH, NO_TRIP, Progress, type Mode, type Trip } from './progress';
+import { PROPS } from './sim/ground';
+import { PERKS } from './sim/perks';
 import { Bot } from './sim/bot';
 import { SHIPS, WORLDS, WORLD_RANK, type WorldId } from './sim/data';
 import { STAGES, daily, daySeed, endless, parade, stageOf } from './sim/stages';
@@ -18,7 +20,7 @@ const create: CreateGame = async (ctx) => {
   const { audio, haptic, input } = ctx;
   const [atlas, font] = await Promise.all([Atlas.load(atlasJson as AtlasJson, colorUrl, normalUrl), pixelFont('Jersey', 13)]);
   const view = new View(new Renderer(ctx.canvas, atlas, font), ctx.view), progress = new Progress(ctx.save('fortschritt', FRESH)), kept = ctx.save('flug', NO_TRIP);
-  let mode: 'title' | 'flight' | 'end' = 'title', world!: World, trip: Trip | null = null, clock = 0, wait = 0, after: (() => void) | null = null, hint = 0, frames = 0, bot = new Bot(), auto = false;
+  let mode: 'title' | 'flight' | 'end' = 'title', world!: World, trip: Trip | null = null, clock = 0, wait = 0, after: (() => void) | null = null, hint = 0, frames = 0, sky: WorldId | null = null, bot = new Bot(), auto = false;
 
   const ui = new Ui(ctx.ui, atlas, progress, {
     sound: (k) => play(audio, k),
@@ -75,7 +77,7 @@ const create: CreateGame = async (ctx) => {
     ui.close(); ui.hud(true, world); ctx.pausable(true); input.release();
     ui.toast(t.mode === 'flug' ? stageOf(t.stage).name : t.mode === 'tag' ? `Tagesflug mit ${SHIPS[t.ship].name}` : ui.tripName(t));
     if (!progress.data.hints) hint = HINTS.length;
-    play(audio, 'start'); audio.layer('drums', 1); audio.layer('hot', 0); audio.play(SONGS[stage.theme]);
+    play(audio, 'start'); audio.layer('drums', 1); audio.layer('hot', 0); sky = world.theme; audio.play(SONGS[sky]);
   }
   function forget() { kept.data.trip = null; kept.data.at = null; kept.write(); }
   function finish() {
@@ -113,8 +115,12 @@ const create: CreateGame = async (ctx) => {
       case 'boss': play(audio, 'boss'); haptic('thud'); audio.play(e.id === 'schmuddel' ? SONGS.finale : SONGS.boss); audio.layer('hot', 0); ui.bossIntro(e.id); break;
       case 'cast': play(audio, 'cast'); break;
       case 'phase': play(audio, 'phase'); haptic('thud'); if (e.n > 1) audio.layer('hot', 1); break;
-      case 'bossdown': play(audio, 'bigpop'); play(audio, 'phase'); haptic('cheer'); progress.meet(e.id); ui.bye(e.id); audio.play(SONGS[world.stage.theme]); break;
-      case 'section': if (world.checkpoint && trip) { kept.data.trip = trip; kept.data.at = world.checkpoint; kept.write(); } audio.layer('hot', e.n >= world.stage.sections.length - 1 || (world.stage.more && e.n > 8) ? 1 : 0); if (world.stage.more && e.n && e.n % 5 === 0) ui.toast(`Abschnitt ${e.n + 1}`); break;
+      case 'bossdown': play(audio, 'bigpop'); play(audio, 'phase'); haptic('cheer'); progress.meet(e.id); ui.bye(e.id); audio.play(SONGS[world.theme]); break;
+      case 'section': if (world.checkpoint && trip) { kept.data.trip = trip; kept.data.at = world.checkpoint; kept.write(); } audio.layer('hot', e.n >= world.stage.sections.length - 1 || (world.stage.more && e.n > 8) ? 1 : 0); if (world.stage.more && e.n && sky !== world.theme) { sky = world.theme; audio.play(SONGS[sky]); ui.toast(`Abschnitt ${e.n + 1}: ${WORLDS[sky].name}`, 3); } break;
+      case 'choose': play(audio, 'find'); haptic('tick'); finger = null; input.release(); ui.choose(world, (id) => { world.choose(id); drain(true); }); break;
+      case 'perk': ui.close(); play(audio, 'soap'); lastDown = -1; ui.toast(PERKS[e.id].name); break;
+      case 'prop': if (!progress.data.seen.includes(e.kind)) { progress.data.seen.push(e.kind); ui.tell(PROPS[e.kind].text); } break;
+      case 'burst': play(audio, e.kind === 'eis' ? 'crack' : 'fluff', Math.min(12, e.n)); break;
       case 'won': play(audio, 'won'); haptic('cheer'); audio.play(null); wait = 1.7; after = finish; break;
     }
   }
@@ -138,6 +144,7 @@ const create: CreateGame = async (ctx) => {
       }
       if (mode !== 'flight') return;
       if (after) { const f = after; pace = 1; world.step(dt, 0, 0); drain(true); if ((wait -= dt) <= 0 && after === f) { after = null; f(); } return; }
+      if (world.choice && !auto) { dx = dy = 0; return; }
       if (auto) { const [x, y] = bot.move(world, dt); dx += x; dy += y; keys = true; }
       const a = auto ? { x: 0, y: 0 } : input.axis(), run = input.keys.has('ShiftLeft') || input.keys.has('ShiftRight') ? 95 : 215;
       if (a.x || a.y) { keys = true; dx += a.x * run * dt; dy += a.y * run * dt; }
@@ -148,7 +155,7 @@ const create: CreateGame = async (ctx) => {
       world.step(dt * pace, dx, dy); dx = dy = 0;
       drain(true);
       ui.tick(world, resting && idle > 0.5);
-      if (progress.data.hints && hint < HINTS.length && world.time > HINTS[hint][0]) { ui.toast(HINTS[hint][1], 4); if (++hint === HINTS.length) { progress.data.hints = false; progress.write(); } }
+      if (progress.data.hints && hint < HINTS.length && world.time > HINTS[hint][0]) { ui.tell(HINTS[hint][1]); if (++hint === HINTS.length) { progress.data.hints = false; progress.write(); } }
     },
     render(alpha, dt) { view.draw(world, mode === 'end' || view.freeze > 0 || view.slow > 0 ? 0 : alpha, Math.min(dt, 0.05), { hud: mode === 'flight', still: mode === 'flight' ? pace : 1 }); },
     pause() { progress.write(); },

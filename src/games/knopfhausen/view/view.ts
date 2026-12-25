@@ -1,11 +1,12 @@
 import { clamp, damp, hash2, lerp, rgb, type Renderer, type Rgb } from '@kit';
 import { NODES, bau, isWay, type BauId, type Plan, type Season } from '../sim/data';
+import { FEST_TIME, GUESTS, type Guest } from '../sim/besuch';
 import { T } from '../sim/maps';
 import type { Ev, House, World, Wusel } from '../sim/world';
 import { ICONS } from '../ui/icons';
 import { Ground, RIM, TILE } from './ground';
 
-interface Bit { x: number; y: number; z: number; vx: number; vy: number; vz: number; g: number; t: number; life: number; c: Rgb; size: number; kind?: 'heart' | 'spark' | 'smoke' | 'note' | 'icon'; icon?: string; text?: string }
+interface Bit { x: number; y: number; z: number; vx: number; vy: number; vz: number; g: number; t: number; life: number; c: Rgb; size: number; kind?: 'heart' | 'star' | 'spark' | 'smoke' | 'note' | 'icon'; icon?: string; text?: string }
 interface Thing { y: number; draw(): void }
 export interface Shown { sel: House | null; who: Wusel | null; ghost: { p: Plan; x: number; y: number; ok: boolean; id: number } | null; brush: boolean; quiet: boolean }
 
@@ -15,21 +16,27 @@ const LEAVES: Record<Season, Rgb[]> = { fruehling: ['#ffc3d4', '#ffffff'].map(rg
 /** Part of the day and the colour of its light. */
 const DAY: [number, Rgb][] = [[0, [1, 0.93, 0.86]], [0.08, [1.03, 1.01, 0.97]], [0.5, [1.04, 1.02, 0.98]], [0.62, [1.06, 0.92, 0.78]], [0.7, [0.86, 0.67, 0.75]], [0.78, [0.44, 0.45, 0.76]], [0.92, [0.4, 0.43, 0.75]], [1, [1, 0.93, 0.86]]];
 const HAT: Partial<Record<BauId, string>> = { zweigler: 'sammler', brunnen: 'sammler', beerler: 'krempe', puster: 'krempe', hummeln: 'krempe', hafer: 'krempe', minze: 'krempe', gaertner: 'krempe', kiesler: 'helm', angler: 'matrose', badetasse: 'matrose', spitzer: 'bleistift', spule: 'bleistift', papierer: 'bleistift', tinte: 'bleistift', buecherei: 'bleistift', muehle: 'koch', toaster: 'koch', teestube: 'koch', glas: 'koch', kerzler: 'koch', strick: 'bommel' };
+/** Height of the saddle on the snail. */
+const RIDE = 50;
 /** Pixels a hat lifts with its head, per frame of a clip. */
 const BOB: Record<string, number[]> = { walk: [0, 1.4, 1.4, 0, 1.4, 1.4], dance: [0, 2.3, 2.3, 0, 2.3, 2.3], sit: [-1, -1], idle: [0], work: [0] };
+/** These move all day. */
+const LIVELY = new Set<BauId>(['kerzler', 'kreisel', 'feuer', 'karussell', 'drache', 'schneekugel']);
 /** Where smoke leaves a house, in pixels from its foot. */
 const SMOKE: Record<string, [number, number]> = { stiefel: [-19, 58], 'haus-2': [12, 48], toaster: [0, 34], kerzler: [0, 50], teestube: [-2, 32], badetasse: [0, 26], glas: [0, 34] };
 
 export class View {
   t = 0; /** Middle of the picture in tiles. */ x = 0; y = 0; w = 216; h = 400;
   bits: Bit[] = []; ground: Ground | null = null;
+  /** Seconds the cat goes on purring, how dark a feast makes the sky. */
+  private purr = 0; private feast = 0; private rocket = 0;
   private world: World | null = null; private pops = new Map<number, number>(); private shakes = new Map<number, number>(); private wild: { x: number; y: number; f: number; big: boolean; tall: boolean }[][] = [];
   private crow = 0; private bugs = Array.from({ length: 12 }, (_, i) => ({ x: 0, y: 0, a: i * 1.7, on: false })); private fly: [number, number] | null = null;
   constructor(readonly r: Renderer) {}
 
   /** Shows another village. */
   open(w: World) {
-    this.world = w; this.ground = new Ground(w); this.r.setGround(this.ground.image); this.bits = []; this.pops.clear(); this.shakes.clear(); this.crow = w.s.crow.here ? 9 : 0; this.fly = null;
+    this.world = w; this.ground = new Ground(w); this.r.setGround(this.ground.image); this.bits = []; this.pops.clear(); this.shakes.clear(); this.crow = w.s.crow.here ? 9 : 0; this.fly = null; this.purr = 0; this.feast = 0;
     this.x = w.boot.x + 1.5; this.y = w.boot.y + 1.5;
     const s = w.size, at = (x: number, y: number) => this.ground!.land(x, y); this.wild = [];
     for (let y = -RIM; y < s + RIM; y++) {
@@ -71,6 +78,12 @@ export class View {
       case 'pick': { const t = Math.floor(e.y) * this.world!.size + Math.floor(e.x); this.shakes.set(t, 0.28); this.burst(e.x, e.y, e.k === 'fels' ? [C.stone] : e.k === 'puste' ? [C.white] : [C.leaf], 3, 45, 18); break; }
       case 'hammer': this.burst(e.x, e.y - 0.4, [C.wood, C.dust], 3, 50, 20); break;
       case 'fund': this.float(e.x, e.y - 0.8, 'knopf', `+${e.n}`); this.sparkle(e.x, e.y - 0.3, 14); break;
+      case 'guest': {
+        const g = e.g, big = g.k === 'kater'; if (e.what === 'hand') { if (big) this.purr = 1.6; this.hearts(g.x + (big ? (Math.random() - 0.5) * 4 : 0), g.y - (big ? 2.6 : 2.2), 2); }
+        if (e.what === 'froh') { this.purr = 6; this.hearts(g.x, g.y - 2, 14); this.sparkle(g.x, g.y - 1.6, 18); this.burst(g.x, g.y - 1, CONFETTI, 26, 130, 60); }
+        if (e.what === 'da' && big) this.burst(g.x, g.y, [C.dust, C.smoke], 26, 40, 70); break;
+      }
+      case 'fest': this.sparkle(e.b.x + 1, e.b.y + 1, 18); break;
       case 'born': if (e.b) this.hearts(e.w.x, e.w.y - 1, 2); break;
       case 'crow': this.crow = e.here ? 0.001 : -0.001; break;
       case 'wish': if (e.done) { const w = this.world!.s.folk.find((q) => q.id === e.wish.who); if (w) { this.hearts(w.x, w.y - 1, 8); this.sparkle(w.x, w.y - 0.6, 12); } } break;
@@ -79,7 +92,8 @@ export class View {
 
   /* ------------------------------------------------ one picture */
   draw(dt: number, o: Shown) {
-    const w = this.world!, { r } = this, vw = this.w, vh = this.h, s = w.size, season = w.season, snow = season === 'winter', dark = w.scene.dark ? 1 : clamp((w.hour - 0.66) / 0.1) * (1 - clamp((w.hour - 0.94) / 0.06));
+    const w = this.world!, { r } = this, vw = this.w, vh = this.h, s = w.size, season = w.season, snow = season === 'winter', dark = w.scene.dark ? 1 : Math.max(this.feast, clamp((w.hour - 0.66) / 0.1) * (1 - clamp((w.hour - 0.94) / 0.06)));
+    this.feast = clamp(this.feast + (w.s.fest ? dt : -dt) * 0.6);
     this.t += dt; const time = this.t;
     if (this.fly) { this.x = damp(this.x, this.fly[0], 7, dt); this.y = damp(this.y, this.fly[1], 7, dt); if (Math.hypot(this.x - this.fly[0], this.y - this.fly[1]) < 0.05) this.fly = null; }
     this.keepIn();
@@ -111,7 +125,7 @@ export class View {
     for (const m of [this.shakes, this.pops]) for (const [k, v] of m) if (v - dt <= 0) m.delete(k); else m.set(k, v - dt);
 
     for (const h of w.s.houses) if (sees(h.x + 1, h.y + 1, 6, 4)) this.house(w, h, dt, add, o, dark, tail, veil);
-    this.folk(w, dt, add, o, sees);
+    this.folk(w, dt, add, o, sees); this.guest(w, dt, add, o, dark); if (w.s.fest) this.party(w, dt);
     if (w.scene.dark) for (let i = 0; i < 9; i++) { const x = hash2(i, 1, 71) * s, y = hash2(i, 2, 71) * s; if (w.land.ground[Math.floor(y) * s + Math.floor(x)] !== T.Wasser && !w.occ[Math.floor(y) * s + Math.floor(x)] && sees(x, y, 7, 5)) add(y + 0.3, () => r.sprite(this.still('rhabarber', i % 2), x * TILE, (y + 0.3) * TILE, { alpha: 0.55 * veil })); }
     things.sort((a, b) => a.y - b.y); for (const t of things) t.draw();
     this.kora(w, dt); this.insects(w, dt, cx, cy, dark); this.particles(dt);
@@ -120,7 +134,8 @@ export class View {
     let i = 1; while (i < DAY.length - 1 && DAY[i][0] < w.hour) i++;
     const [a, p] = DAY[i - 1], [b, q] = DAY[i], k = clamp((w.hour - a) / (b - a)), wet = snow ? [0.97, 0.99, 1.04] : w.s.weather === 'regen' ? [0.82, 0.88, 0.98] : [1, 1, 1], lit = o.ghost && w.scene.dark ? 0.12 : 0;
     const amb: Rgb = w.scene.dark ? [0.3 + lit, 0.38 + lit, 0.5 + lit] : [lerp(p[0], q[0], k) * wet[0], lerp(p[1], q[1], k) * wet[1], lerp(p[2], q[2], k) * wet[2]];
-    r.end({ ambient: amb, haze: [0.05, 0.03, 0.02], vignette: 0.1 + dark * 0.24 });
+    const f = w.scene.dark ? 0 : this.feast;
+    r.end({ ambient: [lerp(amb[0], 0.46, f), lerp(amb[1], 0.42, f), lerp(amb[2], 0.72, f)], haze: [0.05, 0.03, 0.02], vignette: 0.1 + dark * 0.24 });
   }
 
   private house(w: World, h: House, dt: number, add: (y: number, f: () => void) => void, o: Shown, dark: number, tail: string, veil: number) {
@@ -140,13 +155,14 @@ export class View {
         if (up > 0) { const fx = Math.sin(clamp((w.hour - 0.5) / 0.4) * Math.PI * 2) * 60 * up; add(sort + 3, () => r.sprite(this.still('ballonfahrt'), x + fx, y - up * 62 - Math.sin(time) * 2, { alpha })); }
         else sprite(h.k + tail, h.ok ? 3 : h.tier - 1, h.k === 'ballon' && h.ok ? Math.round(Math.max(0, Math.sin(time * 1.3))) : 0);
       } else if (!h.ok) sprite(`baustelle-${b.w}${tail}`, 0);
-      else if (h.k === 'haus') sprite(`haus-${h.tier}${tail}`, 0); else sprite(h.k + tail, anim(h.k + tail, h.k === 'kerzler' || h.k === 'kreisel' || h.hum > 0));
+      else if (h.k === 'haus') sprite(`haus-${h.tier}${tail}`, 0); else sprite(h.k + tail, anim(h.k + tail, LIVELY.has(h.k) || h.hum > 0));
     }
     if (h.ok && !moving) {
       const homey = h.k === 'haus' || h.k === 'stiefel', n = h.k === 'haus' ? `haus-${h.tier}` : h.k;
-      if (homey) lamp(0, 10, 42, 0.75); else if (h.k === 'laterne') { lamp(0, 10, 78, 0.95, C.glow); } else if (h.k === 'kerzler') lamp(0, 38, 58, 0.9); else if (h.k === 'leuchtturm') { lamp(0, 92, 100, 1.1); const a = time * 0.7; for (let i = 1; i < 5; i++) lamp(Math.cos(a) * i * 34, 60 + Math.sin(a) * i * 20 - i * 14, 26 + i * 8, 0.6, C.pale); } else if (h.k === 'lichterbaum') for (let i = 0; i < 4; i++) lamp([-18, 16, -6, 4][i], [22, 30, 48, 68][i], 52, 0.55 + Math.sin(time * 5 + i * 2) * 0.12, i % 2 ? C.warm : C.pink); else if (b.jobs) lamp(0, 9, 26, 0.5);
+      if (homey) lamp(0, 10, 42, 0.75); else if (h.k === 'laterne') { lamp(0, 10, 78, 0.95, C.glow); } else if (h.k === 'kerzler') lamp(0, 38, 58, 0.9); else if (h.k === 'feuer') lamp(0, 14, (w.s.fest?.b === h.id ? 132 : 92) + Math.sin(time * 9) * 3, 1); else if (h.k === 'schneekugel') lamp(0, 18, 52, 0.8, C.glint); else if (h.k === 'leuchtturm') { lamp(0, 92, 100, 1.1); const a = time * 0.7; for (let i = 1; i < 5; i++) lamp(Math.cos(a) * i * 34, 60 + Math.sin(a) * i * 20 - i * 14, 26 + i * 8, 0.6, C.pale); } else if (h.k === 'lichterbaum') for (let i = 0; i < 4; i++) lamp([-18, 16, -6, 4][i], [22, 30, 48, 68][i], 52, 0.55 + Math.sin(time * 5 + i * 2) * 0.12, i % 2 ? C.warm : C.pink); else if (b.jobs) lamp(0, 9, 26, 0.5);
       const m = SMOKE[n]; if (m && (h.hum > 0 || (homey && (dark > 0.2 || tail) && !(h.id % 2))) && Math.random() < dt * 2.4) this.bit({ x: x + m[0], y: y - m[1], vy: -9, vx: 3, c: C.smoke, kind: 'smoke', size: 1.4, life: 1.5 });
-      if (h.k === 'spieluhr' && h.hum > 0 && Math.random() < dt * 2.2) this.bit({ x: x + (Math.random() - 0.5) * 22, y: y - 34, vy: -13, vx: (Math.random() - 0.5) * 10, c: CONFETTI[Math.floor(Math.random() * 5)], kind: 'note', life: 1.5 });
+      if (h.k === 'feuer' && Math.random() < dt * (w.s.fest ? 12 : 3)) this.bit({ x: x + (Math.random() - 0.5) * 12, y: y - 20, vy: -26 - Math.random() * 16, vx: (Math.random() - 0.5) * 12, c: Math.random() < 0.5 ? C.gold : C.warm, life: 1.1 });
+      if ((h.k === 'spieluhr' || h.k === 'feuer') && h.hum > 0 && Math.random() < dt * 2.2) this.bit({ x: x + (Math.random() - 0.5) * 22, y: y - 34, vy: -13, vx: (Math.random() - 0.5) * 10, c: CONFETTI[Math.floor(Math.random() * 5)], kind: 'note', life: 1.5 });
       if (h.k === 'murmeln' && !tail && Math.random() < dt * 9) this.bit({ x, y: y - 22, z: 0, vx: (Math.random() - 0.5) * 24, vz: 26, g: 130, c: C.glint, life: 0.5 });
       if (h.k === 'hummeln' && !tail && !dark) for (let i = 0; i < 4; i++) { const a = time * (0.8 + i * 0.17) + i * 2, px = x + Math.cos(a) * (20 + i * 7), py = y - 18 + Math.sin(a * 1.3) * (10 + i * 3), f = r.atlas.look('hummel', 'idle', time + i).frame; add((py + 16) / TILE, () => r.sprite(f, px, py - 6, { flip: Math.sin(a) < 0 })); }
     }
@@ -183,6 +199,35 @@ export class View {
       if (w.s.wish?.who === p.id && !o.quiet && !o.ghost && !o.brush) this.bubble(px, py - 27, 'wunsch');
     }
   }
+  /** Where a visitor can be touched, in tiles around its feet. */
+  onGuest(g: Guest, x: number, y: number) { const [w, h] = { kater: [3.9, 3.7], igel: [2, 2.6], schnecke: [2.5, 3.6] }[g.k]; return Math.abs(x - g.x) < w && y < g.y + 0.5 && y > g.y - h; }
+  private guest(w: World, dt: number, add: (y: number, f: () => void) => void, o: Shown, dark: number) {
+    this.purr -= dt; const g = w.s.guest; if (!g) return; const { r } = this, x = Math.round(lerp(g.px, g.x, w.alpha) * TILE), y = Math.round(lerp(g.py, g.y, w.alpha) * TILE), time = this.t, walks = Math.hypot(g.x - g.px, g.y - g.py) > 0.001;
+    const clip = g.k === 'kater' ? (g.phase !== 'da' ? 'walk' : this.purr > 0 ? 'purr' : 'sleep') : g.k === 'igel' ? (g.phase !== 'da' ? 'walk' : g.busy > 0 ? 'eat' : 'idle') : g.busy > 0 ? 'hide' : 'walk', l = r.atlas.look(g.k, clip, time), flip = !g.left;
+    const wide = { kater: 58, igel: 27, schnecke: 34 }[g.k]; add(g.y - 0.3, () => { r.disc(x, y - 3, wide, g.k === 'kater' ? 13 : 8, SHADOW, 0.24); r.sprite(l.frame, x, y, { flip, alpha: o.ghost || o.brush ? 0.4 : 1 }); });
+    if (dark > 0.02) r.light(x, y - 20, wide * 1.5, C.warm, dark * 0.5, 0.6);
+    if (g.k === 'kater' && walks && Math.random() < dt * 9) this.bit({ x: x + (Math.random() - 0.5) * 80, y: y - 1, vy: -6, vx: (Math.random() - 0.5) * 14, c: C.dust, kind: 'smoke', size: 2, life: 0.7 });
+    if (g.k === 'kater' && clip === 'purr' && Math.random() < dt * 3) this.bit({ x: x + (flip ? 34 : -34), y: y - 56, vy: -14, vx: (Math.random() - 0.5) * 16, c: CONFETTI[Math.floor(Math.random() * 5)], kind: 'note', life: 1.3 });
+    if (g.k === 'schnecke') {
+      if (Math.random() < dt * 5) this.bit({ x: x + (flip ? -30 : 30) * Math.random(), y: y - Math.random() * 3, c: Math.random() < 0.5 ? C.white : C.glint, kind: 'spark', life: 1.4 });
+      // Two of them always get a ride.
+      for (let i = 0; i < 2; i++) { const p = w.s.folk[i * 3]; if (!p) continue; const s = r.atlas.look(`wusel-${p.fur}`, clip === 'hide' ? 'dance' : 'sit', time + i * 0.4, clip === 'hide' ? time * 3 + i : flip ? 0 : Math.PI); add(g.y - 0.28 + i * 0.01, () => r.sprite(s.frame, x + (flip ? -1 : 1) * (7 + (i ? 7 : -7)), y - RIDE + i, { flip: s.flip })); }
+    }
+    if (o.quiet || o.ghost || o.brush || g.phase !== 'da') return;
+    const top = { kater: this.purr > 0 ? 88 : 62, igel: 48, schnecke: 76 }[g.k], max = GUESTS[g.k].joy;
+    if (g.k === 'igel') { if (!g.done) this.bubble(x, y - top, g.want!.g, w.stock(g.want!.g) < g.want!.n); }
+    else if (!g.done && g.joy) r.onTop(() => { r.rect(x, y - top, 44, 7, C.ink); r.rect(x, y - top, 42, 5, C.pale); r.rect(x - 21 + (21 * g.joy) / max, y - top, (42 * g.joy) / max, 5, C.pink); });
+    else if (!g.done) this.bubble(x + (g.k === 'kater' ? (flip ? 34 : -34) : 0), y - top, 'hand');
+    else if (g.k === 'kater' && this.purr <= 0 && Math.random() < dt * 1.2) this.float(g.x + (flip ? 2.1 : -2.1), g.y - 3.4, 'schlaf');
+  }
+  /** Fireworks above the fire. */
+  private party(w: World, dt: number) {
+    const f = w.s.fest!, h = w.house(f.b); if (!h || f.t > FEST_TIME - 3) return; this.rocket -= dt; if (this.rocket > 0) return; this.rocket = 0.45 + Math.random() * 0.7;
+    const side = Math.random() < 0.5 ? -1 : 1, x = (h.x + 1) * TILE + side * (26 + Math.random() * 66), y = (h.y - 1.5) * TILE - Math.random() * 74, c = CONFETTI[Math.floor(Math.random() * 5)], n = 26, big = 38 + Math.random() * 30;
+    for (let i = 0; i < n; i++) { const a = (i / n) * 6.283, v = i % 2 ? big : big * 0.62; this.bit({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, c: i % 2 ? c : C.pale, kind: 'star', life: 1 + Math.random() * 0.5 }); }
+    this.boom?.();
+  }
+  boom: (() => void) | null = null;
   private kora(w: World, dt: number) {
     const post = w.s.houses.find((h) => h.k === 'post' && h.ok), { r } = this; if (!post || !this.crow) return;
     const sx = (post.x + 1) * TILE - 9, sy = (post.y + 2) * TILE - 46;
@@ -207,6 +252,7 @@ export class View {
       const k = 1 - b.t / b.life, y = b.y - b.z, a = clamp(k * 3);
       if (b.kind === 'icon') { const f = this.ware(b.icon!), p = b.t < 0.12 ? 0.6 + b.t * 3.4 : 1; b.vy *= Math.exp(-2 * dt); r.onTop(() => { r.sprite(f, b.x, y, { sx: p, sy: p, alpha: a }); if (b.text) r.text(b.text, b.x + 8, y, { align: 0, alpha: a }); }); }
       else if (b.kind === 'heart') r.onTop(() => { r.rect(b.x - 1.5, y - 1, 3, 3, b.c, a); r.rect(b.x + 1.5, y - 1, 3, 3, b.c, a); r.rect(b.x, y + 1, 4, 2, b.c, a); r.rect(b.x, y + 2.5, 2, 1, b.c, a); });
+      else if (b.kind === 'star') { b.vx *= Math.exp(-1.6 * dt); b.vy = b.vy * Math.exp(-1.6 * dt) + 16 * dt; r.onTop(() => { const q = k > 0.5 ? 2 : 1; r.rect(b.x, y, q, q, b.c, a); r.rect(b.x - b.vx * 0.05, y - b.vy * 0.05, 1, 1, b.c, a * 0.6); }); }
       else if (b.kind === 'note') r.onTop(() => { const x = b.x + Math.sin(b.t * 5) * 3; r.rect(x, y, 3, 3, b.c, a); r.rect(x + 1.5, y - 3, 1, 6, b.c, a); r.rect(x + 3, y - 5, 3, 2, b.c, a); });
       else if (b.kind === 'spark') r.onTop(() => { const q = Math.ceil(k * 3); r.rect(b.x, y, q * 2 - 1, 1, b.c, k); r.rect(b.x, y, 1, q * 2 - 1, b.c, k); });
       else if (b.kind === 'smoke') r.disc(b.x, y, b.size + (1 - k) * 5, b.size + (1 - k) * 4, b.c, k * 0.5);

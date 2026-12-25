@@ -1,8 +1,8 @@
 import { TAU } from '@kit/math';
 import { H, W, type BossId } from './data';
-import type { Bullet, Script } from './world';
+import type { Bullet, PropWave, Script } from './world';
 
-interface Phase { name: string; hp: number; time: number; script: Script }
+interface Phase { name: string; hp: number; time: number; script: Script; /** Things that float in, over and over; `at` is the pause between two. */ props?: PropWave }
 interface BossDef { name: string; title: string; r: number; hello: string; bye: string; phases: Phase[] }
 const { PI, sin, cos } = Math;
 
@@ -20,7 +20,7 @@ export const BOSSES: Record<BossId, BossDef> = {
           for (let i = 0; i < 3; i++) { w.fan(f, w.many(3), 0.5, 92); yield 0.4; } yield 0.5;
         }
       } },
-      { name: 'Stricknadeln', hp: 1700, time: 45, *script(w, f) {
+      { name: 'Stricknadeln', hp: 1700, time: 45, props: { at: 9, kind: 'fluse', xs: [50, 162] }, *script(w, f) {
         for (let k = 0; ; k++) {
           w.cast(f);
           // Two needles sweep towards each other and leave the middle open.
@@ -51,7 +51,7 @@ export const BOSSES: Record<BossId, BossDef> = {
           w.go(f, W / 2 + (k % 2 ? 44 : -44), 80, 1.5); w.fan(f, w.many(5), 1, 84, undefined, { kind: 'ring', c: 4 }); yield 1; w.fan(f, w.many(4), 0.8, 84, undefined, { kind: 'ring', c: 4 }); yield 1;
         }
       } },
-      { name: 'Kekskarussell', hp: 2500, time: 45, *script(w, f) {
+      { name: 'Kekskarussell', hp: 2500, time: 45, props: { at: 10, kind: 'pfuetze', xs: [56, 156] }, *script(w, f) {
         w.go(f, W / 2, 86, 1);
         for (let k = 0; ; k++) {
           const s = k % 2 ? 1 : -1; w.cast(f);
@@ -86,7 +86,7 @@ export const BOSSES: Record<BossId, BossDef> = {
           yield 0.7;
         }
       } },
-      { name: 'Alles muss raus', hp: 3100, time: 58, *script(w, f) {
+      { name: 'Alles muss raus', hp: 3100, time: 58, props: { at: 9, kind: 'schrott', xs: [60, 152] }, *script(w, f) {
         w.go(f, W / 2, 88, 1); yield 0.8;
         for (let k = 0; ; k++) {
           w.cast(f);
@@ -108,7 +108,7 @@ export const BOSSES: Record<BossId, BossDef> = {
           yield 0.4; w.fan(f, w.many(5), 0.9, 88, undefined, { c: 0 }); yield 0.9;
         }
       } },
-      { name: 'Punktbild', hp: 2850, time: 52, *script(w, f) {
+      { name: 'Punktbild', hp: 2850, time: 52, props: { at: 9, kind: 'tropfen', xs: [70, 142] }, *script(w, f) {
         w.go(f, W / 2, 80, 1);
         for (let k = 0; ; k++) {
           w.cast(f);
@@ -149,7 +149,7 @@ export const BOSSES: Record<BossId, BossDef> = {
           for (let i = 0; i < 2; i++) { w.ring(f, w.many(13), 56, k + i * 0.24, { c: 4 }); yield 0.5; } yield 0.2;
         }
       } },
-      { name: 'Schneesturm', hp: 3650, time: 62, *script(w, f) {
+      { name: 'Schneesturm', hp: 3650, time: 62, props: { at: 13, kind: 'eis', xs: [15, 197] }, *script(w, f) {
         w.go(f, W / 2, 84, 1); yield 0.8;
         for (let k = 0; ; k++) {
           const s = k % 2 ? 1 : -1; w.cast(f);
@@ -179,7 +179,7 @@ export const BOSSES: Record<BossId, BossDef> = {
           for (let i = 0; i < 3; i++) { const m = w.many(17); w.ring(f, m, 70, (i * PI) / m + k * 0.13, { c: i % 2 ? 5 : 0 }); yield 0.42; } yield 0.5;
         }
       } },
-      { name: 'Ereignishorizont', hp: 3550, time: 56, *script(w, f) {
+      { name: 'Ereignishorizont', hp: 3550, time: 56, props: { at: 15, kind: 'sog', xs: [50, 162] }, *script(w, f) {
         w.go(f, W / 2, 90, 1); yield 0.6;
         for (let k = 0; ; k++) {
           w.cast(f); const m = w.many(12);

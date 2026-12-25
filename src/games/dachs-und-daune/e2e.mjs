@@ -50,4 +50,35 @@ export default async ({ page, check, drag }) => {
   for (let d = 0; d < p.gabe.length; d++) await page.locator('.dd-teller2').nth(p.platz[p.gabe.indexOf(d)]).tap();
   await page.locator('.sitz .dd-knoepfe .key').tap(); await page.waitForSelector('.ergebnis');
   check((await game('d.f.d.krumen')) === 3, 'a solved puzzle brings no crumbs');
+
+  // Torn paper, a covered trail and a dark room, all in one winter case, each with a real finger.
+  const size = page.viewportSize(), zieh = (punkte) => drag(punkte.map(([x, y]) => [x / size.width, y / size.height]));
+  const fall = async (id, weiss = []) => { await game(`(d.f.d.stand = null, d.los('${id}'))`); await game(`(A.s.auftakt = true, A.lerne(${JSON.stringify(weiss)}), d.los('${id}'))`); await ruht(); };
+  await fall('dachs'); await game(`void F.zeigSpur('zettel')`); await page.waitForSelector('.dd-blattganz canvas[data-x]');
+  for (let i = 0; i < 6; i++) {
+    const [x, y, hx, hy] = await page.evaluate(() => { const t = document.querySelector('.dd-blattganz').getBoundingClientRect(), c = [...document.querySelectorAll('.dd-blattganz canvas:not(.da)')].at(-1).dataset; return [t.x + +c.x, t.y + +c.y, t.x + +c.hx, t.y + +c.hy]; });
+    await zieh([[x, y], [(x + hx) / 2, (y + hy) / 2], [hx + 4, hy - 4]]);
+  }
+  await page.waitForSelector('.dd-tipp.fund'); check(await game(`A.gedreht('zettel')`), 'the torn letter cannot be put together');
+  await page.locator('.dd-tisch.spur > .key').tap(); await ruht();
+
+  await game(`void F.zeigSpur('kufen')`); const w = await page.locator('.dd-wisch > div').boundingBox();
+  await zieh([[w.x + 15, w.y + 15], [w.x + 40, w.y + 30]]); check(!(await game(`A.gedreht('kufen')`)), 'one small stroke already clears the snow');
+  await zieh(Array.from({ length: 9 }, (_, i) => [[w.x + 14, 0], [w.x + w.width - 14, 0]].map(([x]) => [i % 2 ? w.x * 2 + w.width - x : x, w.y + 14 + (i * (w.height - 28)) / 8])).flat());
+  await page.waitForSelector('.dd-tipp.fund'); check(await game(`A.gedreht('kufen')`), 'the snow cannot be rubbed away'); await page.waitForTimeout(500);
+  await page.locator('.dd-tisch.spur > .key').tap(); await ruht();
+
+  await game(`void F.betritt('waschsalon').then(() => F.tisch())`); await page.waitForFunction(() => __game.debug.fall.ruht && __game.debug.buehne.dunkel);
+  await tipp(-1.2, 0.5, 0); check(!(await game(`A.s.spuren.includes('stecker')`)), 'a clue can be taken in the dark');
+  await page.waitForTimeout(500); await tipp(-1.2, 0.5, 0); await page.locator('.dd-tisch.spur > .key').tap(); await ruht();
+  check(await game(`A.s.spuren.includes('stecker')`), 'the lantern does not help to find a clue');
+  await tipp(4.2, 3.9, -3.5); await page.waitForTimeout(500); await tipp(4.2, 3.9, -3.5); await page.waitForSelector('.dd-rede'); await reden(); await ruht();
+  check(!(await game('b.dunkel')) && (await game(`!!b.figur('rocco')`)), 'the light switch does not work');
+
+  // What happened first?
+  await fall('nachtzug', ['tasche', 'umgehaengt', 'klimpert', 's-marken']); await page.locator('.dd-idee').tap({ force: true });
+  const ordne = async (k) => { for (const i of k) await page.locator('.dd-stapel .dd-ereignis', { hasText: (await game('A.fall.reihe.karten.map((x) => x[1])'))[i] }).tap(); await page.locator('.reihe .dd-knoepfe .key').tap(); };
+  await ordne([1, 0, 2, 3]); check((await game('A.s.fehler')) === 1 && /^2 Karten/.test(await page.locator('.reihe .dd-tipp').innerText()), 'a wrong order is not explained');
+  for (let i = 0; i < 4; i++) await page.locator('.dd-folge .dd-ereignis').first().tap();
+  await ordne([0, 1, 2, 3]); await reden(); await ruht(); check(await game(`A.kennt('ablauf')`), 'the right order is not accepted');
 };

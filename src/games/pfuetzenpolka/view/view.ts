@@ -18,7 +18,7 @@ export const STAND = 62;
 const ROW = 400, PIC_W = 512, PIC_H = 600;
 
 interface Actor { clip: string; time: number }
-interface Bit { x: number; y: number; vx: number; vy: number; life: number; max: number; color: Rgb; size: number; kind: 'drop' | 'ring' | 'note' | 'heart' }
+interface Bit { x: number; y: number; vx: number; vy: number; life: number; max: number; color: Rgb; size: number; kind: 'drop' | 'ring' | 'note' | 'heart' | 'paper' }
 interface Label { text: string; x: number; y: number; life: number; color: Rgb; scale: number }
 export interface Show {
   place: PlaceId; worn: Partial<Record<MemberId, HatId | null>>;
@@ -48,7 +48,7 @@ export class View {
   laneW = 52; x0 = 0; line = 300;
   private time = 0; private actors: Actor[] = MEMBERS.map((_, i) => ({ clip: 'idle', time: i * 0.3 }));
   private bits: Bit[] = []; private labels: Label[] = []; private drums = [9, 9, 9, 9]; private lit = [0, 0, 0, 0];
-  private place: PlaceId | null = null; private loading: PlaceId | null = null; private fade = 1; private ambient: Rgb = [0.8, 0.8, 0.9]; private boom = 0; private crowdUp = 0; private big: Label | null = null; private bossTime = 0; private bossClip = 'idle'; private bossIn = 0; private rolls = 0; private bow = 0; private streakPop = 0; private lineNow = 0; private mid = 0; private down = new Set<number>();
+  private place: PlaceId | null = null; private loading: PlaceId | null = null; private fade = 1; private ambient: Rgb = [0.8, 0.8, 0.9]; private boom = 0; private crowdUp = 0; private big: Label | null = null; private bossTime = 0; private bossClip = 'idle'; private bossIn = 0; private rolls = 0; private bow = 0; private streakPop = 0; private lineNow = 0; private mid = 0; private down = new Set<number>(); private party = 0; private section = -1; private livesNow = 0; private hurt = 0;
 
   constructor(readonly r: Renderer, private view: Viewport) {}
   private get atlas(): Atlas { return this.r.atlas; }
@@ -87,7 +87,9 @@ export class View {
   private ring(x: number, y: number, color: Rgb, size = 26) { this.bits.push({ x, y, vx: 0, vy: 0, life: 0, max: 0.32, color, size, kind: 'ring' }); }
   private say(text: string, x: number, y: number, color: Rgb, scale = 1) { this.labels = this.labels.filter((l) => l.scale !== scale || Math.abs(l.x - x) > 20 || l.life > 0.35); this.labels.push({ text, x, y, life: 0, color, scale }); }
   shout(text: string, color: Rgb = WHITE) { this.big = { text, x: 0, y: 0, life: 0, color, scale: this.r.measure(text) * 2 > this.view.width - 12 ? 1 : 2 }; }
-  reset() { this.bits = []; this.labels = []; this.big = null; this.bossIn = 0; this.rolls = 0; this.actors = MEMBERS.map((_, i) => ({ clip: 'idle', time: i * 0.3 })); this.boom = 0; }
+  reset() { this.bits = []; this.labels = []; this.big = null; this.bossIn = 0; this.rolls = 0; this.actors = MEMBERS.map((_, i) => ({ clip: 'idle', time: i * 0.3 })); this.boom = 0; this.section = -1; }
+  /** Paper rain for a chorus or a finale. */
+  confetti(n: number) { const w = this.view.width; for (let i = 0; i < n; i++) this.bits.push({ x: Math.random() * w, y: -Math.random() * 70, vx: (Math.random() - 0.5) * 30, vy: 45 + Math.random() * 60, life: 0, max: 2.2 + Math.random() * 1.6, color: BOW[i % 6], size: Math.random() * 6, kind: 'paper' }); }
 
   on(e: StageEvent) {
     if (e.t === 'hit' || e.t === 'end') {
@@ -114,7 +116,7 @@ export class View {
   draw(s: Show, dt: number) {
     const { r } = this, { width: w, height: h, safe } = this.view, mood = MOOD[this.place ?? s.place];
     this.time += dt; this.layout(s); if (s.place !== this.place) void this.go(s.place);
-    this.fade = Math.max(0, this.fade - dt * 2.4); this.boom = Math.max(0, this.boom - dt * 2.5); this.streakPop = Math.max(0, this.streakPop - dt * 3);
+    this.fade = Math.max(0, this.fade - dt * 2.4); this.boom = Math.max(0, this.boom - dt * 2.5); this.streakPop = Math.max(0, this.streakPop - dt * 3); this.hurt = Math.max(0, this.hurt - dt * 2.5);
     const line = this.line, playing = !!s.stage, beat = s.beat, pulse = Math.max(0, 1 - ((beat % 1) + 1) % 1 * 2.4), rainbow = (s.stage?.rainbowLeft ?? 0) > 0;
     this.bow += ((rainbow ? 1 : 0) - this.bow) * Math.min(1, dt * 4);
     r.begin(0, 0);
@@ -132,6 +134,12 @@ export class View {
     /* rain, thicker when the band plays louder */
     const part = s.score?.parts.findLast((p) => p.at <= s.at), drops = Math.round(((part?.level ?? 1) * 9 + 8) * Math.min(2.4, w / 220));
     for (let i = 0; i < drops; i++) { const sp = 210 + (i % 5) * 46, len = 5 + (i % 4) * 2, y = (this.time * sp + i * 97.3) % (h + 40) - 20, x = (i * 61.7 + Math.floor((this.time * sp + i * 97.3) / (h + 40)) * 37 + 400 - y * 0.08) % w; r.rect(x, y, 1, len, mood.rain, 0.3); }
+
+    /* a chorus gets spotlights, paper rain and an audience that jumps */
+    const index = playing && part ? s.score!.parts.indexOf(part) : -1, loud = playing && part?.level === 3 && s.at < s.score!.bars[s.score!.bars.length - 1];
+    if (index !== this.section) { if (index >= 0 && this.section >= 0 && loud) { this.confetti(46); this.boom = 1; for (let i = 0; i < LANES; i++) this.act(i, 'cheer'); } this.section = index; }
+    this.party += ((loud ? 1 : 0) - this.party) * Math.min(1, dt * 2.5);
+    if (this.party > 0.02) r.onTop(() => { for (let k = 0; k < 4; k++) { const sway = Math.sin((beat / 4 + k * 0.25) * Math.PI) * w * 0.16, x0 = w * (0.14 + k * 0.24), x1 = this.laneX(k) + sway; for (let i = 0; i < 14; i++) { const f = i / 14, bw = 5 + f * 34; r.rectAt(x0 + (x1 - x0) * f - bw / 2, (line + 40) * f, bw, (line + 40) / 14 + 1, LANE_RGB[k], this.party * (0.1 + pulse * 0.05) * (1 - f * 0.6)); } } }, true);
 
     /* the opponent */
     if (s.boss) this.drawBoss(s, dt);
@@ -160,7 +168,7 @@ export class View {
 
     /* audience */
     this.crowdUp += (s.crowd - this.crowdUp) * Math.min(1, dt * 1.6);
-    if (this.crowdUp > 0.02) { const n = Math.ceil(w / 23), wave = rainbow || (s.stage?.streak ?? 0) >= 40; for (let i = 0; i < n; i++) { const shy = ((i * 37) % n) / n, up = Math.max(0, Math.min(1, (this.crowdUp - shy * 0.8) * 5)); const gx = (i + 0.5) * (w / n); if (!up || (this.wide && Math.abs(gx - this.mid) < this.laneW * 2.1) || (this.wide && s.boss && Math.abs(gx - this.bossX) < 34)) continue; const hop = Math.abs(Math.sin((beat + (i % 2) * 0.5) * Math.PI)) * 5 * up; r.sprite(this.atlas.look(`gast${(i * 7 + 2) % 6}`, wave && i % 2 ? 'wave' : 'idle', this.time + i).frame, gx, h - 13 - safe.bottom * 0.5 + (1 - up) * 34 - hop + (i % 3) * 3, { flip: i % 2 === 0 }); } }
+    if (this.crowdUp > 0.02) { const n = Math.ceil(w / 23), wave = rainbow || (s.stage?.streak ?? 0) >= 40; for (let i = 0; i < n; i++) { const shy = ((i * 37) % n) / n, up = Math.max(0, Math.min(1, (this.crowdUp - shy * 0.8) * 5)); const gx = (i + 0.5) * (w / n); if (!up || (this.wide && Math.abs(gx - this.mid) < this.laneW * 2.1) || (this.wide && s.boss && Math.abs(gx - this.bossX) < 34)) continue; const hop = Math.abs(Math.sin((beat + (i % 2) * 0.5) * Math.PI)) * (5 + this.party * 5) * up; r.sprite(this.atlas.look(`gast${(i * 7 + 2) % 6}`, wave && i % 2 ? 'wave' : 'idle', this.time + i).frame, gx, h - 13 - safe.bottom * 0.5 + (1 - up) * 34 - hop + (i % 3) * 3, { flip: i % 2 === 0 }); } }
 
     r.onTop(() => {
       if (s.stage) this.drawNotes(s, s.stage, dt);
@@ -220,6 +228,7 @@ export class View {
       b.life += dt; const u = b.life / b.max; if (u >= 1) continue;
       if (b.kind === 'ring') { r.ring(b.x, b.y, 12 + b.size * u, (12 + b.size * u) * 0.56, b.color, (1 - u) * 0.9, 2.5); continue; }
       b.x += b.vx * dt; b.y += b.vy * dt; if (b.kind === 'drop') b.vy += 420 * dt; else if (b.kind === 'note' && b.size >= 0) b.vy += 160 * dt;
+      if (b.kind === 'paper') { const s = Math.sin(b.life * 7 + b.size); r.rectAt(Math.round(b.x + s * 5), Math.round(b.y), 1 + Math.abs(s) * 3, 3, b.color, Math.min(1, (1 - u) * 3) * 0.85); continue; }
       if (b.kind === 'drop') r.rectAt(Math.round(b.x), Math.round(b.y), b.size, b.size, b.color, 1 - u * u);
       else if (b.kind === 'heart') r.spriteAt(this.atlas.look('i-stern', 'idle', 0).frame, b.x, b.y + 8, { sx: 0.5, sy: 0.5, alpha: 1 - u });
       else r.spriteAt(b.size < 0 ? this.atlas.look('note', 'idle', 0).frame : this.atlas.look(`fish${b.size}`, 'fall', this.time).frame, b.x, b.y, b.size < 0 ? { tint: b.color, alpha: 1 - u * u } : { rot: u * 9, alpha: 1 - u * u });
@@ -242,6 +251,7 @@ export class View {
     const cell = room / 6; r.rectAt(x - 1, y + 7, room + 2, 7, INK, 0.65); BOW.forEach((c, i) => { const f = Math.max(0, Math.min(1, stage.rainbow * 6 - i)); r.rectAt(x + cell * i, y + 8, cell * f, 5, c, stage.rainbowLeft > 0 ? 0.75 + 0.25 * Math.sin(this.time * 12 + i) : 0.95); });
     r.text(String(Math.round(s.points ?? stage.score)), x, y + 25, { screen: true, align: 0 }); r.text(`${Math.round(stage.accuracy * 100)}%`, x + room, y + 25, { screen: true, align: 1, color: rgb('#d8d0f0') });
     if (stage.streak > 4) { const big = this.streakPop > 0 ? 3 : 2, cy = this.wide ? 70 : Math.round(this.line * 0.3), cx = this.wide ? Math.min(w - 40, this.x0 + this.laneW * 4 + 44) : w / 2; if (!s.boss || this.wide) { r.text(String(stage.streak), cx, cy, { screen: true, scale: big, alpha: 0.92 }); if (stage.multiplier > 1) r.text(`×${stage.multiplier}`, cx, cy + 22, { screen: true, color: stage.rainbowLeft > 0 ? BOW[Math.floor(this.time * 10) % 6] : GOLD }); } else r.text(`${stage.streak}  ×${stage.multiplier}`, x + room / 2, y + 25, { screen: true, color: stage.multiplier > 1 ? GOLD : WHITE }); }
+    if (Number.isFinite(stage.lives)) { const n = stage.lives, gone = this.livesNow - n; if (gone > 0) this.hurt = 1; this.livesNow = n; for (let i = 0; i < n; i++) r.spriteAt(this.atlas.look('i-schirm', 'idle', 0).frame, x + 6 + i * 13 + (this.hurt > 0 ? Math.sin(this.time * 60) * this.hurt * 2 : 0), y + 50, { sx: 0.5, sy: 0.5 }); }
     if (s.keys) ['D', 'F', 'J', 'K'].forEach((k, l) => r.text(k, this.laneX(l), this.line + STAND + 14, { screen: true, alpha: 0.8 }));
   }
 }

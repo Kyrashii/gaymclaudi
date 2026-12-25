@@ -11,7 +11,7 @@ const HIMMEL: Record<Zeit, { innen: Rgb; draussen: Rgb; lampe: number; draussenL
   abend: { innen: [0.62, 0.54, 0.7], draussen: [0.6, 0.5, 0.74], lampe: 1, draussenLampe: 1.1, dunst: [0.06, 0.04, 0.03] },
   nacht: { innen: [0.52, 0.48, 0.74], draussen: [0.42, 0.44, 0.8], lampe: 1.05, draussenLampe: 1.2, dunst: [0.05, 0.04, 0.04] },
 };
-const NACHT = rgb('#1d1a2e'), SCHATTEN: Rgb = [0.1, 0.06, 0.16], HELL = rgb('#fff3c8'), GOLD = rgb('#ffd76a'), PAPIER = rgb('#fff6e2'), ROT = rgb('#d8414e'), FOTO = ['#8fb7c9', '#c9a2c4', '#a9c79a', '#e0b48a'].map(rgb);
+const NACHT = rgb('#1d1a2e'), SCHATTEN: Rgb = [0.1, 0.06, 0.16], SCHNEE = rgb('#ffffff'), HELL = rgb('#fff3c8'), GOLD = rgb('#ffd76a'), PAPIER = rgb('#fff6e2'), ROT = rgb('#d8414e'), FOTO = ['#8fb7c9', '#c9a2c4', '#a9c79a', '#e0b48a'].map(rgb);
 const BLATT = ['#e8843a', '#d9563a', '#f0b43c', '#b8683a'].map(rgb), LATERNE = ['#ffb04a', '#ff7f5a', '#ffd76a', '#8fd0ff', '#ff9ac0'].map(rgb);
 const ruhig = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -30,6 +30,8 @@ export class Buehne {
   camX = 0; camY = 0; private zielX: number | null = null; private zielY: number | null = null; private schwung = 0;
   /** Lamps on (1) or nearly off. Used when something is told with the lights out. */
   licht = 1; private lichtZiel = 1;
+  /** Pitch dark; only a lantern at the finger shows anything. */
+  dunkel = false; private kegel = { x: 0, y: 0, zx: 0, zy: 0 }; private finger: { x: number; y: number } | null = null;
   erinnerung = false; laternen = false; zeigePfeile = true;
   /** Pinned to the cork board of the agency, one photo per solved case. */
   fotos: Ding[] = [];
@@ -45,7 +47,7 @@ export class Buehne {
     const n = ++this.wechsel, neu = o !== this.ort || zeit !== this.zeit || erinnerung !== this.erinnerung || !this.geladen.has(o);
     if (neu) { this.blendZiel = 1; await Promise.all([this.lade(o), new Promise((d) => setTimeout(d, 230))]); }
     if (n !== this.wechsel) return false;
-    Object.assign(this, { ort: o, zeit, erinnerung, wink: null }); this.leer(); this.lichtZiel = this.licht = 1; this.blendZiel = 0; return true;
+    Object.assign(this, { ort: o, zeit, erinnerung, wink: null }); this.leer(); this.lichtZiel = this.licht = 1; this.dunkel = false; this.blendZiel = 0; return true;
   }
   private blendZiel = 0;
   leer() { this.figuren = []; this.sachen = []; this.marken = []; this.funken = []; }
@@ -83,6 +85,11 @@ export class Buehne {
   schirm(at: Punkt) { const p = aufBild(...at); return { x: p.x - this.camX + this.feld.x, y: p.y - this.camY + this.feld.y }; }
   auf(wer: Tier) { const f = this.figur(wer); return f && this.schirm([f.x, 1.6, f.z]); }
 
+  /** Lights the dark room at a place on the screen. */
+  leuchte(x: number, y: number, sofort = false) { const k = this.kegel; k.zx = x; k.zy = y; if (sofort) { k.x = x; k.y = y; } }
+  halte(an: { x: number; y: number } | null) { this.finger = an; if (an) this.leuchte(an.x, an.y); }
+  /** In the dark only what the lantern shows can be touched. */
+  hell(x: number, y: number) { return !this.dunkel || Math.hypot(x - this.kegel.x, y - this.kegel.y) < 34; }
   /** What a finger at this screen place means. Small and important things win over big ones behind them. */
   treffer(x: number, y: number): { figur: Tier } | { marke: string } | null {
     let best: { figur: Tier } | { marke: string } | null = null, wert = 1.0001;
@@ -100,6 +107,11 @@ export class Buehne {
     this.uhr += dt; this.wackel = Math.max(0, this.wackel - dt * 14); this.blende = damp(this.blende, this.blendZiel, 13, dt); this.licht = damp(this.licht, this.lichtZiel, 6, dt);
     if (this.zielX !== null) { this.camX = damp(this.camX, this.zielX, 5, dt); if (Math.abs(this.camX - this.zielX) < 0.4) this.zielX = null; } else if (Math.abs(this.schwung) > 4) { this.camX = this.klammerX(this.camX + this.schwung * dt); this.schwung *= Math.exp(-6 * dt); }
     if (this.zielY !== null) { this.camY = damp(this.camY, this.zielY, 5, dt); if (Math.abs(this.camY - this.zielY) < 0.4) this.zielY = null; }
+    if (this.dunkel) {
+      const { kegel: c, feld: F, finger: q } = this; c.x = damp(c.x, c.zx, 14, dt); c.y = damp(c.y, c.zy, 14, dt);
+      // Near the edge the lantern pulls the room along.
+      if (q) { const r = Math.min(54, F.w * 0.24), d = q.x < F.x + r ? q.x - F.x - r : q.x > F.x + F.w - r ? q.x - F.x - F.w + r : 0; if (d) { this.zielX = null; this.schwung = 0; this.camX = this.klammerX(this.camX + (d / r) * 190 * dt); } }
+    }
     for (const f of this.figuren) {
       f.t += dt; f.federn = damp(f.federn, 1, 9, dt);
       if (f.ziel) {
@@ -119,7 +131,7 @@ export class Buehne {
     r.begin(Math.round(this.camX) - F.x + Math.sin(k * 71) * q, Math.round(this.camY) - F.y + ruck + Math.cos(k * 57) * q * 0.5);
     if (!this.geladen.has(this.ort)) return r.end({ ambient: [1, 1, 1], clear: NACHT, fade: 1, fadeTo: NACHT });
     r.image(this.ort, 0, 0, RAUM.w, RAUM.h, 0, 0);
-    const kraft = (raum.draussen ? h.draussenLampe : h.lampe) * this.licht, lampe = (l: Licht, i: number) => { const p = aufBild(...l.at); r.light(p.x, p.y, l.r * 1.25, rgb(l.farbe), l.kraft * kraft * (1 + (l.flackern ?? 0) * Math.sin(k * 9 + i + Math.sin(k * 5.3) * 3)), 0.75); };
+    const kraft = (raum.draussen ? h.draussenLampe : h.lampe) * this.licht * (this.dunkel ? 0.05 : 1), lampe = (l: Licht, i: number) => { const p = aufBild(...l.at); r.light(p.x, p.y, l.r * 1.25, rgb(l.farbe), l.kraft * kraft * (1 + (l.flackern ?? 0) * Math.sin(k * 9 + i + Math.sin(k * 5.3) * 3)), 0.75); };
     if (kraft > 0.02) raum.lampen.forEach(lampe);
     if (this.laternen) for (let i = 0; i < 9; i++) { const x = ((i * 61 + k * (2 + (i % 3))) % 520) - 20, y = 92 - ((k * (3 + (i % 4)) + i * 37) % 110) + Math.sin(k + i) * 3, c = LATERNE[i % 5]; r.disc(x, y, 4, 5, c, 0.95); r.disc(x, y + 1, 2, 3, HELL, 0.9); r.light(x, y, 34, c, 0.55, 0.8); }
 
@@ -144,25 +156,26 @@ export class Buehne {
       r.disc(p.x, p.y, Math.min(26, g.w * 0.34), 4.5, SCHATTEN, 0.34);
       r.sprite(l.frame, p.x, p.y, { flip: f.links, sy: f.federn, sx: 1 / Math.sqrt(f.federn) });
       if (f.hut) r.sprite(at.json.sheets.ding.clips.alle.frames[0][DINGE.indexOf('hut')], p.x, p.y - g.oy * f.federn + 13, { flip: f.links, sx: 0.8, sy: 0.8 });
-      if (this.licht > 0.5) r.light(p.x, p.y - g.oy * 0.7, 55, HELL, 0.22, 0.9);
+      if (this.licht > 0.5 && !this.dunkel) r.light(p.x, p.y - g.oy * 0.7, 55, HELL, 0.22, 0.9);
     } });
     liste.sort((a, b) => a.z - b.z).filter((x) => x.z <= 3.4).forEach((x) => x.mal()); // The very front stands before the counters.
     r.image(this.ort, RAUM.w, 0, RAUM.w, RAUM.h, 0, 0);
     liste.filter((x) => x.z > 3.4).forEach((x) => x.mal());
     // Leaves outside, dust inside.
     for (const s of this.staub) {
-      if (raum.draussen && !ruhig()) { const x = (s.x + k * (9 + (s.c % 5) * 3) + Math.sin(k * 1.4 + s.p) * 12) % 500 - 10, y = (s.y + k * (11 + (s.c % 4) * 4)) % 290; if (s.c < 13) r.rect(x, y, 3.5, 2, BLATT[s.c % 4], 0.95, Math.sin(k * 2 + s.p) * 1.5); }
+      if (raum.schnee) { if (!ruhig()) { const q = 0.7 + (s.c % 3) * 0.45, x = (s.x + k * (5 + (s.c % 4) * 2) + Math.sin(k * 0.9 + s.p) * 10) % 500 - 10; for (const o of [0, 145]) r.disc((x + o * 1.7) % 500, (s.y + o + k * (14 + (s.c % 5) * 4)) % 292, q, q, SCHNEE, 0.9); } }
+      else if (raum.draussen && !ruhig()) { const x = (s.x + k * (9 + (s.c % 5) * 3) + Math.sin(k * 1.4 + s.p) * 12) % 500 - 10, y = (s.y + k * (11 + (s.c % 4) * 4)) % 290; if (s.c < 13) r.rect(x, y, 3.5, 2, BLATT[s.c % 4], 0.95, Math.sin(k * 2 + s.p) * 1.5); }
       else r.disc(s.x + Math.sin(k * 0.4 + s.p) * 12, (s.y + k * 3) % 270, 0.7, 0.7, HELL, 0.28 + 0.24 * Math.sin(k * 1.3 + s.p));
     }
     r.onTop(() => {
       for (const m of this.marken) {
         const p = aufBild(...m.at);
-        if (m.neu) { const w = (k * 0.8 + p.x * 0.013) % 2.2; if (w < 0.55) { const s = Math.sin((w / 0.55) * Math.PI) * 5, sx = p.x + (m.mass[0] * RAUM.scale) * 0.22, sy = p.y - (m.mass[1] * RAUM.scale) * 0.24; r.rect(sx, sy, s * 2, 1, HELL); r.rect(sx, sy, 1, s * 2, HELL); r.rect(sx, sy, 2.2, 2.2, HELL); } }
+        if (m.neu && this.hell(p.x - this.camX + F.x, p.y - this.camY + F.y)) { const w = (k * 0.8 + p.x * 0.013) % 2.2; if (w < 0.55) { const s = Math.sin((w / 0.55) * Math.PI) * 5, sx = p.x + (m.mass[0] * RAUM.scale) * 0.22, sy = p.y - (m.mass[1] * RAUM.scale) * 0.24; r.rect(sx, sy, s * 2, 1, HELL); r.rect(sx, sy, 1, s * 2, HELL); r.rect(sx, sy, 2.2, 2.2, HELL); } }
         if (this.wink === m.id) { const s = 1 + Math.sin(k * 6) * 0.08; r.ring(p.x, p.y, Math.max(14, m.mass[0] * RAUM.scale * 0.55) * s, Math.max(14, m.mass[1] * RAUM.scale * 0.55) * s, GOLD, 0.95, 2); }
       }
       for (const f of this.figuren) {
         const p = aufBild(f.x, 0, f.z), oben = at.size(at.look(f.wer, 'ruhe', 0).frame).oy;
-        if (f.neu && !f.redet) { const y = p.y - oben - 9 + Math.sin(k * 3 + f.x) * 1.5; r.disc(p.x, y, 9, 7, HELL); r.rect(p.x - (f.links ? -3 : 3), y + 7, 4, 4, HELL, 1, 0.78); for (const d of [-4, 0, 4]) r.disc(p.x + d, y, 1.2, 1.2, NACHT); }
+        if (f.neu && !f.redet && (!this.dunkel || this.hell(p.x - this.camX + F.x, p.y - oben / 2 - this.camY + F.y))) { const y = p.y - oben - 9 + Math.sin(k * 3 + f.x) * 1.5; r.disc(p.x, y, 9, 7, HELL); r.rect(p.x - (f.links ? -3 : 3), y + 7, 4, 4, HELL, 1, 0.78); for (const d of [-4, 0, 4]) r.disc(p.x + d, y, 1.2, 1.2, NACHT); }
         if (this.wink === f.wer) r.ring(p.x, p.y - oben / 2, 24 + Math.sin(k * 6) * 2, oben / 2 + 8, GOLD, 0.95, 2);
         if (f.schlaeft) for (let i = 0; i < 3; i++) { const t = (k * 0.5 + i / 3) % 1; r.text('z', p.x + 12 + t * 14 + Math.sin(t * 6) * 3, p.y - oben - t * 24, { color: HELL, alpha: 1 - t, scale: 1 }); }
       }
@@ -173,7 +186,8 @@ export class Buehne {
         if (wo(true)) pfeil(F.x + 5, -1); if (wo(false)) pfeil(F.x + F.w - 7, 1);
       }
     });
-    const a = raum.draussen ? h.draussen : h.innen, m = (0.35 + 0.65 * this.licht) * (this.erinnerung && this.zeit === 'nacht' ? 0.8 : 1), b = this.erinnerung ? 0.12 : 0;
+    if (this.dunkel) { const x = this.kegel.x - F.x + this.camX, y = this.kegel.y - F.y + this.camY, z = 1 + Math.sin(k * 9) * 0.03; r.light(x, y, 78 * z, rgb('#ffdca0'), 1.5, 0.35); r.light(x, y, 40 * z, HELL, 0.7, 0.3); }
+    const a = raum.draussen ? h.draussen : h.innen, m = (this.dunkel ? 0.17 : 0.35 + 0.65 * this.licht) * (this.erinnerung && this.zeit === 'nacht' ? 0.8 : 1), b = this.erinnerung ? 0.12 : 0;
     r.end({ ambient: [a[0] * m * (1 + b), a[1] * m, a[2] * m * (1 - b * 1.6)], haze: h.dunst, clear: NACHT, vignette: this.erinnerung ? 0.6 : 0.28, fade: this.blende < 0.02 ? 0 : this.blende, fadeTo: NACHT });
   }
 }

@@ -50,7 +50,7 @@ export const TIERS: Tier[] = [
 /** How content a home must be before it may grow. */
 export const GLAD_UP = 0.72;
 
-export type Kind = 'stiefel' | 'haus' | 'lager' | 'sammeln' | 'feld' | 'werk' | 'dienst' | 'post' | 'gaertner' | 'schmuck' | 'wunder';
+export type Kind = 'stiefel' | 'haus' | 'lager' | 'sammeln' | 'feld' | 'werk' | 'dienst' | 'post' | 'gaertner' | 'schmuck' | 'wunder' | 'fest';
 export type Tab = 'wohnen' | 'sammeln' | 'handwerk' | 'freude' | 'schmuck' | 'wege';
 export interface Bau {
   name: string; tab: Tab; kind: Kind; w: number; h: number; cost: Bundle; knopf?: number; text: string;
@@ -102,6 +102,12 @@ export const BAU = {
   kreisel: { name: 'Brummkreisel', tab: 'schmuck', kind: 'schmuck', w: 1, h: 1, cost: { bretter: 2 }, knopf: 14, build: 3, charm: 1.6, text: 'Dreht sich und dreht sich und dreht sich.' },
   murmeln: { name: 'Murmelbrunnen', tab: 'schmuck', kind: 'schmuck', w: 2, h: 2, cost: { kiesel: 10 }, knopf: 40, build: 6, charm: 3, text: 'Es plätschert so schön.' },
   ente: { name: 'Quietscheente', tab: 'schmuck', kind: 'schmuck', w: 2, h: 2, cost: { bretter: 4 }, knopf: 60, build: 6, charm: 3.4, text: 'Tipp sie an. Du weißt, was dann passiert.' },
+
+  feuer: { name: 'Lagerfeuer', tab: 'freude', kind: 'fest', w: 2, h: 2, cost: { zweige: 12, kiesel: 6 }, knopf: 25, build: 10, charm: 2, lamp: 6.5, text: 'Hier feiert das Dorf Feste, mit Tanz und Feuerwerk. Danach sind alle eine Weile glücklicher.' },
+  soldat: { name: 'Nussknacker', tab: 'schmuck', kind: 'schmuck', w: 1, h: 1, cost: { bretter: 2 }, knopf: 16, build: 3, charm: 1.8, text: 'Passt auf, dass niemand traurig ist. Aus dem Fundbuch.' },
+  drache: { name: 'Papierdrachen', tab: 'schmuck', kind: 'schmuck', w: 1, h: 1, cost: { zweige: 3 }, knopf: 18, build: 3, charm: 1.8, text: 'Zieht an der Schnur und will nach oben. Aus dem Fundbuch.' },
+  karussell: { name: 'Fingerhutkarussell', tab: 'schmuck', kind: 'schmuck', w: 2, h: 2, cost: { bretter: 10, kiesel: 4 }, knopf: 70, build: 8, charm: 3.8, text: 'Einmal rundherum kostet nichts. Aus dem Fundbuch.' },
+  schneekugel: { name: 'Schneekugel', tab: 'schmuck', kind: 'schmuck', w: 2, h: 2, cost: { kiesel: 12, tau: 6 }, knopf: 90, build: 8, charm: 4.2, lamp: 5, text: 'Darin wohnt noch ein Dorf. Und darin noch eins? Aus dem Fundbuch.' },
 } as const satisfies Record<string, Bau>;
 export type BauId = keyof typeof BAU;
 export const BAU_IDS = Object.keys(BAU) as BauId[];

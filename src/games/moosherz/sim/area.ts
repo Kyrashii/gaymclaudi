@@ -1,5 +1,6 @@
 import type { FoeId } from './foes';
 import type { PinId } from './pins';
+import type { RunId } from '../data/races';
 
 /** Side of a tile in game pixels. */
 export const T = 16;
@@ -17,7 +18,7 @@ export type Spec =
   | { k: 'torch'; lit: boolean } | { k: 'block' } | { k: 'pillar' } | { k: 'plate' } | { k: 'target' } | { k: 'switch' } | { k: 'peg'; blue: boolean }
   | { k: 'chest'; gives: Gift; hidden?: boolean } | { k: 'door'; lock: 'key' | 'big' | 'shut' | 'crack' | 'cage'; side: boolean } | { k: 'portal'; link: string; look?: string }
   | { k: 'sign'; text: string } | { k: 'npc'; who: string } | { k: 'leaf' } | { k: 'moos' } | { k: 'hole'; name: string } | { k: 'bell'; opens: string }
-  | { k: 'foe'; foe: FoeId; big?: boolean } | { k: 'boss' } | { k: 'puff' } | { k: 'roller'; dx: number; dy: number };
+  | { k: 'foe'; foe: FoeId; big?: boolean } | { k: 'boss' } | { k: 'puff' } | { k: 'glow' } | { k: 'start'; run: RunId } | { k: 'roller'; dx: number; dy: number };
 export type Kind = Spec['k'];
 
 export interface Thing {
@@ -53,7 +54,7 @@ export interface RoomDef {
 export interface AreaDef { id: string; name: string; theme: Theme; layout: string[]; rooms: Record<string, RoomDef> }
 
 const FOE_CHARS: Record<string, FoeId> = { 1: 'tropf', 2: 'distel', 3: 'kaefer', 4: 'blume', 5: 'fledder', 6: 'krabbe', 7: 'assel', 8: 'flocke', 9: 'wicht' };
-const SOLID: ReadonlySet<Kind> = new Set(['tree', 'house', 'bush', 'pot', 'boulder', 'thorn', 'ice', 'post', 'torch', 'block', 'pillar', 'target', 'switch', 'chest', 'door', 'sign', 'npc', 'bell']);
+const SOLID: ReadonlySet<Kind> = new Set(['tree', 'house', 'bush', 'pot', 'boulder', 'thorn', 'ice', 'post', 'torch', 'block', 'pillar', 'target', 'switch', 'chest', 'door', 'sign', 'npc', 'bell', 'start']);
 /** Terrain letters of room maps. Everything else is an object standing on some ground. */
 const TERRAIN = '.:s~#=fOe^v<>+ w{}AV';
 /** Winds that blow over the open sky and carry whoever glides: left, right, up, down. */

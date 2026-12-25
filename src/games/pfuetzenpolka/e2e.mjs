@@ -45,6 +45,31 @@ export default async ({ page, check }) => {
   await page.waitForSelector('[data-ready]');
   check(await game(`d.progress.has('stiefel') && !d.progress.has('schneckenpost')`), 'the next song did not stay open after a reload');
 
+  // A song kept in the workshop is still on the shelf later, and sounds the same.
+  await page.locator('.pp-tile', { hasText: 'Werkstatt' }).tap();
+  await page.locator('.pp-dice').tap();
+  const title = await page.locator('.pp-bench h3').innerText();
+  await page.locator('.pp-acts .key').first().tap();
+  await page.reload();
+  await page.waitForSelector('[data-ready]');
+  await page.locator('.pp-tile', { hasText: 'Werkstatt' }).tap();
+  await page.locator('.pp-kept').first().tap();
+  check((await page.locator('.pp-bench h3').innerText()) === title, 'the shelf gave back a different song');
+  await page.locator('.pp-back').tap();
+
+  // Endless rain: survive a round, take a gift, then let every drop fall.
+  await page.locator('.pp-tile', { hasText: 'Dauerregen' }).tap();
+  await game(`['tap', 'pair', 'hold', 'slide', 'flick', 'roll'].forEach((x) => d.progress.see('lern-' + x))`);
+  await page.locator('.pp-go').tap();
+  await page.waitForFunction(() => __game.debug.now);
+  await game('(d.auto(), d.jump(n.tape.score.length - 4))');
+  await page.locator('.pp-giftbox').first().tap({ timeout: 15000 });
+  await page.waitForFunction(() => __game.debug.now?.piece.run?.round === 1);
+  check((await game('n.piece.run.gifts.length')) === 1 && (await game('st.score')) > 0, 'gift or score got lost between two rounds');
+  await page.waitForSelector('.pp-result', { timeout: 40000 });
+  check((await game('d.progress.data.rain.rounds')) === 1, 'the record of the endless rain was not kept');
+  await page.locator('.pp-acts .key').first().tap();
+
   // Narrowest phone: the button that starts the song is in reach.
   await page.setViewportSize({ width: 320, height: 568 });
   await page.locator('.pp-go').tap();

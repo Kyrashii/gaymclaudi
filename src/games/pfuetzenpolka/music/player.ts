@@ -1,5 +1,6 @@
 import type { Audio } from '@kit/audio';
 import { arrange, type Score, type SongSpec } from './arrange';
+import { RATE, Sounds, type Instrument } from './synth';
 import type { Done, Job } from './worker';
 
 export interface Tape { score: Score; band: AudioBuffer | null; lead: AudioBuffer | null }
@@ -78,6 +79,15 @@ export class Player {
   loopTime() { return this.loop ? Math.max(0, this.loop.out.context.currentTime - this.loop.at) % this.loop.length : null; }
 
   /* ---------------------------------------- on stage: one song */
+
+  private box = new Sounds(); private plucked = new Map<string, AudioBuffer>();
+  /** One note of a real instrument, for tapping the band in the menus. */
+  pluck(inst: Instrument, midi: number) {
+    const out = this.audio.open(), key = `${inst}/${midi}`; if (!out) return;
+    let b = this.plucked.get(key);
+    if (!b) { const d = this.box.note(inst, midi, 0.5); b = out.context.createBuffer(1, d.length, RATE); b.copyToChannel(d as Float32Array<ArrayBuffer>, 0); this.plucked.set(key, b); }
+    const n = out.context.createBufferSource(), g = out.context.createGain(); n.buffer = b; g.gain.value = 0.5; n.connect(g); g.connect(out.effects); n.start();
+  }
 
   start(tape: Tape, from = 0) {
     this.stop(); this.wanted = ''; this.endLoop();

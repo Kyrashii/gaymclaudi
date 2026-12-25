@@ -3,6 +3,8 @@ import type { Save } from '@kit/save';
 import { CREATURES, GEAR, GUARDIANS, ISLANDS, LURES, REGIONS, REGION_IDS, creature, harborOf, ofRegion, price, type GateId, type GearId, type LureId, type PersonId, type RegionId } from './sim/data';
 import { isTrophy, type Catch, type Kit } from './sim/deep';
 import { QUESTS, STORY, goalCount, quest, type Goal, type Quest } from './sim/quests';
+import { EMPTY, SLOTS, THINGS, comfort, things, type Floor, type ThingId } from './sim/moebel';
+import { prize, type Medal } from './sim/pokal';
 import type { SeaState } from './sim/sea';
 
 export interface Entry { n: number; best: number; perfect: boolean; shiny: boolean }
@@ -16,11 +18,14 @@ export interface Data {
   tips: number; stars: number; map: string; earned: number;
   /** Guardians that got away. */
   tries: Record<string, number>;
+  /** Furniture bought so far, and where it stands. A piece can stand on every floor at once. */
+  things: ThingId[]; rooms: Partial<Record<RegionId, Floor>>;
+  cups: Partial<Record<RegionId, { best: number; medal: Medal }>>;
 }
 export const FRESH: Data = {
   sea: { x: 14, y: 146, heading: 0.7, clock: 0.08, empty: {} }, pearls: 0, bucket: [], log: {}, guests: {},
   gear: { schnur: 0, rute: 0, spule: 0, segel: 0, eimer: 0, laterne: 0, anhaenger: 0 }, lures: ['krume'], lure: 'krume', gates: [],
-  islands: [], chests: 0, perfects: 0, open: [], done: [], seen: [], tips: 0, stars: 0, map: '', earned: 0, tries: {},
+  islands: [], chests: 0, perfects: 0, open: [], done: [], seen: [], tips: 0, stars: 0, map: '', earned: 0, tries: {}, things: ['ananas', 'wimpel'], rooms: {}, cups: {},
 };
 /** Logbook stars and what the harbour master gives for them. */
 export const STAR_GIFTS: [stars: number, pearls: number][] = [[10, 150], [25, 400], [45, 1000], [70, 2400], [100, 5000], [135, 9000], [170, 15000], [216, 40000]];
@@ -52,6 +57,8 @@ export class Progress {
     if (k.rarity < 4 && !this.full) this.data.bucket.push(c);
     return { fresh, record, stars: this.starsOf(c.id), before };
   }
+  /** Caught in a cup and let go again: that counts for the page, not for the hotel. */
+  see(c: Catch) { const full = this.data.bucket; this.data.bucket = []; this.note(c); this.data.bucket = full; }
   /** Found, a big one, a perfect catch. */
   starsOf(id: string) { const e = this.data.log[id]; return e ? 1 + Number(isTrophy(creature(id), e.best)) + Number(e.perfect) : 0; }
   get stars() { return CREATURES.reduce((n, c) => n + this.starsOf(c.id), 0); }
@@ -69,7 +76,26 @@ export class Progress {
   }
   get guestCount() { return Object.values(this.data.guests).reduce((a, b) => a + b, 0); }
   /** Every species in the house tips once a day, for at most three days. */
-  get tipsPerDay() { return Object.keys(this.data.guests).reduce((n, id) => n + REGIONS[creature(id).region].worth * [0, 3, 6, 15, 0][creature(id).rarity], 0); }
+  get tipsPerDay() { return Math.round(REGION_IDS.reduce((n, r) => { const here = this.residents(r); return n + here.reduce((m, id) => m + REGIONS[r].worth * [0, 3, 6, 15, 0][creature(id).rarity], 0) * comfort(this.floor(r), here); }, 0)); }
+  residents(r: RegionId) { return ofRegion(r).filter((c) => c.rarity < 4 && this.data.guests[c.id]).map((c) => c.id); }
+  floor(r: RegionId): Floor { return this.data.rooms[r] ?? EMPTY; }
+  /** Puts a piece into a place, buying it first if need be. A piece that already stands on this floor moves over. */
+  furnish(r: RegionId, slot: number, id: ThingId | null) {
+    const d = this.data;
+    if (id) { if (!!THINGS[id].hangs !== SLOTS[slot].hangs) return false; if (!d.things.includes(id)) { if (!this.reached(THINGS[id].region) || !this.pay(THINGS[id].cost)) return false; d.things.push(id); } }
+    d.rooms[r] = this.floor(r).map((t, i) => (i === slot ? id : t === id ? null : t)); this.write(); return true;
+  }
+
+  /* cups */
+  /** Cups are held in every sea one can sail to, as soon as Moosbart has been met. */
+  cupOpen(r: RegionId) { return this.data.done.includes('h5') && this.reached(r); }
+  /** Writes a result down and returns the pearls for new medals. */
+  noteCup(r: RegionId, points: number, medal: Medal) {
+    const old = this.data.cups[r] ?? { best: 0, medal: 0 as Medal }; let won = 0;
+    for (let m = old.medal + 1; m <= medal; m++) won += prize(r, m as Medal);
+    this.data.cups[r] = { best: Math.max(old.best, points), medal: Math.max(old.medal, medal) as Medal }; this.earn(won); this.write(); return { won, record: points > old.best && old.best > 0 };
+  }
+  get medals() { return Object.values(this.data.cups).reduce((n, c) => n + c.medal, 0); }
   get tips() { return Math.floor(this.tipsPerDay * Math.min(3, Math.max(0, this.data.sea.clock - this.data.tips))); }
   takeTips() { const n = this.tips; if (n > 0) { this.data.tips = this.data.sea.clock; this.earn(n); this.write(); } return n; }
 
@@ -92,6 +118,8 @@ export class Progress {
       case 'perfect': return d.perfects;
       case 'gear': return Number(d.gear[g.id] >= g.level);
       case 'trophy': return Number((d.log[g.id]?.best ?? 0) >= g.cm);
+      case 'things': return things(d.rooms);
+      case 'medals': return this.medals;
       case 'guardian': return Number(!!d.log[GUARDIANS[g.r]]);
     }
   }

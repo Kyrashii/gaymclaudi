@@ -1,5 +1,5 @@
 import type { Ding } from './dinge';
-import { TIERE, type Fall, type Frage, type Gespraech, type Laune, type Ort, type Person, type Satz, type Spur, type Stelle, type Tier, type Widerspruch, type Wortart } from './typen';
+import { TIERE, geheim, type Fall, type Frage, type Gespraech, type Laune, type Ort, type Person, type Reihe, type Satz, type Spur, type Stelle, type Tier, type Widerspruch, type Wortart } from './typen';
 
 export const KEKSE = 5;
 /** All that is remembered of a case in progress. */
@@ -7,7 +7,7 @@ export interface Stand { id: string; ort: Ort; weiss: string[]; spuren: string[]
 export const neuerStand = (f: Fall): Stand => ({ id: f.id, ort: f.start, weiss: [], spuren: [], gesagt: [], widerlegt: [], getroffen: [], gelesen: [], fehler: 0, auftakt: false, kranich: false, tinte: {} });
 
 export type Schritt =
-  | { art: 'bericht' } | { art: 'widerspruch'; w: Widerspruch } | { art: 'auswahl' } | { art: 'drehen'; spur: string }
+  | { art: 'bericht' } | { art: 'widerspruch'; w: Widerspruch } | { art: 'auswahl' } | { art: 'reihe' } | { art: 'drehen'; spur: string }
   | { art: 'suchen'; stelle: Stelle } | { art: 'fragen'; frage: Frage } | { art: 'fertig' };
 
 export const saetze = (g: Gespraech): Satz[] => g.trim().split('\n').map((zeile) => {
@@ -31,12 +31,16 @@ export class Akte {
   gefragt(id: string) { return this.s.gesagt.includes(id); }
   /** What somebody has claimed so far, newest last. */
   aussagen(wer?: Tier) { return this.s.weiss.filter((i) => this.fall.aussagen[i] && (!wer || this.fall.aussagen[i].wer === wer)); }
+  /** The order of events is worked out once, when everything about it is known. */
+  reihe(): Reihe | null { const r = this.fall.reihe; return r && this.gilt(r.wenn) && !r.gibt.every((g) => this.kennt(g)) ? r : null; }
+  /** `folge` holds the numbers of the cards. Returns how many stand in the right place. */
+  ordne(folge: number[]) { const r = this.reihe()!, n = folge.filter((k, i) => k === i).length; if (n === r.karten.length) this.lerne(r.gibt); else this.s.fehler++; return n; }
   auswahl() { const a = this.fall.auswahl; return a && this.gilt(a.wenn) ? a : null; }
 
   finde(id: string) { const neu = !this.s.spuren.includes(id); if (neu) this.s.spuren.push(id); this.lerne([id]); return neu; }
   gedreht(id: string) { return this.kennt(`${id}!`); }
   /** The hidden side came into view. */
-  drehe(id: string) { const d = this.fall.spuren[id]?.dreh; if (!d || this.gedreht(id)) return false; this.lerne([`${id}!`, ...(d.gibt ?? [])]); return true; }
+  drehe(id: string) { const s = this.fall.spuren[id], d = s && geheim(s); if (!d || this.gedreht(id)) return false; this.lerne([`${id}!`, ...(d.gibt ?? [])]); return true; }
   frage(id: string) { const f = this.fall.fragen.find((x) => x.id === id)!; if (!this.gefragt(id)) this.s.gesagt.push(id); return { frage: f, neu: this.lerne(f.gibt) }; }
 
   /** Holds a clue against a statement. `naeher`: right clue, but its secret side has not been seen. */
@@ -61,7 +65,8 @@ export class Akte {
     if (this.bereit) return { art: 'bericht' };
     const w = fall.widersprueche.find((x) => this.kennt(x.aussage) && !s.widerlegt.includes(x.aussage) && this.kennt(x.spur)); if (w) return { art: 'widerspruch', w };
     if (this.auswahl()) return { art: 'auswahl' };
-    const d = s.spuren.find((id) => fall.spuren[id].dreh && !this.gedreht(id)); if (d) return { art: 'drehen', spur: d };
+    if (this.reihe()) return { art: 'reihe' };
+    const d = s.spuren.find((id) => geheim(fall.spuren[id]) && !this.gedreht(id)); if (d) return { art: 'drehen', spur: d };
     const orte = [s.ort, ...fall.orte.filter((o) => o !== s.ort)];
     for (const o of orte) { const x = this.stellen(o).find((y) => y.spur && !fall.spuren[y.spur].extra && !s.spuren.includes(y.spur)); if (x) return { art: 'suchen', stelle: x }; }
     for (const o of orte) for (const p of this.personen(o)) { const q = this.fragen(p.wer).find((f) => !this.gefragt(f.id) && f.gibt?.length); if (q) return { art: 'fragen', frage: q }; }

@@ -22,7 +22,10 @@
 .pp .key { --glow: #ffd23f; }
 .pp-go { width: 100%; min-height: 60px; font-size: 1.5rem; line-height: 1; }
 .pp-go small { display: block; font-weight: 400; margin-top: 2px; }
-.pp-tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 14px; }
+.pp-tiles { display: grid; grid-template-columns: repeat(12, 1fr); gap: 8px; margin-top: 14px; }
+/* Three ways to play on top, four smaller rooms below. */
+.pp-tile { grid-column: span 4; }
+.pp-tile:nth-child(n + 4) { grid-column: span 3; font-size: 1rem; }
 .pp .pp-tile { position: relative; display: grid; justify-items: center; align-content: end; gap: 3px; min-height: 84px; padding: 6px 2px 8px; border-radius: 16px; background: var(--paper); box-shadow: 0 4px 0 #b99a86; text-align: center; font-weight: 600; }
 .pp-tile span { height: 42px; display: grid; place-items: center; }
 .pp-tile em { position: absolute; right: -2px; top: -5px; padding: 2px 7px 3px; border-radius: 9px; background: #e8604f; color: #fff; font-size: 1rem; line-height: 1; }
@@ -76,6 +79,25 @@
 .pp i.plus::before, .pp i.minus::before { content: ''; width: 18px; height: 18px; background: linear-gradient(currentColor 0 0) center / 100% 5px no-repeat, linear-gradient(currentColor 0 0) center / 5px 100% no-repeat; opacity: 0.75; }
 .pp i.minus::before { background: linear-gradient(currentColor 0 0) center / 100% 5px no-repeat; }
 .pp i.none::before { content: ''; width: 22px; height: 22px; border: 4px solid; border-radius: 50%; opacity: 0.5; }
+.pp-levels.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.pp-levels.three .pp-level { min-height: 50px; display: block; text-align: center; padding-inline: 2px; }
+.pp-levels.three b { font-size: 1.1rem; }
+.pp-score.two { grid-template-columns: 1fr 1fr !important; text-align: center; }
+.pp-mid { text-align: center; }
+.pp-lives { display: flex; justify-content: center; align-items: center; flex-wrap: wrap; gap: 4px; }
+.pp-lives .off { filter: grayscale(1) opacity(0.3); }
+.pp .pp-giftbox { min-height: 62px; }
+.pp-bench { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 76px; }
+.pp-bench h3 { font-size: 1.8rem; overflow-wrap: anywhere; hyphens: auto; }
+.pp-bench .pp-dice { position: static; width: 96px; height: 76px; border-radius: 14px; background: var(--paper); box-shadow: 0 3px 0 color-mix(in oklab, var(--card) 62%, var(--cink)); align-content: center; justify-items: center; flex: none; }
+.pp-pm i.left, .pp-pm i.right { width: 13px; height: 13px; border: solid var(--cink); border-width: 0 0 4px 4px; transform: translateX(3px) rotate(45deg); }
+.pp-pm i.right { transform: translateX(-3px) rotate(225deg); }
+.pp-step.wide > b { min-width: 104px; }
+.pp-shelf { margin: 14px 0 8px; }
+.pp .pp-kept { flex: 1; min-height: 48px; display: grid; align-content: center; gap: 2px; }
+.pp-bin { width: 48px; height: 48px; display: grid; place-items: center; }
+.pp-bin .cross { width: 20px; height: 20px; opacity: 0.6; background: linear-gradient(45deg, #0000 43%, currentColor 43% 57%, #0000 57%), linear-gradient(-45deg, #0000 43%, currentColor 43% 57%, #0000 57%); }
+.pp-option.here { outline: 3px solid var(--cink); }
 .pp-panel > .pp-go { margin-top: auto; margin-bottom: 5px; flex: none; position: sticky; bottom: 5px; }
 
 /* ---------------------------------------------- lists */
@@ -115,6 +137,7 @@
 .pp-pic.in { animation: pp-star 0.42s cubic-bezier(0.2, 1.8, 0.5, 1); }
 @keyframes pp-star { from { transform: scale(2.6) rotate(-40deg); opacity: 0; } }
 .pp-score { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.pp-result .pp-score { margin-top: 9px; }
 .pp-score > div { position: relative; display: grid; align-content: center; padding: 7px 0; border-radius: 12px; background: var(--paper); font-size: 1.3rem; }
 .pp-score span { display: inline-flex; justify-content: center; align-items: center; gap: 3px; }
 .pp-score em { position: absolute; left: 50%; top: -17px; transform: translateX(-50%) rotate(-6deg); padding: 1px 7px 2px; border-radius: 8px; background: #e8604f; color: #fff; font-size: 1rem; }
@@ -197,6 +220,7 @@
   .pp .pp-charm { min-height: 48px; padding-block: 2px; }
   .pp-panel > .pp-go { min-height: 50px; }
 }
+@media (max-width: 350px) { .pp-tile:nth-child(n + 4) { font-size: 0.87rem; } .pp-levels.three b { font-size: 0.98rem !important; } }
 @media (max-width: 340px) { .pp { font-size: 1.02rem; } .pp-level b { font-size: 1.1rem; } .pp .pp-level { padding-inline: 7px; } .pp-poster { padding: 0 10px; } }
 @media (max-height: 620px) and (max-aspect-ratio: 1) { .pp-poster small { display: none; } .pp .pp-level { min-height: 54px; } .pp-poster p { min-height: 0; } }
 @media (prefers-reduced-motion: reduce) { .pp-logo span, .pp-more { animation: none; } }

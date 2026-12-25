@@ -31,6 +31,9 @@ export default async ({ page, check, drag }) => {
   await page.waitForFunction(() => __game.debug.mode === 'flight' && __game.debug.world.section === 1);
   check((await world('w.score')) >= score, 'the score is lost after a reload');
 
+  // The first thing that floats by explains itself.
+  await page.evaluate(() => { const d = __game.debug; while (!d.progress.data.seen.length) __game.update(1 / 60); });
+  check((await world('d.progress.data.seen[0]')) === 'fluse', 'the first floating thing is not booked as seen');
   await page.evaluate(() => { const d = __game.debug, w = d.world; w.hp = 1; w.safe = 0; w.bullet(w.x, w.y, 0, 1); });
   await page.getByRole('button', { name: 'Hier weiterputzen' }).tap({ timeout: 8000 });
   check((await world('w.hp')) === 3 && (await world('w.section')) <= 1, 'the restart after a lost flight does not work');
@@ -40,4 +43,15 @@ export default async ({ page, check, drag }) => {
   await page.getByRole('button', { name: 'Zur Karte' }).tap();
   check((await page.locator('.sp-stage:enabled').count()) === 2, 'the second flight did not open');
   check(await page.evaluate(() => [...document.querySelectorAll('.game-sternputzer button, .sp-panel button')].filter((b) => b.offsetParent).every((b) => { const r = b.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth && r.bottom <= innerHeight + 1; })), 'a button of the map is off the screen');
+
+  // An endless flight stops for a find, and a tap on it goes on with it.
+  await page.evaluate(() => { const d = __game.debug; d.fly({ mode: 'dauer' }); d.world.hp = 99; const bot = d.auto; bot(true); while (!d.world.choice) __game.update(1 / 60); bot(false); });
+  const time = await world('w.time'), find = page.locator('.sp-choose .sp-row').first();
+  await page.waitForTimeout(300);
+  check((await world('w.time')) === time, 'the flight goes on behind the finds');
+  await find.tap();
+  await page.waitForFunction(() => !__game.debug.world.choice);
+  check((await world('Object.keys(w.perks).length')) === 1 && !(await find.isVisible()), 'the find was not taken');
+  await page.waitForTimeout(200);
+  check((await world('w.time')) > time, 'the flight does not go on after the find');
 };

@@ -1,12 +1,18 @@
 import { Rng, TAU, clamp } from '@kit/math';
 import { BOSSES } from './bosses';
 import { FOES, GAUGE, H, MAX_POWER, MAX_SHINE, SHIPS, SKY_LINE, W, type BossId, type FoeId, type ScentId, type ShelfId, type ShipId, type WorldId } from './data';
+import { PROPS, PULL } from './ground';
 import type { PathOf } from './paths';
+import { PERKS, PERK_EVERY, PERK_IDS, type PerkId } from './perks';
 
 export type Script = (w: World, f: Foe) => Generator<number, void>;
 export interface Wave { at: number; foe: FoeId; n: number; gap: number; path: PathOf; fire?: Script; drop?: 'seife' | 'herz' | 'schaum'; /** Carries a star piece. */ gold?: number }
-export interface Section { waves: Wave[]; boss?: BossId; /** Pieces the boss gives, one per clean phase. */ gold?: boolean }
-export interface Stage { theme: WorldId; sections: Section[]; /** Endless flights add to the list as they go. */ more?(n: number): Section }
+export type PropKind = 'fluse' | 'pfuetze' | 'schrott' | 'tropfen' | 'eis' | 'sog';
+/** Things that float down in one row, at the given places. */
+export interface PropWave { at: number; kind: PropKind; xs: number[] }
+export interface Prop { id: number; kind: PropKind; x: number; y: number; px: number; py: number; vx: number; vy: number; r: number; hp: number; age: number; flash: number; /** Bullets it has swallowed. */ ate: number; dead: boolean }
+export interface Section { waves: Wave[]; props?: PropWave[]; boss?: BossId; /** Pieces the boss gives, one per clean phase. */ gold?: boolean }
+export interface Stage { theme: WorldId; /** Endless flights move on to another sky. */ themeAt?(section: number): WorldId; sections: Section[]; /** Endless flights add to the list as they go. */ more?(n: number): Section }
 
 export interface Setup {
   ship: ShipId; scent: ScentId; shelf: Partial<Record<ShelfId, number>>;
@@ -14,7 +20,7 @@ export interface Setup {
   rank: number; seed: number;
 }
 /** What a killed tab needs: the flight continues at the start of the section. */
-export interface Snapshot { section: number; hp: number; power: number; gauge: number; score: number; shine: number; dust: number; gold: number[]; hits: number; graze: number; best: number; time: number; rank: number; groups: number }
+export interface Snapshot { section: number; hp: number; power: number; gauge: number; score: number; shine: number; dust: number; gold: number[]; hits: number; graze: number; best: number; time: number; rank: number; groups: number; perks: Partial<Record<PerkId, number>>; /** The section the last find was offered in. */ asked: number }
 
 export type BulletKind = 'punkt' | 'gross' | 'nadel' | 'ring';
 export interface Bullet {
@@ -37,7 +43,7 @@ export interface Foe {
 }
 interface BossState { id: BossId; phase: number; phases: number; time: number; clean: boolean; tween: { x0: number; y0: number; x1: number; y1: number; t: number; d: number } | null; rest: number; act: number; gold: boolean }
 interface Group { left: number; lost: boolean; n: number; drop?: Wave['drop'] }
-export interface Shot { x: number; y: number; vx: number; vy: number; dmg: number; r: number; kind: 'seife' | 'blase' | 'borste' | 'lappen' | 'lanze'; life: number; pierce: number; home: boolean; age: number; hit: number; /** Colour of a cloth. */ hue: number }
+export interface Shot { x: number; y: number; vx: number; vy: number; dmg: number; r: number; kind: 'seife' | 'blase' | 'borste' | 'lappen' | 'lanze'; life: number; pierce: number; home: boolean; age: number; hit: number; /** Colour of a cloth. */ hue: number; /** Turns bullets into stars. */ clean: boolean; /** Has been through a glass drop. */ split: boolean }
 export interface Item { x: number; y: number; vx: number; vy: number; kind: 'stern' | 'seife' | 'herz' | 'schaum' | 'gold'; age: number; pull: boolean; n: number }
 /** Areas that turn dirt into stars. */
 export interface Zone { kind: 'guss' | 'kuppel' | 'wirbel' | 'lappen' | 'abzieher'; x: number; y: number; r: number; age: number; life: number; dps: number; a: number; target: Foe | null; hue: number }
@@ -47,7 +53,7 @@ export type SimEvent =
   | { t: 'group'; x: number; y: number; points: number } | { t: 'graze'; x: number; y: number; n: number } | { t: 'pick'; kind: Item['kind']; x: number; y: number }
   | { t: 'ouch'; x: number; y: number } | { t: 'dead' } | { t: 'special'; ship: ShipId; x: number; y: number } | { t: 'swap'; n: number; x: number; y: number }
   | { t: 'ready' } | { t: 'power'; n: number } | { t: 'boss'; id: BossId } | { t: 'phase'; n: number; clean: boolean; x: number; y: number } | { t: 'bossdown'; id: BossId; x: number; y: number }
-  | { t: 'section'; n: number } | { t: 'cast' } | { t: 'won' };
+  | { t: 'section'; n: number } | { t: 'choose' } | { t: 'perk'; id: PerkId } | { t: 'burst'; kind: PropKind; x: number; y: number; n: number } | { t: 'prop'; kind: PropKind } | { t: 'split'; x: number; y: number } | { t: 'cast' } | { t: 'won' };
 
 export class World {
   rng: Rng;
@@ -56,11 +62,15 @@ export class World {
   score = 0; shine = 1; topShine = 1; dust = 0; hits = 0; graze = 0; groups = 0; swapped = 0;
   /** Numbers of the star pieces found in this flight. */
   gold: number[] = [];
-  foes: Foe[] = []; shots: Shot[] = []; bullets: Bullet[] = []; items: Item[] = []; zones: Zone[] = []; events: SimEvent[] = [];
+  foes: Foe[] = []; shots: Shot[] = []; bullets: Bullet[] = []; items: Item[] = []; zones: Zone[] = []; props: Prop[] = []; events: SimEvent[] = [];
   phase: 'play' | 'dead' | 'won' = 'play';
   section = -1; private queue: { at: number; make: () => void }[] = []; private clock = 0; private gap = 1.2;
   boss: Foe | null = null;
   rank: number;
+  /** Finds of an endless flight, and the three to pick from while the flight waits. */
+  perks: Partial<Record<PerkId, number>> = {}; choice: PerkId[] | null = null; private asked = 0;
+  /** Where the sponges are; `wait` until one can swallow again. */
+  sponges: { x: number; y: number; wait: number }[] = []; private chill = 0; private volley = 0;
   private ids = 1; private fire = 0; private beat = 0; private grazeRun = 0; private chainSwap = 0;
 
   constructor(readonly stage: Stage, readonly setup: Setup, from?: Snapshot) {
@@ -71,8 +81,8 @@ export class World {
     this.hp = this.maxHp;
     this.power = 1 + (shelf.seife ?? 0);
     if (from) {
-      const { section, gold, best, time, rank, ...rest } = from;
-      Object.assign(this, rest); this.gold = [...gold]; this.topShine = best; this.time = time; this.rank = rank;
+      const { section, gold, best, time, rank, perks, ...rest } = from;
+      Object.assign(this, rest); this.perks = { ...perks }; this.maxHp += this.perk('flicken'); this.gold = [...gold]; this.topShine = best; this.time = time; this.rank = rank;
       this.hp = Math.min(this.maxHp, Math.max(1, from.hp));
       this.section = section - 1;
     }
@@ -81,10 +91,12 @@ export class World {
   /** State at the start of the current section; null when there is nothing to go on with. */
   checkpoint: Snapshot | null = null;
   private remember() {
-    this.checkpoint = { section: this.section, hp: this.hp, power: this.power, gauge: this.gauge, score: this.score, shine: this.shine, dust: this.dust, gold: [...this.gold], hits: this.hits, graze: this.graze, best: this.topShine, time: this.time, rank: this.rank, groups: this.groups };
+    this.checkpoint = { section: this.section, hp: this.hp, power: this.power, gauge: this.gauge, score: this.score, shine: this.shine, dust: this.dust, gold: [...this.gold], hits: this.hits, graze: this.graze, best: this.topShine, time: this.time, rank: this.rank, groups: this.groups, perks: { ...this.perks }, asked: this.asked };
   }
 
-  get progress() { const n = this.stage.sections.length; return this.stage.more ? 1 - 1 / (1 + this.section * 0.2) : clamp((this.section + (this.phase === 'won' ? 1 : 0)) / Math.max(1, n)); }
+  get progress() { const n = this.stage.sections.length; return this.stage.more ? (Math.max(0, this.section) % 7) / 7 : clamp((this.section + (this.phase === 'won' ? 1 : 0)) / Math.max(1, n)); }
+  get theme() { return this.stage.themeAt?.(Math.max(0, this.section)) ?? this.stage.theme; }
+  perk(id: PerkId) { return this.perks[id] ?? 0; }
   get special() { return this.setup.scent === 'kernseife' ? 0 : Math.floor(this.gauge / GAUGE); }
 
   /* ------------------------------------------------------------ for scripts */
@@ -113,12 +125,38 @@ export class World {
     return f;
   }
 
+  prop(kind: PropKind, x: number, y?: number) {
+    const d = PROPS[kind], hp = d.hp * (1 + this.rank * 0.18), y0 = y ?? -d.r - 2;
+    this.props.push({ id: this.ids++, kind, x, y: y0, px: x, py: y0, vx: 0, vy: d.v, r: d.r, hp, age: 0, flash: 0, ate: 0, dead: false });
+    this.events.push({ t: 'prop', kind });
+  }
+
   /* ------------------------------------------------------------ stage */
 
+  /** Three different finds that still help. */
+  private offer() {
+    const pool = PERK_IDS.filter((id) => this.perk(id) < PERKS[id].most && !(this.setup.scent === 'kernseife' && (id === 'frost' || id === 'rest')) && !(this.setup.scent === 'meersalz' && (id === 'flicken' || id === 'anker'))), out: PerkId[] = [];
+    while (out.length < 3 && pool.length) out.push(...pool.splice(this.rng.int(0, pool.length - 1), 1));
+    return out;
+  }
+  choose(id: PerkId) {
+    if (!this.choice?.includes(id)) return;
+    this.choice = null; this.perks[id] = this.perk(id) + 1;
+    if (id === 'flicken') { this.maxHp++; this.hp++; }
+    this.shine = Math.max(this.shine, this.least);
+    this.events.push({ t: 'perk', id });
+    this.nextSection();
+  }
+
+
   private nextSection() {
-    const s = this.stage;
+    const s = this.stage, next = this.section + 1;
+    if (s.more && next && next % PERK_EVERY === 0 && this.asked !== next) {
+      this.asked = next; const list = this.offer();
+      if (list.length) { this.choice = list; this.events.push({ t: 'choose' }); return; }
+    }
     this.section++;
-    if (s.more && this.section >= s.sections.length) { s.sections.push(s.more(this.section)); this.rank = Math.min(2.6, this.setup.rank + this.section * 0.1); }
+    if (s.more && this.section >= s.sections.length) { s.sections.push(s.more(this.section)); this.rank = Math.min(4.5, this.setup.rank + Math.min(this.section, 25) * 0.1 + Math.max(0, this.section - 25) * 0.05); }
     const sec = s.sections[this.section];
     if (!sec) { this.win(); return; }
     this.clock = 0; this.remember(); this.events.push({ t: 'section', n: this.section });
@@ -126,7 +164,8 @@ export class World {
       const group: Group = { left: w.n, lost: false, n: w.n, drop: w.drop };
       return Array.from({ length: w.n }, (_, i) => ({ at: w.at + i * w.gap, make: () => void this.spawn(w.foe, w.path(i, w.n), w.fire, group, i === Math.floor(w.n / 2) ? w.gold ?? -1 : -1) }));
     });
-    if (sec.boss) { const id = sec.boss, gold = !!sec.gold; this.queue.push({ at: sec.waves.length ? 1 + Math.max(...this.queue.map((q) => q.at)) : 0.8, make: () => this.callBoss(id, gold) }); }
+    for (const p of sec.props ?? []) this.queue.push({ at: p.at, make: () => p.xs.forEach((x) => this.prop(p.kind, x)) });
+    if (sec.boss) { const id = sec.boss, gold = !!sec.gold; this.queue.push({ at: this.queue.length ? 1 + Math.max(...this.queue.map((q) => q.at)) : 0.8, make: () => this.callBoss(id, gold) }); }
     this.queue.sort((a, b) => a.at - b.at);
   }
 
@@ -152,6 +191,7 @@ export class World {
       f.dead = true; this.boss = null;
       for (let i = 0; i < 26; i++) this.drop('stern', f.x, f.y);
       this.events.push({ t: 'bossdown', id: b.id, x: f.x, y: f.y });
+      if (this.perk('anker')) for (const s of [-1, 1]) this.drop('herz', f.x + s * 20, f.y);
       this.gap = 2.6; this.safe = Math.max(this.safe, 4);
       return;
     }
@@ -175,7 +215,9 @@ export class World {
   /* ------------------------------------------------------------ scoring */
 
   private addScore(n: number) { const s = this.setup.scent; this.score += Math.round(n * (s === 'lavendel' ? 0.8 : s === 'meersalz' ? 1.4 : 1) * (1 + this.rank * 0.5)); }
-  private addShine(n: number) { this.shine = clamp(this.shine + n, 1, MAX_SHINE); this.topShine = Math.max(this.topShine, this.shine); }
+  /** Shine never drops below this. */
+  private get least() { return 1 + this.perk('glanz'); }
+  private addShine(n: number) { this.shine = clamp(this.shine + n, this.least, MAX_SHINE); this.topShine = Math.max(this.topShine, this.shine); }
   private addGauge(n: number) {
     if (this.setup.scent === 'kernseife') return;
     const had = this.special;
@@ -199,6 +241,8 @@ export class World {
     for (let i = 0; i < d.stars; i++) this.drop('stern', f.x, f.y);
     if (f.gold >= 0) this.drop('gold', f.x, f.y, f.gold);
     if (big) this.sweep(f.x, f.y);
+    const k = quiet ? 0 : this.perk('kette') && 3 + this.perk('kette') * 2;
+    for (let i = 0; i < k; i++) { const a = (i / k) * TAU + f.id; this.shots.push({ x: f.x, y: f.y, vx: Math.cos(a) * 260, vy: Math.sin(a) * 260, dmg: 9, r: 4, kind: 'blase', life: 0.35, pierce: 0, home: false, age: 0, hit: f.id, hue: 0, clean: false, split: true }); }
     // On the hard round the dirt fights back, but never from close by.
     if (this.rank >= 1 && !quiet && !big && Math.hypot(f.x - this.x, f.y - this.y) > 110) this.bullet(f.x, f.y, this.aim(f.x, f.y), 95, { c: 3 });
     const g = f.wave;
@@ -217,7 +261,7 @@ export class World {
 
   releaseSpecial() {
     if (this.phase !== 'play' || !this.special || this.zones.some((z) => z.kind !== 'lappen')) return false;
-    this.gauge -= GAUGE; this.chainSwap = 0;
+    this.gauge -= GAUGE * (1 - 0.25 * this.perk('rest')); this.chainSwap = 0; this.chill = 3 * this.perk('frost');
     const { ship } = this.setup, z = (o: Partial<Zone> & Pick<Zone, 'kind'>) => this.zones.push({ x: this.x, y: this.y, r: 10, age: 0, life: 1, dps: 100, a: 0, target: null, hue: 0, ...o });
     this.events.push({ t: 'special', ship, x: this.x, y: this.y });
     this.safe = Math.max(this.safe, 1.1);
@@ -230,9 +274,10 @@ export class World {
   }
 
   private shoot() {
-    const p = Math.min(MAX_POWER, this.power), k = this.setup.scent === 'kernseife' ? 1.35 : 1, { x, y } = this;
-    const s = (dx: number, vx: number, vy: number, dmg: number, kind: Shot['kind'], o: Partial<Shot> = {}) => this.shots.push({ x: x + dx, y: y - 12, vx, vy, dmg: dmg * k, r: 4, kind, life: 2, pierce: 0, home: false, age: 0, hit: 0, hue: 0, ...o });
+    const p = Math.min(MAX_POWER, this.power), k = (this.setup.scent === 'kernseife' ? 1.35 : 1) * (1 + 0.2 * this.perk('heiss')), { x, y } = this;
+    const s = (dx: number, vx: number, vy: number, dmg: number, kind: Shot['kind'], o: Partial<Shot> = {}) => this.shots.push({ x: x + dx, y: y - 12, vx, vy, dmg: dmg * k, r: 4, kind, life: 2, pierce: 0, home: false, age: 0, hit: 0, hue: 0, clean: false, split: false, ...o });
     this.beat++;
+    if (this.perk('seiten') && this.beat % 4 === 0) for (const d of [-1, 1]) s(d * 12, d * 160, -120, 7 * this.perk('seiten'), 'blase', { home: true, r: 5, life: 1.6 });
     switch (this.setup.ship) {
       case 'wanda': {
         const lanes = [[-3, 3], [-4, 4], [-7, 0, 7], [-7, 0, 7], [-9, -3, 3, 9]][p - 1], dmg = [4, 5.4, 4.6, 5.6, 5.2][p - 1];
@@ -271,7 +316,7 @@ export class World {
     if (this.boss?.boss) this.boss.boss.clean = false;
     this.events.push({ t: 'ouch', x: this.x, y: this.y });
     this.safe = 2.2 + 0.7 * (this.setup.shelf.nachglanz ?? 0);
-    this.shine = Math.max(1, 1 + (this.shine - 1) * (0.4 + 0.15 * (this.setup.shelf.politur ?? 0)));
+    this.shine = Math.max(this.least, 1 + (this.shine - 1) * (0.4 + 0.15 * (this.setup.shelf.politur ?? 0)));
     for (const b of this.bullets) if (Math.hypot(b.x - this.x, b.y - this.y) < 90) b.dead = true;
     if (this.hp <= 0) { this.phase = 'dead'; this.events.push({ t: 'dead' }); return; }
     // What the ship loses can be caught again.
@@ -289,16 +334,18 @@ export class World {
 
   /** `mx`, `my`: how far the thumb asks the ship to move, in pixels. */
   step(dt: number, mx: number, my: number) {
-    if (this.phase === 'dead') return;
-    this.time += dt;
+    if (this.phase === 'dead' || this.choice) return;
+    this.time += dt; this.chill = Math.max(0, this.chill - dt);
     this.moveShip(dt, mx, my);
     if (this.phase === 'play') this.runStage(dt);
     this.moveFoes(dt);
+    this.moveProps(dt);
     this.moveShots(dt);
     this.moveZones(dt);
+    this.moveSponges(dt);
     this.moveBullets(dt);
     this.moveItems(dt);
-    this.foes = this.foes.filter((f) => !f.dead); this.bullets = this.bullets.filter((b) => !b.dead);
+    this.foes = this.foes.filter((f) => !f.dead); this.bullets = this.bullets.filter((b) => !b.dead); this.props = this.props.filter((p) => !p.dead);
   }
 
   private moveShip(dt: number, mx: number, my: number) {
@@ -309,7 +356,10 @@ export class World {
     this.x += dx * k; this.y += dy * k;
     this.tilt += (clamp((dx * k) / dt / 170, -1, 1) - this.tilt) * Math.min(1, dt * 12);
     this.safe = Math.max(0, this.safe - dt); this.grazeRun = Math.max(0, this.grazeRun - dt);
-    if ((this.fire -= dt) <= 0) { this.fire += this.shoot(); if (this.fire < 0) this.fire = 0; this.events.push({ t: 'shoot' }); }
+    const giant = this.perk('riese');
+    if (giant && (this.volley += dt) > (giant > 1 ? 1.8 : 3)) { this.volley = 0; this.shots.push({ x: this.x, y: this.y - 18, vx: 0, vy: -130, dmg: 14, r: 15, kind: 'blase', life: 3, pierce: 99, home: false, age: 0, hit: 0, hue: 0, clean: true, split: true }); }
+    if ((this.fire -= dt) <= 0) { this.fire += this.shoot(); if (this.fire < 0) this.fire = 0;
+      this.events.push({ t: 'shoot' }); }
   }
 
   private runStage(dt: number) {
@@ -329,7 +379,12 @@ export class World {
         b.act = Math.max(0, b.act - dt);
         if (b.tween) { const w = b.tween; w.t = Math.min(1, w.t + dt / w.d); const e = w.t < 0.5 ? 2 * w.t * w.t : 1 - (-2 * w.t + 2) ** 2 / 2; f.x = w.x0 + (w.x1 - w.x0) * e; f.y = w.y0 + (w.y1 - w.y0) * e; if (w.t >= 1) b.tween = null; }
         if (b.rest > 0) { if ((b.rest -= dt) <= 0) f.script = BOSSES[b.id].phases[b.phase].script(this, f); }
-        else if ((b.time += dt) > BOSSES[b.id].phases[b.phase].time) { this.endPhase(f, true); continue; }
+        else {
+          // One at a time, from side to side.
+          const g = BOSSES[b.id].phases[b.phase].props, n = g ? Math.floor((b.time + g.at - 2) / g.at) : 0;
+          if (g && Math.floor((b.time + dt + g.at - 2) / g.at) > n) this.prop(g.kind, g.xs[n % g.xs.length]);
+        }
+        if (b.rest <= 0 && f.script && (b.time += dt) > BOSSES[b.id].phases[b.phase].time) { this.endPhase(f, true); continue; }
       } else if (f.path) {
         const p = f.path(f.age);
         if (!p) { f.dead = true; if (f.wave) { f.wave.left--; f.wave.lost = true; } continue; }
@@ -351,6 +406,7 @@ export class World {
   }
 
   private moveShots(dt: number) {
+    const extra: Shot[] = [];
     for (const s of this.shots) {
       s.age += dt; s.life -= dt;
       if (s.home && s.age > 0.12) {
@@ -360,6 +416,8 @@ export class World {
         s.vx = Math.cos(n) * v; s.vy = Math.sin(n) * v;
       }
       s.x += s.vx * dt; s.y += s.vy * dt;
+      if (s.clean) for (const b of this.bullets) if (!b.dead && Math.hypot(b.x - s.x, b.y - s.y) < s.r + 3) { b.dead = true; this.drop('stern', b.x, b.y, 1, true); }
+      if (this.props.length && this.meetProps(s, dt, extra)) continue;
       if (s.life <= 0 || s.y < -14 || s.x < -14 || s.x > W + 14 || s.y > H + 20) { s.life = 0; continue; }
       for (const f of this.foes) {
         if (f.dead || f.id === s.hit || f.y < 2 || Math.abs(f.x - s.x) > f.r + s.r) continue;
@@ -370,7 +428,89 @@ export class World {
         if (s.pierce-- <= 0) { s.life = 0; break; }
       }
     }
-    this.shots = this.shots.filter((s) => s.life > 0);
+    this.shots = this.shots.filter((s) => s.life > 0); this.shots.push(...extra);
+  }
+
+  /* ------------------------------------------------------------ things that float by */
+
+  /** What a shot does to the thing it meets; true when that is the end of it. */
+  private meetProps(s: Shot, dt: number, extra: Shot[]) {
+    for (const p of this.props) {
+      if (p.dead || p.kind === 'pfuetze' || p.kind === 'sog') continue;
+      const tall = p.r + Math.max(s.r, Math.abs(s.vy) * dt * 0.5);
+      if (Math.abs(p.x - s.x) > p.r + s.r * 0.6 || Math.abs(p.y - s.y) > tall) continue;
+      if (p.kind === 'tropfen') {
+        if (s.split || s.clean) continue;
+        s.split = true; s.life += 0.25; p.flash = 1;
+        const a = Math.atan2(s.vy, s.vx), v = Math.hypot(s.vx, s.vy);
+        for (const d of [-0.32, 0.32]) extra.push({ ...s, vx: Math.cos(a + d) * v, vy: Math.sin(a + d) * v, x: p.x + Math.sign(d) * 6, y: p.y, hue: (s.hue + 1) % 4 });
+        this.events.push({ t: 'split', x: p.x, y: p.y });
+        continue;
+      }
+      if (p.kind === 'schrott') { p.vy = Math.max(-150, p.vy - s.dmg * 2.4); p.vx = clamp(p.vx + (p.x - s.x) * 0.5, -60, 60); }
+      else this.crack(p, s.dmg);
+      p.flash = Math.min(1, p.flash + 0.4); this.events.push({ t: 'hit', x: s.x, y: p.y + p.r * 0.7 });
+      if (!s.clean) s.life = 0;
+      return !s.clean;
+    }
+    return false;
+  }
+  private crack(p: Prop, dmg: number) {
+    if (p.dead || (p.hp -= dmg) > 0) return;
+    p.dead = true;
+    const stars = p.kind === 'fluse' ? 3 + p.ate * 2 : p.kind === 'sog' ? Math.min(24, p.ate) : 2;
+    this.addScore((60 + p.ate * (p.kind === 'sog' ? 15 : 50)) * this.shine); this.addGauge(p.kind === 'fluse' ? 3 + p.ate * 0.6 : 1);
+    this.events.push({ t: 'burst', kind: p.kind, x: p.x, y: p.y, n: p.ate });
+    for (let i = 0; i < Math.min(70, stars); i++) this.drop('stern', p.x + this.rng.range(-p.r, p.r), p.y + this.rng.range(-p.r, p.r));
+    if (p.kind !== 'fluse') return;
+    // A bursting ball of fluff takes the dirt around it along, and its neighbours too.
+    for (const b of this.bullets) if (!b.dead && Math.hypot(b.x - p.x, b.y - p.y) < 58) { b.dead = true; this.drop('stern', b.x, b.y, 1, true); }
+    for (const q of this.props) if (q !== p && q.kind === 'fluse' && Math.hypot(q.x - p.x, q.y - p.y) < 66) this.crack(q, 999);
+  }
+
+  private moveProps(dt: number) {
+    for (const p of this.props) {
+      const d = PROPS[p.kind];
+      p.age += dt; p.flash = Math.max(0, p.flash - dt * 6); p.px = p.x; p.py = p.y;
+      p.vy += (d.v - p.vy) * Math.min(1, dt * (p.kind === 'schrott' ? 0.9 : 3)); p.vx *= Math.exp(-dt * 0.8);
+      p.x += p.vx * dt; p.y += p.vy * dt;
+      if (p.kind === 'fluse') { p.x += Math.sin(p.age * 1.3 + p.id) * 7 * dt; p.r += (Math.min(27, d.r + p.ate * 0.45) - p.r) * Math.min(1, dt * 8); }
+      if (p.kind === 'schrott') { if (p.y < 16 && p.vy < 0) { p.y = 16; p.vy = 0; } if (p.x < p.r || p.x > W - p.r) { p.x = clamp(p.x, p.r, W - p.r); p.vx *= -0.6; } }
+      if (p.y > H + p.r + 4) { p.dead = true; continue; }
+      if (p.kind === 'schrott') for (const f of this.foes) {
+        if (f.dead || Math.hypot(f.x - p.x, f.y - p.y) > f.r + p.r) continue;
+        this.damage(f, (f.boss ? 110 : 320) * dt); if (f.boss) p.vy = Math.max(p.vy, 40);
+      }
+      if (p.kind === 'sog') {
+        const x = this.x - p.x, y = this.y - p.y, l = Math.hypot(x, y);
+        if (l < PULL && l > 4 && this.phase === 'play') { const k = (34 * (1 - l / PULL) * dt) / l; this.tx -= x * k; this.ty -= y * k; }
+        if (p.age > 13) this.crack(p, 1);
+      }
+      if ((p.kind === 'schrott' || p.kind === 'eis' || p.kind === 'sog') && this.phase === 'play' && Math.hypot(clamp(this.x, p.x - (p.kind === 'eis' ? 6 : 0), p.x + (p.kind === 'eis' ? 6 : 0)) - this.x, p.y - this.y) < p.r * 0.7 + 2) this.hurt();
+    }
+  }
+  /** Lets things act on a bullet; returns how fast it may go. */
+  private inGround(b: Bullet, dt: number) {
+    let slow = 1;
+    for (const p of this.props) {
+      const x = p.x - b.x, y = p.y - b.y, d = Math.hypot(x, y);
+      if (p.kind === 'pfuetze') { if (d < p.r) slow = 0.42; }
+      else if (p.kind === 'sog') {
+        if (d < p.r) { b.dead = true; p.ate++; p.flash = 1; }
+        else if (d < PULL) { const to = Math.atan2(y, x) - b.a, k = 4.4 * (1 - d / PULL) * dt; b.a += clamp(Math.atan2(Math.sin(to), Math.cos(to)), -k, k); }
+      } else if (p.kind !== 'tropfen' && d < p.r + 1) { b.dead = true; if (p.kind === 'fluse') { p.ate++; p.flash = 0.6; } }
+    }
+    return slow;
+  }
+  private moveSponges(dt: number) {
+    const n = this.perk('schwamm');
+    while (this.sponges.length < n) this.sponges.push({ x: this.x, y: this.y, wait: 0 });
+    this.sponges.forEach((s, i) => {
+      const a = this.time * 2.6 + (i / n) * TAU; s.x = this.x + Math.cos(a) * 25; s.y = this.y + Math.sin(a) * 25; s.wait -= dt;
+      if (s.wait > 0) return;
+      const b = this.bullets.find((q) => !q.dead && Math.hypot(q.x - s.x, q.y - s.y) < 8);
+      if (b) { b.dead = true; s.wait = 0.45; this.drop('stern', b.x, b.y, 1, true); }
+    });
   }
 
   private moveZones(dt: number) {
@@ -389,21 +529,24 @@ export class World {
       const inside = (x: number, y: number, r: number) => z.kind === 'abzieher' ? Math.abs(y - z.y) < z.r + r : Math.hypot(x - z.x, y - z.y) < z.r + r;
       for (const b of this.bullets) if (!b.dead && inside(b.x, b.y, 2)) { b.dead = true; n++; sx = b.x; sy = b.y; this.drop('stern', b.x, b.y, 2, true); }
       for (const f of this.foes) if (inside(f.x, f.y, f.r)) this.damage(f, z.dps * dt);
+      for (const p of this.props) if (inside(p.x, p.y, p.r)) { if (p.kind === 'schrott') p.vy = Math.max(-150, p.vy - 500 * dt); else if (p.kind === 'fluse' || p.kind === 'eis') this.crack(p, z.dps * dt); else if (p.kind === 'sog') this.crack(p, 1); }
     }
     this.zones = this.zones.filter((z) => z.age < z.life);
     if (n) { this.chainSwap += n; this.swapped = Math.max(this.swapped, this.chainSwap); this.addScore(n * 40 * this.shine); this.addShine(n * 0.015); this.events.push({ t: 'swap', n: this.chainSwap, x: sx, y: sy }); }
   }
 
   private moveBullets(dt: number) {
-    const reach = 15;
+    const reach = 15 + 6 * this.perk('mut'), chill = this.chill > 0 ? 0.4 : 1;
     const add: Bullet[] = [];
     for (const b of this.bullets) {
+      if (b.dead) continue;
+      const slow = chill * (this.props.length ? this.inGround(b, dt) : 1), step = dt * slow;
       if (b.dead) continue;
       b.age += dt;
       if (b.acc) b.sp = clamp(b.sp + b.acc * dt, b.lo, b.hi);
       if (b.turn && b.age < b.turnFor) b.a += b.turn * dt;
       if (b.look && b.age >= b.look) { b.a = this.aim(b.x, b.y); b.look = 0; }
-      b.x += Math.cos(b.a) * b.sp * dt; b.y += Math.sin(b.a) * b.sp * dt;
+      b.x += Math.cos(b.a) * b.sp * step; b.y += Math.sin(b.a) * b.sp * step;
       if (b.split && b.age >= b.split) {
         b.dead = true;
         for (let i = 0; i < b.n; i++) add.push({ ...b, dead: false, grazed: false, age: 0, split: 0, n: 0, acc: 0, turn: 0, kind: 'punkt', sp: 70 * (1 + this.rank * 0.17), a: b.a + (i / b.n) * TAU });
@@ -416,7 +559,7 @@ export class World {
       else if (d < reach && !b.grazed && this.safe <= 0) {
         b.grazed = true; this.graze++; this.grazeRun = Math.min(1, this.grazeRun + 0.12);
         this.addShine(0.04); this.addScore(20 * this.shine);
-        this.addGauge(1.6 * (this.setup.scent === 'zitrone' ? 2 : 1));
+        this.addGauge(1.6 * (1 + 0.4 * this.perk('mut')) * (this.setup.scent === 'zitrone' ? 2 : 1));
         this.events.push({ t: 'graze', x: (b.x + this.x) / 2, y: (b.y + this.y) / 2, n: this.graze });
       }
     }
@@ -424,7 +567,7 @@ export class World {
   }
 
   private moveItems(dt: number) {
-    const reach = (30 + 14 * (this.setup.shelf.magnet ?? 0)) * (this.setup.scent === 'zitrone' ? 0.6 : 1), all = this.y < SKY_LINE || this.phase === 'won';
+    const reach = (30 + 14 * (this.setup.shelf.magnet ?? 0) + 24 * this.perk('sauger')) * (this.setup.scent === 'zitrone' ? 0.6 : 1), all = this.y < SKY_LINE || this.phase === 'won';
     for (const i of this.items) {
       i.age += dt;
       const dx = this.x - i.x, dy = this.y - i.y, d = Math.hypot(dx, dy) || 1;
@@ -444,7 +587,7 @@ export class World {
   private take(i: Item) {
     this.events.push({ t: 'pick', kind: i.kind, x: i.x, y: i.y });
     switch (i.kind) {
-      case 'stern': this.dust++; this.addScore(30 * this.shine); this.addShine(0.012); this.addGauge(0.12); break;
+      case 'stern': this.dust++; this.addScore(30 * this.shine); this.addShine(0.012 * (1 + 0.6 * this.perk('sauger'))); this.addGauge(0.12); break;
       case 'seife': if (this.power < MAX_POWER) { this.power++; this.events.push({ t: 'power', n: this.power }); } else this.addScore(1500 * this.shine); break;
       case 'herz': if (this.hp < this.maxHp) this.hp++; else this.addScore(3000 * this.shine); break;
       case 'schaum': this.addGauge(50); break;
@@ -453,5 +596,5 @@ export class World {
   }
 
   /** While the thumb is off the screen the world crawls and the shine fades. */
-  dull(dt: number) { this.shine = Math.max(1, this.shine - 0.35 * dt); }
+  dull(dt: number) { this.shine = Math.max(this.least, this.shine - 0.35 * dt); }
 }

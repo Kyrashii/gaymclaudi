@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { trackOf } from '../data';
 import { arrange, type SongSpec } from '../music/arrange';
+import { levelOf, newRun, offer, onward, rainbowTime, rulesOf, seedOf, take, tempoOf } from './endless';
 import { compose } from '../music/composer';
 import { render } from '../music/render';
 import { SONGS, type SongId } from '../music/songs';
@@ -88,5 +89,24 @@ describe('judging', () => {
     const notes = [1, 2, 3].map((at, id) => ({ id, kind: 'tap' as const, at, end: at, lane: 0 })), c: Chart = { level: 1, rating: 1, notes };
     const skipSecond = (rules: typeof RULES) => { const s = new Stage(c, rules); for (let t = 0; t < 4; t += 1 / 60) { for (const at of [1, 3]) if (Math.abs(t - at) < 0.008) s.down(at, 0, at); s.step(t); } return s; };
     expect(skipSecond(RULES).best).toBe(1); expect(skipSecond({ ...RULES, umbrella: 1 }).best).toBe(2); expect(skipSecond({ ...RULES, sudden: true }).over).toBe(true);
+  });
+});
+
+describe('endless rain', () => {
+  const survive = (error: number, miss: number, most: number) => {
+    const run = newRun(1234567, 1);
+    while (run.round < most) {
+      const score = arrange(compose(seedOf(run), { short: true }), tempoOf(run)), stage = new Stage(makeChart(score, levelOf(run), ['pair', 'hold', 'slide', 'flick', 'roll']), rulesOf(run), rainbowTime(run), run.carry), bot = new Bot(stage, error, miss, 77 + run.round);
+      for (let t = 0; t < score.length && !stage.over; t += 1 / 60) { bot.step(t); stage.step(t); }
+      if (stage.over) break;
+      onward(run, stage); take(run, offer(run)[0]);
+    }
+    return run;
+  };
+  it('lets a steady player get far and stops a careless one', () => {
+    const steady = survive(0.03, 0.005, 10), careless = survive(0.13, 0.1, 10);
+    expect(steady.round).toBe(10);
+    expect(careless.round).toBeLessThan(4);
+    expect(steady.carry.score).toBeGreaterThan(careless.carry.score);
   });
 });

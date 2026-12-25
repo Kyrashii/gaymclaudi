@@ -1,7 +1,7 @@
 import { Renderer, TAU, clamp, damp, hash2, rgb, type Rgb, type Viewport } from '@kit';
 import { H, SKY_LINE, W, type WorldId } from '../sim/data';
-import type { SimEvent, World, Zone } from '../sim/world';
-import { CELL, COL, ROW, SKY, TILE_H, TILE_W, paintBullets, paintDust, paintSky, turnOf } from './paint';
+import type { Prop, SimEvent, World, Zone } from '../sim/world';
+import { CELL, COL, ROW, SKY, TILE_H, TILE_W, paintBullets, paintDust, paintPuddle, paintSky, turnOf } from './paint';
 
 const WHITE: Rgb = [1, 1, 1], GOLD = rgb('#ffd84a'), FOAM = rgb('#e6f7ff'), AQUA = rgb('#7fd8f5'), DARK = rgb('#1c1030'), PINK = rgb('#ff5f8f');
 const CLOTH = ['#ffe07a', '#ff9fb4', '#8ef0d0', '#9cc2ff'].map(rgb);
@@ -16,11 +16,11 @@ export class View {
   private t = 0; private scroll = 0; private shake = 0; private theme: WorldId | null = null; private clean = 0; private flash = 0; private speed = 1;
   private painted = new Map<WorldId, [ImageData, ImageData]>();
 
-  constructor(readonly r: Renderer, private screen: Viewport) { r.setImage('kugeln', paintBullets()); }
+  constructor(readonly r: Renderer, private screen: Viewport) { r.setImage('kugeln', paintBullets()); r.setImage('pfuetze', paintPuddle()); }
 
   reset(w: World) {
     this.bits = []; this.words = []; this.ghosts = []; this.shake = this.flash = this.freeze = this.slow = 0; this.clean = w.progress * 0.9;
-    this.setTheme(w.stage.theme);
+    this.setTheme(w.theme);
   }
   setTheme(id: WorldId) {
     if (this.theme === id) return;
@@ -46,6 +46,14 @@ export class View {
 
   on(e: SimEvent, w: World) {
     switch (e.t) {
+      case 'section': if (this.theme !== w.theme) { this.setTheme(w.theme); this.flash = 0.45; } break;
+      case 'split': if (Math.random() < 0.4) this.add({ x: e.x, y: e.y - 6, vx: (Math.random() - 0.5) * 150, vy: -80, kind: 'funke', life: 0.25, r: 2, c: CLOTH[Math.floor(Math.random() * 4)] }); break;
+      case 'burst': {
+        const fluff = e.kind === 'fluse';
+        this.splash(e.x, e.y, fluff ? 26 : 14, fluff ? 130 : 90, 1.2); this.add({ x: e.x, y: e.y, kind: 'ring', r: fluff ? 60 : 24, life: 0.35, c: e.kind === 'eis' ? AQUA : FOAM });
+        if (fluff && e.n > 2) this.say(e.x, e.y - 10, `${e.n} Kleckse gefangen!`, GOLD, true);
+        if (fluff) this.shake = Math.max(this.shake, 2.5); break;
+      }
       case 'hit': if (Math.random() < 0.5) this.add({ x: e.x + (Math.random() - 0.5) * 6, y: e.y, vx: (Math.random() - 0.5) * 70, vy: 20 + Math.random() * 40, kind: 'schaum', life: 0.22, r: 1.8, c: FOAM }); break;
       case 'pop': {
         this.splash(e.x, e.y, e.big ? 46 : 11, e.big ? 170 : 85, e.big ? 1.6 : 1); this.add({ x: e.x, y: e.y, kind: 'ring', r: e.big ? 60 : 20, life: e.big ? 0.5 : 0.25, c: FOAM });
@@ -98,6 +106,16 @@ export class View {
     else if (z.kind === 'lappen') { const c = CLOTH[z.hue]; r.rect(z.x + 1, z.y + 1, 17, 15, DARK, 0.6 * fade, z.a); r.rect(z.x, z.y, 16, 14, c, fade, z.a); r.rect(z.x, z.y, 10, 2, WHITE, 0.7 * fade, z.a); r.rect(z.x, z.y, 2, 9, WHITE, 0.5 * fade, z.a); for (let i = 1; i < 5; i++) suds(z.x - Math.cos(z.a) * i * 7, z.y - Math.sin(z.a) * i * 7, 5 - i, fade * 0.7); }
     else { const wide = this.screen.width; r.rect(W / 2, z.y + 26, wide, 44, AQUA, 0.22); for (let i = -2; i < 26; i++) suds((i + 0.5) * (W / 24), z.y + 10 + Math.sin(this.t * 14 + i * 2) * 3, 5 + (i % 3), 0.9); r.rect(W / 2, z.y - 1, wide, 5, rgb('#3d3a5c')); r.rect(W / 2, z.y - 5, wide, 5, rgb('#c3d3ea')); r.rect(W / 2, z.y - 6, wide, 1, WHITE); }
   }
+  private thing(p: Prop, k: number) {
+    const { r } = this, x = p.x + (p.x - p.px) * k, y = p.y + (p.y - p.py) * k;
+    if (p.kind === 'pfuetze') { r.image('pfuetze', 0, 0, 96, 96, Math.round(x) - 48, Math.round(y) - 48, {}); return; }
+    if (p.kind === 'sog') {
+      // Arms that wind inwards, brighter the more the whirl has swallowed.
+      for (let arm = 0; arm < 4; arm++) for (let i = 0; i < 13; i++) { const u = i / 13, a = arm * (TAU / 4) - this.t * 2.2 + u * 3.4, d = 74 * (1 - u) + 9; r.disc(x + Math.cos(a) * d, y + Math.sin(a) * d, 1.4 + u * 2.2, 1.4 + u * 2.2, u > 0.6 ? rgb('#ff9ff0') : rgb('#9a7bff'), 0.35 + u * 0.55); }
+      r.disc(x, y, 12 + p.flash * 2, 12 + p.flash * 2, rgb('#ff9ff0'), 0.9); r.disc(x, y, 10, 10, rgb('#160a2c'), 1); return;
+    }
+    r.sprite(r.atlas.look(`g-${p.kind}`, 'move', this.t + p.id * 0.7).frame, x, y, { sx: p.kind === 'fluse' ? p.r / 14 : 1, sy: p.kind === 'fluse' ? p.r / 14 : 1, flash: p.flash * 0.3, tint: p.flash > 0 ? WHITE : undefined });
+  }
   private cell(col: number, row: number, x: number, y: number, alpha = 1) { this.r.image('kugeln', col * CELL, row * CELL, CELL, CELL, Math.round(x) - CELL / 2, Math.round(y) - CELL / 2, { alpha, glow: 1 }); }
 
   /* ------------------------------------------------------------ one picture */
@@ -116,9 +134,13 @@ export class View {
     // The line above which all stars come by themselves; only while there are some to fetch.
     if (o.hud && w.items.length > 6) for (let i = 0; i < 18; i++) r.rect(i * 12 + 6, SKY_LINE, 5, 1, GOLD, w.y < SKY_LINE ? 0.6 : 0.22);
 
+    for (const p of w.props) if (p.kind === 'pfuetze' || p.kind === 'sog') this.thing(p, k);
     r.onTop(() => {
       for (const s of w.shots) {
         const x = s.x, y = s.y + s.vy * k / 60;
+        if (s.clean) { r.disc(x, y, 15, 15, AQUA, 0.22); r.ring(x, y, 16, 16, FOAM, 0.95, 2); r.rect(x - 6, y - 8, 4, 2, WHITE, 0.9); r.rect(x - 9, y - 5, 2, 3, WHITE, 0.9); continue; }
+        // A short wake makes the stream look like one.
+        if (s.kind === 'seife') this.cell(0, ROW.seife, x - s.vx / 56, y - s.vy / 56, 0.4);
         if (s.kind === 'borste') this.cell(COL.nadel + turnOf(Math.atan2(s.vy, s.vx)), ROW.borste, x, y, 0.85);
         else if (s.kind === 'lappen') { const c = CLOTH[s.hue]; r.rect(x, y, 7, 6, c, 0.85, s.age * 9); r.rect(x, y, 4, 1, WHITE, 0.7, s.age * 9); }
         else this.cell(s.kind === 'seife' ? 0 : s.kind === 'blase' ? 1 : 2, ROW.seife, x, y, s.kind === 'lanze' ? 0.9 : 0.72);
@@ -126,6 +148,8 @@ export class View {
     });
 
     for (const z of w.zones) if (z.kind === 'kuppel' || z.kind === 'guss' || z.kind === 'abzieher') this.zone(z);
+
+    for (const p of w.props) if (p.kind !== 'pfuetze' && p.kind !== 'sog') this.thing(p, k);
 
     for (const g of this.ghosts) { g.age += dt; const u = g.age / 0.22; r.sprite(g.frame, g.x, g.y - u * 6, { sx: 1 + u * 0.4, sy: 1 - u * 0.7, flash: 0.9, alpha: 1 - u, tint: WHITE }); }
     this.ghosts = this.ghosts.filter((g) => g.age < 0.22);
@@ -149,6 +173,7 @@ export class View {
     }
 
     r.onTop(() => {
+      for (const s of w.sponges) { const a = s.wait > 0 ? 0.45 : 1; r.rect(s.x, s.y + 1, 11, 9, DARK, 0.8 * a); r.rect(s.x, s.y + 1, 9, 7, GOLD, a); r.rect(s.x, s.y - 2, 9, 2, rgb('#7cc95a'), a); r.rect(s.x - 2, s.y + 2, 1, 1, DARK, 0.7 * a); r.rect(s.x + 2, s.y + 1, 1, 1, DARK, 0.7 * a); }
       this.drawBits(dt);
       for (const i of w.items) {
         if (i.kind === 'stern') { r.sprite(atlas.look('stern', 'move', i.age + i.x).frame, i.x, i.y); continue; }

@@ -31,40 +31,55 @@ const baeckerei = raum('baeckerei', (k, g, v) => {
   v.add(k.lathe([[0.3, 0], [0.55, 0.35], [0.58, 0.38], [0.5, 0.36]], k.mat('#7fb7c9'), [-3.5, 1.4, 2.7], 26), k.ball(0.42, weiss, [-3.5, 1.72, 2.7], [1, 0.5, 1]), dreh(k.tube(0.11, 0.11, 1.1, hell, [-2.7, 1.52, 2.95], 14), 0, 0.35, -PI / 2), brot(k, [2.4, 1.56, 2.6]), brot(k, [2.0, 1.56, 3.0], 0.36), k.lathe([[0.16, 0], [0.2, 0.5], [0.12, 0.7]], k.mat('#fff3dc'), [1.4, 1.4, 2.5], 16));
 });
 
-const himmelHaus = (k: Kit, g: THREE.Group, x: number, w: number, h: number, c: string, dach: string, seed: number) => {
-  const r = seeded(seed), m = k.mat(c), balken = k.mat('#8a5a4a'), d1 = k.mat(dach);
+const himmelHaus = (k: Kit, g: THREE.Group, x: number, w: number, h: number, c: string, dach: string, seed: number, schnee = false) => {
+  const r = seeded(seed), m = k.mat(c), balken = k.mat('#8a5a4a'), d1 = k.mat(dach), weiss = k.mat('#f3f6ff'), blau = k.mat('#dbe5f7');
   g.add(k.box(w, h, 0.6, m, [x, h / 2, -4.2]));
   const p: [number, number][] = [[-w / 2 - 0.3, 0], [w / 2 + 0.3, 0], [0, w * 0.62]];
-  g.add(k.cookie(p, 0.8, (_x, y) => (rest(y, 0.4) < 0.08 ? k.mat('#7a4450') : d1), [x, h, -4.1], 0.03));
+  g.add(k.cookie(p, 0.8, (px, y) => (schnee && y > 0.24 + 0.12 * sin(px * 5 + seed) ? (rest(y + px * 0.2, 0.9) < 0.12 ? blau : weiss) : rest(y, 0.4) < 0.08 ? k.mat('#7a4450') : d1), [x, h, -4.1], 0.03));
+  if (schnee) for (let i = 0; i < 9; i++) g.add(k.tube(0.01, 0.06, 0.18 + 0.22 * abs(sin(i * 2.3 + seed)), k.mat('#cfe6ff', { glow: 0.2 }), [x - w / 2 + (i * w) / 8, h - 0.2 - 0.2 * abs(sin(i * 2.3 + seed)), -3.72], 6));
   for (const y of [h * 0.52, h]) g.add(k.box(w + 0.1, 0.16, 0.7, balken, [x, y, -4.18])); for (const s of [-1, 1]) g.add(k.box(0.16, h, 0.7, balken, [x + s * (w / 2 - 0.05), h / 2, -4.18]));
   for (const s of [-1, 1]) if (w > 3) g.add(dreh(k.box(0.13, h * 0.5, 0.66, balken, [x + s * w * 0.36, h * 0.76, -4.17]), 0, 0, s * 0.35));
-  const an = r() < 0.75; g.add(fenster(k, x, h * 0.6, 0.95, 1.1, { himmel: an ? ['#ffe6a0', '#ffc96a'] : ['#8fb0c8', '#7a9ab8'], glow: an ? 0.8 : 0.2, z: -3.88, rahmen: '#f3e2cc' })); g.add(k.box(1.3, 0.25, 0.3, k.mat('#b0603f'), [x, h * 0.6 - 0.2, -3.6]), ...[-0.4, 0, 0.4].map((q, i) => k.ball(0.17, k.mat(['#f58fb0', '#ffd35e', '#e8604c'][(i + seed) % 3]), [x + q, h * 0.6 + 0.02, -3.55])));
+  const an = r() < 0.75; g.add(fenster(k, x, h * 0.6, 0.95, 1.1, { himmel: an ? ['#ffe6a0', '#ffc96a'] : ['#8fb0c8', '#7a9ab8'], glow: an ? 0.8 : 0.2, z: -3.88, rahmen: '#f3e2cc' })); g.add(k.box(1.3, 0.25, 0.3, k.mat('#b0603f'), [x, h * 0.6 - 0.2, -3.6]), ...[-0.4, 0, 0.4].map((q, i) => k.ball(0.17, schnee ? weiss : k.mat(['#f58fb0', '#ffd35e', '#e8604c'][(i + seed) % 3]), [x + q, h * 0.6 + 0.02, -3.55])));
 };
-const marktplatz = raum('marktplatz', (k, g, v) => {
-  const h1 = k.mat('#ffd9b0', platt), h2 = k.mat('#ffc9a4', platt), wo = k.mat('#ffe9cc', platt);
+/** Fir tree with snow on its branches; the big one wears lights. */
+export const tanne = (k: Kit, g: THREE.Group, at: V, h: number, licht = false) => {
+  const gr = k.mat('#3f8068'), g2 = k.mat('#2f6a5a'), w = k.mat('#f3f6ff'), n = Math.max(3, Math.round(h * 0.95)), t = k.group(at); t.add(k.tube(h * 0.05, h * 0.05, h * 0.16, k.mat('#7a5448'), [0, 0, 0], 10));
+  const R = (i: number) => h * 0.3 * (1 - i / n) + h * 0.06, y0 = (i: number) => h * (0.1 + (0.82 * i) / n), H = (h * 1.5) / n;
+  for (let i = 0; i < n; i++) t.add(k.lathe([[R(i), 0], [R(i) * 0.55, H * 0.42], [0.02, H * 0.86]], (x, y, z) => { const a = Math.atan2(z, x), q = y / H; return q > 0.2 + 0.16 * abs(sin(a * 4 + i)) && q < 0.42 + 0.1 * sin(a * 5 + i * 2) ? w : rest(a * 5 + q * 6, 1) < 0.3 ? g2 : gr; }, [0, y0(i), 0], 40));
+  if (licht) { const f = ['#ffd66a', '#ff8f7a', '#8fd8f0', '#ffb0d0'].map((c) => k.mat(c, { flat: true, glow: 1, weight: 1.6 })); for (let i = 0; i < n; i++) for (let j = 0; j < 7; j++) { const a = 0.2 + (j / 6) * 2.75 + (i % 2) * 0.2; t.add(k.ball(0.13, f[(i + j) % 4], [cos(a) * R(i) * 0.93, y0(i) + 0.08 + 0.08 * sin(j * 2), sin(a) * R(i) * 0.93])); } }
+  g.add(t);
+};
+/** The square, in autumn or under snow. In winter the big tree stands where the fountain was. */
+const markt = (winter: boolean) => (k: Kit, g: THREE.Group, v: THREE.Group) => {
+  const h1 = k.mat(winter ? '#c9d3f0' : '#ffd9b0', platt), h2 = k.mat(winter ? '#e6d3ea' : '#ffc9a4', platt), wo = k.mat(winter ? '#eef0fb' : '#ffe9cc', platt), weiss = k.mat('#f3f6ff'), blau = k.mat('#dbe5f7');
   wand(k, g, (x, y) => (sin(x * 0.7 + 1) * 0.6 + sin(x * 1.9) * 0.2 + 8 > y && sin(x * 0.7 + 1) * 0.6 + 7.2 < y + sin(x * 2.4) * 0.3 ? wo : y < 6 ? h2 : h1), -0.6, 9.6, -4.9);
-  boden(k, g, pflaster(k, '#c9a89c', '#bd9a92', '#d4b6a4', '#a07f80'));
-  himmelHaus(k, g, -8.3, 3.8, 4.6, '#f3d9b0', '#c9605a', 3); himmelHaus(k, g, -4.2, 3.7, 5.3, '#e8b0a0', '#8a5f7a', 4); himmelHaus(k, g, 4.4, 3.8, 5.0, '#b9cfae', '#c9605a', 5); himmelHaus(k, g, 8.5, 3.9, 4.4, '#e9c08a', '#6f7fa8', 7);
+  const stein = pflaster(k, '#c9a89c', '#bd9a92', '#d4b6a4', '#a07f80'), s1 = k.mat('#eef2fd', platt), s2 = k.mat('#dfe8f8', platt), s3 = k.mat('#cfdcf2', platt);
+  boden(k, g, !winter ? stein : (x, z) => { const t = rausch(x * 0.55 + 3, z * 0.9 + 1); return t > 0.93 && z > -2 ? stein(x, z) : t > 0.8 && z > -2 ? s3 : rausch(x * 1.3, z * 1.6 + 4) > 0.45 ? s2 : s1; });
+  himmelHaus(k, g, -8.3, 3.8, 4.6, '#f3d9b0', '#c9605a', 3, winter); himmelHaus(k, g, -4.2, 3.7, 5.3, '#e8b0a0', '#8a5f7a', 4, winter); himmelHaus(k, g, 4.4, 3.8, 5.0, '#b9cfae', '#c9605a', 5, winter); himmelHaus(k, g, 8.5, 3.9, 4.4, '#e9c08a', '#6f7fa8', 7, winter);
   g.add(tuer(k, -4.2, { farbe: '#d9806a', glas: '#ffe9b8', w: 1.3, h: 2.35, z: -3.85 }), tuer(k, 4.4, { farbe: '#5f8fa8', glas: '#ffe9b8', w: 1.3, h: 2.35, z: -3.85 }), tuer(k, 8.5, { farbe: '#7a9f6a', w: 1.2, h: 2.1, z: -3.85 }), tuer(k, -8.3, { farbe: '#8a6fa8', w: 1.2, h: 2.2, z: -3.85 }));
   // Striped awning of the bakery with a pretzel.
-  for (let i = 0; i < 8; i++) g.add(dreh(k.box(0.42, 0.08, 1.0, k.mat(i % 2 ? '#fff3e2' : '#e8705a'), [-5.65 + i * 0.42, 2.75, -3.35]), 0.5));
+  for (let i = 0; i < 8; i++) g.add(dreh(k.box(0.42, 0.08, 1.0, (_x, _y, z) => (winter && z < 0.12 + 0.1 * sin(i * 2) ? weiss : k.mat(i % 2 ? '#fff3e2' : '#e8705a')), [-5.65 + i * 0.42, 2.75, -3.35]), 0.5));
   g.add(k.torus(0.3, 0.1, k.mat('#c98142'), [-2.6, 3.9, -3.5]), k.box(0.9, 0.06, 0.06, k.mat('#5b4350'), [-2.8, 4.3, -3.6]));
   // Town hall clock tower.
-  g.add(k.box(3.1, 7.4, 0.7, k.mat('#e6cfc0'), [0.1, 3.7, -4.5]), k.cookie([[-1.85, 0], [1.85, 0], [0, 2.2]], 0.8, k.mat('#7a5f8a'), [0.1, 7.3, -4.45], 0.04), dreh(k.tube(0.85, 0.85, 0.12, k.mat('#fff8e6', { glow: 0.25 }), [0.1, 6.1, -4.14], 32), PI / 2), k.torus(0.88, 0.09, k.mat('#d9a55a'), [0.1, 6.1, -4.0]), k.box(0.07, 0.6, 0.05, k.mat('#4a3548', platt), [0.1, 6.35, -3.95]), k.box(0.42, 0.07, 0.05, k.mat('#4a3548', platt), [0.28, 6.1, -3.95]), tuer(k, 0.1, { farbe: '#a8604a', w: 1.7, h: 2.9, z: -4.1 }));
+  g.add(k.box(3.1, 7.4, 0.7, k.mat('#e6cfc0'), [0.1, 3.7, -4.5]), k.cookie([[-1.85, 0], [1.85, 0], [0, 2.2]], 0.8, winter ? (px, y) => (y > 0.3 + 0.14 * sin(px * 5) ? weiss : k.mat('#7a5f8a')) : k.mat('#7a5f8a'), [0.1, 7.3, -4.45], 0.04), dreh(k.tube(0.85, 0.85, 0.12, k.mat('#fff8e6', { glow: 0.25 }), [0.1, 6.1, -4.14], 32), PI / 2), k.torus(0.88, 0.09, k.mat('#d9a55a'), [0.1, 6.1, -4.0]), k.box(0.07, 0.6, 0.05, k.mat('#4a3548', platt), [0.1, 6.35, -3.95]), k.box(0.42, 0.07, 0.05, k.mat('#4a3548', platt), [0.28, 6.1, -3.95]), tuer(k, 0.1, { farbe: '#a8604a', w: 1.7, h: 2.9, z: -4.1 }));
   for (const x of [-0.9, 1.1]) g.add(fenster(k, x, 3.7, 0.6, 1.1, { himmel: ['#ffe6a0', '#ffc96a'], glow: 0.7, z: -4.1 }));
   // Fountain with a stone fish.
+  if (winter) tanne(k, g, [2.0, 0, -1.5], 6.3, true); else {
   const st = k.mat('#b9b4c4'), st2 = k.mat('#9d97ae'), wa = k.mat('#8fd3e6', { soft: true, glow: 0.15 });
   g.add(k.lathe([[2.0, 0], [2.05, 0.75], [1.9, 0.85], [1.75, 0.8], [1.7, 0.4]], (x, _y, z) => (rest(Math.atan2(z, x) * 3, 1) < 0.1 ? st2 : st), [0.2, 0, -0.9], 48), k.tube(1.72, 1.72, 0.05, wa, [0.2, 0.6, -0.9], 40), k.lathe([[0.4, 0], [0.25, 1.1], [0.9, 1.6], [0.95, 1.7], [0.5, 1.65]], st, [0.2, 0.5, -0.9], 30), k.tube(0.8, 0.8, 0.04, wa, [0.2, 2.1, -0.9], 30), k.sdf(S.melt(0.12, S.egg(0, 0.4, 0, 0.3, 0.42, 0.24), S.limb([0, 0.7, 0], [0.3, 1.1, 0], 0.13, 0.05), S.limb([0, 0.7, 0], [-0.25, 1.15, 0], 0.13, 0.05)), st2, [[-0.6, -0.1, -0.4], [0.6, 1.3, 0.4]], 0.05, [0.2, 2.1, -0.9]));
   for (const s of [-1, 1]) g.add(seil(k, [[0.2 + s * 0.3, 2.5, -0.7], [0.2 + s * 0.9, 2.7, -0.6], [0.2 + s * 1.3, 0.7, -0.5]], 0.05, wa));
+  }
   // Lamps, tree, bench, pumpkins.
   for (const x of [-6.6, 6.7]) g.add(k.tube(0.1, 0.07, 3.5, k.mat('#4f5a6a'), [x, 0, -1.6], 10), k.tube(0.22, 0.12, 0.3, k.mat('#4f5a6a'), [x, 0, -1.6], 10), kasten(k, 0.6, 0.75, 0.6, k.mat('#ffe39a', { flat: true, glow: 1 }), [x, 3.5, -1.6], 0.1, 0.07), dreh(k.tube(0.5, 0.05, 0.4, k.mat('#4f5a6a'), [x, 4.22, -1.6], 6), 0));
   lichterkette(k, g, -6.6, 4.2, 0.2, 5.2, -1.9, 9); lichterkette(k, g, 0.2, 5.2, 6.7, 4.2, -1.9, 9);
   const bank = k.mat('#b0744e'); g.add(k.box(2.5, 0.12, 0.7, bank, [-4.4, 0.75, -1.2]), k.box(2.5, 0.35, 0.1, bank, [-4.4, 1.35, -1.55]), ...[-1, 1].map((s) => k.box(0.14, 0.75, 0.6, k.mat('#4f5a6a'), [-4.4 + s, 0.37, -1.2])));
-  g.add(kuerbis(k, [3.3, 0, -1.6], 0.5), kuerbis(k, [4.1, 0, -1.2], 0.38, '#f5b04a'), kuerbis(k, [2.9, 0, -2.4], 0.34, '#e8783a'));
+  if (winter) { for (const [x, z, r] of [[-7.9, -1.8, 0.9], [5.4, -2.4, 0.8], [-2.2, -2.6, 0.7], [9.2, -1.6, 0.9]] as const) g.add(k.ball(r, weiss, [x, 0, z], [1.5, 0.55, 0.8])); g.add(k.ball(1.2, weiss, [-4.4, 0.86, -1.2], [1, 0.12, 0.28]), k.ball(1.2, weiss, [-4.4, 1.55, -1.55], [1, 0.1, 0.08])); for (const x of [-6.6, 6.7]) g.add(k.ball(0.42, weiss, [x, 4.5, -1.6], [1, 0.45, 1])); }
+  else g.add(kuerbis(k, [3.3, 0, -1.6], 0.5), kuerbis(k, [4.1, 0, -1.2], 0.38, '#f5b04a'), kuerbis(k, [2.9, 0, -2.4], 0.34, '#e8783a'));
   const stamm = k.mat('#8a5f4e'); v.add(k.sdf(S.melt(0.2, S.limb([0, 0, 0], [0.1, 3, 0], 0.42, 0.28), S.limb([0.1, 3, 0], [-0.9, 5, 0], 0.26, 0.12), S.limb([0.1, 3, 0], [0.9, 5, 0], 0.24, 0.12)), stamm, [[-1.6, -0.1, -0.7], [1.6, 5.4, 0.7]], 0.09, [9.1, 0, 2.2]));
-  const laub = ['#e8893a', '#f0a94a', '#d9603f'].map((c) => k.mat(c)); for (let i = 0; i < 13; i++) { const a = i * 2.4, q = Math.sqrt(i / 13) * 1.7; v.add(k.ball(0.85, laub[i % 3], [9.1 + cos(a) * q, 6 + sin(a) * q * 0.75, 2.2 + cos(i) * 0.4], [1, 0.85, 0.8])); }
-  blaetter(k, g, 46, 9, ['#e8893a', '#f0b04a', '#c9553f', '#d98a5a'], -9.4, 9.4, -3, 4.6);
-});
+  const laub = (winter ? ['#eef2fd', '#dbe5f7', '#f8faff'] : ['#e8893a', '#f0a94a', '#d9603f']).map((c) => k.mat(c)); for (let i = 0; i < 13; i++) { const a = i * 2.4, q = Math.sqrt(i / 13) * 1.7; v.add(k.ball(0.85, laub[i % 3], [9.1 + cos(a) * q, 6 + sin(a) * q * 0.75, 2.2 + cos(i) * 0.4], [1, 0.85, 0.8])); }
+  if (!winter) blaetter(k, g, 46, 9, ['#e8893a', '#f0b04a', '#c9553f', '#d98a5a'], -9.4, 9.4, -3, 4.6);
+};
+const marktplatz = raum('marktplatz', markt(false)), wintermarkt = raum('wintermarkt', markt(true));
 
 const waschsalon = raum('waschsalon', (k, g, v) => {
   wand(k, g, tapete(k, '#a9dfe0', '#94d0d6', { muster: 'punkte', holz: '#f6f0e4', holz2: '#7fc0c4', hoch: 3.0 })); boden(k, g, kacheln(k, '#f3ead9', '#8fc4c9', '#79aab4', 0.95));
@@ -135,4 +150,4 @@ const buero = raum('buero', (k, g, v) => {
   v.add(k.lathe([[0.4, 0], [0.5, 0.9], [0.55, 0.92]], k.mat('#5f7f8f'), [9.1, 0, 2.9], 26), ...[-0.2, 0.15].map((q, i) => dreh(k.tube(0.05, 0.05, 1.7, k.mat(i ? '#c9626a' : '#4a3f5a'), [9.1 + q, 0.3, 2.9], 8), 0, 0, -q)), kiste(k, -9.2, 0, 3.0, 1.4, 0.9, 1.0));
   void stuhl; void tisch;
 });
-export default [baeckerei, marktplatz, waschsalon, garten, buero];
+export default [baeckerei, marktplatz, wintermarkt, waschsalon, garten, buero];
