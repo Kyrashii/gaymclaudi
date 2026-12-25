@@ -16,13 +16,15 @@ describe('Moosherz', () => {
     while (n++ < 1100 && b.act());
     if (process.env.BOT) console.log(b.log.join('\n'), '\n', n, 'things done', Math.round(b.steps / 3600), 'min', JSON.stringify({ ...w.state, flags: 0 }));
     expect(b.log.filter((l) => l.startsWith('GAVE UP'))).toEqual([]);
+    // Falling over happens, but a careful player should not see her bed all the time.
+    expect(b.naps).toBeLessThanOrEqual(3);
     expect(['d1', 'd2', 'd3', 'd4', 'd5'].filter((d) => !flag(w.state, `boss:${d}`))).toEqual([]);
     const lost = ['welt', 'innen', 'd1', 'd2', 'd3', 'd4', 'd5'].flatMap((id) => makeArea(id).things.filter((t) => (t.k === 'moos' || ('moos' in t.s && t.s.moos)) && !flag(w.state, t.id)).map((t) => t.id));
     expect(lost).toEqual([]);
     expect(w.state.moos).toBe(MOOS_ALL);
     if (process.env.BOT) console.log('pins', PINS.filter((q) => ownsPin(w.state, q)).join(' '), 'book', BOOK.map((k) => flag(w.state, `foe:${k}`)).join(' '));
-    // Everything that hangs in the valley is found; three badges wait in dreams, one in the shop.
-    expect(PINS.filter((q) => !ownsPin(w.state, q))).toEqual(['klee', 'wabe', 'funke', 'krone']);
+    // Everything that hangs in the valley is found; three badges wait in dreams, one in the shop, one for racers and one for the lantern feast.
+    expect(PINS.filter((q) => !ownsPin(w.state, q))).toEqual(['klee', 'wabe', 'funke', 'krone', 'pfote', 'mond']);
     expect(bookFull(w.state)).toBe(true);
 
     // Nobody may get stuck: from wherever Mirle gets to, she finds back to the entrance.

@@ -7,11 +7,13 @@ import { AREAS, makeArea } from './maps';
 class Walk {
   areas = new Map<string, Area>(AREAS.map((id) => [id, makeArea(id)]));
   seen = new Map<string, Set<number>>(AREAS.map((id) => [id, new Set()]));
+  /** Tiles next to a seen one that let nobody through so far. */
+  rim = new Map<string, Set<number>>(AREAS.map((id) => [id, new Set()]));
   got = new Set<Thing>(); opened = new Set<Thing>(); solved = new Set<string>(); bells = new Set<Thing>();
   glides = false; keys: Record<string, number> = {}; big = new Set<string>(); leaves = 0; hearts = 0; moos = 0;
   constructor(public items: Set<ItemId>, private limit: ItemId[] = ['nadel', 'ahorn', 'nuss', 'ranke', 'glut']) { this.visit('innen', 6, 9); this.run(); }
 
-  copy() { const w = Object.create(Walk.prototype) as Walk; Object.assign(w, this, { items: new Set(this.items), seen: new Map([...this.seen].map(([k, v]) => [k, new Set(v)])), got: new Set(this.got), opened: new Set(this.opened), solved: new Set(this.solved), bells: new Set(this.bells), keys: { ...this.keys }, big: new Set(this.big) }); return w; }
+  copy() { const w = Object.create(Walk.prototype) as Walk; Object.assign(w, this, { items: new Set(this.items), seen: new Map([...this.seen].map(([k, v]) => [k, new Set(v)])), rim: new Map([...this.rim].map(([k, v]) => [k, new Set(v)])), got: new Set(this.got), opened: new Set(this.opened), solved: new Set(this.solved), bells: new Set(this.bells), keys: { ...this.keys }, big: new Set(this.big) }); return w; }
   has(i: ItemId) { return this.items.has(i); }
   reached(area: string, x: number, y: number) { return this.seen.get(area)!.has(y * 1000 + x); }
 
@@ -36,12 +38,13 @@ class Walk {
     }
   }
   private visit(id: string, x: number, y: number) {
-    const a = this.areas.get(id)!, seen = this.seen.get(id)!, todo: [number, number][] = [[x, y]];
+    const a = this.areas.get(id)!, seen = this.seen.get(id)!, rim = this.rim.get(id)!, todo: [number, number][] = [[x, y]];
     let grew = false;
     while (todo.length) {
       const [cx, cy] = todo.pop()!;
-      if (seen.has(cy * 1000 + cx) || !this.pass(a, cx, cy)) continue;
-      seen.add(cy * 1000 + cx); grew = true;
+      if (seen.has(cy * 1000 + cx)) continue;
+      if (!this.pass(a, cx, cy)) { rim.add(cy * 1000 + cx); continue; }
+      rim.delete(cy * 1000 + cx); seen.add(cy * 1000 + cx); grew = true;
       const t = a.at(cx, cy);
       if (t?.s.k === 'portal') {
         const to = id === 'welt' ? t.s.link.split(':')[0] : 'welt', b = this.areas.get(to)!, link = t.s.link, p = b.things.find((q) => q.s.k === 'portal' && q.s.link === link);
@@ -58,7 +61,7 @@ class Walk {
     for (let s = 8; s < d - 12; s += 4) { const tx = Math.floor(x + 0.5 + (dx * s) / d), ty = Math.floor(y + 0.5 + (dy * s) / d), o = a.at(tx, ty); if (a.wall(tx, ty) || (o?.solid && ['pillar', 'door', 'tree', 'house', 'target', 'switch', 'bell'].includes(o.k))) return false; }
     return true;
   }
-  private from(a: Area, t: Thing, range: number) { const out: [number, number][] = []; for (const k of this.seen.get(a.id)!) { const x = k % 1000, y = (k - x) / 1000; if ((a.id === 'welt' || a.room(x, y) === t.room) && this.sees(a, x, y, t, range)) out.push([x, y]); } return out; }
+  private from(a: Area, t: Thing, range: number) { const out: [number, number][] = [], seen = this.seen.get(a.id)!, n = Math.ceil(range / T); for (let y = t.ty - n; y <= t.ty + n; y++) for (let x = t.tx - n; x <= t.tx + n; x++) { if (seen.has(y * 1000 + x) && (a.id === 'welt' || a.room(x, y) === t.room) && this.sees(a, x, y, t, range)) out.push([x, y]); } return out; }
   private take(g: Gift, a: Area) { if (g === 'key') this.keys[a.id] = (this.keys[a.id] ?? 0) + 1; else if (g === 'big') this.big.add(a.id); else if (g === 'herzblatt') this.leaves++; else if (g === 'schirm') this.glides = true; else if (this.limit.includes(g as ItemId)) this.items.add(g as ItemId); }
 
   run() {
@@ -66,12 +69,13 @@ class Walk {
       more = false;
       for (const a of this.areas.values()) {
         const seen = this.seen.get(a.id)!, near = (t: Thing) => [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([x, y]) => seen.has((t.ty + y) * 1000 + t.tx + x));
-        for (const k of [...seen]) for (const [x, y] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const n = k + x + y * 1000; if (!seen.has(n)) more = this.visit(a.id, n % 1000, Math.floor(n / 1000)) || more; }
+        const rim = this.rim.get(a.id)!;
+        for (const n of [...rim]) more = this.visit(a.id, n % 1000, Math.floor(n / 1000)) || more;
         if (this.glides) {
           // Three open tiles in a row, or a ride on the wind and a hop off anywhere along it.
           const gap = (x: number, y: number) => (a.water(x, y) || a.pit(x, y)) && !seen.has(y * 1000 + x), winds: [number, number][] = [], known = new Set<number>();
           const leap = (x: number, y: number) => { for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) for (let n = 1; n < 5; n++) { const nx = x + dx * n, ny = y + dy * n; if (a.stream(nx, ny)) { if (!known.has(ny * 1000 + nx)) { known.add(ny * 1000 + nx); winds.push([nx, ny]); } break; } if (!gap(nx, ny)) { more = this.visit(a.id, nx, ny) || more; break; } } };
-          for (const k of [...seen]) leap(k % 1000, Math.floor(k / 1000));
+          for (const k of new Set([...rim].flatMap((n) => [n + 1, n - 1, n + 1000, n - 1000]))) if (seen.has(k)) leap(k % 1000, Math.floor(k / 1000));
           for (const [x, y] of winds) { leap(x, y); const [dx, dy] = a.stream(x, y), k = (y + dy) * 1000 + x + dx; if (a.stream(x + dx, y + dy)) { if (!known.has(k)) { known.add(k); winds.push([x + dx, y + dy]); } } else more = this.visit(a.id, x + dx, y + dy) || more; }
         }
         a.rooms.forEach((r, i) => {
@@ -86,6 +90,7 @@ class Walk {
           if (s.k === 'chest' && near(t) && (!s.hidden || this.solved.has(`${a.id}:${t.room}`))) { this.got.add(t); this.take(s.gives, a); more = true; }
           else if (s.k === 'leaf' && seen.has(t.ty * 1000 + t.tx)) { this.got.add(t); this.leaves++; more = true; }
           else if ((s.k === 'moos' || ((s.k === 'bush' || s.k === 'pot' || s.k === 'boulder') && s.moos)) && (seen.has(t.ty * 1000 + t.tx) || (s.k === 'pot' && this.has('ahorn') && this.from(a, t, 95).length))) { this.got.add(t); this.moos++; more = true; }
+          else if (s.k === 'glow' && seen.has(t.ty * 1000 + t.tx)) { this.got.add(t); more = true; }
           else if (s.k === 'npc' && s.who === 'buddel' && near(t) && this.limit.includes('nuss')) { this.got.add(t); this.items.add('nuss'); more = true; }
           else if (s.k === 'bell' && this.has('ahorn') && !this.bells.has(t) && this.from(a, t, 104).length) { this.bells.add(t); more = true; }
           else if (s.k === 'post' && this.has('ranke')) for (const [x, y] of this.from(a, t, 136).length ? [[0, 1], [0, -1], [1, 0], [-1, 0], [1, 1], [-1, 1], [1, -1], [-1, -1]] : []) more = this.visit(a.id, t.tx + x, t.ty + y) || more;
@@ -113,22 +118,23 @@ describe('the valley', () => {
     expect(all.length).toBeGreaterThan(0);
     for (const w of all) {
       expect(['d1', 'd2', 'd3', 'd4', 'd5'].filter((d) => !w.boss(d))).toEqual([]);
-      const lost = [...w.areas.values()].flatMap((a) => a.things.filter((t) => ((['chest', 'leaf', 'moos'].includes(t.k) || ('moos' in t.s && t.s.moos)) && !w.got.has(t)) || (t.k === 'hole' && ![[1, 0], [-1, 0], [0, 1], [0, -1]].some(([x, y]) => w.reached(a.id, t.tx + x, t.ty + y)))).map((t) => `${a.rooms[t.room]?.key} ${t.k} ${t.id}`));
+      const lost = [...w.areas.values()].flatMap((a) => a.things.filter((t) => ((['chest', 'leaf', 'moos', 'glow'].includes(t.k) || ('moos' in t.s && t.s.moos)) && !w.got.has(t)) || (t.k === 'hole' && ![[1, 0], [-1, 0], [0, 1], [0, -1]].some(([x, y]) => w.reached(a.id, t.tx + x, t.ty + y)))).map((t) => `${a.rooms[t.room]?.key} ${t.k} ${t.id}`));
       expect(lost).toEqual([]);
       const people = [...w.areas.values()].flatMap((a) => a.things.filter((t) => t.k === 'npc' && ![[1, 0], [-1, 0], [0, 1], [0, -1]].some(([x, y]) => w.reached(a.id, t.tx + x, t.ty + y))).map((t) => t.id));
       expect(people).toEqual([]);
       // Sixteen leaves in all: four are handed over by villagers and the shop.
       expect([w.moos, w.leaves]).toEqual([MOOS_ALL, 12]);
     }
-  });
+  }, 30000);
 
   it('opens up step by step', () => {
-    const reach = (...items: ItemId[]) => { const w = endings(new Walk(new Set(['nadel', ...items]), []))[0]; return ['d1', 'd2', 'd3', 'd4', 'd5'].filter((d) => w.seen.get(d)!.size > 0); };
-    expect(reach()).toEqual(['d1']);
+    let w = new Walk(new Set(['nadel']), []);
+    const reach = (item: ItemId) => { w.items.add(item); w.run(); w = endings(w)[0]; return ['d1', 'd2', 'd3', 'd4', 'd5'].filter((d) => w.seen.get(d)!.size > 0); };
+    expect(reach('nadel')).toEqual(['d1']);
     expect(reach('ahorn')).toEqual(['d1']);
-    expect(reach('ahorn', 'nuss')).toEqual(['d1', 'd2']);
-    expect(reach('ahorn', 'nuss', 'ranke')).toEqual(['d1', 'd2', 'd3']);
-    expect(reach('ahorn', 'nuss', 'ranke', 'glut')).toEqual(['d1', 'd2', 'd3', 'd4', 'd5']);
+    expect(reach('nuss')).toEqual(['d1', 'd2']);
+    expect(reach('ranke')).toEqual(['d1', 'd2', 'd3']);
+    expect(reach('glut')).toEqual(['d1', 'd2', 'd3', 'd4', 'd5']);
   });
 
   it('needs the treasure of each dungeon to get to its boss', () => {

@@ -1,4 +1,5 @@
 import type { Gift, ItemId } from './area';
+import { RUN_IDS, medal, type RunId } from '../data/races';
 import { PINS, PIN_TEXT, pinRoom, type PinId } from './pins';
 
 /** Everything a save needs. Only add fields: old saves are filled up with these values. */
@@ -15,10 +16,13 @@ export const FRESH = {
   moos: 0, seconds: 0, naps: 0,
   /** Badges Mirle wears right now, and the best wave of the endless dream. */
   pins: [] as PinId[], dream: 0,
+  /** Time of day, 0 is sunrise. Fireflies in the jar, best times of the races. */
+  tod: 0.12, glow: 0, runs: {} as Partial<Record<RunId, number>>,
 };
 export type State = typeof FRESH;
 
-export const HEARTS_FULL = 24, MOOS_ALL = 26;
+export const HEARTS_FULL = 24, MOOS_ALL = 26, GLOW_ALL = 12;
+export const medals = (s: State, least = 1) => RUN_IDS.filter((r) => s.runs[r] !== undefined && medal(r, s.runs[r]!) >= least).length;
 export const ITEM_ORDER: ItemId[] = ['ahorn', 'nuss', 'ranke', 'glut'];
 
 export const GIFTS: Record<string, { name: string; text: string }> = {
@@ -70,6 +74,8 @@ export function wishes(s: State): { text: string; done: boolean }[] {
   if (f('frosch')) out.push({ text: 'Quentins Hut ist auf die Insel im Nordosten geweht.', done: f('hutzurueck') });
   if (f('post')) { const left = Object.entries(POST).filter(([k]) => !f(`post:${k}`)).map(([, n]) => n); out.push({ text: left.length ? `Briefe austragen: ${left.join(', ')}` : 'Alle Briefe sind da. Sag Fräulein Schneck Bescheid.', done: f('postfertig') }); }
   if (f('moosmutter')) out.push({ text: `Moosmännchen nach Hause schicken: ${s.moos} von ${MOOS_ALL}`, done: s.moos >= MOOS_ALL });
+  if (f('lichter')) out.push({ text: s.glow >= GLOW_ALL ? 'Alle Glühwürmchen sind da. Auf zu Frau Stachelbeer!' : `Glühwürmchen für das Laternenfest: ${s.glow} von ${GLOW_ALL}. Sie fliegen nur nachts.`, done: f('lichterfest') });
+  if (Object.keys(s.runs).length) out.push({ text: `Medaillen an den Startpfosten: ${medals(s)} von 5, davon Gold: ${medals(s, 3)}`, done: medals(s, 3) >= 5 });
   if (f('uhu')) out.push({ text: `Käferbuch füllen: ${BOOK.filter((k) => f(`foe:${k}`)).length} von ${BOOK.length}`, done: f('haken') });
   return out;
 }
