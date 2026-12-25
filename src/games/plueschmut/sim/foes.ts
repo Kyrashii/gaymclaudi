@@ -72,6 +72,18 @@ export const FOES: Record<string, FoeDef> = {
     hurt(b, me) { if (me.hp <= me.max / 2 && me.st.teilt && me.move !== 'teilen') { me.move = 'teilen'; b.ev.push({ t: 'intent', who: me.key }); } },
     force: (_b, me) => (me.hp <= me.max / 2 ? 'teilen' : undefined),
   },
+  motte: {
+    name: 'Flattermotte', hp: [23, 28], size: 1, line: 'Liest gern Pullover. Seite für Seite.',
+    moves: { loch: { name: 'Loch fressen', hit: 6, you: { naht: 1 } }, schwirren: { name: 'Schwirren', hit: 3, times: 3 }, flattern: { name: 'Um die Lampe', self: { getarnt: 2 }, hint: 'Ist kaum zu treffen.' } }, first: ['loch'], odds: { loch: [3, 1], schwirren: [3, 2], flattern: [1, 1] },
+  },
+  stiefel: {
+    name: 'Gummistiefel Gustav', hp: [36, 42], size: 2, line: 'Der linke. Über den rechten spricht er nicht.',
+    moves: { stampfen: { name: 'Stampfen', hit: 12 }, pfuetze: { name: 'In die Pfütze', hit: 6, add: ['kleber', 1] }, gummi: { name: 'Zäh wie Gummi', block: 9, self: { mumm: 1 } } }, odds: { stampfen: [3, 1], pfuetze: [3, 2], gummi: [2, 1] },
+  },
+  werkzeugkiste: {
+    name: 'Klapperkiste Klaus', hp: [72, 78], size: 3, line: 'Repariert nichts. Findet aber alles kaputt.',
+    moves: { hammer: { name: 'Hammer', hit: 16 }, naegel: { name: 'Nägel spucken', hit: 4, times: 3, you: { naht: 1 } }, zange: { name: 'Zange', hit: 10, you: { knautsch: 2 } }, deckel: { name: 'Klappe zu', block: 14, self: { mumm: 2 } } }, first: ['naegel'], loop: ['hammer', 'deckel', 'zange', 'naegel'],
+  },
   buegeleisen: {
     name: 'Bügeleisen Bruzzel', hp: [76, 82], size: 3, line: 'Bügelt alles platt. Auch Meinungen.', st: { wut: 1 },
     moves: { zischen: { name: 'Zischen', hint: 'Lädt Dampf für einen Riesenschlag.', block: 12 }, platt: { name: 'Platt machen', hit: 20 }, brennen: { name: 'Zu heiß eingestellt', hit: 7, add: ['brandfleck', 2] }, dampf: { name: 'Dampfstoß', hit: 5, times: 2, you: { naht: 2 } } }, first: ['brennen', 'dampf'], loop: ['zischen', 'platt', 'brennen', 'dampf'],
@@ -88,6 +100,13 @@ export const FOES: Record<string, FoeDef> = {
       vorwaesche: { name: 'Vorwäsche', hit: 7, add: ['kleber', 2] }, haupt: { name: 'Hauptwäsche', hit: 7, times: 2 }, weich: { name: 'Einweichen', block: 14, self: { mumm: 2 }, you: { knautsch: 2 } },
       schleudern: { name: 'Schleudergang', hit: 4, times: 4 }, abpumpen: { name: 'Abpumpen', hit: 12, you: { naht: 1 } },
     }, loop: ['vorwaesche', 'haupt', 'weich', 'schleudern', 'abpumpen'],
+  },
+  baron: {
+    name: 'Baron von Motte', hp: [134, 134], size: 3, line: 'Trägt Pelz. Hat ihn auch gegessen.',
+    moves: {
+      puder: { name: 'Mottenpuder', hit: 7, add: ['fussel', 2] }, loecher: { name: 'Löcher fressen', hit: 6, times: 2, you: { naht: 2 } }, licht: { name: 'Ums Licht tanzen', self: { getarnt: 1, mumm: 2 }, hint: 'Ist kaum zu treffen.' },
+      sturm: { name: 'Flügelsturm', hit: 4, times: 3 }, bankett: { name: 'Festbankett', hit: 12, heal: 8 },
+    }, loop: ['puder', 'loecher', 'licht', 'sturm', 'bankett'],
   },
   kessel: {
     name: 'Kalle Kessel', hp: [158, 158], size: 3, line: 'Alter Heizkessel, kurze Zündschnur.', st: { druck: 32 },
@@ -162,6 +181,67 @@ export const FOES: Record<string, FoeDef> = {
     moves: { funke: { name: 'Funke', hit: 7 }, wachs: { name: 'Heißes Wachs', hit: 4, add: ['brandfleck', 1] } }, odds: { funke: [3, 2], wachs: [2, 1] },
   },
 
+  /* ------------------------------------------------ Badezimmer */
+  ente: {
+    name: 'Quietschente Quentin', hp: [44, 50], size: 2, line: 'Quietscht nicht. Er singt.',
+    moves: { quietschen: { name: 'Quietschkonzert', hit: 10, you: { muede: 1 } }, picken: { name: 'Picken', hit: 5, times: 3 }, plustern: { name: 'Aufplustern', self: { mumm: 2 }, block: 8 } }, first: ['quietschen'], odds: { quietschen: [2, 1], picken: [3, 2], plustern: [2, 1] },
+  },
+  zahnbuerste: {
+    name: 'Zahnbürste Zack', hp: [37, 42], size: 1, line: 'Drei Minuten! Und zwar gründlich!',
+    moves: { schrubben: { name: 'Schrubben', hit: 3, times: 4 }, fegen: { name: 'Borsten stellen', hit: 12 }, drill: { name: 'Zack, zack!', all: { mumm: 2 }, block: 6 } }, odds: { schrubben: [3, 2], fegen: [3, 2], drill: [2, 1] },
+  },
+  tube: {
+    name: 'Tubi Zahnpasta', hp: [43, 48], size: 2, line: 'Wurde in der Mitte gedrückt und nie wieder froh.',
+    moves: { druecken: { name: 'Kleckern', hit: 8, add: ['kleber', 1] }, spritzer: { name: 'Minzstrahl', hit: 14 }, aufrollen: { name: 'Aufrollen', self: { mumm: 2 }, block: 9 } }, first: ['druecken'], odds: { druecken: [3, 1], spritzer: [3, 2], aufrollen: [2, 1] },
+  },
+  schwamm: {
+    name: 'Schwamm Bobbel', hp: [56, 62], size: 2, line: 'Saugt alles auf, vor allem fremde Kissen.',
+    moves: { saugen: { name: 'Aufsaugen', hit: 9, hint: 'Bekommt so viele Kissen, wie dir danach bleiben.', run: (b, me) => b.shield(me, b.hero.block) }, wringen: { name: 'Auswringen', hit: 16 }, nass: { name: 'Nassmachen', hit: 6, you: { knautsch: 2 } } }, first: ['nass'], odds: { saugen: [3, 1], wringen: [3, 2], nass: [2, 1] },
+  },
+  foehn: {
+    name: 'Föhn Fauch', hp: [46, 52], size: 2, line: 'Viel heiße Luft, aber laut.',
+    moves: { pusten: { name: 'Karten wegpusten', hit: 7, you: { schlapp: 1 } }, heiss: { name: 'Stufe drei', hit: 6, times: 2, add: ['brandfleck', 1] }, kalt: { name: 'Kaltstufe', block: 10, you: { muede: 1 } } }, first: ['pusten'], odds: { pusten: [2, 1], heiss: [3, 2], kalt: [2, 1] },
+  },
+  klobuerste: {
+    name: 'Klobert', hp: [52, 58], size: 2, line: 'Kann nichts für seinen Beruf.', st: { nadeln: 2 },
+    moves: { wischen: { name: 'Feucht wischen', hit: 16 }, tropfen: { name: 'Abtropfen', hit: 6, you: { kitzel: 3 } }, topf: { name: 'Zurück in den Topf', block: 13 } }, first: ['tropfen'], odds: { wischen: [3, 2], tropfen: [3, 1], topf: [2, 1] },
+  },
+  blase: {
+    name: 'Blubberblase', hp: [28, 32], size: 1, line: 'Lebt schnell, glänzt schön.', st: { tickt: 2 },
+    moves: { schweben: { name: 'Näher schweben', hit: 4, run: (b, me) => b.add(me, 'tickt', -1) }, platzen: { name: 'Platzen', hit: 18, hint: 'Danach ist sie weg.', run: (b, me) => b.bump(me, 999) } },
+    odds: { schweben: [1, 9] }, force: (_b, me) => (me.st.tickt ? 'schweben' : 'platzen'),
+  },
+  waage: {
+    name: 'Waage Wilma', hp: [60, 66], size: 2, line: 'Sagt immer die Wahrheit. Ungefragt.',
+    moves: { wiegen: { name: 'Nachwiegen', hit: 9, grow: 2 }, zeiger: { name: 'Zeiger auf dich', you: { knautsch: 2, muede: 2 }, block: 8 }, kippen: { name: 'Umkippen', hit: 15 } }, first: ['zeiger'], odds: { wiegen: [3, 2], zeiger: [1, 1], kippen: [2, 1] },
+  },
+  dusche: {
+    name: 'Duschkobra Doris', hp: [150, 158], size: 3, line: 'Erst zu heiß, dann zu kalt, dann beides.', st: { polster: 6 },
+    moves: { heiss: { name: 'Zu heiß', hit: 6, times: 3, add: ['brandfleck', 1] }, kalt: { name: 'Zu kalt', hit: 12, you: { schlapp: 1, muede: 1 } }, wuergen: { name: 'Schlauch zuziehen', hit: 21 }, zischeln: { name: 'Aufbäumen', self: { mumm: 3 }, block: 10 } }, first: ['kalt'], loop: ['heiss', 'wuergen', 'zischeln', 'kalt'],
+  },
+  mumie: {
+    name: 'Mumie Rolle', hp: [136, 144], size: 3, line: 'Dreilagig, extra weich, sehr alt.', st: { kalk: 2 },
+    moves: { fluch: { name: 'Fluch der letzten Rolle', you: { naht: 2, knautsch: 2 }, add: ['fussel', 2] }, schleudern: { name: 'Papierschlange', hit: 9, times: 2 }, umarmen: { name: 'Einwickeln', hit: 16, you: { schlapp: 1 } }, neu: { name: 'Neue Rolle', self: { kalk: 1, mumm: 2 }, block: 10 } }, first: ['fluch'], loop: ['schleudern', 'umarmen', 'neu', 'schleudern', 'fluch'],
+  },
+  wanne: {
+    name: 'Kapitän Wanne', hp: [226, 226], size: 3, line: 'Hat alle sieben Badewannenmeere befahren.',
+    moves: {
+      mannschaft: { name: 'Alle Mann an Deck', summon: true, block: 12, hint: 'Ruft zwei Matrosen.', run(b) { while (b.alive.length < 3) b.spawn('matrose', 0); } },
+      flut: { name: 'Sturmflut', hit: 6, times: 4 }, anker: { name: 'Anker werfen', hit: 20 }, segel: { name: 'Volle Fahrt', blockAll: 11, all: { mumm: 2 } }, schaum: { name: 'Schaum vorm Mund', hit: 9, add: ['kleber', 2], you: { knautsch: 1 } },
+    }, loop: ['schaum', 'segel', 'flut', 'anker', 'mannschaft'],
+  },
+  matrose: {
+    name: 'Entchen zur See', hp: [20, 25], size: 1, minion: true, line: 'Seekrank, aber treu.',
+    moves: { quak: { name: 'Quak!', hit: 6 }, spritzen: { name: 'Spritzen', hit: 4, you: { muede: 1 } } }, odds: { quak: [3, 2], spritzen: [2, 1] },
+  },
+  gluckser: {
+    name: 'Der Gluckser', hp: [236, 236], size: 3, line: 'Wohnt im Abfluss. Besteht größtenteils aus dir.', st: { kalk: 3 },
+    moves: {
+      gluckern: { name: 'Gluckern', hit: 11, you: { muede: 2 } }, strudel: { name: 'Strudel', hit: 6, times: 3, hint: 'Zieht 2 Karten vom Nachziehstapel in den Abfluss.', run(b) { for (let i = 0; i < 2; i++) { const c = b.s.draw.pop(); if (c) b.use(c); } } },
+      straehne: { name: 'Haarige Umarmung', hit: 21 }, verkalken: { name: 'Verkalken', self: { kalk: 2, mumm: 2 }, block: 12 }, rueckstau: { name: 'Rückstau', hit: 10, add: ['fussel', 2, 'draw'], you: { naht: 1 } },
+    }, loop: ['gluckern', 'strudel', 'straehne', 'verkalken', 'rueckstau'],
+  },
+
   /* ------------------------------------------------ Unterm Bett */
   schatten: {
     name: 'Huschschatten', hp: [40, 46], size: 1, line: 'Ist im Hellen nur ein Pulli auf einem Stuhl.',
@@ -221,13 +301,13 @@ export const FOES: Record<string, FoeDef> = {
   },
 };
 
-export interface ActDef { name: string; room: 'keller' | 'kueche' | 'unterbett'; line: string; easy: string[][]; hard: string[][]; elites: string[][]; bosses: string[][] }
+export interface ActDef { name: string; room: 'keller' | 'kueche' | 'bad' | 'unterbett'; line: string; easy: string[][]; hard: string[][]; elites: string[][]; bosses: string[][] }
 export const ACTS: ActDef[] = [
   {
     name: 'Der Waschkeller', room: 'keller', line: 'Unten am Wäscheschacht riecht es nach Seife und nassem Hund.',
-    easy: [['wollmaus', 'wollmaus'], ['socke'], ['spinne'], ['klammer'], ['seife']],
-    hard: [['wollmaus', 'wollmaus', 'wollmaus'], ['knolle'], ['schlurf'], ['klammer', 'wollmaus'], ['socke', 'klammer'], ['seife', 'wollmaus'], ['socke', 'spinne']],
-    elites: [['buegeleisen'], ['falle']], bosses: [['schleuder'], ['kessel']],
+    easy: [['wollmaus', 'wollmaus'], ['socke'], ['spinne'], ['klammer'], ['seife'], ['motte', 'motte']],
+    hard: [['wollmaus', 'wollmaus', 'wollmaus'], ['knolle'], ['schlurf'], ['klammer', 'wollmaus'], ['socke', 'klammer'], ['seife', 'wollmaus'], ['socke', 'spinne'], ['stiefel', 'motte'], ['stiefel', 'wollmaus']],
+    elites: [['buegeleisen'], ['falle'], ['werkzeugkiste']], bosses: [['schleuder'], ['kessel'], ['baron']],
   },
   {
     name: 'Die Küche', room: 'kueche', line: 'Es ist kurz nach Mitternacht. Der Kühlschrank summt.',
@@ -242,3 +322,13 @@ export const ACTS: ActDef[] = [
     elites: [['laken'], ['nussknacker']], bosses: [['ding'], ['sandmann']],
   },
 ];
+/** The other door on a floor: same height, other neighbours. */
+export const SIDE: Record<number, ActDef> = {
+  1: {
+    name: 'Das Badezimmer', room: 'bad', line: 'Der Wasserhahn tropft. Oder singt da jemand?',
+    easy: [['ente'], ['foehn'], ['tube'], ['blase', 'blase'], ['zahnbuerste', 'blase']],
+    hard: [['zahnbuerste', 'tube'], ['schwamm', 'blase'], ['klobuerste'], ['waage'], ['ente', 'zahnbuerste'], ['foehn', 'blase', 'blase'], ['klobuerste', 'blase'], ['schwamm', 'zahnbuerste']],
+    elites: [['dusche'], ['mumie']], bosses: [['wanne'], ['gluckser']],
+  },
+};
+export const floorOf = (s: { act: number; side?: boolean }): ActDef => (s.side && SIDE[s.act]) || ACTS[s.act];

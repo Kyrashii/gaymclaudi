@@ -3,7 +3,7 @@ import { Battle, canSew } from './battle';
 import { CANDY } from './candy';
 import { BAD_DREAMS, CARDS, POOL } from './cards';
 import { EVENTS } from './events';
-import { ACTS } from './foes';
+import { ACTS, SIDE, floorOf } from './foes';
 import { makeMap, type MapNode, type NodeKind } from './map';
 import { RELICS } from './relics';
 import type { CardInst, HeroId, Party } from './types';
@@ -18,9 +18,11 @@ export const HEROES: Record<HeroId, { name: string; kind: string; line: string; 
 
 export interface Goods { cards: { c: CardInst; price: number; sold: boolean; sale?: boolean }[]; relics: { id: string; price: number; sold: boolean }[]; candy: { id: string; price: number; sold: boolean }[]; out: { price: number; sold: boolean } }
 export interface Reward { knoepfe: number; cards: CardInst[] | null; relics: string[]; candy: string | null; boss: boolean }
+/** A way up. Its boss is already known. */
+export interface Door { side: boolean; boss: string[] }
 export type Screen =
   | { k: 'map' } | { k: 'battle' } | ({ k: 'reward' } & Reward) | { k: 'chest'; relic: string; knoepfe: number; open: boolean }
-  | { k: 'shop'; goods: Goods } | { k: 'rest'; done: string | null } | { k: 'event'; id: string; result: string | null } | { k: 'treasure'; relics: string[] } | { k: 'over'; won: boolean };
+  | { k: 'shop'; goods: Goods } | { k: 'rest'; done: string | null } | { k: 'event'; id: string; result: string | null } | { k: 'treasure'; relics: string[] } | { k: 'doors'; doors: Door[] } | { k: 'over'; won: boolean };
 /** A card choice on the way: sew, throw out, double or swap. */
 export interface Ask { kind: 'naehen' | 'raus' | 'doppelt' | 'tauschen'; n: number; price?: number }
 
@@ -30,6 +32,8 @@ export interface RunState extends Party {
   screen: Screen; ask: Ask | null;
   /** Rare cards get likelier the longer none shows up. */
   luck: number; candyLuck: number; outs: number; easy: number;
+  /** Took the other door on this floor. */
+  side?: boolean;
   boss: string[]; past: string[]; seenRelics: string[]; seenEvents: string[];
   /** Things the player has not unlocked yet. */
   locked: string[];
@@ -65,9 +69,9 @@ export class Run {
   keep() { this.s.rng = this.rng.state; }
   get node(): MapNode | undefined { return this.s.map[this.s.at]; }
   has(id: string) { return this.s.relics.some((r) => r.id === id); }
-  private enter(act: number) {
+  private enter(act: number, door: Door = { side: false, boss: this.rng.pick(ACTS[act].bosses) }) {
     const { s } = this;
-    s.act = act; s.at = -1; s.path = []; s.easy = 0; s.map = makeMap(this.rng); for (const n of s.map) n.kind = this.odd?.node?.(n.kind) ?? n.kind; s.boss = this.rng.pick(ACTS[act].bosses); s.screen = { k: 'map' };
+    s.act = act; s.side = door.side; s.at = -1; s.path = []; s.easy = 0; s.map = makeMap(this.rng); for (const n of s.map) n.kind = this.odd?.node?.(n.kind) ?? n.kind; s.boss = door.boss; s.screen = { k: 'map' };
   }
 
   /* ------------------------------------------------ belongings */
@@ -143,7 +147,7 @@ export class Run {
     return true;
   }
   private visit(kind: NodeKind) {
-    const { s } = this, act = ACTS[s.act];
+    const { s } = this, act = floorOf(s);
     if (kind === 'fight') { const list = (s.easy++ < 2 ? act.easy : act.hard).filter((f) => !s.past.slice(0, 3).includes(f.join())); this.fight(this.rng.pick(list), 'fight'); }
     else if (kind === 'elite') this.fight(this.rng.pick(act.elites.filter((f) => s.past.filter((p) => act.elites.some((e) => e.join() === p))[0] !== f.join())), 'elite');
     else if (kind === 'boss') this.fight(s.boss, 'boss');
@@ -151,7 +155,7 @@ export class Run {
     else if (kind === 'rest') { s.screen = { k: 'rest', done: null }; const t = s.relics.find((r) => r.id === 'teeservice'); if (t) t.n = 1; }
     else if (kind === 'chest') s.screen = { k: 'chest', relic: this.relic(), knoepfe: this.rng.int(18, 32), open: false };
     else {
-      const free = (all: boolean) => Object.keys(EVENTS).filter((id) => (all || !s.seenEvents.includes(id)) && (!EVENTS[id].acts || EVENTS[id].acts!.includes(s.act)) && (EVENTS[id].when?.(this) ?? true));
+      const free = (all: boolean) => Object.keys(EVENTS).filter((id) => (all || !s.seenEvents.includes(id)) && (!EVENTS[id].acts || EVENTS[id].acts!.includes(s.act)) && (!EVENTS[id].room || EVENTS[id].room === floorOf(s).room) && (EVENTS[id].when?.(this) ?? true));
       const id = this.rng.pick(free(false).length ? free(false) : free(true));
       s.seenEvents.push(id); s.screen = { k: 'event', id, result: null };
     }
@@ -195,7 +199,14 @@ export class Run {
     if (s.screen.k !== 'treasure') return;
     if (id) this.gain(id);
     this.heal(Math.ceil((s.max - s.hp) * (s.level >= 5 ? 0.6 : 0.8)));
-    this.enter(s.act + 1); this.keep();
+    const up = s.act + 1;
+    if (SIDE[up]) s.screen = { k: 'doors', doors: [ACTS[up], SIDE[up]].map((a, i) => ({ side: i > 0, boss: this.rng.pick(a.bosses) })) }; else this.enter(up);
+    this.keep();
+  }
+  climb(i: number) {
+    const { s } = this;
+    if (s.screen.k !== 'doors' || !s.screen.doors[i]) return;
+    this.enter(s.act + 1, s.screen.doors[i]); this.keep();
   }
 
   /* ------------------------------------------------ places */

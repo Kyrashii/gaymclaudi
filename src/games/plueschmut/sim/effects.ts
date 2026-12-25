@@ -74,6 +74,7 @@ export const EFFECTS: Record<string, EffectDef> = {
   igeln: { name: 'Rollt sich ein', text: 'Beim ersten Treffer gibt es # Kissen.', good: true, struck(b, me) { const k = me.st.igeln; clear(b, me, 'igeln'); b.shield(me, k); } },
   schlaf: { name: 'Schläft', text: 'Wacht auf, sobald es Watte verliert.', good: true },
   teilt: { name: 'Teilt sich', text: 'Ab der Hälfte der Watte zerfällt es in zwei Wollmäuse.', good: true },
+  kalk: { name: 'Verkalkt', text: 'Jeder Schlag eines Hiebs macht # Schaden weniger, mindestens aber 1. Kostet er trotzdem 10 Watte, schlägt 1 Kalk ab.', good: true, struck: (b, me, lost) => { if (lost >= 10) b.add(me, 'kalk', -1); } },
   druck: { name: 'Druck', text: 'Nach # verlorener Watte muss er Dampf ablassen.', good: true },
   sandzeit: { name: 'Sanduhr', text: 'Nach # weiteren Karten rieselt Sand: Er bekommt 2 Mumm und du einen Sandkasten voll Schlaf.', good: true, played(b, me) { b.add(me, 'sandzeit', -1); if (!me.st.sandzeit) { b.add(me, 'sandzeit', 12); b.add(me, 'mumm', 2); b.make('sand', 'draw'); b.make('sand', 'draw'); b.say(me as Foe, 'Der Sand rieselt …'); } } },
   tickt: { name: 'Tickt', text: 'Klingelt in # Runden.', good: true },

@@ -5,19 +5,19 @@ import { canSew, type Battle } from '../sim/battle';
 import { CANDY } from '../sim/candy';
 import { BAD_DREAMS, CARDS } from '../sim/cards';
 import { EVENTS } from '../sim/events';
-import { ACTS, FOES } from '../sim/foes';
+import { ACTS, FOES, SIDE, floorOf } from '../sim/foes';
 import { COLS, ROWS, type NodeKind } from '../sim/map';
 import { RELICS } from '../sim/relics';
-import { HEROES, type Ask, type Run } from '../sim/run';
+import { HEROES, type Ask, type Door, type Run } from '../sim/run';
 import type { CardInst, HeroId } from '../sim/types';
 import type { Room, Stage } from '../view/stage';
 import { MEDALS, WONDERS } from '../sim/wonders';
-import { PORTRAIT, button, cardName, entry, eventArt, glossary, h, mark, mini, plain, tally, wide, type Entry } from './bits';
+import { PORTRAIT, button, cardName, entry, eventArt, glossary, h, mark, mini, plain, still, tally, wide, type Entry } from './bits';
 
 export interface App {
   view: Viewport; stage: Stage; atlas: Atlas; layer: HTMLElement; progress: Progress;
   sound(name: Sound, pitch?: number): void; haptic(k: 'tick' | 'bump' | 'thud' | 'cheer'): void;
-  begin(o: { hero: HeroId; level: number; daily?: boolean; wonder?: string }): void; resume(): void; saved(): { hero: HeroId; act: number; level: number } | null;
+  begin(o: { hero: HeroId; level: number; daily?: boolean; wonder?: string }): void; resume(): void; saved(): { hero: HeroId; act: number; side?: boolean; level: number } | null;
   /** The run moved on: save it and show whatever comes next. */
   next(): void; save(): void; home(): void;
   candy(slot: number): void;
@@ -28,6 +28,11 @@ export const NODE: Record<NodeKind, [mark: string, name: string, text: string]> 
 };
 const ORDER: HeroId[] = ['bruno', 'okka', 'wolke', 'pim'];
 const LABEL: Record<Ask['kind'], [title: string, go: string]> = { naehen: ['Welche Karte nähst du?', 'Nähen'], raus: ['Welche Karte fliegt raus?', 'Weg damit'], doppelt: ['Welche Karte gibt es zweimal?', 'Verdoppeln'], tauschen: ['Welche Karte tauschst du?', 'Tauschen'] };
+
+const BEDTIME: Record<HeroId, string> = {
+  bruno: 'Bruno plumpst auf die Decke und brummt zufrieden.', okka: 'Okka deckt sich mit allen acht Armen zu.',
+  wolke: 'Wolke zählt noch ein letztes Schaf: sich selbst.', pim: 'Pims Uhrwerk tickt langsamer, dann schläft es ein.',
+};
 
 /** Every screen except the fight itself. */
 export class Ui {
@@ -76,12 +81,7 @@ export class Ui {
   /** Escape or the like: closes the top sheet. */
   back() { const o = this.overs.at(-1); if (!o || o.el.classList.contains('must')) return false; this.app.sound('back'); o.shut(); return true; }
   toast(text: string, icon?: string) { const el = h('div.pm-toast', null, icon ? mark(icon) : null, text); this.root.querySelectorAll('.pm-toast').forEach((x) => x.remove()); this.root.append(el); setTimeout(() => el.remove(), 2600); }
-  sprite(sheet: string, scale = 2, clip = 'idle') {
-    const { atlas } = this.app, { frame } = atlas.look(sheet, clip, 0), i = frame * 6, f = atlas.json.frames, w = f[i + 2], hh = f[i + 3], c = h('canvas.pm-sprite', { 'aria-hidden': 'true' });
-    c.width = w; c.height = hh; c.style.width = `${w * scale}px`; c.style.height = `${hh * scale}px`;
-    c.getContext('2d')!.drawImage(atlas.color, f[i], f[i + 1], w, hh, 0, 0, w, hh);
-    return c;
-  }
+  sprite(sheet: string, scale = 2, clip = 'idle') { return still(this.app.atlas, sheet, scale, clip); }
 
   /* ------------------------------------------------ the bar at the top */
   bar(run: Run | null) {
@@ -104,7 +104,7 @@ export class Ui {
   }
   health(hp: number, max: number) { this.hpEl.textContent = `${Math.max(0, hp)}/${max}`; this.hpEl.parentElement!.classList.toggle('low', hp < max * 0.3); }
   pulse(id: string) { const el = this.relics.querySelector<HTMLElement>(`[data-id="${id}"]`); if (!el) return; this.relics.scrollLeft = el.offsetLeft - this.relics.clientWidth / 2; el.classList.remove('go'); void el.offsetWidth; el.classList.add('go'); }
-  private tellFloor() { const { s } = this.run!, a = ACTS[s.act]; this.app.sound('tap'); this.explain(a.name, a.line, [{ mark: 'watte', name: 'Watte', text: 'Ist sie alle, ist der Traum vorbei. In der Kuschelecke füllst du sie auf.' }, { mark: 'tuer', name: `Schritt ${s.path.length} von ${ROWS + 1}`, text: `Teil ${s.act + 1} von ${ACTS.length}.` }, ...(s.level ? [{ mark: 'schlaf', name: `Albtraum ${s.level}`, text: LEVELS.slice(1, s.level + 1).join(' ') }] : [])]); }
+  private tellFloor() { const { s } = this.run!, a = floorOf(s); this.app.sound('tap'); this.explain(a.name, a.line, [{ mark: 'watte', name: 'Watte', text: 'Ist sie alle, ist der Traum vorbei. In der Kuschelecke füllst du sie auf.' }, { mark: 'tuer', name: `Schritt ${s.path.length} von ${ROWS + 1}`, text: `Teil ${s.act + 1} von ${ACTS.length}.` }, ...(s.level ? [{ mark: 'schlaf', name: `Albtraum ${s.level}`, text: LEVELS.slice(1, s.level + 1).join(' ') }] : [])]); }
   private tapCandy(i: number) {
     const run = this.run!, id = run.s.candy[i]!;
     if (run.battle) return this.app.candy(i);
@@ -150,8 +150,8 @@ export class Ui {
   /* ------------------------------------------------ title */
   title() {
     const { progress } = this.app, d = progress.data, saved = this.app.saved();
-    this.bar(null);
-    const name = h('h2'), line = h('p.pm-line'), way = h('p.pm-way'), pic = h('div.pm-held', { 'aria-hidden': 'true' }), acts = h('div.pm-actions'), level = h('div.pm-level'), dots = h('div.pm-dots', null, ...ORDER.map(() => h('i')));
+    this.bar(null); this.people('stube', []);
+    const { stage, view } = this.app, name = h('h2'), line = h('p.pm-line'), way = h('p.pm-way'), pic = h('div.pm-held', { 'aria-hidden': 'true' }), acts = h('div.pm-actions'), level = h('div.pm-level'), dots = h('div.pm-dots', null, ...ORDER.map(() => h('i')));
     const draw = () => {
       const id = d.hero, k = HEROES[id], open = progress.hasHero(id), tier = TIERS.find((t) => t.hero === id);
       name.textContent = k.name; line.textContent = open ? `${k.kind}. ${k.line}` : 'Schläft noch in der Spielzeugkiste.'; way.textContent = open ? k.way : `Noch ${tier!.at - d.stars} Sterne, dann wacht hier jemand auf.`;
@@ -161,7 +161,9 @@ export class Ui {
       level.hidden = !open || !max;
       if (max) level.replaceChildren(button('−', () => set(now - 1), 'pm-round', { disabled: !now, 'aria-label': 'Leichter' }), h('div', null, h('strong', null, now ? `Albtraum ${now}` : 'Süße Träume'), h('small', null, LEVELS[now])), button('+', () => set(now + 1), 'pm-round', { disabled: now >= max, 'aria-label': 'Schwerer' }));
       const fresh = () => { if (saved) this.confirm('Neu anfangen?', `Dein Traum mit ${HEROES[saved.hero].name} ist dann vorbei.`, 'Neu anfangen', () => this.app.begin({ hero: id, level: now })); else this.app.begin({ hero: id, level: now }); };
-      acts.replaceChildren(...[saved ? button(`Weiterträumen (${HEROES[saved.hero].name}, ${ACTS[saved.act].name})`, () => this.app.resume(), 'key pm-main') : null, button(saved ? 'Neuer Traum' : 'Los geht’s', fresh, saved ? 'key quiet' : 'key pm-main', { disabled: !open })].filter((x) => x !== null));
+      const mates = home.filter((x) => x !== id);
+      stage.clear(); mates.forEach((x, i) => { const side = i % 2 ? 1 : -1; stage.add(x, x, Math.round(view.width / 2 + side * (i > 1 ? 88 : 68)), stage.floor - (i > 1 ? 30 : 14), 'none', -side); });
+      acts.replaceChildren(...[saved ? button(`Weiterträumen (${HEROES[saved.hero].name}, ${floorOf(saved).name})`, () => this.app.resume(), 'key pm-main') : null, button(saved ? 'Neuer Traum' : 'Los geht’s', fresh, saved ? 'key quiet' : 'key pm-main', { disabled: !open })].filter((x) => x !== null));
     };
     const turn = (by: number) => { d.hero = ORDER[(ORDER.indexOf(d.hero) + by + ORDER.length) % ORDER.length]; progress.write(); this.app.sound('schritt'); draw(); pic.animate([{ translate: `${by * 40}px`, opacity: 0 }, { translate: '0', opacity: 1 }], { duration: 180, easing: 'ease-out' }); };
     const next = progress.next, last = [...TIERS].reverse().find((t) => d.stars >= t.at)?.at ?? 0;
@@ -169,7 +171,9 @@ export class Ui {
     const el = this.show('pm-title', h('h1', null, 'Plüsch', h('span', null, 'mut')), h('div.pm-stagey', null, button('‹', () => turn(-1), 'pm-arrow-key', { 'aria-label': 'Vorheriges Kuscheltier' }), pic, button('›', () => turn(1), 'pm-arrow-key', { 'aria-label': 'Nächstes Kuscheltier' })), h('div.pm-panel', null, dots, name, line, way, level, acts,
       h('div.pm-small', null, button([mark('traum'), 'Wunderträume'], () => this.wonders(), 'pm-chipkey'), button([mark('album'), 'Album'], () => this.album(), 'pm-chipkey'), button([mark('frage'), 'So geht’s'], () => this.help(), 'pm-chipkey')), track));
     let x0 = 0; const stagey = el.querySelector<HTMLElement>('.pm-stagey')!; stagey.addEventListener('pointerdown', (e) => { x0 = e.clientX; }); stagey.addEventListener('pointerup', (e) => { if (Math.abs(e.clientX - x0) > 40) turn(e.clientX < x0 ? 1 : -1); });
-    this.people('stube', []); const { stage, view } = this.app; stage.floor = Math.round(Math.min(view.height * 0.5, 224)); stage.field = { top: 0, bottom: view.height, left: 0, right: view.width };
+    stage.floor = Math.round(Math.min(view.height * 0.5, 224)); stage.field = { top: 0, bottom: view.height, left: 0, right: view.width };
+    // Whoever made it to bed once is at home here.
+    const home = ORDER.filter((x) => d.wins[x] > 0);
     draw();
   }
   /** Dreams with odd rules, and the one everybody shares today. */
@@ -182,7 +186,7 @@ export class Ui {
     const row = (icon: string, name: string, text: string, badge: Node | string, run: () => void, id: string) => button(h('div.pm-gift', null, mark(icon, 'big'), h('div', null, h('strong', null, name), h('p', null, text)), badge), run, 'pm-take', { 'data-wonder': id });
     const shared = 'Heute träumen alle denselben Traum: gleiche Wege, gleiche Gegner.', score = d.daily.day === today() && d.daily.score;
     this.app.sound('tap');
-    const list = this.over([h('h2', null, 'Wunderträume'), h('p.pm-sub', null, `Bronze gibt es für den Keller, Silber für die Küche, Gold fürs Bett. ${won} von ${Object.keys(WONDERS).length} sind vergoldet.`),
+    const list = this.over([h('h2', null, 'Wunderträume'), h('p.pm-sub', null, `Bronze gibt es für den Keller, Silber für das zweite Stockwerk, Gold fürs Bett. ${won} von ${Object.keys(WONDERS).length} sind vergoldet.`),
       h('div.pm-book.pm-wonders', null, row('uhr', 'Tagestraum', shared, score ? h('b', null, `${score}`, mark('stern')) : '', begin('Tagestraum', shared, { daily: true }), 'heute'),
         ...Object.entries(WONDERS).map(([id, w]) => { const m = d.wonders[id] ?? 0; return row(w.mark, w.name, w.text, m ? h('span', { role: 'img', 'aria-label': MEDALS[m] }, mark(['bronze', 'silber', 'gold'][m - 1], 'big')) : '', begin(w.name, w.text, { wonder: id }), id); })),
       button('Zurück', () => list.shut(true), 'key quiet')], { cls: 'tall' });
@@ -214,7 +218,7 @@ export class Ui {
 
   /* ------------------------------------------------ the map */
   map(run: Run) {
-    const { s } = run, act = ACTS[s.act], open = run.open(), W = 100 / COLS, H = 82, tall = (ROWS + 1) * H + 160, x = (n: { row: number; col: number }) => (n.row === ROWS ? 50 : (n.col + 0.5) * W + (((n.row * 7 + n.col * 13) % 5) - 2) * 1), y = (n: { row: number; col: number }) => tall - 54 - n.row * H - (n.row === ROWS ? 24 : ((n.row * 5 + n.col * 11) % 5) * 3);
+    const { s } = run, act = floorOf(s), open = run.open(), W = 100 / COLS, H = 82, tall = (ROWS + 1) * H + 160, x = (n: { row: number; col: number }) => (n.row === ROWS ? 50 : (n.col + 0.5) * W + (((n.row * 7 + n.col * 13) % 5) - 2) * 1), y = (n: { row: number; col: number }) => tall - 54 - n.row * H - (n.row === ROWS ? 24 : ((n.row * 5 + n.col * 11) % 5) * 3);
     const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); svg.setAttribute('viewBox', `0 0 100 ${tall}`); svg.setAttribute('preserveAspectRatio', 'none');
     const seam = (a: number, b: number) => { const p = document.createElementNS('http://www.w3.org/2000/svg', 'path'), m = s.map[a], n = s.map[b], my = (y(m) + y(n)) / 2; p.setAttribute('d', `M${x(m)} ${y(m)} C${x(m)} ${my} ${x(n)} ${my} ${x(n)} ${y(n)}`); p.setAttribute('vector-effect', 'non-scaling-stroke'); const i = s.path.indexOf(a); p.setAttribute('class', i >= 0 && s.path[i + 1] === b ? 'done' : a === s.at ? 'next' : ''); svg.append(p); };
     s.map.forEach((n, a) => n.to.forEach((b) => seam(a, b)));
@@ -255,7 +259,7 @@ export class Ui {
   }
   chest(run: Run) {
     const k = run.s.screen; if (k.k !== 'chest') return;
-    this.people(ACTS[run.s.act].room, [['kiste', 'kiste', 0]]);
+    this.people(floorOf(run.s).room, [['kiste', 'kiste', 0]]);
     const a = this.app.stage.actor('kiste')!; a.clip = k.open ? 'auf' : 'zu'; if (k.open) a.t = 9;
     const panel = h('div.pm-panel'), leave = button('Weiter', () => { this.app.sound('tap'); run.leave(); this.app.next(); });
     const full = () => panel.replaceChildren(h('h2', null, 'Eine Kiste!'), this.relicRow(k.relic), h('p.pm-sub', null, `Und ${k.knoepfe} Knöpfe.`), h('div.pm-actions', null, leave));
@@ -268,7 +272,17 @@ export class Ui {
     const k = run.s.screen; if (k.k !== 'treasure') return;
     let pick = -1; const list = h('div.pm-loot'), acts = h('div.pm-actions'), go = (id: string | null) => { this.app.sound(id ? 'truhe' : 'tap'); run.onward(id); this.app.next(); };
     const draw = () => { list.replaceChildren(...k.relics.map((id, i) => button(this.relicRow(id), () => { pick = i; this.app.sound('nehmen'); draw(); }, `pm-take ${pick === i ? 'on' : ''}`))); acts.replaceChildren(button(pick < 0 ? 'Such dir eins aus' : `${RELICS[k.relics[pick]].name} nehmen`, () => go(k.relics[pick]), 'key', { disabled: pick < 0 }), button('Keins davon', () => go(null), 'pm-link')); };
-    this.show('pm-reward', h('h2', null, 'Ein großes Fundstück'), h('p.pm-sub', null, `Nimm eins mit. Danach geht es hinauf: ${ACTS[run.s.act + 1].name}.`), list, acts); draw();
+    this.show('pm-reward', h('h2', null, 'Ein großes Fundstück'), h('p.pm-sub', null, SIDE[run.s.act + 1] ? 'Nimm eins mit. Danach geht es die Treppe hinauf.' : `Nimm eins mit. Danach geht es hinauf: ${ACTS[run.s.act + 1].name}.`), list, acts); draw();
+  }
+
+  /** Two ways up. Both show the room behind them and who waits at its end. */
+  doors(run: Run) {
+    const k = run.s.screen, act = run.s.act + 1; if (k.k !== 'doors') return;
+    let pick = -1; const acts = h('div.pm-actions'), name = (d: Door) => floorOf({ act, side: d.side }).name;
+    const keys = k.doors.map((d, i) => { const a = floorOf({ act, side: d.side }), boss = d.boss.at(-1)!; return button([h('span.pm-frame-door', null, this.sprite(`raum-${a.room}`, 1), this.sprite(boss, 1)), h('strong', null, a.name), h('small', null, a.line), h('em', null, mark('boss'), FOES[boss].name)], () => { pick = i; this.app.sound('nehmen'); this.app.haptic('tick'); draw(); }, 'pm-door', { 'data-room': a.room }); });
+    const draw = () => { keys.forEach((el, i) => { el.classList.toggle('on', i === pick); el.setAttribute('aria-pressed', String(i === pick)); }); acts.replaceChildren(button(pick < 0 ? 'Such dir eine Tür aus' : `Hinein: ${name(k.doors[pick])}`, () => { this.app.sound('schritt'); run.climb(pick); this.app.next(); }, 'key', { disabled: pick < 0 })); };
+    this.people(floorOf(run.s).room, []);
+    this.show('pm-doorway', h('h2', null, 'Zwei Türen'), h('p.pm-sub', null, 'Aus der einen duftet es, aus der anderen tropft es. Wohin?'), h('div.pm-doors', null, ...keys), acts); draw();
   }
 
   /* ------------------------------------------------ places */
@@ -319,11 +333,13 @@ export class Ui {
   /* ------------------------------------------------ the end */
   finish(run: Run, r: ReturnType<Progress['finish']>) {
     const { s } = run, won = s.screen.k === 'over' && s.screen.won, t = s.tally, n = h('b', null, String(r.before)), { progress } = this.app;
-    this.people(won ? 'stube' : ACTS[s.act].room, [['hero', s.hero, 0]]); const a = this.app.stage.actor('hero')!; a.clip = 'down';
+    const friends = won ? ORDER.filter((x) => x !== s.hero && progress.data.wins[x] > 0) : [];
+    this.people(won ? 'stube' : floorOf(s).room, [...friends.map((x, i): [string, string, number, number] => [x, x, [-37, 38, 74][i], i === 1 ? -1 : 1]), ['hero', s.hero, 0]]); const a = this.app.stage.actor('hero')!; a.clip = 'down';
+    friends.forEach((x, i) => { const f = this.app.stage.actor(x)!; f.t = i * 0.7; if (i === 1) f.clip = 'down'; });
     this.bar(null);
     const next = progress.next, base = [...TIERS].reverse().find((x) => progress.data.stars >= x.at)?.at ?? 0, time = Math.round(t.seconds / 60), fact = (v: string | number, l: string) => h('div', null, h('b', null, String(v)), h('small', null, l));
     const opened = [...r.opened.map((x) => x.name), ...(r.harder ? [`Albtraum ${progress.data.open[s.hero]} für ${HEROES[s.hero].name}`] : [])];
-    this.show('pm-place.pm-end-screen', h('div.pm-scene'), h('div.pm-panel', null, h('h2', null, won ? 'Endlich im Bett!' : 'Ausgeträumt'), h('p.pm-sub', null, won ? `${HEROES[s.hero].name} liegt oben auf der Decke und schnarcht schon. Gute Nacht.` : `Bis „${ACTS[s.act].name}“, Schritt ${s.path.length}. Jemand sammelt die Watte ein und näht dich wieder zusammen.`),
+    this.show(`pm-place.pm-end-screen${won ? '.pm-won' : ''}`, h('div.pm-scene'), h('div.pm-panel', null, h('h2', null, won ? 'Endlich im Bett!' : 'Ausgeträumt'), h('p.pm-sub', null, won ? `${BEDTIME[s.hero]} ${friends.length ? `${new Intl.ListFormat('de').format(friends.map((x) => HEROES[x].name))} ${friends.length > 1 ? 'haben' : 'hat'} schon das Kissen angewärmt.` : 'Neben dem Kissen ist noch Platz für die anderen.'} Gute Nacht.` : `Bis „${floorOf(s).name}“, Schritt ${s.path.length}. Jemand sammelt die Watte ein und näht dich wieder zusammen.`),
       h('div.pm-facts', null, fact(t.fights + t.elites + t.bosses, 'Kämpfe'), fact(t.best, 'bester Schlag'), fact(s.deck.length, 'Karten'), fact(`${time} min`, 'Zeit')),
       h('div.pm-track', null, mark('stern'), h('span', null, n, ` Sterne (+${r.stars})`, next ? `, bei ${next.at}: ${next.name}` : ''), h('i', { '--k': next ? (progress.data.stars - base) / (next.at - base) : 1 })),
       s.wonder ? h('div.pm-new', null, mark(r.medal ? ['bronze', 'silber', 'gold'][r.medal - 1] : WONDERS[s.wonder].mark, 'big'), h('div', null, h('strong', null, `Wundertraum „${WONDERS[s.wonder].name}“`), h('p', null, r.better ? `Neue Medaille: ${MEDALS[r.medal]}!` : r.medal ? MEDALS[r.medal] : 'Schaffst du den Keller, gibt es Bronze.'))) : null,

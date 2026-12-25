@@ -1,3 +1,4 @@
+import type { Atlas } from '@kit';
 import alleUrl from '../art/karten-alle.png?url';
 import brunoUrl from '../art/karten-bruno.png?url';
 import okkaUrl from '../art/karten-okka.png?url';
@@ -103,4 +104,11 @@ export function tally(el: HTMLElement, from: number, to: number, ms = 700, step?
   const t0 = performance.now(); let last = from;
   const run = (t: number) => { const k = Math.min(1, (t - t0) / ms), n = Math.round(from + (to - from) * (1 - (1 - k) ** 2)); if (n !== last) { last = n; step?.(n); } el.textContent = String(n); if (k < 1 && el.isConnected) requestAnimationFrame(run); else el.textContent = String(to); };
   requestAnimationFrame(run);
+}
+/** One still frame of a figure, for places outside the stage. */
+export function still(atlas: Atlas, sheet: string, scale = 2, clip = 'idle') {
+  const { frame } = atlas.look(sheet, clip, 0), i = frame * 6, f = atlas.json.frames, w = f[i + 2], hh = f[i + 3], c = h('canvas.pm-sprite', { 'aria-hidden': 'true' });
+  c.width = w; c.height = hh; c.style.width = `${w * scale}px`; c.style.height = `${hh * scale}px`;
+  c.getContext('2d')!.drawImage(atlas.color, f[i], f[i + 1], w, hh, 0, 0, w, hh);
+  return c;
 }

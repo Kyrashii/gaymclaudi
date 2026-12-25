@@ -5,7 +5,7 @@ import normalUrl from './art/atlas.n.png?url';
 import { Coach } from './coach';
 import { FRESH, Progress, seedOf, today } from './progress';
 import { fight } from './sim/bot';
-import { ACTS } from './sim/foes';
+import { floorOf } from './sim/foes';
 import { Run, type RunState } from './sim/run';
 import { SONGS, play, type SongName } from './sound';
 import { BattleUi } from './ui/battle';
@@ -26,7 +26,7 @@ const create: CreateGame = async (ctx) => {
   const sound: App['sound'] = (name, pitch) => play(audio, name, pitch);
   const app: App = {
     view, stage, atlas, layer, progress, sound, haptic, save, home, next,
-    saved: () => { const s = kept.data.run; return s && { hero: s.hero, act: s.act, level: s.level }; },
+    saved: () => { const s = kept.data.run; return s && { hero: s.hero, act: s.act, side: s.side, level: s.level }; },
     begin(o) {
       const day = o.daily ? today() : null;
       run = Run.start({ hero: o.hero, level: o.level, locked: day ? [] : progress.locked(), daily: day, wonder: o.wonder, seed: day ? seedOf(day) : undefined });
@@ -47,7 +47,7 @@ const create: CreateGame = async (ctx) => {
   /** Shows whatever the run is waiting for. */
   function next() {
     if (!run) return home();
-    const { s } = run, act = ACTS[s.act];
+    const { s } = run, act = floorOf(s);
     fightUi.close(); ui.leave(); input.release(); save(); ui.bar(run); ctx.pausable(s.screen.k !== 'over');
     switch (s.screen.k) {
       case 'map': stage.clear(); song('karte'); ui.map(run); break;
@@ -58,6 +58,7 @@ const create: CreateGame = async (ctx) => {
       case 'reward': stage.go(act.room); song(act.room); ui.reward(run); break;
       case 'chest': ui.chest(run); break;
       case 'treasure': ui.treasure(run); break;
+      case 'doors': ui.doors(run); break;
       case 'rest': song('schlaflied'); ui.rest(run); break;
       case 'shop': ui.shop(run); break;
       case 'event': stage.clear(); stage.go(act.room); stage.floor = Math.round(view.height * (view.width > view.height ? 0.7 : 0.4)); ui.event(run); break;

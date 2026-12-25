@@ -8,10 +8,10 @@ import { fight, play } from './bot';
 import { CANDY } from './candy';
 import { CARDS } from './cards';
 import { EVENTS } from './events';
-import { FOES } from './foes';
+import { ACTS, FOES, SIDE, floorOf } from './foes';
 import { ROWS, makeMap } from './map';
 import { RELICS } from './relics';
-import { Run } from './run';
+import { Run, type Screen } from './run';
 import type { HeroId } from './types';
 import { WONDERS } from './wonders';
 
@@ -74,6 +74,27 @@ describe('every card', () => {
   });
 });
 
+test('behind each door wait its own foes, its own events and the boss it promised', () => {
+  const kin = (a: (typeof ACTS)[number]) => new Set([...a.easy, ...a.hard, ...a.elites, ...a.bosses].flat());
+  for (const door of [0, 1]) for (let seed = 1; seed <= 12; seed++) {
+    const r = Run.start({ hero: HERO[seed % 4], seed: seed * 31 }); r.s.hp = r.s.max = 9999; r.s.screen = { k: 'treasure', relics: [] }; r.onward(null);
+    const at = r.s.screen as Screen; if (at.k !== 'doors') throw new Error('no doors'); const { boss } = at.doors[door];
+    r.climb(door); expect(r.s.boss).toEqual(boss); expect(r.s.act).toBe(1);
+    const mine = kin(door ? SIDE[1] : ACTS[1]), room = floorOf(r.s).room; expect(mine).toContain(boss.at(-1));
+    play(r, () => {
+      const k = r.s.screen;
+      if (r.s.act === 1 && k.k === 'event' && EVENTS[k.id].room) expect(EVENTS[k.id].room).toBe(room);
+      if (r.s.act === 1 && k.k === 'battle' && r.s.map[r.s.at].kind !== 'event') for (const f of r.battle!.s.foes) if (!FOES[f.id].minion) expect(mine, `${room}: ${f.id}`).toContain(f.id);
+      return r.s.act > 1;
+    });
+  }
+});
+
+test('a dream saved before there were doors goes on in the kitchen', () => {
+  const r = Run.start({ hero: 'okka', seed: 4 }), old = copy(r.s); old.act = 1; delete old.side;
+  expect(floorOf(new Run(old).s).room).toBe('kueche');
+});
+
 test('every option of every event leaves a run that can go on', () => {
   for (const id of Object.keys(EVENTS)) for (let i = 0; i < 4; i++) for (const poor of [false, true]) {
     const r = Run.start({ hero: 'wolke', seed: 31 });
@@ -99,6 +120,18 @@ describe('the rules a player relies on', () => {
       const hit = b.ev.filter((e) => e.t === 'hit' && e.who === 'hero' && e.kind === 'hieb').reduce((n, e) => n + (e.t === 'hit' ? e.n : 0), 0);
       expect(hit, id).toBe(said); expect(hp - b.hero.hp, id).toBeGreaterThanOrEqual(said ? 1 : 0);
     }
+  });
+  test('Kalk takes its share of every blow and only a strong one chips it', () => {
+    const { b, foe } = start(), hit = (dmg: number) => { const hp = foe.hp; b.s.hero.st = { mumm: dmg - 6 }; b.s.hand = [{ u: 900 + dmg, id: 'kissenhieb', up: false }]; b.play(900 + dmg, foe.key); return hp - foe.hp; };
+    foe.st = { kalk: 3 };
+    expect([hit(6), foe.st.kalk]).toEqual([3, 3]); expect([hit(12), foe.st.kalk]).toEqual([9, 3]); expect([hit(13), foe.st.kalk]).toEqual([10, 2]);
+    foe.st = { kalk: 50 }; expect(hit(6)).toBe(1);
+  });
+  test('a soap bubble that is left alone bursts on the third turn, hurts once and is gone', () => {
+    const r = Run.start({ hero: 'bruno', seed: 3 }); r.s.hp = r.s.max = 200; r.fight(['blase', 'waage'], 'fight'); const b = r.battle!, key = b.alive[0].key;
+    b.endTurn(); b.endTurn(); expect(b.foe(key)?.gone).toBeFalsy();
+    const m = b.move(b.foe(key)!); expect(m.name).toBe('Platzen');
+    b.endTurn(); expect(b.alive.map((f) => f.id)).toEqual(['waage']); expect(b.over).toBeFalsy();
   });
   test('Kissen soak up damage and are gone next turn, Kitzel goes straight through them', () => {
     const { b, foe } = start();
