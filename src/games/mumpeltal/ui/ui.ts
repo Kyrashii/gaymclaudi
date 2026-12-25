@@ -26,6 +26,8 @@ export interface Actions {
   changed(): void;
   evolve(m: Mon): Promise<void>;
   travel(to: string): void;
+  /** The guest book of the meadow. */
+  guests(back: () => void): void;
 }
 type Pick = { t: 'mon'; i: number } | { t: 'item'; id: ItemId } | null;
 const LOOKS = ['held-a', 'held-b', 'held-c', 'held-d'];
@@ -35,7 +37,7 @@ export class Ui {
   private hud = el('div', 'mt-hud'); private layer = el('div', 'mt-layer'); private toasts = el('div', 'mt-toasts');
   private actBtn: HTMLButtonElement; private menuBtn: HTMLButtonElement; private actShown = '';
   private next: (() => void) | null = null;
-  private fightEl: HTMLElement | null = null; private plates!: Record<Who, HTMLElement>; private panel!: HTMLElement;
+  private fightEl: HTMLElement | null = null; private plates!: Record<Who, HTMLElement>; private panel!: HTMLElement; private crew: (() => HTMLElement) | null = null;
   readonly pics: Pictures;
   constructor(private ctx: GameContext, readonly st: State, pics: Pictures, private on: Actions) {
     this.pics = pics; ctx.ui.style.setProperty('--icons', `url(${iconsUrl})`); ctx.ui.style.setProperty('--icon-count', String(ICONS.length));
@@ -102,14 +104,14 @@ export class Ui {
   }
 
   /* ================================================ menus */
-  private sheet(title: string, back: (() => void) | null, ...kids: (Node | null)[]) {
+  sheet(title: string, back: (() => void) | null, ...kids: (Node | null)[]) {
     this.next = null; const s = el('div', 'mt-sheet', el('header', '', el('h2', '', title), button('mt-x', () => { this.on.sound('back'); if (back) back(); else this.shut(); }, back ? '‹ Zurück' : 'Fertig')), ...kids.filter((k): k is Node => !!k)); this.layer.replaceChildren(s); return s;
   }
   private shut() { this.clear(); this.on.menu(false); }
   menu() {
     this.on.menu(true); this.showHud(false); const { d } = this.st, c = clock(d.time) * 24, tile = (ic: Icon, t: string, sub: string, f: () => void) => button('mt-tile', () => { this.on.sound('tap'); f(); }, icon(ic, 2), el('span', '', el('strong', '', t), el('small', '', sub)));
-    this.sheet(d.player, null, el('div', 'mt-goal', icon('fuss', 1.4), el('p', '', goal(d.flags))),
-      el('div', 'mt-tiles', d.team.length ? tile('team', 'Team', `${d.team.length} dabei, ${d.meadow.length} auf der Wiese`, () => this.team()) : null, tile('beutel', 'Beutel', `${d.knoepfe} Knöpfe`, () => this.bag()), d.flags.buch ? tile('buch', 'Mumpelbuch', `${d.caught.length} von 50`, () => this.book()) : null, tile('karte', 'Karte', maps()[d.at.map].name, () => this.chart()), d.flags.rivale1 ? tile('wunsch', 'Wünsche', `${WISHES.filter((w) => granted(d.flags, w.id)).length} von ${WISHES.length} erfüllt`, () => this.wishes()) : null),
+    this.sheet(d.player, null, el('div', 'mt-goal', icon('fuss', 1.4), el('p', '', goal(d.flags).text)),
+      el('div', 'mt-tiles', d.team.length ? tile('team', 'Team', `${d.team.length} dabei, ${d.meadow.length} auf der Wiese`, () => this.team()) : null, tile('beutel', 'Beutel', `${d.knoepfe} Knöpfe`, () => this.bag()), d.flags.buch ? tile('buch', 'Mumpelbuch', `${d.caught.length} von 50`, () => this.book()) : null, tile('karte', 'Karte', maps()[d.at.map].name, () => this.chart()), d.flags.rivale1 ? tile('wunsch', 'Wünsche', `${WISHES.filter((w) => granted(d.flags, w.id)).length} von ${WISHES.length} erfüllt`, () => this.wishes()) : null, d.flags.heim ? tile('haus', 'Gästebuch', `${Object.keys(d.besuch.book).length} Gäste auf der Wiese`, () => this.on.guests(() => this.menu())) : null),
       el('div', 'mt-notes', ...['Blüte', 'Welle', 'Glut', 'Nacht'].map((n, i) => el('span', d.flags[`note${i + 1}`] ? 'on' : '', icon('ton', 1.6), n))),
       el('p', 'mt-dim', `${String(Math.floor(c)).padStart(2, '0')}:${String(Math.floor((c % 1) * 6) * 10).padStart(2, '0')} Uhr im Tal · ${hours(d.time)} gespielt`),
       el('div', 'mt-switches', this.toggle('Takt-Hilfe', 'Treffer landen von allein im Takt', d.help, (v) => { d.help = v; this.on.changed(); }), this.toggle('Schnelle Kämpfe', 'Weniger Pausen zwischen den Zügen', d.quick, (v) => { d.quick = v; this.on.changed(); })));
@@ -191,7 +193,8 @@ export class Ui {
     paintChart(land, this.pics.atlas, [...way, [56, 12]]);
     const box = el('div', 'mt-chart', land);
     for (const t of towns) { const known = !!d.flags[`ort:${t.id}`] || t.id === 'sternenwiese', b = button(`mt-town${t.id === here ? ' here' : ''}`, () => { if (!fly || !known || t.id === here) { this.on.sound('nope'); return; } this.on.sound('tap'); this.clear(); this.on.travel(t.id); }, el('i'), el('span', '', known ? t.name : '???')); b.style.left = `${t.town!.map[0]}%`; b.style.top = `${t.town!.map[1]}%`; b.disabled = fly ? !known || t.id === here : !known; box.append(b); }
-    this.sheet(fly ? 'Wohin fliegen wir?' : 'Karte', fly ? null : () => this.menu(), box, el('div', 'mt-goal', icon('fuss', 1.4), el('p', '', fly ? 'Der Ballon bringt dich in jeden Ort, den du schon besucht hast.' : goal(d.flags))));
+    if (!fly) { const { at } = goal(d.flags), pin = el('i', 'mt-pin'); pin.style.left = `${at[0]}%`; pin.style.top = `${at[1]}%`; box.append(pin); }
+    this.sheet(fly ? 'Wohin fliegen wir?' : 'Karte', fly ? null : () => this.menu(), box, el('div', 'mt-goal', icon('fuss', 1.4), el('p', '', fly ? 'Der Ballon bringt dich in jeden Ort, den du schon besucht hast.' : goal(d.flags).text)));
   }
   shop(stock: ItemId[]) {
     return new Promise<void>((done) => {
@@ -210,10 +213,12 @@ export class Ui {
   /* ================================================ fight */
   fight(b: Battle) {
     this.showHud(false); this.plates = { me: el('div', 'mt-plate me'), foe: el('div', 'mt-plate foe') }; this.panel = el('div', 'mt-panel');
+    // The others stand below the text and follow along.
+    this.crew = () => el('div', 'mt-crew', ...b.s.me.team.filter((m) => alive(m) && m !== b.mon('me')).map((m, i) => { const p = el('span', '', this.pics.mini(m)); p.style.setProperty('--n', String(i)); return p; }));
     this.fightEl = el('div', 'mt-fight', this.plates.foe, this.plates.me, this.panel); this.ctx.ui.insertBefore(this.fightEl, this.layer); this.plate(b, 'me', false); this.plate(b, 'foe', false);
   }
   /** Only the line of text, for a transformation. */
-  stage() { this.showHud(false); this.panel = el('div', 'mt-panel'); this.fightEl = el('div', 'mt-fight', this.panel); this.ctx.ui.insertBefore(this.fightEl, this.layer); }
+  stage() { this.crew = null; this.showHud(false); this.panel = el('div', 'mt-panel'); this.fightEl = el('div', 'mt-fight', this.panel); this.ctx.ui.insertBefore(this.fightEl, this.layer); }
   endFight() { this.fightEl?.remove(); this.fightEl = null; }
   plate(b: Battle, w: Who, show = true) {
     const m = b.mon(w), p = this.plates[w], s = b.s[w], k = m.hp / maxHp(m), key = `${m.uid}`; p.classList.toggle('off', !show);
@@ -228,9 +233,11 @@ export class Ui {
     p.querySelector('.mt-marks')!.replaceChildren(...(m.status ? [el('span', 'mt-status', icon(m.status, 0.9), STATUS_INFO[m.status].name)] : []), ...(['kraft', 'schutz', 'tempo'] as const).filter((q) => s.stages[q]).map((q) => el('span', s.stages[q] > 0 ? 'mt-mark up' : 'mt-mark', icon(q, 0.8), (s.stages[q] > 0 ? '▲' : '▼').repeat(Math.abs(s.stages[q])))));
   }
   message(text: string) {
-    const log = this.panel.querySelector('.mt-msg.log') ?? el('div', 'mt-msg log'); if (!log.isConnected) this.panel.replaceChildren(log);
+    const log = this.panel.querySelector('.mt-msg.log') ?? el('div', 'mt-msg log'); if (!log.isConnected) { this.panel.replaceChildren(log); if (this.crew) this.panel.append(this.crew()); }
     log.append(el('p', '', text)); while (log.childElementCount > 4) log.firstChild!.remove();
   }
+  /** The rest of the team jumps for joy or winces. */
+  cheer(how: 'jubel' | 'schreck') { const c = this.panel.querySelector('.mt-crew'); if (!c) return; c.classList.remove('jubel', 'schreck'); void (c as HTMLElement).offsetWidth; c.classList.add(how); }
   /** Waits for a tap, for lines one must not miss. */
   tapOn(text: string) { return new Promise<void>((done) => { const p = button('mt-msg tap', () => { this.next = null; this.on.sound('tap'); done(); }, text, el('i', 'mt-more')); this.panel.replaceChildren(p); this.next = () => { this.next = null; this.on.sound('tap'); done(); }; }); }
   flash(text: string, cls = '') { const f = el('p', `mt-flash ${cls}`, text); this.fightEl?.append(f); setTimeout(() => f.remove(), 750); }

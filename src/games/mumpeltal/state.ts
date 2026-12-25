@@ -1,8 +1,10 @@
 import type { Save } from '@kit';
 import { Rng } from '@kit/math';
 import type { Bag, ItemId } from './data/items';
+import { PIECES, type PieceId, type Placed } from './data/moebel';
 import { SPECIES_IDS, type SpeciesId } from './data/species';
 import type { BattleState } from './sim/battle';
+import { NO_VISITS, type Place, type Visits } from './sim/gaeste';
 import { alive, heal, type Mon } from './sim/mon';
 import type { Face, Flags } from './world/builder';
 import { maps } from './world/maps';
@@ -41,10 +43,14 @@ export interface Data {
   wolle: { id: SpeciesId; lvl: number; gifts: Mon['gifts']; gold: boolean; left: number; all: number; von: string } | null;
   /** Second of play from which on the next one may lie on the meadow. */
   wolleAb: number;
+  /** What stands on the meadow, and what still waits in the shed. */
+  moebel: Placed[];
+  lager: Partial<Record<PieceId, number>>;
+  besuch: Visits;
 }
 export const FRESH: Data = {
   started: false, player: '', look: 'held-a', team: [], meadow: [], bag: {}, knoepfe: 200, flags: {}, at: { map: 'zuhause', x: 3.5, y: 6.2, face: 's' }, home: { map: 'zuhause', x: 5, y: 7 }, gates: 0, time: 0,
-  seen: [], caught: [], picked: [], berries: {}, fight: null, rng: 1, quick: false, help: false, told: [], wolle: null, wolleAb: 0,
+  seen: [], caught: [], picked: [], berries: {}, fight: null, rng: 1, quick: false, help: false, told: [], wolle: null, wolleAb: 0, moebel: [], lager: {}, besuch: NO_VISITS,
 };
 export const TEAM = 4;
 export const DAY = 24 * 60;
@@ -62,6 +68,7 @@ export class State {
     for (const id of ['trude', 'krume', 'fee', 'pina', 'hilde']) if (save.data.flags[id]) save.data.flags[`w:${id}`] = 9; // named differently in the first version
     const known = new Set<string>(SPECIES_IDS), ok = (l: Mon[]) => l.filter((x) => known.has(x.id));
     save.data.team = ok(save.data.team); save.data.meadow = ok(save.data.meadow);
+    save.data.moebel = save.data.moebel.filter(([id]) => id in PIECES);
   }
   get d() { return this.save.data; }
   write() { if (this.d.started) { this.d.rng = this.rng.state; this.save.write(); } }
@@ -76,29 +83,36 @@ export class State {
   join(m: Mon) { this.own(m.id); const room = this.d.team.length < TEAM; (room ? this.d.team : this.d.meadow).push(m); return room; }
   /** What the people of the valley may look at. */
   readonly pockets: Pockets = ((s: State) => ({ get flags() { return s.d.flags; }, has: (id: SpeciesId) => s.d.caught.includes(id), count: (id: ItemId) => s.count(id) }))(this);
+  /** What guests of the meadow look at before they come. */
+  get place(): Place {
+    const { d } = this, wild: Place['wild'] = { zwirp: 9, pusteling: 9, kuller: 5 }; for (const m of Object.values(maps())) if (d.flags[`ort:${m.id}`] && !m.town) for (const [id, w] of m.wild) wild[id] = Math.max(wild[id] ?? 0, w);
+    return { pieces: d.moebel, wild, level: d.team.length ? d.team.reduce((s, m) => s + m.lvl, 0) / d.team.length : 5 };
+  }
   healAll() { this.d.team.forEach(heal); this.d.meadow.forEach(heal); }
   get fit() { return this.d.team.some(alive); }
   get lead() { return this.d.team.find(alive) ?? this.d.team[0]; }
 }
 
 /** What to do next, in one line. */
-export function goal(f: Flags): string {
-  const steps: [boolean, string][] = [
-    [!f.starter, 'Besuch Tante Fenja in ihrem Labor, dem Haus mit dem grünen Dach.'],
-    [!f.muehle, 'Geh über den Klatschmohnweg nach Butterbach und sieh nach der Mühle.'],
-    [!f.note1, 'Fordere Rosalie in der Gilde der Blüte heraus.'],
-    [!f['dornen-1'], 'Schneide die Dornen nördlich von Butterbach durch.'],
-    [!f.rivale2 && !f.horn, 'Durch den Raschelwald und an der Küste entlang nach Möwenmund.'],
-    [!f.horn, 'Befreie das Nebelhorn am Ende des Stegs.'],
-    [!f.note2, 'Fordere Kapitän Priel in der Gilde der Welle heraus.'],
-    [!f.pscht1, 'Mit der Sturmlaterne durch die Brummhöhle, nördlich von Möwenmund.'],
-    [!f.note3, 'Fordere Schmiedin Esse in Glimmstein heraus.'],
-    [!f.riss, 'Zerschlag den rissigen Fels nördlich von Glimmstein.'],
-    [!f.rivale3, 'Über den Windkamm hinauf nach Flockenau.'],
-    [!f.note4, 'Fordere Lunor in der Gilde der Nacht heraus.'],
-    [!f.pscht2, 'Durch das Stillmoor zum Spielturm und hinauf.'],
-    [!f.walzer, 'Stell Direktorin Leise in der Klangkammer.'],
-    [!f.leiter, 'Kletter auf der Festwiese die Sternenleiter hinauf.'],
+/** What to do next, and where that is on the map, in percent. */
+export function goal(f: Flags): { text: string; at: [number, number] } {
+  const steps: [boolean, string, [number, number]][] = [
+    [!f.starter, 'Besuch Tante Fenja in ihrem Labor, dem Haus mit dem grünen Dach.', [34, 86]],
+    [!f.muehle, 'Geh über den Klatschmohnweg nach Butterbach und sieh nach der Mühle.', [43, 66]],
+    [!f.note1, 'Fordere Rosalie in der Gilde der Blüte heraus.', [30, 68]],
+    [!f['dornen-1'], 'Schneide die Dornen nördlich von Butterbach durch.', [29, 62]],
+    [!f.rivale2 && !f.horn, 'Durch den Raschelwald und an der Küste entlang nach Möwenmund.', [72, 60]],
+    [!f.horn, 'Befreie das Nebelhorn am Ende des Stegs.', [84, 61]],
+    [!f.note2, 'Fordere Kapitän Priel in der Gilde der Welle heraus.', [72, 60]],
+    [!f.pscht1, 'Mit der Sturmlaterne durch die Brummhöhle, nördlich von Möwenmund.', [68, 47]],
+    [!f.note3, 'Fordere Schmiedin Esse in Glimmstein heraus.', [62, 38]],
+    [!f.riss, 'Zerschlag den rissigen Fels nördlich von Glimmstein.', [61, 32]],
+    [!f.rivale3, 'Über den Windkamm hinauf nach Flockenau.', [38, 24]],
+    [!f.note4, 'Fordere Lunor in der Gilde der Nacht heraus.', [38, 24]],
+    [!f.pscht2, 'Durch das Stillmoor zum Spielturm und hinauf.', [56, 12]],
+    [!f.walzer, 'Stell Direktorin Leise in der Klangkammer.', [56, 12]],
+    [!f.leiter, 'Kletter auf der Festwiese die Sternenleiter hinauf.', [24, 84]],
   ];
-  return steps.find(([x]) => x)?.[1] ?? 'Mach das Mumpelbuch voll. Auf der Sternenwiese leben die Seltensten.';
+  const [, text, at] = steps.find(([x]) => x) ?? [true, 'Mach das Mumpelbuch voll. Auf der Sternenwiese leben die Seltensten.', [80, 14] as [number, number]];
+  return { text, at };
 }
