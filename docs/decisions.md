@@ -165,6 +165,10 @@
 - Kugelritter: walls, wires and shadows are painted from the same lines the physics uses, so a table is one file with coordinates and nothing to keep in sync.
 - Kugelritter: finished errands stay finished between games, so the boss is in reach for beginners too; three of them open the fight.
 - Kugelritter: a ball that rests for 2.5 s gets a push instead of a tilt rule, and a swipe nudges a limited number of times.
+- Kugelritter: a bot lost four of five balls in the side lanes, where no flipper helps; a lip on the wall and a closer guide now leave most losses to the middle.
+- Kugelritter: without an errand for 12 s the host also calls at the inner lanes, because the ball is calm there and the pause for the card does not hurt.
+- Kugelritter: gifts are handed out by the host, one per finished errand, and end with the game; the smithy stays the place for lasting upgrades.
+- Kugelritter: the roll of the day is computed from the local date alone and leaves errands and crests of its table untouched.
 - Mumpeltal: fights move the camera by scaling the canvas with CSS, so the renderer needs no zoom and pixels stay cheap on phones.
 - Mumpeltal: wishes of the people are flags (`w:<id>`: 1 heard, 2 ready, 9 granted) described in one list; the diary and the heart bubbles read the same list.
 - Mumpeltal: golden buttons are placed by a rule (quiet, reachable, off the path), not by hand; a test walks to every one of them.

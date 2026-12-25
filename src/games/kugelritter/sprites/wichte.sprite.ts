@@ -28,6 +28,14 @@ const FOLK: Record<string, (k: Kit) => Live> = {
     g.add(k.sdf(S.melt(0.1, S.ball(0, 0.15, 0, 0.4), ...[0, 1, 2, 3, 4, 5].map((i) => S.ball(cos((i * PI) / 3) * 0.3, -0.24, sin((i * PI) / 3) * 0.28, 0.13))), (_x, y) => (abs(((y * 5 + 9) % 1) - 0.5) < 0.1 && y < 0 ? s2 : m), [[-0.6, -0.5, -0.6], [0.6, 0.7, 0.6]]), face(k, { x: 0.15, y: 0.2, z: 0.36, r: 0.105, mouth: 'o', color: '#4a3f78' }));
     return { root: k.group([0, 0, 0], g), pose: ({ a }) => { g.position.y = 0.42 + sin(a) * 0.1; g.rotation.z = cos(a) * 0.12; } };
   },
+  himmel(k) {
+    const wool = k.mat('#fffaf6'), low = k.mat('#d9c2ea'), skin = k.mat('#8a6a9c'), g = k.group([0, 0.1, 0]);
+    g.add(k.sdf(S.melt(0.07, S.egg(0, 0.4, -0.05, 0.36, 0.32, 0.42), ...[[-0.28, 0.5, 0.1], [0.28, 0.5, 0.1], [-0.28, 0.42, -0.3], [0.28, 0.42, -0.3], [0, 0.66, -0.1], [0, 0.62, 0.22], [-0.3, 0.25, 0], [0.3, 0.25, 0]].map(([x, y, z]) => S.ball(x, y, z, 0.2))), (_x, y) => (y < 0.22 ? low : wool), [[-0.65, -0.1, -0.7], [0.65, 1, 0.6]], 0.05));
+    const head = k.group([0, 0.46, 0.62], k.ball(0.29, skin, [0, 0, 0], [1, 0.95, 0.9]), k.ball(0.17, wool, [0, 0.24, -0.02], [1.2, 0.7, 1]), face(k, { x: 0.12, y: 0.03, z: 0.26, r: 0.09, color: '#fff8ec', blush: '#f2a6cf', shine: false })); head.rotation.x = -0.4;
+    for (const s of [-1, 1]) head.add(k.ball(0.1, skin, [0.31 * s, 0.06, -0.05], [1.3, 0.6, 0.6]));
+    g.add(head); const legs = [-1, 1].flatMap((s) => [-0.25, 0.15].map((z) => { const l = k.group([0.17 * s, 0.15, z], k.tube(0.06, 0.07, 0.22, skin, [0, -0.2, 0], 8)); g.add(l); return l; }));
+    return { root: k.group([0, 0, 0], g), pose: ({ a }) => { g.position.y = 0.1 + abs(sin(a)) * 0.16; g.rotation.x = sin(a * 2) * 0.05; legs.forEach((l, i) => (l.rotation.x = sin(a + (i % 2) * PI) * 0.5)); } };
+  },
   drache(k) {
     const m = k.mat(['#d9482f', '#f0693a', '#ff9d3d', '#ffc95a', '#fff0a8'], { glow: 0.65 }), horn = k.mat('#6a2f44'), g = k.group();
     const fl = k.group([0, 0.72, -0.05], k.sdf(S.melt(0.1, S.limb([0, 0, 0], [0, 0.5, -0.05], 0.22, 0.03), S.limb([0.12, 0, 0], [0.26, 0.3, 0], 0.14, 0.02), S.limb([-0.12, 0, 0], [-0.26, 0.3, 0], 0.14, 0.02)), m, [[-0.45, -0.25, -0.35], [0.45, 0.6, 0.3]], 0.04));

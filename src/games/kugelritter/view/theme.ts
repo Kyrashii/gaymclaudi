@@ -36,5 +36,9 @@ export const THEMES: Record<TableId, Theme> = {
     floor: ['#4a3448', '#583d4e', '#674856', '#775560'], fleck: ['#a87068', '#3a2a40', '#ffb060', '#c98a78'], top: ['#6a4a58', '#7c5862', '#91696c', '#ac8478'], rim: ['#e0b08c', '#402c42'], side: ['#8a4a48', '#542f44'],
     wire: ['#ffd0a0', '#d98a5a', '#7a4448'], rubber: ['#ffd79a', '#f29a4a', '#a04a44'], paddle: ['#e8693f', '#ffeccc', '#8f3340'], ambient: [0.74, 0.68, 0.84], haze: [0.08, 0.035, 0.02], lamp: rgb('#ffb870'), clear: rgb('#2c1e34'), arrow: rgb('#ffd8a0'), rail: ['#ffdf9a', '#f08a4a', '#8f3f44'],
   },
+  himmel: {
+    floor: ['#4a4a8e', '#5a55a0', '#7263b0', '#8f74bc'], fleck: ['#ffe9a8', '#3c3d7c', '#ffffff', '#f2a8cf'], top: ['#dcb6de', '#eccbe4', '#f8dfea', '#fff4f2'], rim: ['#ffffff', '#a585c4'], side: ['#c9a0d8', '#8468ae'],
+    wire: ['#fff0b8', '#f0bf62', '#a8688a'], rubber: ['#ffd9ee', '#f58ab8', '#a04c90'], paddle: ['#ffc24f', '#fffaf0', '#b0627c'], ambient: [0.84, 0.8, 0.94], haze: [0.05, 0.03, 0.06], lamp: rgb('#ffe9b8'), clear: rgb('#a585c4'), arrow: rgb('#d5e4ff'), rail: ['#fff0b8', '#ffc24f', '#c07898'],
+  },
 };
 export const GOLD = rgb('#ffd45e'), CREAM = rgb('#fff3d6'), INK = rgb('#1a1230'), ROSE = rgb('#ff7f96'), MINT = rgb('#a5f5d8'), SKY = rgb('#9fdcff'), WHITE = rgb('#ffffff'), VIOLET = rgb('#c79cff'), EMBER = rgb('#ff9040');

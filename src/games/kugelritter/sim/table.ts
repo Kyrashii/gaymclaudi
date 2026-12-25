@@ -1,7 +1,7 @@
 import { arc, curve, shift, type Pt, Path } from './geom';
 import { MATS, chain, flipper, segment, type Flipper, type Mat, type Part, type Rail } from './physics';
 
-export type TableId = 'wald' | 'teich' | 'uhr' | 'spuk' | 'drache';
+export type TableId = 'wald' | 'teich' | 'uhr' | 'spuk' | 'drache' | 'himmel';
 /** Table size in pixels: three floors on top of each other. Floor 0 is the lowest. */
 export const W = 208, FLOOR = 300, H = FLOOR * 3;
 
@@ -14,7 +14,7 @@ export interface Spinner { x: number; y: number; id: string }
 export interface Hole { x: number; y: number; id: string; vx: number; vy: number; wait: number; /** A cannon: swings between two angles until the player fires. */ aim?: Pt }
 /** An arrow on the floor that points at a shot; missions light it. */
 export interface Shot { id: string; name: string; x: number; y: number; angle: number; floor: number }
-export interface Zone { x: number; y: number; w: number; h: number; fx: number; fy: number; kind: 'wasser' | 'wind'; /** Seconds on and off; always on without it. */ beat?: [number, number] }
+export interface Zone { x: number; y: number; w: number; h: number; fx: number; fy: number; /** 'auf' lifts only what already flies upwards. */ kind: 'wasser' | 'wind' | 'auf'; /** Seconds on and off; always on without it. */ beat?: [number, number] }
 export interface Wheel { x: number; y: number; r: number; speed: number }
 export interface Mover { path: Path; r: number; speed: number; look: string; id: string }
 export interface Portal { x: number; y: number; to: string; id: string; vx: number; vy: number }
@@ -85,8 +85,10 @@ export class Build {
     this.gate([187, 66], [205, 60], [0, -1]);
     for (const m of [false, true]) {
       const x = (v: number) => (m ? 192 - v : v), f = (q: Pt[]): Pt[] => q.map(([a, b]) => [x(a), b]);
-      this.guide(f([[22, 198], [22, 226], [27, 231.5], [55, 246.2]]), 2);
+      this.guide(f([[20.5, 194.5], [22, 226], [27, 231.5], [55, 246.2]]), 2);
       this.solid(f([[40, 197], [42.5, 197], [60, 226], [58.5, 229], [42, 220.5], [38.5, 215], [38.5, 199]]), MATS.rubber);
+      // A lip on the wall sends most balls that hug it over to the inner lane.
+      this.solid(f([[3, 170], [6, 170], [10.5, 184], [6, 189], [3, 189]]));
       this.sling([x(43.5), 199], [x(60), 226]);
       this.flippers.push(flipper(x(60), 253 + this.oy, m ? 1 : -1 as never, 0));
     }

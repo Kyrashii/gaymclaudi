@@ -1,7 +1,7 @@
 import './ui.css';
 import type { Atlas } from '@kit';
 import type { Progress, Result } from '../progress';
-import { ARMORS, INFO, SCORE_GOALS, TABLE_ORDER, UPS, crests, type ArmorId, type Mission, type UpId } from '../sim/data';
+import { ARMORS, BOONS, INFO, TWISTS, SCORE_GOALS, TABLE_ORDER, UPS, crests, type ArmorId, type BoonId, type Mission, type UpId } from '../sim/data';
 import type { TableId } from '../sim/table';
 import type { Snapshot, World } from '../sim/world';
 
@@ -23,6 +23,8 @@ export interface Actions {
   resume(): void;
   backdrop(t: TableId): void;
   choose(o: Mission | 'boss'): void;
+  pick(b: BoonId): void;
+  daily(): void;
 }
 
 export class Ui {
@@ -55,20 +57,20 @@ export class Ui {
   /* ------------------------------------------------ title */
   title(run: Snapshot | null) {
     const { p } = this, back = el('a', 'kr-back', 'Alle Spiele'), first = !p.crests && !Object.keys(p.data.tables).length; back.href = '/';
-    const crowns = el('div', 'kr-crowns', ...TABLE_ORDER.map((t) => { const i = this.icon('krone', 1.4); if (!p.log(t).beaten) i.classList.add('dim'); return i; }));
+    const crowns = el('div', 'kr-crowns', ...TABLE_ORDER.filter((t) => t !== 'himmel' || p.open(t)).map((t) => { const i = this.icon('krone', 1.4); if (!p.log(t).beaten) i.classList.add('dim'); return i; }));
     const tab = (icon: string, label: string, run2: () => void, badge = false) => this.button([this.icon(icon, 1.6), label, badge && el('em', '', '!')], 'kr-tab', run2);
     this.show(el('section', 'kr-title', el('header', '', back, this.purse()), el('h1', 'kr-logo', 'Kugelritter'), crowns, figure(`rollo-${p.data.armor}`, 'rollo'),
-      el('p', 'kr-line', p.crowns === 5 ? 'Die Krone ist wieder ganz. Rollo rollt trotzdem weiter.' : first ? 'Fünf Bosse haben die Krone geklaut. Ritter Rollo rollt los!' : `${p.crowns} von 5 Kronenstücken zurückgeholt`),
+      el('p', 'kr-line', p.crowns === 6 ? 'Hoch lebe Ritter Rollo, Hüter der Krone!' : p.crowns === 5 ? 'Die Krone war kaum ganz, da hat eine Elster sie geklaut!' : first ? 'Fünf Bosse haben die Krone geklaut. Ritter Rollo rollt los!' : `${p.crowns} von 5 Kronenstücken zurückgeholt`),
       el('footer', '', run && this.button(['Weiterrollen', el('small', '', `${INFO[run.setup.table].name}, ${num(run.score)} Punkte`)], 'key', () => this.act.resume()),
         this.button(first ? 'Losrollen' : 'Tisch wählen', `key${run ? ' quiet' : ''}`, () => (first ? this.act.start('wald', false) : this.tables())),
-        el('nav', '', tab('rempler', 'Schmiede', () => this.smithy(), p.shopping), tab('wappen', 'Wappen', () => this.book()), tab('sanduhr', 'Anleitung', () => this.help())))));
+        el('nav', '', tab('tag', 'Tagesrolle', () => this.daily(), !first && !p.today().won), tab('rempler', 'Schmiede', () => this.smithy(), p.shopping), tab('wappen', 'Wappen', () => this.book()), tab('sanduhr', 'Anleitung', () => this.help())))));
   }
 
   /* ------------------------------------------------ tables */
   tables(t: TableId = this.p.data.table) {
     const { p } = this, i = TABLE_ORDER.indexOf(t), info = INFO[t], open = p.open(t), log = p.log(t); let hard = false;
     this.act.backdrop(t);
-    const go = (n: number) => this.tables(TABLE_ORDER[(i + n + 5) % 5]), left = this.button('‹', 'kr-turn', () => go(-1)), right = this.button('›', 'kr-turn', () => go(1)); left.ariaLabel = 'Voriger Tisch'; right.ariaLabel = 'Nächster Tisch';
+    const go = (n: number) => this.tables(TABLE_ORDER[(i + n + TABLE_ORDER.length) % TABLE_ORDER.length]), left = this.button('‹', 'kr-turn', () => go(-1)), right = this.button('›', 'kr-turn', () => go(1)); left.ariaLabel = 'Voriger Tisch'; right.ariaLabel = 'Nächster Tisch';
     const stage = el('div', 'kr-stage', left, open ? figure(`boss-${info.boss}`, 'big') : el('div', 'kr-shut', this.icon('schloss', 3)), right);
     let x0 = 0; stage.onpointerdown = (e) => { x0 = e.clientX; }; stage.onpointerup = (e) => { if (Math.abs(e.clientX - x0) > 40) go(e.clientX < x0 ? 1 : -1); };
     const kids: Kid[] = [stage, el('div', 'kr-about', el('h3', '', info.name), el('p', 'kr-line', open ? info.line : `Besiege erst ${INFO[TABLE_ORDER[i - 1]].bossName}.`))];
@@ -79,6 +81,17 @@ export class Ui {
         el('p', 'kr-facts', el('span', '', `Aufträge ${log.done.length}/6`), el('span', '', log.best ? `Bestwert ${num(log.best)}` : 'Noch nicht gespielt')), el('div', 'kr-launch', night, this.button('Losrollen', 'key', () => this.act.start(t, hard))));
     }
     this.show(this.panel('Tische', this.onHome, ...kids));
+  }
+
+  /* ------------------------------------------------ the roll of the day */
+  private daily() {
+    const { p } = this, t = p.today(), info = INFO[t.table];
+    this.act.backdrop(t.table);
+    this.show(this.panel('Tagesrolle', this.onHome, el('div', 'kr-stage', el('span'), figure(`gast-${info.host}`, 'big'), el('span')),
+      el('div', 'kr-about', el('h3', '', info.name), el('p', 'kr-line', t.won ? 'Heute geschafft! Morgen gibt es neue Regeln.' : 'Jeden Tag ein anderer Tisch mit anderen Regeln.')),
+      el('div', 'kr-rules', ...t.twists.map((w) => el('div', 'kr-item', el('span', 'kr-hole', this.icon(TWISTS[w].icon, 1.7)), el('span', 'kr-text', el('strong', '', TWISTS[w].name), el('small', '', TWISTS[w].text))))),
+      el('p', 'kr-facts', el('span', '', `Ziel ${num(t.goal)}`), el('span', '', t.best ? `Heute ${num(t.best)}` : `${60 + 10 * Math.min(7, t.streak + 1)} Münzen`), t.streak > 0 && el('span', '', t.streak === 1 ? '1 Tag in Folge' : `${t.streak} Tage in Folge`)),
+      el('div', 'kr-launch one', this.button(t.best ? 'Nochmal rollen' : 'Losrollen', 'key', () => this.act.daily()))));
   }
 
   /* ------------------------------------------------ smithy */
@@ -104,7 +117,7 @@ export class Ui {
   /* ------------------------------------------------ crests and help */
   private book() {
     const { p } = this;
-    this.show(this.panel('Wappen', () => this.onHome(), el('p', 'kr-line', `${p.crests} von 40 Wappen. Neue Rüstungen gibt es in der Schmiede.`), el('div', 'kr-list', ...TABLE_ORDER.flatMap((t) => {
+    this.show(this.panel('Wappen', () => this.onHome(), el('p', 'kr-line', `${p.crests} von ${TABLE_ORDER.length * 8} Wappen. Neue Rüstungen gibt es in der Schmiede.`), el('div', 'kr-list', ...TABLE_ORDER.flatMap((t) => {
       const log = p.log(t), open = p.open(t);
       return [el('h3', '', open ? INFO[t].name : '???'), ...(open ? crests(t).map((c) => { const got = log.crests.includes(c.id), w = this.icon('wappen', 1.7); if (!got) w.classList.add('dim'); return el('div', `kr-item${got ? ' got' : ''}`, el('span', 'kr-hole', w), el('span', 'kr-text', el('strong', '', c.name), el('small', '', c.text))); }) : [])];
     }))));
@@ -116,18 +129,28 @@ export class Ui {
       rule(this.icon('rempler', 1.8), 'Flippern', 'Links tippen hebt den linken Flipper, rechts tippen den rechten. Halten fängt Rollo auf.'),
       rule(this.icon('feder', 1.8), 'Starten', 'Halten spannt die Feder, loslassen schießt. Triffst du den Stern, ist es ein Meisterschuss.'),
       rule(this.picture('muenze', 2), 'Rempeln', 'Wisch zur Seite und der ganze Tisch wackelt. Das rettet manche Kugel.'),
-      rule(this.icon('sanduhr', 1.8), 'Aufträge', 'Goldene Pfeile zeigen, wohin. Nach drei Aufträgen ist der Boss dran.'),
+      rule(this.icon('sanduhr', 1.8), 'Aufträge', 'Goldene Pfeile zeigen, wohin. Neue gibt es im Häuschen oder auf den Sternen neben den Flippern. Nach drei Aufträgen ist der Boss dran.'),
+      rule(this.icon('stern', 1.8), 'Gaben', 'Für jeden Auftrag darfst du dir eine von drei Gaben aussuchen. Sie wirken, bis das Spiel endet.'),
       rule(this.picture('schwester', 1.5), 'Käfig', 'Wirf die Schilde davor um und roll hinein. Dann hilft dir deine Schwester und Pfeile zahlen Jackpots.'),
       rule(this.icon('krone', 1.8), 'Kombos', 'Triffst du kurz nacheinander verschiedene Pfeile, zählt jeder Schuss mehr.'))));
   }
 
   /* ------------------------------------------------ errands */
   choose(w: World) {
+    if (w.gifts) return this.gifts(w, w.gifts);
     const { info } = w, offers = w.offers(), boss = offers.includes('boss'), hint = (m: Mission) => m.steps.map((s) => (s.do === 'shots' ? s.say : `${s.say} (${s.n})`)).join(', dann: ');
     this.show(el('section', 'kr-choose', el('div', 'kr-sheet',
       el('div', 'kr-host', figure(`gast-${info.host}`, 'mid'), el('div', 'kr-bubble', el('b', '', info.hostName), boss ? `${info.bossName} hat die Krone! ${info.bossTip}` : w.no === 1 && !w.done.length ? 'Ein Ritter! Du kommst wie gerollt. Hast du Zeit für einen Auftrag?' : 'Was machst du als Nächstes, Rollo?')),
       ...offers.map((o) => (o === 'boss' ? this.button([figure(`boss-${info.boss}`, 'small'), el('span', 'kr-text', el('strong', '', `Zu ${info.bossName}`), el('small', '', 'Der Aufzug bringt dich ganz nach oben.'))], 'kr-item boss', () => this.act.choose(o))
         : this.button([el('span', 'kr-text', el('strong', '', o.name), el('small', '', o.text), el('small', 'how', hint(o))), w.done.includes(o.id) ? el('em', '', '✓') : null], 'kr-item', () => this.act.choose(o)))))));
+  }
+
+  /** Three gifts, one may be taken. */
+  private gifts(w: World, three: BoonId[]) {
+    const { info } = w;
+    this.show(el('section', 'kr-choose', el('div', 'kr-sheet',
+      el('div', 'kr-host', figure(`gast-${info.host}`, 'mid'), el('div', 'kr-bubble', el('b', '', info.hostName), w.boons.length ? 'Noch etwas für dich. Greif zu!' : 'Zum Dank für deine Hilfe: Such dir eine Gabe aus!')),
+      el('div', 'kr-gifts', ...three.map((b) => this.button([this.icon(BOONS[b].icon, 2.2), el('strong', '', BOONS[b].name), el('small', '', BOONS[b].text)], 'kr-gift', () => this.act.pick(b), null))))));
   }
 
   /* ------------------------------------------------ in play */
@@ -149,13 +172,13 @@ export class Ui {
     this.set('mult', String(w.mult), (e) => { e.textContent = w.mult > 1 ? `x${w.mult}` : ''; });
     this.set('balls', String(w.balls), (e) => e.replaceChildren(...Array.from({ length: Math.min(6, w.balls) }, () => el('i'))));
     const s = w.stepText(), boss = w.boss.awake;
-    const text = boss ? w.info.bossName : s ? s.say : w.multi ? 'Alle Pfeile zahlen Jackpots!' : w.waiting ? 'Halten und loslassen' : w.stats.bossWon ? 'Krone geholt! Sammle weiter Punkte' : w.bossReady ? `Auf zu ${w.info.bossName}!` : `Roll zu ${w.info.hostName}`;
+    const text = boss ? w.info.bossName : s ? s.say : w.calling ? 'Neuer Auftrag: Roll über einen Stern' : w.multi ? 'Alle Pfeile zahlen Jackpots!' : w.waiting ? 'Halten und loslassen' : w.stats.bossWon ? 'Krone geholt! Sammle weiter Punkte' : w.bossReady ? `Auf zu ${w.info.bossName}!` : w.owed ? `Gabe abholen: ${w.info.hostName}` : `Roll zu ${w.info.hostName}`;
     this.set('text', text, (e) => { e.textContent = text; });
     const n = boss ? '' : s ? `${s.n}/${s.of}` : ''; this.set('n', n, (e) => { e.textContent = n; });
     const q = w.quest, k = boss ? w.boss.hp / w.boss.max : q ? q.left / q.total : 0, late = !!q && !boss && q.left < 15;
     this.set('bar', k.toFixed(2), (e) => { e.style.transform = `scaleX(${k})`; });
     this.set('task', `${boss}${late}${!!q}`, (e) => { e.className = `kr-task${boss ? ' boss' : late ? ' late' : ''}${q || boss ? '' : ' free'}`; });
-    this.set('extra', `${w.combo}${w.nudges}`, (e) => e.replaceChildren(...[w.combo > 1 && el('span', 'combo', `Kombo x${w.combo}`)].filter((x): x is HTMLElement => !!x)));
+    this.set('extra', `${w.combo}${w.boons.length}`, (e) => e.replaceChildren(...[w.boons.length > 0 && el('div', 'kr-boons', ...w.boons.map((x) => this.icon(BOONS[x].icon, 0.7))), w.combo > 1 && el('span', 'combo', `Kombo x${w.combo}`)].filter((x): x is HTMLElement => !!x)));
     if (this.lines.length && this.sayLeft <= 0) { const l = this.lines.shift()!; this.sayLeft = l.time; this.say_.textContent = l.text; this.say_.className = 'kr-say'; void this.say_.offsetWidth; this.say_.className = `kr-say on${l.big ? (l.text.length > 34 ? ' long' : ' big') : ''}`; }
     else if (this.sayLeft > 0 && (this.sayLeft -= dt * (this.lines.length ? 1.8 : 1)) <= 0) this.say_.className = 'kr-say';
   }
@@ -164,16 +187,16 @@ export class Ui {
 
   /* ------------------------------------------------ after a fight, after a game */
   won(w: World, first: boolean, o: { on(): void; next: (() => void) | null }) {
-    const { info } = w, next = TABLE_ORDER[TABLE_ORDER.indexOf(w.setup.table) + 1], last = first && this.p.crowns === 5;
-    this.show(el('section', 'kr-over', el('div', 'kr-card', el('h2', '', last ? 'Die Krone ist wieder ganz!' : 'Kronenstück geholt!'), figure(`boss-${info.boss}`, 'big'), el('p', 'kr-quote', `„${info.bossWon}“`),
-      first && el('p', 'kr-line', next ? `Neuer Tisch: ${INFO[next].name}. Und hier wird es jetzt auch Nacht.` : 'Alle fünf Bosse sind besiegt. Bei Nacht warten sie auf eine Revanche.'),
-      this.button('Weiter Punkte sammeln', 'key', o.on), o.next && this.button(next && first ? `Auf nach ${INFO[next].name}` : 'Aufhören und einsacken', 'key quiet', o.next))));
+    const { info } = w, next = TABLE_ORDER[TABLE_ORDER.indexOf(w.setup.table) + 1], last = first && next === 'himmel', end = first && !next, day = !!w.setup.day;
+    this.show(el('section', 'kr-over', el('div', 'kr-card', el('h2', '', end ? 'Hoch lebe Ritter Rollo!' : last ? 'Die Krone ist wieder ganz!' : w.setup.table === 'himmel' ? 'Krone zurückgeholt!' : 'Kronenstück geholt!'), figure(end ? 'rollo-krone' : `boss-${info.boss}`, 'big'), el('p', 'kr-quote', `„${info.bossWon}“`),
+      first && !day && el('p', 'kr-line', last ? 'Doch da rauscht es in der Luft. Eine Elster! Schon ist die ganze Krone weg. Ihr nach, ins Wolkenschloss!' : next ? `Neuer Tisch: ${INFO[next].name}. Und hier wird es jetzt auch Nacht.` : 'Alle sechs Bosse sind besiegt und die Krone sitzt. Bei Nacht warten sie auf eine Revanche.'),
+      this.button('Weiter Punkte sammeln', 'key', o.on), o.next && this.button(next && first && !day ? `Auf nach ${INFO[next].name}` : 'Aufhören und einsacken', 'key quiet', o.next))));
   }
   over(run: Snapshot, r: Result, o: { again(): void; tables(): void }) {
     const s = run.stats, t = run.setup.table, best = this.p.log(t).best, score = el('b', 'kr-final', '0'), next = SCORE_GOALS[t].find((g) => g > best), t0 = performance.now();
     const count = () => { const k = Math.min(1, (performance.now() - t0) / 900); score.textContent = num(run.score * (1 - (1 - k) ** 3)); if (!score.isConnected) return; this.act.sound('count'); if (k < 1) requestAnimationFrame(count); };
     const fact = (n: string, v: string | number) => el('span', '', el('small', '', n), String(v));
-    this.show(el('section', 'kr-over', el('div', 'kr-card', el('h2', '', s.bossWon ? 'Ruhmreich gerollt!' : 'Ausgerollt'), score, el('p', 'kr-line', r.record ? 'Neuer Bestwert!' : next ? `Noch ${num(next - best)} bis zum nächsten Punktewappen` : `Bestwert ${num(best)}`),
+    this.show(el('section', 'kr-over', el('div', 'kr-card', el('h2', '', s.bossWon ? 'Ruhmreich gerollt!' : 'Ausgerollt'), score, el('p', 'kr-line', r.prize ? `Tagesziel geschafft! ${r.prize} Münzen extra` : r.record ? 'Neuer Bestwert!' : run.setup.day ? `Tagesrolle, heute am besten ${num(this.p.today().best)}` : next ? `Noch ${num(next - best)} bis zum nächsten Punktewappen` : `Bestwert ${num(best)}`),
       el('div', 'kr-stats', fact('Aufträge', s.missions), fact('Beste Kombo', s.combo), fact('Jackpots', s.jackpots), fact('Münzen', `+${num(r.coins)}`)),
       ...r.crests.map((c) => el('div', 'kr-item got', el('span', 'kr-hole', this.icon('wappen', 1.7)), el('span', 'kr-text', el('strong', '', `Wappen: ${c.name}`), el('small', '', c.text)))),
       el('div', 'kr-end', this.button('Nochmal', 'key', o.again), el('div', 'kr-two', this.button(['Schmiede', this.p.shopping && el('em', '', '!')], 'key quiet', () => { this.onHome(); this.smithy(); }), this.button('Tische', 'key quiet', o.tables))))));
