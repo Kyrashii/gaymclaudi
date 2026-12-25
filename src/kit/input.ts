@@ -62,6 +62,9 @@ export class Input {
     on(canvas, 'pointerup', end(false));
     on(canvas, 'pointercancel', end(true));
     on(canvas, 'contextmenu', (e: Event) => e.preventDefault());
+    // Chrome hands a touch near a button to that button, unless the thing under the finger listens for clicks itself.
+    // Without this, a strip of about 10 px around every button on top of the canvas is dead for the game.
+    on(canvas, 'click', () => {});
     // iOS still zooms on double tap and pinch in places where touch-action does not reach.
     on(canvas, 'touchstart', (e: Event) => e.preventDefault());
     on(document, 'gesturestart', (e: Event) => e.preventDefault());
