@@ -84,7 +84,7 @@ const puffBall = (k: Parameters<Parameters<typeof still>[1]>[0], m: ReturnType<t
   balls.push(S.egg(0, y + r * 0.2, 0, r * 0.62, r * 0.6, r * 0.55));
   return k.sdf(S.melt(0.08, ...balls), (_x, v) => (v > y + r * 0.35 ? h : m), [[-r * 1.4, y - r, -r * 1.3], [r * 1.4, y + r * 1.4, r * 1.3]], 0.06);
 };
-const cotton = (name: string, a: string[], b: string, size: number) => still(name, (k) => {
+export const cotton = (name: string, a: string[], b: string, size: number) => still(name, (k) => {
   const bark = k.mat('#c9a0c8'), ring = k.mat('#fff0f7'), m = k.mat(a), h = k.mat(b);
   return k.group([0, 0, 0], k.sdf(S.limb([0, -0.05, 0], [0.04, 1.4 * size, 0], 0.17, 0.12), (x, y) => ((((y * 3 + x * 1.5) % 1) + 1) % 1 < 0.4 ? ring : bark), [[-0.35, -0.25, -0.3], [0.35, 1.7, 0.3]], 0.05), puffBall(k, m, h, 0.85 * size, 1.75 * size, 10));
 }, { canvas: 96, centerY: 1.1 });

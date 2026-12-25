@@ -47,6 +47,7 @@ if (!only || only === 'home') for (const device of ['iPhone SE', 'Pixel 7']) job
   await page.locator('.jump a').last().tap();
   await page.waitForFunction(() => document.querySelector('.jump a:last-child').hasAttribute('aria-current'));
   await page.locator('a[data-slug]').last().tap();
+  await page.waitForTimeout(500); // the preview slides in
   const key = page.locator('.peek a.key'), slug = (await key.getAttribute('href')).split('/').pop(), box = await key.boundingBox();
   check(box.y + box.height <= page.viewportSize().height, 'the play button of the preview is off the screen');
   await page.locator('.peek [data-turn="1"]').tap();
