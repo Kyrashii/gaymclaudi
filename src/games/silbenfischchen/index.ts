@@ -78,7 +78,7 @@ const create: CreateGame = async (ctx) => {
 
   /** Eckbert folded the corner, so he knows which word is missing here. */
   function donkey() {
-    const w = sheet!.page.secret; if (!w || !panel) return; sound('tap'); stage.nudge();
+    const w = sheet!.page.secret; if (!w || !panel) return; idle = 0; sound('tap'); stage.nudge();
     panel.say(faceHtml('eckbert', eared ? 'froh' : 'rede'), eared ? `Das Ohr hast du schon. Es war <b>${nice(w)}</b>.` : `Hier fehlt noch etwas: ${ENTRY.get(w)!.wish} … <small>${w.replace('+', '').length} Buchstaben</small>`, eared ? 'yes' : '');
   }
 
@@ -212,6 +212,8 @@ const create: CreateGame = async (ctx) => {
 
   /* ------------------------------------------------ fingers on the stage */
   let lifted = -1;
+  // Chrome hands a touch near a button to that button, unless the thing under the finger listens for clicks itself. Without this, the lowest strip of the page belongs to the speech bubble.
+  ctx.canvas.addEventListener('click', () => {});
   input.on('down', (t) => {
     if (mode === 'own') { const hit = stage.at(t.x, t.y); if (hit && 'thing' in hit) { const q = stage.things[hit.thing]!; mine = hit.thing; held = { i: hit.thing, dx: q.x + stage.rect.x - t.x, dy: q.y + stage.rect.y - t.y }; sound('lift'); } else mine = -1; tray(); return; }
     if (mode !== 'page' || over || !panel || ui.open) return; const hit = stage.at(t.x, t.y); if (!hit) { if (gluing >= 0) gluing = -1; return; }

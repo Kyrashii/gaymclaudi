@@ -236,6 +236,7 @@
 - Silbenfischchen: every chapter needs its own trick. The night forest got a question mark that becomes any letter once, the castle quotation marks that copy one. Both are characters in the belly string, so the solver, undo and saves work unchanged.
 - Silbenfischchen: spending an odd tile badly can make a page impossible. That is allowed, because undo is free and the hint says how many steps back the page still worked.
 - Silbenfischchen: a begun page carries a signature of its start. A page that was rewritten since then starts anew instead of resuming a state that cannot be solved.
+- Silbenfischchen: the canvas has an empty click listener. Chrome moves a touch up to a thumb's width to the nearest clickable element, so the bottom of the page and its folded corner went to the speech bubble below.
 - Home page: with more than twenty games, shelves follow the mood (`shelf` in `meta.ts`), not the age. A bar of signs at the thumb jumps between them, so nobody scrolls past everything.
 - Home page: a tap opens a preview instead of the game. It costs one tap more, but the pictures are small on a phone and a preview says what kind of game waits. The last played game on top starts from there as before.
 - Home page: "Neu" and the gold star live in the browser only, the dice prefers games that were never opened.
