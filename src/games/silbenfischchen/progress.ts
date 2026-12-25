@@ -3,7 +3,9 @@ import { APPENDIX, CHAPTERS, PAGES, type Page } from './seiten/seiten';
 import type { State } from './sim/rules';
 
 /** A page somebody has begun, so a killed tab loses nothing. */
-export interface Begun { id: string; words: string[]; belly: string; wave: number; moves: number; hints: number; back: { words: string[]; belly: string }[]; ear: boolean }
+export interface Begun { id: string; words: string[]; belly: string; wave: number; moves: number; hints: number; back: { words: string[]; belly: string }[]; ear: boolean;
+  /** Words and belly the page began with. A page that was rewritten since starts anew. */
+  sig?: string }
 export interface Placed { w: string; x: number; y: number; flip?: boolean }
 export const FRESH = {
   /** Stars per page id. */
@@ -21,7 +23,7 @@ export const FRESH = {
   begun: null as Begun | null,
   hat: -1, hatsSeen: 0,
   ladder: { n: 0, crowns: 0, way: [] as string[] },
-  loose: { done: [0, 0, 0, 0], stars: 0 },
+  loose: { done: [0, 0, 0, 0, 0], stars: 0 },
   /** Bits per day: easy page, hard page, ladder. */
   days: {} as Record<string, number>,
   own: { back: 0, things: [] as Placed[] },

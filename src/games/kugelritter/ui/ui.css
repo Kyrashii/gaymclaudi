@@ -15,7 +15,7 @@
 .kr-crowns { display: flex; gap: 6px; min-height: 30px; align-items: end; }
 .kr-title .rollo { margin: auto; } .kr-title > .kr-line { padding: 0 24px 6px; font-size: 1.12rem; }
 .kr-title footer { width: min(100%, 440px); padding: 6px 16px 14px; display: grid; gap: 10px; } .kr-title footer > .key { flex-direction: column; gap: 0; line-height: 1.1; }
-.kr-title nav { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.kr-title nav { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
 .kr-tab { position: relative; min-height: 66px; border: 0; border-radius: 14px; background: var(--plum); color: #fff; padding: 6px 0; display: grid; justify-items: center; align-content: end; gap: 3px; line-height: 1; } .kr-tab:active { background: var(--plum-2); }
 .kr-tab em, .kr-two em { position: absolute; right: -2px; top: -6px; width: 22px; height: 22px; border-radius: 11px; background: var(--rose); color: #3a1026; font: 600 0.95rem/22px inherit; font-style: normal; text-align: center; line-height: 22px; }
 
@@ -46,6 +46,10 @@
 .kr-host { display: flex; align-items: flex-end; gap: 6px; } .kr-bubble { flex: 1; margin-bottom: 14px; background: #fff3d6; color: var(--ink); border-radius: 14px 14px 14px 2px; padding: 8px 12px; font-size: 1.1rem; line-height: 1.12; } .kr-bubble b { display: block; font-weight: 600; color: #a8553f; }
 .kr-choose .kr-item { box-shadow: inset 0 -4px 0 #382e62; background: var(--plum-2); } .kr-choose .kr-item.boss { background: #a03a5c; box-shadow: inset 0 -4px 0 #6d2444; } .game-kugelritter .kr-text small.how { color: #ffe49a; }
 
+.kr-gifts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; } .kr-gift { min-width: 0; grid-template-columns: minmax(0, 1fr); min-height: 172px; border: 0; border-radius: 14px; background: #fff3d6; color: var(--ink); box-shadow: inset 0 -5px 0 #e0c08c; display: grid; align-content: start; justify-items: center; gap: 6px; padding: 12px 6px 14px; text-align: center; line-height: 1.08; } .kr-gift:active { background: #ffe49a; } .kr-gift strong { font-weight: 600; font-size: 1.12rem; color: #8a3f5c; } .game-kugelritter .kr-gift small { font-size: 0.98rem; line-height: 1.1; }
+.kr-boons { display: flex; flex-wrap: wrap; gap: 2px; max-width: 190px; filter: drop-shadow(0 1px 0 var(--ink)); }
+.kr-rules { display: grid; gap: 8px; padding-bottom: 10px; } .kr-rules .kr-item { min-height: 60px; } .kr-launch.one { grid-template-columns: 1fr; }
+
 .kr-over { position: absolute; inset: 0; padding: inherit; display: flex; align-items: center; justify-content: center; background: #2b2148c8; } .kr-card { width: min(100% - 24px, 420px); max-height: calc(100% - 16px); overflow-y: auto; display: grid; gap: 10px; justify-items: center; text-align: center; background: var(--ink); border-radius: 20px; padding: 18px 16px; animation: kr-up 0.28s cubic-bezier(0.2, 1.3, 0.5, 1); } .kr-card > .key, .kr-end { width: 100%; } .kr-end { position: sticky; bottom: -18px; display: grid; gap: 10px; background: var(--ink); padding: 6px 0 18px; margin-bottom: -18px; } .kr-card h2 { font-size: 1.7rem; color: var(--gold); } .kr-quote { font-size: 1.15rem; text-wrap: balance; }
 .kr-final { font-weight: 600; font-size: clamp(2.6rem, 13vw, 3.6rem); line-height: 1; font-variant-numeric: tabular-nums; } .kr-stats { display: grid; grid-template-columns: repeat(4, auto); gap: 6px 18px; } .kr-stats span { display: grid; font-size: 1.3rem; font-weight: 600; } .kr-stats small { font-weight: 400; font-size: 0.95rem; color: var(--soft); } .kr-two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; } .kr-two .key { position: relative; }
 
@@ -55,4 +59,6 @@
   .kr-stage { min-height: 70px; } .kr-about { min-height: 0; } .kr-choose { align-items: center; } .kr-card { max-width: 420px; }
 }
 @media (orientation: landscape) and (max-height: 460px) { .kr-card .kr-figure, .kr-end .kr-two { display: none; } .kr-card, .kr-sheet { gap: 6px; } .kr-host .kr-figure { --w: 64px; } .kr-title .kr-tab canvas { display: none; } .kr-title .kr-tab { min-height: 48px; align-content: center; } .kr-stage .kr-figure { --w: 80px; } }
+@media (max-width: 350px) { .kr-gifts { grid-template-columns: 1fr; } .kr-gift { min-height: 74px; grid-template-columns: 56px 1fr; gap: 0 8px; justify-items: start; align-content: center; text-align: left; padding: 6px 10px 10px; } .kr-gift canvas { grid-row: 1 / 3; place-self: center; width: 40px !important; height: 40px !important; object-fit: contain; } .kr-gift strong { align-self: end; } .kr-tab { font-size: 0.92rem; } }
+@media (orientation: landscape) and (max-height: 460px) { .kr-rules { grid-template-columns: 1fr 1fr; width: min(100% - 28px, 620px) !important; } .kr-gift { min-height: 120px; } }
 @media (prefers-reduced-motion: reduce) { .kr-figure, .kr-sheet, .kr-card, .kr-say.on, .kr-item.no { animation: none; } }

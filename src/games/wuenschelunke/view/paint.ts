@@ -1,6 +1,7 @@
 import { hash2 } from '@kit/math';
 import { CH, CW, Cell, T, type Room, type Zone } from '../sim/room';
 import { LOOKS, hex } from './look';
+import { furnish } from './scene';
 
 const SIZE = 256, BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
 type Col = [number, number, number];
@@ -102,8 +103,8 @@ export function paintSquare(room: Room, sx: number, sy: number): Picture | null 
 }
 
 /** The cave behind: a far wall that fills everything and a nearer row of shapes with holes. Both repeat every 256 px. */
-export function paintBack(zone: Zone): [ImageData, ImageData] {
-  const look = LOOKS[zone], far = new ImageData(SIZE, SIZE), near = new ImageData(SIZE, SIZE), [a, b, n] = look.back.map(hex) as [Col, Col, Col], rock = rockOf(zone);
+export function paintBack(zone: Zone): { far: ImageData; near: ImageData; light: ImageData } {
+  const look = LOOKS[zone], far = new ImageData(SIZE, SIZE), near = new ImageData(SIZE, SIZE), light = new ImageData(SIZE, SIZE), [a, b, n] = look.back.map(hex) as [Col, Col, Col], rock = rockOf(zone);
   const mix = (p: Col, q: Col, k: number): Col => [p[0] + (q[0] - p[0]) * k, p[1] + (q[1] - p[1]) * k, p[2] + (q[2] - p[2]) * k], put = (img: ImageData, x: number, y: number, c: Col, alpha = 255) => { const i = (y * SIZE + x) * 4; img.data[i] = c[0]; img.data[i + 1] = c[1]; img.data[i + 2] = c[2]; img.data[i + 3] = alpha; };
   const lum = (x: number, y: number) => { const i = (wrap(y, SIZE) * SIZE + wrap(x, SIZE)) * 3; return (rock.rgb[i] + rock.rgb[i + 1] + rock.rgb[i + 2]) / 765; }, base = lum(5, 5);
   for (let y = 0; y < SIZE; y++) for (let x = 0; x < SIZE; x++) {
@@ -132,8 +133,12 @@ export function paintBack(zone: Zone): [ImageData, ImageData] {
     }
   };
   const lit = mix(n, b, 0.45), dark = mix(n, [0, 0, 0], 0.25);
+  // Between wall and row: the same shapes again, half as big and half as clear.
+  if (look.shape !== 'nacht') for (let y = 0; y < SIZE; y++) for (let x = 0; x < SIZE; x++) { const d = shape(wrap(x * 2 + 74, SIZE), wrap(y * 2 + 40, SIZE)); if (d <= 0) continue; const i = (y * SIZE + x) * 4, k = d < 2.5 ? 0.18 : 0.42; for (let z = 0; z < 3; z++) far.data[i + z] += (n[z] - far.data[i + z]) * k; }
   for (let y = 0; y < SIZE; y++) for (let x = 0; x < SIZE; x++) { const d = shape(x, y); if (d <= 0) continue; const l = shape(wrap(x - 3, SIZE), y) <= 0, r = shape(wrap(x + 3, SIZE), y) <= 0, t = shape(x, wrap(y - 3, SIZE)) <= 0; put(near, x, y, l || t ? lit : r ? dark : dither(x, y) * 6 + d < 3 ? mix(n, lit, 0.4) : n); }
-  return [far, near];
+  for (let i = 0; i < SIZE * SIZE; i++) light.data.set([127, 127, 0, 255], i * 4);
+  furnish(look.shape, n, (x, y, c, glow) => { const X = wrap(x, SIZE), Y = wrap(y, SIZE); put(near, X, Y, c); light.data[(Y * SIZE + X) * 4 + 2] = glow * 255; });
+  return { far, near, light };
 }
 /** Night above the well, as high as the screen. */
 export function paintNight(h: number): ImageData {

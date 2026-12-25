@@ -2,7 +2,7 @@ import './ui.css';
 import { ladderAt, type Ladder } from '../leiter/leiter';
 import { EARS_NEEDED, HATS, HAT_FRAME, NEEDED, today, type Progress } from '../progress';
 import { APPENDIX, CHAPTERS } from '../seiten/seiten';
-import { LOOKS, NAME, STORY, type Line } from '../seiten/leute';
+import { LOOKS, NAME, PEOPLE, STORY, type Line } from '../seiten/leute';
 import { LEVELS } from '../sim/dice';
 import { COMPOUNDS, PICTURES } from '../sim/lists';
 import { ENTRY } from '../sim/texts';
@@ -42,7 +42,7 @@ export class Ui {
   /* ------------------------------------------------ chapters */
   book(p: Progress, c: number) {
     const s = STORY[c], pages = CHAPTERS[c], open = p.chapterOpen(c), got = pages.reduce((a, q) => a + p.stars(q.id), 0), ears = pages.filter((q) => p.data.ears.includes(q.id)).length, all = pages.filter((q) => q.secret).length;
-    const body = open ? `<div class="sf-pages">${pages.map((q) => { const o = p.pageOpen(q), n = p.stars(q.id); return `<button class="sf-page${n ? ' done' : ''}${o ? '' : ' shut'}${p.data.ears.includes(q.id) ? ' ear' : ''}" ${o ? `data-a="page" data-v="${q.id}"` : 'disabled'}><b>${q.n + 1}</b><span>${o ? q.title : '…'}</span><em>${o ? stars(n, 18) : signHtml('lock', 20)}</em></button>`; }).join('')}</div>`
+    const body = open ? `<div class="sf-pages">${pages.map((q) => { const o = p.pageOpen(q), n = p.stars(q.id); return `<button class="sf-page${n ? ' done' : ''}${o ? '' : ' shut'}${p.data.ears.includes(q.id) ? ' ear' : n && q.secret ? ' noear' : ''}" ${o ? `data-a="page" data-v="${q.id}"` : 'disabled'}><b>${q.n + 1}</b><span>${o ? q.title : '…'}</span><em>${o ? stars(n, 18) : signHtml('lock', 20)}</em></button>`; }).join('')}</div>`
       : `<div class="sf-locked">${signHtml('lock', 78)}<p>${c === APPENDIX ? `Der Anhang klebt noch zu. Löse ${NEEDED} Seiten im Traum und finde ${EARS_NEEDED} goldene Eselsohren. Du hast ${p.data.ears.length}.` : `Löse ${NEEDED} Seiten in „${STORY[c - 1].name}“, dann klappt dieses Kapitel auf.`}</p></div>`;
     const el = this.paper('Kapitel', `<div class="sf-chapter" data-theme="${c}"><button data-a="book" data-v="${c - 1}" ${c ? '' : 'disabled'} aria-label="Voriges Kapitel">‹</button><div><small>${c === APPENDIX ? 'Bonus' : `Kapitel ${c + 1}`}</small><h3>${s.name}</h3><p>${s.sub}</p></div><button data-a="book" data-v="${c + 1}" ${c < APPENDIX ? '' : 'disabled'} aria-label="Nächstes Kapitel">›</button><div class="sf-cast">${[...new Set(s.cast)].slice(0, 4).map((w) => bodyHtml(w, open ? 'da' : 'blink', 72)).join('')}</div><div class="sf-sum"><span>${signHtml('star')} ${got}/${pages.length * 3}</span>${all ? `<span>${signHtml('ear')} ${ears}/${all}</span>` : ''}</div></div>${body}`);
     el.querySelector('.sf-page:not(.done):not(.shut)')?.scrollIntoView({ block: 'center' });
@@ -68,7 +68,7 @@ export class Ui {
     this.paper('Tagesblatt', `<div class="sf-date"><b>${d.getDate()}</b><span>${DAY[d.getDay()]}</span></div>${row(0, 'loose', 'Frühstücksseite', 'Zwei Wünsche, zum Wachwerden')}${row(1, 'hint', 'Abendseite', 'Etwas zum Grübeln')}${row(2, 'ladder', 'Leiter des Tages', 'Von einem Wort zum anderen')}<div class="sf-week">${Array.from({ length: 7 }, (_, k) => { const t = now - 6 + k, b = p.data.days[t] ?? 0; return `<i class="${b === 7 ? 'full' : b ? 'some' : ''}${t === now ? ' now' : ''}">${b === 7 ? signHtml('star') : ''}</i>`; }).join('')}</div><p class="sf-hintline">${n > 1 ? `${signHtml('flame')} ${n} Tage in Folge. Silbe ist stolz auf dich.` : 'Morgen liegt hier ein neues Blatt. Für alle dasselbe.'}</p>`);
   }
   loose(p: Progress) {
-    this.paper('Lose Blätter', `<p class="sf-hintline">Diese Seiten sind aus dem Buch gefallen. Es werden nie weniger.</p>${LEVELS.map((l, i) => `<button class="sf-row" data-a="deal" data-v="${i}">${picHtml(['EI', 'KNOPF', 'BRILLE', 'LÖWE'][i], 56)}<span><b>${l.name}</b><small>${['Zwei Wünsche, wenige Züge', 'Schütteln erlaubt', 'Drei Wünsche, mit Kleber', 'Für Leute mit Wörterbuch im Bauch'][i]}</small></span><em>${p.data.loose.done[i] || ''}</em></button>`).join('')}`);
+    this.paper('Lose Blätter', `<p class="sf-hintline">Diese Seiten sind aus dem Buch gefallen. Es werden nie weniger.</p>${LEVELS.map((l, i) => `<button class="sf-row" data-a="deal" data-v="${i}">${picHtml(['EI', 'KNOPF', 'BRILLE', 'LÖWE', 'FEE'][i], 56)}<span><b>${l.name}</b><small>${['Zwei Wünsche, wenige Züge', 'Schütteln erlaubt', 'Drei Wünsche, mit Kleber', 'Für Leute mit Wörterbuch im Bauch', 'Mit Fragezeichen und Gänsefüßchen'][i]}</small></span><em>${p.data.loose.done[i] || ''}</em></button>`).join('')}`);
   }
 
   /* ------------------------------------------------ ladders */
@@ -100,9 +100,10 @@ export class Ui {
   /** Explains something new, once. */
   lesson(title: string, text: string, demo: string, done: () => void) { const el = this.show('sf-result', `<div class="sf-card">${demo}<h3>${title}</h3><p>${text}</p><button class="key sf-ok">Alles klar</button></div>`); el.querySelector<HTMLElement>('.sf-ok')!.onclick = () => { this.sound('tap'); this.close(); done(); }; }
   /** The tray for one's own page. */
-  own(p: Progress, chosen: boolean, name: string) {
-    const list = ALL.filter((w) => p.data.seen.includes(w)); const old = this.screen?.classList.contains('sf-own') ? this.screen.querySelector('.sf-tray')!.scrollLeft : 0;
-    const el = this.show('sf-own', `<div class="sf-owntools"><button class="key quiet" data-a="back-drop">${name}</button><button class="key quiet" data-a="own-front" ${chosen ? '' : 'disabled'}>Nach vorn</button><button class="key quiet" data-a="own-off" ${chosen ? '' : 'disabled'}>Weg damit</button></div><div class="sf-tray">${list.map((w) => `<button data-a="own-add" data-v="${w}" aria-label="${nice(w)}">${picHtml(w)}</button>`).join('')}</div>`); el.querySelector('.sf-tray')!.scrollLeft = old;
+  own(p: Progress, hat: number, chosen: boolean, name: string) {
+    const list = ALL.filter((w) => p.data.seen.includes(w)), cast = PEOPLE.filter((w) => w === 'silbe' || STORY.some((s, c) => s.cast.includes(w) && c <= APPENDIX && p.chapterOpen(c))), off = chosen ? '' : 'disabled'; const old = this.screen?.classList.contains('sf-own') ? this.screen.querySelector('.sf-tray')!.scrollLeft : 0;
+    const el = this.show('sf-own', `<div class="sf-owntools"><button class="key quiet" data-a="back-drop">${name}</button><button class="key quiet" data-a="own-flip" ${off}>Drehen</button><button class="key quiet" data-a="own-front" ${off}>Nach vorn</button><button class="key quiet" data-a="own-off" ${off}>Weg</button><button class="key" data-a="own-photo">Foto</button></div><div class="sf-tray">${cast.map((w) => `<button data-a="own-add" data-v="@${w}" aria-label="${NAME[w]}">${bodyHtml(w, 'froh', 72, w === 'silbe' ? hat : -1)}</button>`).join('')}${list.map((w) => `<button data-a="own-add" data-v="${w}" aria-label="${nice(w)}">${picHtml(w)}</button>`).join('')}</div>`); el.querySelector('.sf-tray')!.scrollLeft = old;
   }
+  flash() { const el = document.createElement('div'); el.className = 'sf-flash'; el.addEventListener('animationend', () => el.remove()); this.root.append(el); }
   get tray() { return this.screen?.getBoundingClientRect() ?? null; }
 }

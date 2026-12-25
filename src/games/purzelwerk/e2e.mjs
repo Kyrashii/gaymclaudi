@@ -29,6 +29,12 @@ export default async ({ page, check, drag }) => {
   const code = await at('d.code()'), link = `${page.url().split('#')[0]}#m=${code}`; await page.goto('about:blank'); await page.goto(link); await page.waitForSelector('[data-ready]');
   check(await page.getByText('Maschine für dich').isVisible(), 'a shared link does not open its machine'); check((await page.locator('.pw-piece b').textContent()) === '1', 'the piece from the drawer is missing for the guest');
 
+  // A giant: opened from the title, wiped through, and the view travels down with him.
+  await page.evaluate(() => { const { progress } = __game.debug; for (let n = 0; n < 3; n++) progress.finish({ world: 0, n }, 7); progress.data.letters = 127; }); await page.locator('.pw-bar [aria-label="Zurück"]').tap(); await page.getByText('Zurück', { exact: true }).tap();
+  await page.getByText('Riesenmaschinen').tap(); check((await page.locator('.pw-giant:not(:disabled)').count()) === 1, 'not exactly the first giant is open'); await page.locator('.pw-giant').first().tap(); await until('d.scene.seen[1] > 26');
+  const from = await at('d.scene.seen[0]'); await drag([[0.5, 0.7], [0.5, 0.45]]); check((await at('d.scene.seen[0]')) < from - 2, 'a giant cannot be wiped through');
+  await page.evaluate(() => __game.debug.solve()); await page.getByText('Los!', { exact: true }).tap({ force: true }); await page.waitForSelector('.pw-done', { timeout: 90000 }); check((await at('d.scene.seen[0]')) < 3, 'the view does not follow him down');
+
   // Every puzzle fits between the bars, also on the smallest phone.
   await page.setViewportSize({ width: 320, height: 568 }); await page.waitForTimeout(400);
   for (const n of [0, 11]) for (const world of [0, 3, 6]) {

@@ -165,6 +165,10 @@
 - Kugelritter: walls, wires and shadows are painted from the same lines the physics uses, so a table is one file with coordinates and nothing to keep in sync.
 - Kugelritter: finished errands stay finished between games, so the boss is in reach for beginners too; three of them open the fight.
 - Kugelritter: a ball that rests for 2.5 s gets a push instead of a tilt rule, and a swipe nudges a limited number of times.
+- Kugelritter: a bot lost four of five balls in the side lanes, where no flipper helps; a lip on the wall and a closer guide now leave most losses to the middle.
+- Kugelritter: without an errand for 12 s the host also calls at the inner lanes, because the ball is calm there and the pause for the card does not hurt.
+- Kugelritter: gifts are handed out by the host, one per finished errand, and end with the game; the smithy stays the place for lasting upgrades.
+- Kugelritter: the roll of the day is computed from the local date alone and leaves errands and crests of its table untouched.
 - Mumpeltal: fights move the camera by scaling the canvas with CSS, so the renderer needs no zoom and pixels stay cheap on phones.
 - Mumpeltal: wishes of the people are flags (`w:<id>`: 1 heard, 2 ready, 9 granted) described in one list; the diary and the heart bubbles read the same list.
 - Mumpeltal: golden buttons are placed by a rule (quiet, reachable, off the path), not by hand; a test walks to every one of them.
@@ -194,16 +198,28 @@
 - Hummelkick: opponents never field the four starting animals, because the same animal in both teams was hard to tell apart.
 - Hummelkick: there are no fouls, corners or throw-ins; boards keep Hilde in play. A draw goes into golden goal with goals that grow until one falls.
 - Hummelkick: the simulation is deterministic and a bot can play both sides, so the tests play whole matches and solve every free kick.
+- Hummelkick: Hilde gets dizzy when one player keeps her for more than two seconds, and a received pass gives a short sprint. Before that, running straight ahead won nearly everything and passing was a loss.
+- Hummelkick: keepers react late, guess wrong and dive slower on purpose, so aim, power and bend decide. `sim/spielweise.test.ts` guards that passes arrive and pay off.
+- Hummelkick: two people play on one phone without splitting the screen. Each thumb owns the half in front of its owner, and scores are written towards both.
+- Hummelkick: slow motion only shows bent, buzzing, far and deciding goals, and a tap skips it, so matches stay short.
+- Hummelkick: after two defeats in the same match the slip offers a gentler rematch that still counts for stars.
 - Hortensia: a merge game without energy. Chests never run dry; rested ones only give better finds, so nobody has to wait or come back at a set time.
 - Hortensia: merging pulls in an equal neighbour of the new thing, and so on. That chain glow is what makes the place on the board matter, and it is previewed while dragging.
 - Hortensia: visitors never leave in anger, "Später" costs nothing, and anything put on the hoard can be taken back once.
 - Hortensia: the puzzle box uses the same board rules. All riddles were generated and picked by a solver; `rules.test.ts` proves the number of moves again.
 - Hortensia: sprites on the board are never scaled. Tablets and desktops show more of the cave and get larger menus instead.
+- Hortensia: the mine adds a limit (light) to the same board, because there the place of a merge can matter: moving is free, every merge breaks the rubble around it, a glow also hits the corners, and three links blast rock.
+- Hortensia: every dig is drawn from its number and gets its light from a bot that has just won it, so endless levels are always possible and a second try is the same dig.
+- Hortensia: losing in the mine costs nothing. Treasures pay once per level, so digging cannot replace the visitors.
+- Hortensia: late prices were cut and visitors ask more for what has been begun, because ten sorts clogged the board (bot: 150 minutes instead of 220 to 340).
 - Wünschelunke: Pfiffikus has levels and Moosherz looks from above, so the metroidvania is one connected side view world where abilities open old places.
 - Wünschelunke: `data/ways.json` holds a way through every door and to every find; the test replays them in the normal and the mirrored world. After changing rooms or movement: `WAYS=1 npx vitest run src/games/wuenschelunke/sim/ways.test.ts`.
 - Wünschelunke: upright the controls sit on their own panel below the picture, lying down they float over it.
 - Wünschelunke: rock is painted by code, not stored. A worker paints the neighbouring rooms ahead, so doors do not stutter on a phone.
 - Wünschelunke: the bubble jump can be reached before the pebble belly. That order was not planned, but nothing breaks, so it stays.
+- Wünschelunke: whoever Ulla helped moves to the village. The place comes from the save (`folkOf`), the rooms stay as drawn, so no stored way changes.
+- Wünschelunke: the dream of all bosses runs on a copy of the save and only hands back the best time, so nothing can be lost or farmed in it.
+- Wünschelunke: signs on the map only appear for squares she has seen; an open way without anything new behind it gets no sign.
 - Dachs & Daune: the winter is a second volume after case 8, so the crane story keeps its ending. Badgers sleep in winter, and staying awake for the festival carries all six cases.
 - Dachs & Daune: a clue may hide its secret in one of three ways (turn, rub, piece together). All three share `geheim()`, so rules, hints and tests treat them alike.
 - Dachs & Daune: in a dark room only what the lantern showed when the finger came down can be touched, so nobody finds things by tapping blindly.
@@ -212,3 +228,8 @@
 - Silbenfischchen: the word ladder accepts 33,908 words of three to six letters from the CC0 list enz/german-wordlist, without insults. The list is loaded only when a page or ladder opens.
 - Silbenfischchen: hints are free to use but cost the third star. There are no timers and no lost pages.
 - Silbenfischchen: the daily page is rolled from the date, day 0 is 2026-12-24. Changing the word lists or the dice changes every later day.
+- Purzelwerk: giants are 32 units high instead of 16 and scroll. They open early (after 3 and 8 machines of their world), because long chains are the best part of the game.
+- Purzelwerk: dots show Purzel's flight up to the first thing he touches and no further. That takes the guessing out of the first piece and leaves the puzzle alone.
+- Silbenfischchen: every chapter needs its own trick. The night forest got a question mark that becomes any letter once, the castle quotation marks that copy one. Both are characters in the belly string, so the solver, undo and saves work unchanged.
+- Silbenfischchen: spending an odd tile badly can make a page impossible. That is allowed, because undo is free and the hint says how many steps back the page still worked.
+- Silbenfischchen: a begun page carries a signature of its start. A page that was rewritten since then starts anew instead of resuming a state that cannot be solved.

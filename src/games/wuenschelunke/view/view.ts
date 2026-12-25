@@ -1,12 +1,12 @@
 import { Renderer, rgb, type Rgb } from '@kit';
 import { TAU, clamp, damp, ease, hash2 } from '@kit/math';
-import { ZONES } from '../data/talk';
+import { LOST, ZONES, isQuest } from '../data/talk';
 import { WORLD_W, roomAt } from '../data/rooms';
 import { BOSSES, type Boss } from '../sim/bosses';
 import { KINDS, type Foe } from '../sim/foes';
 import { CHARGE, LASH, REACH, STILL, hookFor, thornSide, type Hero } from '../sim/hero';
 import { CH, CW, Cell, T, type Item, type Room } from '../sim/room';
-import { maxHp, need, type Tad } from '../sim/state';
+import { FRESH, VILLAGE, folkOf, maxHp, need, type Tad } from '../sim/state';
 import type { Ev, Shot, World } from '../sim/world';
 import type { Controls } from './controls';
 import { C, LOOKS, type Look } from './look';
@@ -20,7 +20,7 @@ interface Deco { sheet: string; x: number; y: number; flip: boolean; front: bool
 interface Note { text: string; x: number; y: number; age: number; color: Rgb }
 /** A foe that was just licked up flies along the tongue. */
 interface Morsel { sheet: string; x: number; y: number; age: number; flip: boolean }
-export interface Frame { alpha: number; hud: boolean; controls: Controls | null; /** Pixels at the bottom that a menu covers. */ panel?: number; pose?: 'rest' | 'cheer' | 'quak' | null; prompt?: string | null; /** Ulla in the middle, even at the edge of a room. */ free?: boolean; ending?: number }
+export interface Frame { alpha: number; hud: boolean; controls: Controls | null; /** Pixels at the bottom that a menu covers. */ panel?: number; pose?: 'rest' | 'cheer' | 'quak' | null; prompt?: string | null; /** Ulla in the middle, even at the edge of a room. */ free?: boolean; ending?: number; /** A line under the hearts, for the dream of all bosses. */ note?: string }
 
 const { sin, cos, abs, floor, round, max, min, hypot, PI } = Math;
 const mod = (v: number, n: number) => ((v % n) + n) % n;
@@ -42,7 +42,7 @@ export class View {
   private px = 0; private py = 0; private hx = 0; private hy = 0; private lookX = 0; private lookY = 0;
   private anim = 'idle'; private animT = 0; private squash = 1; private squashV = 0; private trail: { x: number; y: number; flip: boolean }[] = [];
   private springT = new Map<string, number>(); private bossBar = 0; private bossMood = ''; private bossT = 0; private dark = 0;
-  private pops = { heart: 0, coin: 0, funke: 0 }; /** A new zone, a room with a name or a boss: words for the big letters over the picture. */ onTitle: (big: string, small: string) => void = () => {}; private panelFor = 0; private nightFor = 0; private gulp = 0;
+  private pops = { heart: 0, coin: 0, funke: 0 }; /** A new zone, a room with a name or a boss: words for the big letters over the picture. */ onTitle: (big: string, small: string) => void = () => {}; private panelFor = 0; private nightFor = 0; private gulp = 0; /** Frames that Ulla has stood still in front of something. */ private muse = 0;
 
   constructor(readonly r: Renderer) {}
 
@@ -51,7 +51,7 @@ export class View {
   enter(w: World, quiet = false) {
     const r = w.room; this.room = r; this.look = LOOKS[r.zone]; this.veil = 1; this.bits = []; this.rings = []; this.notes = []; this.morsels = []; this.bossBar = 0; this.shake = 0;
     if (this.zone !== r.zone) {
-      const a = this.painter.zone(r.zone); this.r.setImage('deep', a.deep); this.r.setImage('far', a.far); this.r.setImage('near', a.near);
+      const a = this.painter.zone(r.zone); this.r.setImage('deep', a.deep); this.r.setImage('far', a.far); this.r.setImage('near', a.near, a.light);
       if (!quiet) this.onTitle(ZONES[r.zone], r.def.name ?? ''); this.zone = r.zone;
     } else if (!quiet && r.def.name) this.onTitle('', r.def.name);
     if (!this.decor.has(r.id + w.s.mirror)) this.decor.set(r.id + w.s.mirror, this.plant(r));
@@ -77,7 +77,7 @@ export class View {
   private plant(r: Room): Deco[] {
     const out: Deco[] = [], busy = new Set<number>(), z = r.zone, seed = [...r.id].reduce((a, c) => a * 31 + c.charCodeAt(0), 3) % 997, rnd = (x: number, y: number, s: number) => hash2(x, y, seed + s), at = (x: number, y: number) => (x < 0 || y < 0 || x >= r.w || y >= r.h ? Cell.Solid : r.cells[y * r.w + x]);
     const mark = (p: { x: number; y: number }, n = 1) => { for (let i = -n; i <= n; i++) busy.add(floor((p.y - 1) / T) * r.w + floor(p.x / T) + i); };
-    for (const p of [...r.lilies, ...r.buckets, ...r.folk]) mark(p, 2); for (const p of [...r.signs, ...r.springs, ...r.fans, ...r.jets, ...r.items]) mark(p, 1); for (const p of r.pots) mark(p, 0); if (r.start) mark(r.start, 1); if (r.id === 'h7') for (let i = 0; i < 16; i++) mark({ x: 104 + i * 32, y: 192 }, 1);
+    for (const p of [...r.lilies, ...r.buckets, ...r.folk]) mark(p, 2); if (r.id === VILLAGE) for (const p of folkOf(r, { ...FRESH, mirror: this.mirror, talk: { ringel: 2, fledi: 2, quacki: 2, schraub: 2, luzi: 2 } })) mark(p, 1); for (const p of [...r.signs, ...r.springs, ...r.fans, ...r.jets, ...r.items]) mark(p, 1); for (const p of r.pots) mark(p, 0); if (r.start) mark(r.start, 1); if (r.id === 'h7') for (let i = 0; i < 16; i++) mark({ x: 104 + i * 32, y: 192 }, 1);
     let gap = 0;
     for (let x = 1; x < r.w - 1; x++) { gap--; for (let y = 1; y < r.h; y++) {
       const c = at(x, y - 1), wet = c === Cell.Water;
@@ -96,7 +96,7 @@ export class View {
   mark(w: World) { this.px = w.hero.x; this.py = w.hero.y; }
   private aim(w: World, dt: number, now = false) {
     const h = w.hero, r = w.room, W = this.r.gl.canvas.width || 240, H = this.viewH, b = w.boss?.awake && !w.boss.dead ? w.boss : null;
-    this.lookX = now ? h.face * W * 0.08 : damp(this.lookX, clamp(h.face * W * 0.1 + h.vx * 0.14, -W * 0.2, W * 0.2), 2.8, dt);
+    this.lookX = now ? h.face * W * 0.08 : damp(this.lookX, clamp(h.face * W * 0.1 + h.vx * 0.24, -W * 0.27, W * 0.27), 2.8, dt);
     const top = this.lookY - H * 0.2, low = this.lookY + H * 0.1; if (h.ground || h.water || h.slide) this.lookY = now ? this.hy : damp(this.lookY, this.hy, 6, dt); else if (this.hy < top) this.lookY += this.hy - top; else if (this.hy > low) this.lookY += this.hy - low;
     let x = this.hx + this.lookX - W / 2, y = this.lookY - H * 0.56; if (b) { x = this.hx * 0.62 + b.x * 0.38 - W / 2; y = this.lookY - H * 0.64; }
     const rw = r.w * T, rh = r.h * T; x = this.free ? this.hx - W / 2 : rw <= W ? (rw - W) / 2 : clamp(x, -6, rw - W + 6); y = rh <= H ? (rh - H) * 0.5 : clamp(y, -8, rh - H + 8);
@@ -145,12 +145,13 @@ export class View {
       case 'pop': this.burst(e.x, e.y - 4, 7, rgb('#8a5f48'), 70, { g: 260 }); break;
       case 'steam': this.puff(e.x, e.y - 14, 5, 0, -10, 5, 50, C.white); break;
       case 'dig': this.burst(e.x, e.y, 14, rgb('#a9714e'), 100, { g: 300, vy: -70 }); this.puff(e.x, e.y, 5, 0, -10, 6, 60, C.brown); break;
-      case 'bosswake': this.rumble(5); this.bossBar = 0.001; this.onTitle(BOSSES[w.boss!.kind].name, BOSSES[w.boss!.kind].title); break;
+      case 'bosswake': this.rumble(5); this.bossBar = -3; /* first the big letters, then the bar */ this.onTitle(BOSSES[w.boss!.kind].name, BOSSES[w.boss!.kind].title); break;
       case 'bossjump': this.burst(e.x, e.y, 12, this.look.shape === 'wurzeln' ? C.brown : C.cream, 100, { g: 300 }); break;
       case 'bossland': this.rumble(6); this.puff(e.x - 14, e.y - 2, 6, -120, -6, 6, 20, dust); this.puff(e.x + 14, e.y - 2, 6, 120, -6, 6, 20, dust); break;
       case 'splashbig': this.rumble(5); for (let i = 0; i < 26; i++) this.add({ x: e.x + (Math.random() - 0.5) * 50, y: e.y, vx: (Math.random() - 0.5) * 170, vy: -90 - Math.random() * 150, g: 400, size: 3, life: 0.9, kind: 'drop', color: rgb(this.look.water[2]), drag: 0.6 }); break;
       case 'bosscast': this.ring(e.x, e.y, 20, C.red, 0.3); break;
       case 'orb': this.ring(e.x, e.y - 16, 30, C.violet, 0.4); break;
+      case 'lost': this.ring(e.x, e.y, 40, C.gold, 0.5); this.burst(e.x, e.y, 18, C.gold, 90, { kind: 'star', life: 1, g: -20 }); break;
       case 'glint': this.burst(e.x, e.y, 8, C.gold, 50, { kind: 'star' }); this.ring(e.x, e.y, 16, C.gold, 0.4); break;
       case 'suck': if (Math.random() < 0.6) { const a = Math.random() * TAU, d = 50 + Math.random() * 40; this.add({ x: e.x + cos(a) * d, y: e.y + sin(a) * d * 0.5, vx: -cos(a) * d * 2.4, vy: -sin(a) * d * 1.2, life: 0.4, color: C.mint, drag: 0 }); } break;
       case 'peck': this.rumble(3); this.burst(e.x, e.y - 2, 10, C.cream, 90, { g: 250 }); break;
@@ -182,6 +183,7 @@ export class View {
     /* scenery */
     const list = this.decor.get(room.id + s.mirror) ?? [];
     const decor = (front: boolean) => { for (const d of list) if (d.front === front && seen(d.x, d.y, 60)) { const soft = /gras|hang|hoch-2|wurzel-hoch|tiefe-hoch/.test(d.sheet), near = abs(d.x - h.x) < 14 && abs(d.y - h.y) < 14 && d.sheet.includes('gras') ? clamp(h.vx / 160, -0.5, 0.5) : 0; r.sprite(at.look(d.sheet, 'idle', 0).frame, d.x, d.y, { flip: d.flip, rot: soft ? sin(t * 1.4 + d.sway) * (d.sheet.includes('hang') ? 0.05 : 0.04) + near : 0 }); if (d.glow) r.light(d.x, d.y + (d.sheet.includes('hang') ? 16 : -14), 44 + sin(t * 2 + d.sway) * 4, d.glow, 0.7, 0.5); } };
+    const [, back] = lk.back.map(rgb), big = w.lost; if (big && seen(big.x, big.y, 90)) { r.sprite(at.look(`alt-${big.what}`, 'idle', 0).frame, big.x, big.y + 5, { flip: s.mirror, tint: [0.42 + back[0] * 0.75, 0.42 + back[1] * 0.75, 0.42 + back[2] * 0.75], glow: 0.1 }); r.light(big.x, big.y - 34, 62, lk.lamp, s.lost.includes(big.what) ? 0.35 : 0.6 + 0.15 * sin(t * 2)); }
     decor(false);
     this.furniture(w, t, seen, f);
     for (const q of w.foes) if (q.kind === 'wicht' && seen(q.x, q.y)) this.foe(q, w, t);
@@ -214,7 +216,7 @@ export class View {
       if (this.flash > 0) r.rectAt(0, 0, VW, this.full, C.red, this.flash * 0.8);
       if (w.dead) r.rectAt(0, 0, VW, this.full, rgb(lk.ink), clamp((w.dead - 0.7) * 1.8));
       if (this.veil > 0) r.rectAt(0, 0, VW, this.full, rgb(lk.ink), min(1, this.veil * 1.4));
-      if (f.hud) { this.hud(w, t, VW); if (w.boss?.awake) this.bar(w.boss, VW); }
+      if (f.hud) { this.hud(w, t, VW); if (f.note) r.text(f.note, this.safeLeft + 10, this.safeTop + 44 + (maxHp(s) > (VW > 300 ? 12 : 7) ? 12 : 0), { align: 0, screen: true, color: C.gold }); if (w.boss?.awake) this.bar(w.boss, VW); }
       if (f.controls) this.buttons(f.controls, w, VW, VH, t, f);
     });
     const k = gloom * (1 - this.dark * 0.85); r.end({ ambient: [lk.ambient[0] * k, lk.ambient[1] * k, lk.ambient[2] * k], haze: lk.haze, vignette: lk.vignette, clear: rgb(lk.ink) });
@@ -267,9 +269,22 @@ export class View {
     for (const p of m.springs) { const q = t - (this.springT.get(`${p.x},${p.y}`) ?? -9); put('huepfpilz', p.x, p.y + 1, q, {}, q < 0.35 ? 'boing' : 'idle'); r.light(p.x, p.y - 10, 40, C.pink, 0.6); }
     for (const p of m.signs) put('schild', p.x, p.y + 1);
     for (const p of w.pots) put('topf', p.x, p.y + 1);
-    for (const p of m.folk) { if (!seen(p.x, p.y)) continue; const sheet = p.who === 'luzi' && (s.talk.luzi ?? 0) > 1 ? 'luzi-an' : SHEET_OF[p.who] ?? p.who; put(sheet, p.x, p.y + 1, t, { flip: !/baum|teich|krämer/.test(p.who) && h.x < p.x }); if (p.who === 'baum') r.light(p.x, p.y - 52, 88, C.gold, 0.85); if (sheet === 'luzi-an') r.light(p.x, p.y - 12, 100, C.ember, 1); if (p.who === 'teich') r.light(p.x, p.y - 4, 40, C.blue, 0.5); }
+    if (m.id === VILLAGE) this.village(w, t);
+    for (const p of w.folk) { if (!seen(p.x, p.y)) continue; const sheet = p.who === 'luzi' && (s.talk.luzi ?? 0) > 1 ? 'luzi-an' : SHEET_OF[p.who] ?? p.who; put(sheet, p.x, p.y + 1 - (s.done && isQuest(p.who) ? max(0, sin(t * 5 + p.x)) * 3 : 0), t, { flip: !/baum|teich|krämer/.test(p.who) && h.x < p.x }); if (p.who === 'baum') r.light(p.x, p.y - 52, 88, C.gold, 0.85); if (sheet === 'luzi-an') r.light(p.x, p.y - 12, 100, C.ember, 1); if (p.who === 'teich') r.light(p.x, p.y - 4, 40, C.blue, 0.5); }
     const target = w.skills.hook && f.hud && h.zip < 0 ? hookFor(h, STILL, w.terrain) : -1;
     m.hooks.forEach((p, i) => { if (!seen(p.x, p.y)) return; const busy = h.zip === i; r.rect(p.x, p.y - 20, 1, 22, rgb('#6d5578')); put('haken', p.x, p.y, t + i, { rot: busy ? sin(t * 30) * 0.15 : 0 }); r.light(p.x, p.y, 62 + sin(t * 5 + i) * 3, C.ember, w.skills.hook ? 0.9 : 0.55, 0.5); if (i === target) r.onTop(() => r.ring(p.x, p.y, 12 + sin(t * 7), 12 + sin(t * 7), C.gold, 0.9, 1)); });
+  }
+
+  /** The village gets brighter with every sigh that is gone, and the tadpoles she found swim over the pond. */
+  private village(w: World, t: number) {
+    const { r } = this, n = w.s.bosses.length, wide = w.room.w * T, lamps = [C.gold, C.pink, C.mint, C.blue];
+    for (let k = 0; k < n; k++) {
+      const x0 = 40 + k * 158, x1 = min(wide - 30, x0 + 150), len = x1 - x0; if (x1 < r.camX - 40 || x0 > r.camX + r.gl.canvas.width + 40) continue;
+      for (let i = 0; i <= len; i += 2) { const u = i / len; r.rect(x0 + i, 74 + (k % 2) * 8 + sin(u * PI) * 20, 2, 1, rgb('#5a4a68')); }
+      for (let i = 0; i < 9; i++) { const u = (i + 0.5) / 9, x = x0 + u * len + sin(t * 1.1 + i) * 0.8, y = 78 + (k % 2) * 8 + sin(u * PI) * 20, c = lamps[(i + k) % 4], on = 0.75 + 0.25 * sin(t * 2.2 + i * 1.7 + k); r.rect(x, y - 2, 3, 1, C.ink); r.disc(x, y + 1, 2.6, 3, c, on); r.rect(x - 1, y, 1, 1, C.white, on); r.light(x, y, 34, c, 0.42 * on); }
+    }
+    const p = w.folk.find((q) => q.who === 'teich'); if (!p) return;
+    w.s.tads.filter((q) => !w.s.wear.includes(q)).forEach((q, i) => { const a = t * 0.7 + i * 2.4, X = p.x + cos(a) * (17 - (i % 3) * 3), hop = max(0, sin(t * 1.6 + i * 2)) ** 6 * 12; r.sprite(r.atlas.look(`tad-${q}`, 'idle', t + i).frame, X, p.y - 4 + sin(a) * 2 - hop, { flip: sin(a) > 0, sx: 0.75, sy: 0.75 }); });
   }
 
   private items(w: World, t: number, dt: number, seen: (x: number, y: number) => boolean) {
@@ -432,8 +447,9 @@ export class View {
   private speech(w: World, t: number, f: Frame) {
     const { r } = this, h = w.hero, sign = h.water || w.boss?.awake ? null : w.room.signs.find((s) => abs(s.x - h.x) < 30 && abs(s.y - h.y) < 40);
     if (sign) this.bubble(sign.text, sign.x, sign.y - 28);
+    else if (!w.near && h.ground && w.lost) { const q = w.lost; this.muse = abs(q.x - h.x) < 24 && abs(q.y - h.y) < 20 && abs(h.vx) < 12 ? this.muse + 1 : 0; if (this.muse > 14) this.bubble(LOST[q.what], q.x, q.y - 62); }
     const n = f.prompt ? w.near : null; if (!n || !f.prompt) return;
-    const high = n.t === 'folk' ? ({ baum: 26, gustav: 40, teich: 26 } as Record<string, number>)[w.room.folk[n.n].who] ?? 36 : n.t === 'bucket' ? 48 : 30, W = r.measure(f.prompt) + 24, X = clamp(n.x, r.camX + W / 2 + 4, r.camX + r.gl.canvas.width - W / 2 - 4), Y = n.y - high - 8 + sin(t * 4) * 1.5;
+    const high = n.t === 'folk' ? ({ baum: 26, gustav: 40, teich: 26 } as Record<string, number>)[w.folk[n.n].who] ?? 36 : n.t === 'bucket' ? 48 : 30, W = r.measure(f.prompt) + 24, X = clamp(n.x, r.camX + W / 2 + 4, r.camX + r.gl.canvas.width - W / 2 - 4), Y = n.y - high - 8 + sin(t * 4) * 1.5;
     r.onTop(() => { r.rect(X, Y, W, 15, C.ink, 0.92); r.rect(X, Y, W - 4, 17, C.ink, 0.92); r.text(f.prompt!, X + 6, Y, { color: C.cream, shadow: null }); for (let i = 0; i < 4; i++) r.rect(X - W / 2 + 10, Y - 2 + i, i * 2 + 1, 1, C.gold); r.rect(X - W / 2 + 10, Y + 3, 3, 3, C.gold); });
   }
   private bubble(s: string, x: number, y: number) {
@@ -461,7 +477,7 @@ export class View {
     }
   }
   private bar(b: Boss, VW: number) {
-    const { r } = this; this.bossBar = min(1, this.bossBar + 0.02); const W = round(min(190, VW - 40) * ease.out(this.bossBar)), X = round(VW / 2 - W / 2), Y = this.safeTop + (VW > 400 ? 12 : 58);
+    const { r } = this; this.bossBar = min(1, this.bossBar + 0.02); if (this.bossBar <= 0) return; const W = round(min(190, VW - 40) * ease.out(this.bossBar)), X = round(VW / 2 - W / 2), Y = this.safeTop + (VW > 400 ? 12 : 58);
     r.text(BOSSES[b.kind].name, VW / 2, Y + 3, { screen: true, color: C.cream, alpha: this.bossBar }); r.rectAt(X - 2, Y + 11, W + 4, 9, C.ink); r.rectAt(X, Y + 13, W, 5, rgb('#4a3f66')); const k = round((W * max(0, b.hp)) / b.max); r.rectAt(X, Y + 13, k, 5, C.red); r.rectAt(X, Y + 13, k, 2, C.pink); r.rectAt(X + W / 2, Y + 13, 1, 5, C.ink, 0.6);
   }
 

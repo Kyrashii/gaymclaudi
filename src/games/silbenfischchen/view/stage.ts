@@ -4,7 +4,7 @@ import { drawable, person, shade, sheet, sign, small, text, thing } from './art'
 import { THEMES, scenery, type Layer } from './scenery';
 
 export interface Rect { x: number; y: number; w: number; h: number }
-interface Thing { word: string; x: number; y: number; tx: number; ty: number; pop: number; squash: number; wobble: number; blink: number; seed: number; drag: boolean; born: number }
+interface Thing { word: string; x: number; y: number; tx: number; ty: number; pop: number; squash: number; wobble: number; blink: number; seed: number; drag: boolean; born: number; flip?: boolean }
 export interface Wish { who: Who; /** The one thing wanted, or null for a kind of thing. */ key: string | null; letters: number; done: string | null }
 interface Guest { wish: Wish; x: number; y: number; hop: number; look: Look; pop: number; bx: number; by: number }
 interface Bit { x: number; y: number; vx: number; vy: number; life: number; max: number; c: string; kind: 'dot' | 'star' | 'letter' | 'paper'; g: number; t?: string }
@@ -18,6 +18,8 @@ export class Stage {
   rect: Rect = { x: 0, y: 0, w: 216, h: 280 };
   things: (Thing | null)[] = [];
   guests: Guest[] = [];
+  /** Hat of a Silbe who stands on the page of one's own. */
+  hat = -1;
   focus = 0; theme = 0; time = 0; fold = 1; ear = false; earPop = 0; hot = -1; shown = -1;
   /** Title: only Silbe, twice the size, and a few things that hop about. */
   hero: { hat: number; look: Look } | null = null;
@@ -27,7 +29,8 @@ export class Stage {
 
   /* ------------------------------------------------ building a page */
   layout(rect: Rect, pad = 0, ground = 0) { this.pad = round(pad); this.ground = round(ground); this.rect = { x: round(rect.x), y: round(rect.y), w: round(rect.w), h: round(rect.h) }; this.place(true); }
-  setup(o: { theme: number; words: string[]; wishes: Wish[]; ear: boolean; turn?: boolean }) {
+  setup(o: { theme: number; words: string[]; wishes: Wish[]; ear: boolean; corner?: boolean; turn?: boolean }) {
+    this.folded = !!o.corner;
     if (o.turn !== false && this.layers.length) this.turnPage();
     this.hero = null; this.free = false; this.theme = o.theme; this.ear = o.ear; this.earPop = 0; this.focus = 0; this.fold = 0; this.bits = []; this.shown = -1;
     this.things = o.words.map((w, i) => (w ? this.fresh(w, i) : null)); this.wishes(o.wishes); this.place(true);
@@ -35,7 +38,7 @@ export class Stage {
   titlePage(theme: number, words: string[], hat: number) { this.setup({ theme, words, wishes: [], ear: false }); this.hero = { hat, look: 'da' }; this.place(true); }
   private fresh(word: string, i: number): Thing { return { word, x: 0, y: 0, tx: 0, ty: 0, pop: 1, squash: 0, wobble: 0, blink: this.rng.range(1, 5), seed: this.rng.next() * 9, drag: false, born: -0.35 - i * 0.07 }; }
   /** Things anywhere, for the page of one's own. Positions are fractions of the stage. */
-  freePage(theme: number, list: { w: string; x: number; y: number }[], fold = true) { this.hero = null; this.free = true; this.theme = theme; this.guests = []; this.ear = false; if (fold) this.fold = 0; this.things = list.map((p, i) => { const t = this.fresh(p.w, fold ? i : -9); t.x = t.tx = p.x * this.rect.w; t.y = t.ty = p.y * this.rect.h; return t; }); this.place(true); }
+  freePage(theme: number, list: { w: string; x: number; y: number; flip?: boolean }[], fold = true) { this.hero = null; this.free = true; this.folded = false; this.theme = theme; this.guests = []; this.ear = false; if (fold) this.fold = 0; this.things = list.map((p, i) => { const t = this.fresh(p.w, fold ? i : -9); t.x = t.tx = p.x * this.rect.w; t.y = t.ty = p.y * this.rect.h; t.flip = !!p.flip; return t; }); this.place(true); }
   wishes(list: Wish[]) { this.guests = list.map((wish) => ({ wish, x: 0, y: 0, hop: 0, look: 'da', pop: 0, bx: 0, by: 0 })); this.place(false); }
   private place(repaint: boolean) {
     const { w, h } = this.rect, n = this.things.length, two = n > 3, m = this.guests.length, wide = w / max(1, m) > 104, top = this.pad + (m ? (wide ? 108 : 142) : 40);
@@ -50,6 +53,10 @@ export class Stage {
   private pad = 0;
   /** Title: where Silbe stands, just above the menu. */
   private ground = 0;
+  /** Whether something is hidden behind the corner. */
+  private folded = false;
+  /** How close to the corner a finger has to come. */
+  touch = 30;
   /** Free places instead of rows, for the page of one's own. */
   free = false;
   private spots: [number, number][] = [];
@@ -75,11 +82,13 @@ export class Stage {
     for (const q of this.guests) q.hop = 1; for (const t of this.things) if (t) t.squash = 1;
     const { w, h } = this.rect; for (let i = 0; i < 46; i++) this.bits.push({ x: this.rng.range(0, w), y: this.rng.range(-h * 0.5, 0), vx: this.rng.range(-12, 12), vy: this.rng.range(40, 80), life: 0, max: 4, c: ['#ff8fa8', '#ffd24d', '#8fd9e8', '#c9a5f0', '#a5d98a'][i % 5], kind: i % 5 ? 'paper' : 'letter', g: 8, t: 'ABDEFGHKLMNOPRSTUZ'[i % 18] });
   }
+  /** The corner flutters when tapped. */
+  nudge() { this.earPop = 1; }
   rumble() { this.shake = 1; }
   spot(i: number): [number, number] { const s = this.spots[i] ?? [0, 0]; return [this.rect.x + s[0], this.rect.y + s[1] - 24]; }
   /** Thing or guest under a finger, in canvas pixels. */
-  at(px: number, py: number): { thing: number } | { guest: number } | null {
-    const x = px - this.rect.x, y = py - this.rect.y; let best = -1, d = 40;
+  at(px: number, py: number): { thing: number } | { guest: number } | { corner: true } | null {
+    const x = px - this.rect.x, y = py - this.rect.y; if (this.folded && this.rect.w - x < this.touch && this.rect.h - y < this.touch) return { corner: true }; let best = -1, d = 40;
     this.things.forEach((t, i) => { if (!t || (t.drag && !this.free)) return; const e = Math.hypot((x - t.x) * 1.05, y - (t.y - 20)); if (e < d) { d = e; best = i; } });
     if (best >= 0) return { thing: best };
     const g = this.guests.findIndex((q) => (Math.abs(x - q.x) < 26 && y > q.y - 58 && y < q.y + 6) || (Math.abs(x - q.bx) < 23 && Math.abs(y - q.by) < 24)); return g >= 0 ? { guest: g } : null;
@@ -100,7 +109,7 @@ export class Stage {
 
   /* ------------------------------------------------ drawing */
   private sprite(img: CanvasImageSource & { width: number; height: number }, x: number, foot: number, sx: number, sy: number, rot = 0) {
-    const g = this.g; g.save(); g.translate(round(x), round(foot)); if (rot) g.rotate(rot); g.scale(sx, sy); g.imageSmoothingEnabled = false; g.drawImage(img, -img.width / 2, -52 * (img.width / (BOX + 2))); g.restore();
+    const g = this.g; g.save(); g.translate(round(x), round(foot)); if (rot) g.rotate(rot); g.scale(sx, sy); g.imageSmoothingEnabled = false; g.drawImage(img, -img.width / 2, img.width > BOX + 2 ? -67 : -52); g.restore();
   }
   private label(word: string, x: number, y: number, hot: boolean) {
     const g = this.g, t = text(word.replace('+', '-'), hot ? '#ffffff' : '#4a3350'), w = t.width + 5, l = round(clamp(x - w / 2, 1, this.rect.w - w - 1)); y = round(y);
@@ -114,12 +123,13 @@ export class Stage {
   private static clouds = new Map<string, HTMLCanvasElement>();
   private drawThing(t: Thing, i: number) {
     if (t.born <= 0) return;
+    const who = t.word[0] === '@' ? (t.word.slice(1) as Who) : null;
     const g = this.g, foc = i === this.focus && !this.hero && !this.free, float = drawable(t.word) ? 0 : sin(this.time * 2 + t.seed) * 2 - 3, breath = sin(this.time * 2.2 + t.seed) * 0.018, sq = sin(t.squash * PI * 3) * t.squash * 0.16, rise = back(t.born), grow = t.pop < 1 ? back(t.pop) : 1;
     const hop = foc && !t.drag ? Math.abs(sin(this.time * 3.2)) * 2.4 : 0, rot = sin(t.wobble * 22) * t.wobble * 0.13 + (t.drag ? sin(this.time * 9) * 0.05 : 0);
-    g.fillStyle = 'rgba(58,32,70,.2)'; const sw = (t.drag ? 14 : 20) * grow; for (let k = -2; k <= 2; k++) g.fillRect(round(t.x - sw * Math.sqrt(1 - (k / 3) ** 2)), round(t.y + k + (t.drag ? 12 : 0)), round(sw * 2 * Math.sqrt(1 - (k / 3) ** 2)), 1);
+    g.fillStyle = this.free && t.y < this.far ? 'transparent' : 'rgba(58,32,70,.2)'; const sw = (t.drag ? 14 : 20) * grow; for (let k = -2; k <= 2; k++) g.fillRect(round(t.x - sw * Math.sqrt(1 - (k / 3) ** 2)), round(t.y + k + (t.drag ? 12 : 0)), round(sw * 2 * Math.sqrt(1 - (k / 3) ** 2)), 1);
     if (foc && !t.drag) { const a = this.time * 0.8; for (let k = 0; k < 14; k++) { const q = a + (k / 14) * PI * 2; g.fillStyle = k % 2 ? '#ffffff' : '#ffd24d'; g.fillRect(round(t.x + cos(q) * 27) - 1, round(t.y + 1 + sin(q) * 7) - 1, 2, 2); } }
     if (this.hot === i) { g.fillStyle = 'rgba(255,210,77,.5)'; for (let k = -5; k <= 5; k++) { const W = 30 * Math.sqrt(1 - (k / 6) ** 2); g.fillRect(round(t.x - W), round(t.y + k), round(W * 2), 1); } }
-    this.sprite(thing(t.word, t.blink < 0) ?? this.cloudFor(t.word), t.x, t.y + float - hop - (t.drag ? 6 : 0), (1 + sq) * grow * (0.4 + 0.6 * min(1, rise)), (1 + breath - sq) * grow * rise, rot);
+    this.sprite(who ? person(who, t.drag ? 'froh' : t.blink < 0 ? 'blink' : 'da', who === 'silbe' ? this.hat : -1) : thing(t.word, t.blink < 0) ?? this.cloudFor(t.word), t.x, t.y + (who ? 0 : float) - hop - (t.drag ? 6 : 0), (t.flip ? -1 : 1) * (1 + sq) * grow * (0.4 + 0.6 * min(1, rise)), (1 + breath - sq) * grow * rise, rot);
     if (!this.hero && !this.free && !t.drag && t.born > 0.6) this.label(t.word, t.x, t.y + 4, foc);
   }
   private bubble(q: Guest, i: number) {
@@ -163,7 +173,8 @@ export class Stage {
   }
   /** The folded corner at the bottom right. */
   private corner() {
-    const g = this.g, { w, h } = this.rect, n = this.ear ? 20 + round(sin(this.earPop * PI * 3) * this.earPop * 8) : 6;
+    if (!this.folded) return;
+    const g = this.g, { w, h } = this.rect, n = this.ear ? 20 + round(sin(this.earPop * PI * 3) * this.earPop * 8) : 14 + round(max(0, sin(this.time * 1.3)) ** 12 * 3 + sin(this.earPop * PI * 3) * this.earPop * 7);
     for (let k = 0; k < n; k++) { g.fillStyle = '#5b4468'; g.fillRect(w - n + k, h - 1 - k, n - k, 1); g.fillStyle = this.ear ? (k < 2 ? '#fff3c4' : '#ffcb4d') : '#f3e3c3'; g.fillRect(w - n, h - n + k, k + 1, 1); }
     g.fillStyle = this.ear ? '#c9822e' : '#b59a7a'; for (let k = 0; k < n; k++) g.fillRect(w - n + k, h - 1 - (n - 1 - k), 1, 1);
   }

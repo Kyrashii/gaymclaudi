@@ -16,6 +16,7 @@ function noise(x: number, y: number, s: number) {
   const a = hash2(xi, yi, s), b = hash2(xi + 1, yi, s), c = hash2(xi, yi + 1, s), d = hash2(xi + 1, yi + 1, s);
   return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
 }
+const BOW: C3[] = ['#ff7f96', '#ffb060', '#ffe27a', '#8fe0a8', '#7fc4ff', '#b48af0'].map(hex);
 const clampDepth = (v: number) => Math.max(0, Math.min(1, v));
 const cloud = (x: number, y: number, k: number, s: number) => noise(x / k, y / k, s) * 0.6 + noise((x / k) * 2.3, (y / k) * 2.3, s + 1) * 0.4;
 
@@ -87,6 +88,16 @@ export function paint(t: Build, id: TableId): Painting {
         if (gap < 3.6 && hot > 0.57) return { c: mix(floor[1], hex('#c0503c'), 0.5), glow: 0.25 };
         return { c: step(floor, 0.18 + idn * 0.5 + (v - 0.5) * 0.7 + (gap < 3.4 ? 0.22 : 0), x, y) };
       }
+      case 'himmel': {
+        // Dawn below, night above; a golden compass star and thin clouds on every storey.
+        const high = clampDepth(y / H), a = Math.atan2(dy, dx), ray = Math.abs(((a / Math.PI) * 4 + 8.5) % 1 - 0.5) * 2, big = 50 * (0.42 + 0.58 * ray ** 3);
+        if (Math.abs(r - 58) < 0.7 || (Math.abs(r - 63) < 0.6 && Math.floor((a / Math.PI) * 24 + 48) % 2 === 0)) return { c: mix(floor[3], fleck[0], 0.6) };
+        const wisp = noise(x / 26, y / 7, 14) * 0.7 + noise(x / 9, y / 4, 15) * 0.3, base = mix(mix(floor[0], floor[2], Math.min(1, high * 1.6)), [226, 140, 184], Math.max(0, high - 0.4) * 1.05);
+        let c = mix(base, floor[BAYER[(x & 3) + (y & 3) * 4] > 7 ? 1 : 2], 0.22 + (v - 0.5) * 0.3);
+        if (r < big) c = mix(c, fleck[0], r > big - 1.3 ? 0.42 : (((a / Math.PI) * 4 + 8) % 1 < 0.5 ? 0.2 : 0.1));
+        if (wisp > 0.66) c = mix(c, [255, 226, 240], wisp > 0.72 ? 0.34 : 0.18);
+        return { c };
+      }
     }
   };
   const roof = (x: number, y: number, d: number): C3 => {
@@ -97,6 +108,7 @@ export function paint(t: Build, id: TableId): Painting {
       case 'uhr': { const r = Math.floor(y / 9), k = (x + (r % 2) * 8 + 400) % 16, e = ((y % 9) + 9) % 9; if (e < 1 || k < 1) return top[0]; if ((e === 4 || e === 5) && (k === 8 || k === 9) && d > 5) return rim[0]; return step(top, 0.4 + (v - 0.5) * 0.4 + (e < 3 ? 0.2 : 0), x, y); }
       case 'spuk': { const r = Math.floor(y / 7), k = (x + (r % 2) * 7 + 420) % 14, e = ((y % 7) + 7) % 7; if (e < 1 || k < 1) return mix(top[0], rim[1], 0.4); return step(top, 0.3 + hash2(Math.floor((x + (r % 2) * 7 + 420) / 14), r, 6) * 0.4 + (e < 2 ? 0.2 : 0), x, y); }
       case 'drache': { const s = Math.abs(noise(x / 9, y / 9, 8) - 0.5); return s < 0.035 ? mix(top[0], rim[1], 0.5) : step(top, 0.4 + (v - 0.5) * 1.2, x, y); }
+      case 'himmel': { let best = 0; for (let j = -1; j < 2; j++) for (let i = -1; i < 2; i++) { const u = Math.floor(x / 13) + i, w = Math.floor(y / 10) + j, qx = (u + 0.2 + hash2(u, w, 41) * 0.6) * 13, qy = (w + 0.2 + hash2(u, w, 42) * 0.6) * 10, k = 1 - Math.hypot(x - qx, (y - qy) * 1.15) / 11; if (k > 0) best = Math.max(best, k * 0.6 + (qy - y) * 0.035 + 0.35); } return step(top, best, x, y); }
     }
   };
   const FACE = 5;
@@ -128,7 +140,7 @@ export function paint(t: Build, id: TableId): Painting {
     const x = Math.floor(hash2(k, 1, 12) * W), y = Math.floor(hash2(k, 2, 12) * H), i = py(y) * PW + px(x);
     if (solid[i] || dist[i] < 9 || id === 'uhr' || id === 'spuk') continue;
     const c = fleck[hash2(k, 3, 12) < 0.62 ? 0 : hash2(k, 4, 12) < 0.6 ? 1 : 2 + (k % 2)], dot = (dx: number, dy: number) => { if (!solid[i + dx + dy * PW]) put(i + dx + dy * PW, c, 0, 0.6); };
-    dot(0, 0); if (id === 'wald') { if (c === fleck[2] || c === fleck[3]) { dot(1, 0); dot(-1, 0); dot(0, 1); dot(0, -1); put(i, [255, 246, 214], 0, 0.6); } else { dot(0, -1); dot(1, -2); dot(-1, -1); } } else if (id === 'teich') { dot(1, 0); dot(2, 0); if (k % 3 === 0) dot(3, 1); } else dot(1, 0);
+    dot(0, 0); if (id === 'wald') { if (c === fleck[2] || c === fleck[3]) { dot(1, 0); dot(-1, 0); dot(0, 1); dot(0, -1); put(i, [255, 246, 214], 0, 0.6); } else { dot(0, -1); dot(1, -2); dot(-1, -1); } } else if (id === 'himmel') { if (k % 4 === 0) { dot(1, 0); dot(-1, 0); dot(0, 1); dot(0, -1); } } else if (id === 'teich') { dot(1, 0); dot(2, 0); if (k % 3 === 0) dot(3, 1); } else dot(1, 0);
   }
   /* pits of the holes */
   for (const h of t.holes) for (let y = -10; y <= 10; y++) for (let x = -10; x <= 10; x++) {
@@ -156,6 +168,7 @@ export function paint(t: Build, id: TableId): Painting {
     for (let s = 0; s < p.length; s += 0.33) { const q = p.point(s), k = Math.min(1, s / 30) * 6; for (let w = -4; w <= 4; w++) { const X = px(Math.round(q.x - q.ty * w + k * 0.5)), Y = py(Math.round(q.y + q.tx * w + k + 2)); if (X < 0 || Y < 0 || X >= PW || Y >= PH) continue; const i = Y * PW + X; solid[i] |= 4; } }
     for (let s = 0; s < p.length; s += 0.33) {
       const q = p.point(s), tie = Math.floor(s) % 9 < 2;
+      if (rail.id === 'regenbogen') { for (let w = -4; w <= 4; w += 0.5) dot(q.x - q.ty * w, q.y + q.tx * w, Math.abs(w) >= 3.6 ? [255, 250, 240] : BOW[Math.min(5, Math.floor((w + 3.6) / 1.2))], Math.abs(w) >= 3.6 ? 255 : 205); continue; }
       for (let w = -4; w <= 4; w += 0.5) { const e = Math.abs(w); if (e >= 3.6) dot(q.x - q.ty * w, q.y + q.tx * w, w < 0 === q.ty > 0 ? rc[0] : rc[1], 255); else dot(q.x - q.ty * w, q.y + q.tx * w, tie ? rc[2] : mix(rc[2], rc[1], 0.2), tie ? 235 : 88); }
     }
   }

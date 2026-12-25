@@ -38,7 +38,8 @@ export default async ({ page, check, drag }) => {
   const x0 = await game('w.hero.x');
   await page.evaluate(() => { __game.debug.world.hero.safe = 99; });
   thumb = await drag([[0.3, 0.7], [0.55, 0.7]], { hold: true });
-  await page.evaluate(() => { const w = __game.debug.world, e = w.emit.bind(w); window.rolls = []; w.emit = (v) => { if (v.t === 'roll') window.rolls.push(Math.cos(w.hero.aim)); e(v); }; w.attack(); w.hero.aim = 3; });
+  // Back to where she came out: on a slow computer she has walked up to a villager by now, and the button would talk instead.
+  await page.evaluate(([x, y]) => { const w = __game.debug.world, e = w.emit.bind(w); w.hero.x = x; w.hero.y = y; window.rolls = []; w.emit = (v) => { if (v.t === 'roll') window.rolls.push(Math.cos(w.hero.aim)); e(v); }; w.attack(); w.hero.aim = 3; }, [x0, y]);
   await thumb.second(page.locator('.mh-roll'));
   await page.waitForTimeout(500);
   await thumb.up();

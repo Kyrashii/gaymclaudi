@@ -3,7 +3,9 @@ import { COMPOUNDS, PICTURES } from './lists';
 import { PICTURE, COMPOUND, edges, granted, keyOf, moves, play, solve, sortLetters, type Rules, type Skills, type State } from './rules';
 
 /** Rolls pages: explores everything one can reach from a random start and picks wishes at the right distance. */
-export interface Recipe { skills: Skills; things: [number, number]; belly: [number, number]; wishes: [number, number]; par: [number, number] }
+export interface Recipe { skills: Skills; things: [number, number]; belly: [number, number]; wishes: [number, number]; par: [number, number];
+  /** Odd tiles that always lie in the belly. */
+  gift?: string }
 export interface Rolled { words: string[]; belly: string; wants: string[]; secret: string | null; par: number; score: number }
 
 const LETTERS = 'EEEENNNRRSSTTAALLHHKKMMBBGFDWZOUIIP';
@@ -33,9 +35,9 @@ export function tryRoll(rng: Rng, o: Recipe, pool = lively(o.skills)): Rolled | 
   while (words.length < n) { const w = o.skills.glue && rng.chance(0.45) ? rng.pick(parts) : rng.pick(pool); if (!words.includes(w)) words.push(w); }
   // Mostly letters that something on the page can use right away.
   const useful = words.flatMap((w) => edges(w).filter((e) => e.kind === 'swap' || (e.kind === 'add' && o.skills.grow)).map((e) => e.take));
-  const belly = sortLetters(Array.from({ length: rng.int(...o.belly) }, () => (useful.length && rng.chance(0.7) ? rng.pick(useful) : LETTERS[rng.int(0, LETTERS.length - 1)])).join(''));
-  const start = { words, belly }, { sets, single, size } = explore(start, o.skills, o.wishes, 2500);
-  if (size < 6 || size >= 2500) return null;
+  const belly = sortLetters(Array.from({ length: rng.int(...o.belly) }, () => (useful.length && rng.chance(0.7) ? rng.pick(useful) : LETTERS[rng.int(0, LETTERS.length - 1)])).join('') + (o.gift ?? ''));
+  const start = { words, belly }, { sets, single, size } = explore(start, o.skills, o.wishes, o.gift ? 9000 : 2500);
+  if (size < 6 || (size >= 2500 && !o.gift)) return null;
   let best: Rolled | null = null;
   for (const [k, par] of sets) {
     if (par < o.par[0] || par > o.par[1]) continue;
@@ -66,5 +68,6 @@ export const LEVELS: { name: string; recipe: Recipe }[] = [
   { name: 'Knifflig', recipe: { skills: { grow: true, shake: true }, things: [4, 5], belly: [2, 3], wishes: [2, 3], par: [5, 7] } },
   { name: 'Verzwickt', recipe: { skills: { grow: true, shake: true, glue: true }, things: [4, 6], belly: [2, 3], wishes: [3, 3], par: [8, 11] } },
   { name: 'Wortgewaltig', recipe: { skills: { grow: true, shake: true, glue: true }, things: [5, 6], belly: [2, 4], wishes: [3, 3], par: [12, 17] } },
+  { name: 'Verhext', recipe: { skills: { grow: true }, things: [4, 5], belly: [0, 1], wishes: [2, 3], par: [5, 7], gift: '?*' } },
 ];
 export { granted, solve };

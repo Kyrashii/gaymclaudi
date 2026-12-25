@@ -61,6 +61,18 @@ export default async ({ page, check, drag }) => {
   for (const label of ['Weiter', 'Weiter', 'Weiter', 'Weiter', 'Quak!']) await page.locator('.wu-letter .key', { hasText: label }).tap();
   await page.waitForTimeout(500);
   check(await run('s.done && s.bosses.includes("storch")'), 'the ending is not saved');
+  // The dream of all bosses: winning leads to the next one, falling wakes her up, and the save stays as it was.
+  const before = await run('JSON.stringify([s.bosses, s.coins, s.hp, s.here])');
+  await run('(d.sleep(), 0)'); await page.waitForFunction(() => __game.debug.world.boss?.awake);
+  await run('(w.boss.hp = 0.5, w.inv = 99, w.strikeBoss(9, "zunge"), 0)');
+  await page.waitForFunction(() => __game.debug.dream?.n === 1 && __game.debug.world.room.id === 'k8', null, { timeout: 15000 });
+  await run('(w.inv = 0, w.s.hp = 1, w.hurt(3, 0), 0)');
+  await page.getByText('1 von 6 geschafft').waitFor(); await page.getByText('Aufstehen').tap(); await mode('play');
+  check((await run('JSON.stringify([s.bosses, s.coins, s.hp, s.here])')) === before && (await run('s.dream.far')) === 1, 'the dream touches the save');
+
+  // A big lost thing goes into the book.
+  await run('(d.go("g2", 25, 12), d.world.foes = [], 0)'); await page.waitForFunction(() => __game.debug.state.lost.includes('uhr'));
+
   await page.reload(); await page.waitForSelector('[data-ready]');
   await page.getByText('Spiegelbrunnen').tap(); await page.getByText('Ja, los').tap();
   for (const label of ['Weiter', 'Weiter', 'Weiter', 'Hinab!']) await page.locator('.wu-letter .key', { hasText: label }).tap();

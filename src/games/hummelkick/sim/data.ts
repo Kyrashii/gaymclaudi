@@ -151,7 +151,7 @@ const PLAN: Record<PlatzId, [Kurz, Kurz, Kurz, Kurz]> = {
     ['Das große Finale', 'Pokalspiel', 'Rosso gegen dich. Und Hilde schaut zum Mond.', r({ zeit: 120 }), ['kurve', 'drei']],
   ],
 };
-export const SPIELE: Spiel[] = PLATZ_IDS.flatMap((platz, i) => PLAN[platz].map(([name, art, text, regeln, bonus], n) => ({ id: `${platz}-${n + 1}`, platz, nr: n + 1, name, art, text, regeln, bonus, staerke: Math.min(1, 0.04 + i * 0.115 + n * 0.035), pokal: n === 3 })));
+export const SPIELE: Spiel[] = PLATZ_IDS.flatMap((platz, i) => PLAN[platz].map(([name, art, text, regeln, bonus], n) => ({ id: `${platz}-${n + 1}`, platz, nr: n + 1, name, art, text, regeln, bonus, staerke: Math.min(1, 0.14 + i * 0.056 + n * 0.028), pokal: n === 3 })));
 export const spiel = (id: string) => SPIELE.find((s) => s.id === id)!;
 
 /** Who joins when: captains after their final, the others for stars. */

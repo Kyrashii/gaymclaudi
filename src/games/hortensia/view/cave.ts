@@ -9,6 +9,7 @@ import { FIRE, PARTY, type Fx } from './fx';
 import { menu } from './scale';
 import { paint } from './paint';
 import { ambientNow } from './light';
+import { Weather, dress, outsideNow } from './outside';
 
 export interface CaveHost {
   r: Renderer; atlas: Atlas; view: Viewport; fx: Fx; game: Game;
@@ -23,6 +24,8 @@ export interface CaveHost {
   sold(n: number, k: Kind, l: number): void;
   hatched(dragon: string, first: boolean): void;
   toast(text: string): void;
+  /** The picture of the gate as it was painted: a summer day. */
+  gate: ImageData;
   hatOf(): string;
 }
 interface Layout {
@@ -55,9 +58,17 @@ export class Cave {
   constructor(private o: CaveHost) {
     this.field = new Field(o.game.board, {
       fx: o.fx, look: (s) => this.look(s), sound: (n, p) => o.sound(n, n === 'legte' ? (p! - 2) * 2 : n === 'glut' ? p! * 3 : 0), haptic: o.haptic,
-      act: (a, b) => this.act(a, b), tap: (i) => this.tap(i), give: (i, x, y) => this.give(i, x, y),
+      quick: true, act: (a, b) => this.act(a, b), tap: (i) => this.tap(i), give: (i, x, y) => this.give(i, x, y),
     });
     this.guests = o.game.s.wishes.map((w) => w && { who: w.who, t: 9, gone: 0, happy: 0 });
+  }
+  private weather: Weather | null = null; private outside = ''; private checked = -99;
+  /** Follows the seasons and the time of day, also when the game stays open for hours. */
+  private window() {
+    if (this.time - this.checked < 20 && this.weather) return;
+    this.checked = this.time; const { season, phase } = outsideNow(), key = season + phase;
+    if (key === this.outside) return;
+    this.outside = key; this.weather = new Weather(season, phase); this.o.r.setImage('tor', dress(this.o.gate, season, phase));
   }
   private look(sheet: string, clip = 'idle', t = this.time) { return this.o.atlas.look(sheet, clip, t).frame; }
 
@@ -103,6 +114,7 @@ export class Cave {
     const { game } = this.o, l = this.l, slot = l.guests.findIndex((g) => Math.abs(g.x - x) < 26 && y > g.y - 74 && y < g.y + 8);
     if (slot >= 0 && game.s.wishes[slot]) {
       const w = game.s.wishes[slot]!, it = game.board.cells[i]!;
+      if (w.glow) { this.o.toast(`Hier ist Feuer gewünscht: eine Kettenglut mit ${w.glow} Gliedern.`); return false; }
       if (!w.need.some((n) => n.k === it.k && n.l === it.l)) { this.o.toast('Das ist lieb, aber gewünscht war etwas anderes.'); return false; }
       if (!game.ready(slot)) { this.o.toast('Da fehlt noch etwas.'); return false; }
       this.serve(slot); return true;
@@ -229,6 +241,7 @@ export class Cave {
   private get throne() { const z = this.o.atlas.size(this.look(`hort-${this.stage}`)); return { x: this.l.hort.x, y: this.l.hort.y - Math.round(z.oy * 0.42) }; }
 
   render(r: Renderer, shade = 0) {
+    this.window();
     const l = this.l, { game, fx } = this.o, amb = ambientNow();
     r.begin(0, 0);
     r.imageAt('grund', 0, 0, l.W, l.H, 0, 0);
@@ -236,6 +249,8 @@ export class Cave {
     const s = l.scene, gx = l.wide ? 128 : 60 - Math.max(0, Math.floor((l.W - 250) / 2)), gy = 214 - (l.floor - s.y), u = clamp(gx, 0, Math.max(0, 420 - s.w)), v = Math.max(0, gy), w = Math.min(s.w, 420), h = Math.min(s.h - Math.max(0, -gy), 245 - v);
     if (gy < 0) for (let y = -gy - 160; y > -160; y -= 160) r.imageAt('wand', 0, 0, s.w, 160, 0, y);
     r.imageAt('tor', u, v, w, h, s.x + Math.max(0, Math.floor((s.w - 420) / 2)), s.y + Math.max(0, -gy));
+    const ox = s.x + Math.max(0, Math.floor((s.w - 420) / 2)) - u, oy = s.y + Math.max(0, -gy) - v;
+    this.weather!.each(this.time, (x, y, q, c, a) => { if (x + ox < s.x + s.w - 1) r.rectAt(Math.round(x + ox), Math.round(y + oy), q, q, c, a); });
     r.rectAt(s.x, s.y + s.h, s.w, 2, DARK);
     if (l.wide) { r.rectAt(s.w, 0, 2, l.H, DARK); for (const g of l.guests) { r.rectAt(g.x - 20, g.y - 1, Math.min(84, s.w - g.x + 14), 4, PLANK); r.rectAt(g.x - 20, g.y + 3, Math.min(84, s.w - g.x + 14), 2, PLANK2); } }
     for (const [x, y] of LAMPS) r.light(x - u + s.x, y - v, 66, [1, 0.72, 0.36], amb.lamp * (0.9 + 0.1 * Math.sin(this.time * 3 + x)), 0.7);
@@ -265,11 +280,13 @@ export class Cave {
 
   /** Behind the logo: the same cave, seen from a few steps back. */
   renderTitle(r: Renderer, shade = 0) {
+    this.window();
     const { W, H, wide } = this.l, amb = ambientNow(), floor = Math.round(wide ? H * 0.86 : H * 0.6), x0 = wide ? Math.round(W * 0.7 - 247) : Math.max(0, Math.floor((W - 420) / 2)), u = wide ? 0 : clamp(Math.round(60 - (W - 214) / 2), 0, Math.max(0, 420 - W)), top = floor - 214, w = Math.min(420, W - Math.min(0, x0)), t = this.time;
     r.begin(0, 0);
     if (wide && (x0 > 0 || x0 + 420 < W)) for (let y = floor - 5; y > -160; y -= 160) r.imageAt('wand', 0, 0, W, 160, 0, y - 160);
     if (top > 0) { r.imageAt('wand', 0, 0, W, 160, 0, Math.max(0, top - 160)); for (const [x] of LAMPS) r.rectAt(x - u + x0 - 1, 0, 1, top, DARK, 0.8); }
     r.imageAt('tor', u, Math.max(0, -top), w, 245 - Math.max(0, -top), x0, Math.max(0, top));
+    this.weather!.each(t, (x, y, q, c, a) => r.rectAt(Math.round(x - u + x0), Math.round(y + top), q, q, c, a));
     for (let y = floor + 31; y < H; y += 26) r.imageAt('tor', u, 218, w, 26, x0, y);
     if (x0 > 0) for (let y = floor - 5; y < H; y += 36) for (const x of [x0 - 420, x0 + 420]) if (x < W) r.imageAt('tor', 0, 209, 420, 36, x, y);
     for (const [x, y] of LAMPS) r.light(x - u + x0, y + top, 70, [1, 0.72, 0.36], amb.lamp + 0.2, 0.7);
@@ -297,18 +314,24 @@ export class Cave {
   private wish(r: Renderer, g: Guest, i: number) {
     const { game } = this.o, w = game.s.wishes[i], p = this.l.guests[i];
     if (!w || w.who !== g.who) return;
-    const found = game.match(w), ready = found.every((x) => x !== null), n = w.need.length, bw = n * 20 + 4, pop = ease.back(clamp((g.t - 0.55) / 0.25)), bob = ready ? Math.round(Math.abs(Math.sin(this.time * 4)) * -2) : 0;
+    const found = game.match(w), ready = game.ready(i), n = w.need.length, bw = w.glow ? 38 : n * 20 + 4, pop = ease.back(clamp((g.t - 0.55) / 0.25)), bob = ready ? Math.round(Math.abs(Math.sin(this.time * 4)) * -2) : 0;
     if (pop < 0.3) return;
     const x = this.l.wide ? p.x + 20 + bw / 2 : p.x, y = this.l.wide ? p.y - 8 : p.y - (this.l.tight ? 40 : 43) + bob, edge = this.l.tight && i === 2 ? 14 : 2;
     if (this.l.wide) { box(r, x - bw / 2, y - 23 + bob, bw, 23, ready ? MINT : CREAM); r.rectAt(x - bw / 2 - 3, y - 12 + bob, 3, 3, INK); r.rectAt(x - bw / 2 - 2, y - 12 + bob, 3, 2, ready ? MINT : CREAM); }
     else { const over = Math.max(0, x + bw / 2 + edge - this.l.W); bubble(r, x, y, bw, 23, ready ? MINT : CREAM, -over); }
     const y0 = this.l.wide ? y - 11 + bob : y - 15, shift = this.l.wide ? 0 : -Math.max(0, x + bw / 2 + edge - this.l.W);
+    if (w.glow) {
+      const f = this.look('z-glut'), z = r.atlas.size(f), flick = 1 + 0.06 * Math.sin(this.time * 11 + i);
+      r.spriteAt(f, Math.round(x + shift - 9 + z.ox - z.w / 2), Math.round(y0 + z.oy - z.h / 2), { sy: flick });
+      if (ready) this.tick(r, x + shift + 9, y0); else r.text(`${w.glow}×`, Math.round(x + shift + 9), Math.round(y0), { color: INK, shadow: null, screen: true });
+    }
     w.need.forEach((q, j) => {
       const f = this.look(`m-${q.k}-${q.l}`), z = r.atlas.size(f), cx = x + shift + (j - (n - 1) / 2) * 20;
       r.spriteAt(f, Math.round(cx + z.ox - z.w / 2), Math.round(y0 + z.oy - z.h / 2));
-      if (found[j] !== null) { const cx2 = Math.round(cx + 5), cy = Math.round(y0 + 5); r.disc(cx2, cy, 5, 5, WHITE); r.disc(cx2, cy, 4, 4, LEAF); r.rectAt(cx2 - 2, cy, 1, 1, WHITE); r.rectAt(cx2 - 1, cy + 1, 1, 1, WHITE); r.rectAt(cx2, cy, 1, 1, WHITE); r.rectAt(cx2 + 1, cy - 1, 1, 1, WHITE); }
+      if (found[j] !== null) this.tick(r, cx + 5, y0 + 5);
     });
   }
+  private tick(r: Renderer, x: number, y: number) { x = Math.round(x); y = Math.round(y); r.disc(x, y, 5, 5, WHITE); r.disc(x, y, 4, 4, LEAF); r.rectAt(x - 2, y, 1, 1, WHITE); r.rectAt(x - 1, y + 1, 1, 1, WHITE); r.rectAt(x, y, 1, 1, WHITE); r.rectAt(x + 1, y - 1, 1, 1, WHITE); }
   private chests(r: Renderer) {
     const { game } = this.o;
     CHESTS.forEach((c, i) => {

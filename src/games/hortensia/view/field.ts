@@ -14,6 +14,8 @@ export interface FieldHooks {
   /** Let go outside the board. True when somebody took it. */
   give?(from: number, x: number, y: number): boolean;
   tap(i: number): void;
+  /** A second tap on the same thing fetches its nearest twin. */
+  quick?: boolean;
   sound(name: 'nehmen' | 'legen' | 'nein' | 'legte' | 'glut' | 'geroell' | 'bruch', pitch?: number): void;
   haptic(kind: 'tick' | 'bump' | 'thud'): void;
 }
@@ -32,19 +34,25 @@ export class Field {
   /** Cells that visitors are waiting for. */
   wanted = new Set<number>();
   drag: { touch: Touch; from: number; x: number; y: number; far: boolean } | null = null;
+  /** Something in the hand that is not on the board yet. */
+  cargo: { item: Item; x: number; y: number } | null = null;
   private poses = new WeakMap<Item, Pose>(); private ghosts: Ghost[] = []; private plan: { t: number; run(): void }[] = [];
   private rubble: number[]; private shake: number[];
   private preview: { key: string; steps: number[] } = { key: '', steps: [] };
   time = 0;
+  /** Colour of the rubble. */
+  tint: Rgb | undefined;
 
   constructor(public board: Board, private on: FieldHooks) { this.rubble = [...board.rubble]; this.shake = board.rubble.map(() => 0); }
   /** Another board, or the same one after an undo. */
-  reset(board: Board) { this.board = board; this.rubble = [...board.rubble]; this.shake = board.rubble.map(() => 0); this.ghosts = []; this.plan = []; this.sel = -1; this.drag = null; this.hint = null; this.poses = new WeakMap(); }
+  reset(board: Board) { this.board = board; this.rubble = [...board.rubble]; this.shake = board.rubble.map(() => 0); this.ghosts = []; this.plan = []; this.sel = -1; this.drag = null; this.cargo = null; this.hint = null; this.poses = new WeakMap(); }
   layout(x: number, y: number, c: number) { const moved = this.x !== x || this.y !== y || this.c !== c; this.x = x; this.y = y; this.c = c; if (moved) this.poses = new WeakMap(); }
   get w() { return this.board.w * this.c; }
   get h() { return this.board.h * this.c; }
   get busy() { return this.plan.length > 0 || this.ghosts.length > 0; }
 
+  /** What is left of the rubble as far as the screen has got. */
+  cover(i: number) { return this.rubble[i]; }
   mid(i: number): [number, number] { return [this.x + ((i % this.board.w) + 0.5) * this.c, this.y + (Math.floor(i / this.board.w) + 0.5) * this.c]; }
   at(x: number, y: number) { const cx = Math.floor((x - this.x) / this.c), cy = Math.floor((y - this.y) / this.c); return cx < 0 || cy < 0 || cx >= this.board.w || cy >= this.board.h ? -1 : cy * this.board.w + cx; }
   private pose(item: Item, i: number) {
@@ -69,11 +77,8 @@ export class Field {
     this.on.fx.burst(from[0], from[1], 4, tones, 30);
     this.on.fx.burst(x, y, 9 + first * 2, tones, 58 + first * 5); this.on.fx.wave(x, y, this.c * 0.8, WHITE, 0.3);
     this.on.sound('legte', first); this.on.haptic('tick');
-    const step = 0.26, hits = [...m.hits], near = (at: number) => hits.splice(0, at);
-    // The hits come in groups: one after the first merge, one after each step.
-    const per = this.board.around(m.at).filter((i) => hits.some((h) => h.i === i)).length;
-    const groups: Merge['hits'][] = []; for (let s = 0; s <= m.steps.length; s++) { const seen = new Set<number>(); let n = 0; while (n < hits.length && !seen.has(hits[n].i) && n < per) seen.add(hits[n++].i); groups.push(near(n)); }
-    this.crack(groups[0]);
+    const step = 0.26, group = (n: number) => m.hits.filter((h) => h.n === n);
+    this.crack(group(0));
     m.steps.forEach((s, n) => {
       const g: Item = { k, l: s.l - 1 }, [gx, gy] = this.mid(s.from);
       this.ghosts.push({ item: g, x: gx, y: gy, to: item, wait: step * n + 0.12, t: 0, time: step - 0.12 });
@@ -83,7 +88,7 @@ export class Field {
         this.on.fx.burst(px, py, 14 + n * 6, [...FIRE, ...tones], 80 + n * 18, { life: 0.7 }); this.on.fx.wave(px, py, this.c * (1 + n * 0.25), GOLD, 0.35);
         this.on.fx.say(`${n + 2}×`, px, py - this.c * 0.5, FIRE[Math.min(3, n)], { scale: n > 1 ? 2 : 1, time: 0.6 });
         this.on.sound('glut', n); this.on.haptic(n > 1 ? 'thud' : 'bump');
-        this.crack(groups[n + 1]);
+        this.crack(group(n + 1));
       } });
     });
     return step * m.steps.length;
@@ -125,14 +130,21 @@ export class Field {
     this.on.sound('nein');
   }
   /** Lets go without doing anything. */
-  cancel() { this.drag = null; }
+  cancel() { this.drag = null; this.cargo = null; }
   private get lift() { return 9; }
   /** Two taps do the same as one drag. */
   private poke(i: number) {
     const s = this.sel;
     if (s >= 0 && s !== i && this.target(s, i)) { this.sel = -1; if (!this.board.cells[i]) { this.on.act(s, i); return; } if (this.board.canMerge(s, i) || this.special(s)) { this.on.act(s, i); return; } }
+    const twin = s === i && this.on.quick ? this.twin(i) : null;
+    if (twin) { this.sel = -1; this.on.act(...twin); return; }
     this.sel = s === i || !this.board.cells[i] ? -1 : i;
     this.on.tap(i);
+  }
+  /** The nearest thing that goes with this one, brought here; if it hangs in a web, this one goes there. */
+  private twin(i: number): [number, number] | null {
+    const b = this.board, w = b.w, d = (j: number) => Math.hypot((j % w) - (i % w), Math.floor(j / w) - Math.floor(i / w)), best = (list: number[]) => list.sort((p, q) => d(p) - d(q))[0], all = b.cells.map((_, j) => j), here = best(all.filter((j) => b.canMerge(j, i))), there = best(all.filter((j) => b.canMerge(i, j)));
+    return here !== undefined ? [here, i] : there !== undefined ? [i, there] : null;
   }
   private special(i: number) { const k = this.board.cells[i]?.k; return k === 'funke' || k === 'schere'; }
 
@@ -161,6 +173,11 @@ export class Field {
     if (this.preview.key !== key) this.preview = { key, steps: this.board.canMerge(from, to) ? this.board.copy().merge(from, to).steps.map((s) => s.from) : [] };
     return this.preview.steps;
   }
+  private lookFor(item: Item, to: number) {
+    const key = `${item.k}${item.l}>${to}`, t = this.board.cells[to];
+    if (this.preview.key !== key) this.preview = { key, steps: t && this.board.fits(item, t) ? this.board.copy().lay(item, to).steps.map((s) => s.from) : [] };
+    return this.preview.steps;
+  }
 
   private thing(r: Renderer, k: Item['k'], l: number, x: number, y: number, s = 1, o: { sy?: number; rot?: number; alpha?: number } = {}) {
     const f = this.on.look(`g-${k}-${l}`), z = r.atlas.size(f);
@@ -169,11 +186,11 @@ export class Field {
   }
   /** Everything on the board. Draw inside `onTop`. */
   draw(r: Renderer) {
-    const { board: b, c, time } = this, d = this.drag, over = d?.far ? this.at(d.x, d.y) : -1, held = d?.far ? b.cells[d.from] : null;
+    const { board: b, c, time } = this, d = this.drag, q = this.cargo, over = q ? this.at(q.x, q.y) : d?.far ? this.at(d.x, d.y) : -1, held = q ? q.item : d?.far ? b.cells[d.from] : null, from = q ? -1 : (d?.from ?? -1);
     const blink = 0.5 + 0.5 * Math.sin(time * 5);
-    for (const i of this.wanted) if (b.cells[i] && i !== d?.from) { const [x, y] = this.mid(i); r.rectAt(x - c / 2 + 2, y - c / 2 + 2, c - 4, c - 4, GREEN, 0.16 + 0.12 * blink); }
-    if (held && over >= 0 && over !== d!.from) {
-      const [x, y] = this.mid(over), ok = b.canMerge(d!.from, over) || (!!b.cells[over] && this.special(d!.from) && b.cells[over]!.k !== held.k), steps = this.look(d!.from, over);
+    for (const i of this.wanted) if (b.cells[i] && i !== from) { const [x, y] = this.mid(i); r.rectAt(x - c / 2 + 2, y - c / 2 + 2, c - 4, c - 4, GREEN, 0.16 + 0.12 * blink); }
+    if (held && over >= 0 && over !== from) {
+      const [x, y] = this.mid(over), t = b.cells[over], ok = !!t && (b.fits(held, t) || ((held.k === 'funke' || held.k === 'schere') && t.k !== held.k)), steps = q ? this.lookFor(held, over) : this.look(from, over);
       if (!b.rubble[over]) r.rectAt(x - c / 2 + 1, y - c / 2 + 1, c - 2, c - 2, ok ? GOLD : WHITE, ok ? 0.42 : 0.16);
       steps.forEach((s, n) => { const [sx, sy] = this.mid(s); r.rectAt(sx - c / 2 + 1, sy - c / 2 + 1, c - 2, c - 2, FIRE[Math.min(3, n + 1)], 0.3 + 0.14 * blink); });
     }
@@ -181,10 +198,10 @@ export class Field {
     for (let i = 0; i < b.cells.length; i++) {
       const [x, y] = this.mid(i), it = b.cells[i], rub = this.rubble[i];
       if (rub) {
-        const f = this.on.look(rub === ROCK ? 'fels' : rub > 1 ? 'schutt-2' : 'schutt-1'), z = r.atlas.size(f), q = this.shake[i] > 0 ? Math.round(Math.sin(this.shake[i] * 60) * 1.6) : 0;
-        r.spriteAt(f, Math.round(x + z.ox - z.w / 2) + q, Math.round(y + z.oy - z.h / 2 + (rub === ROCK ? 0 : 2)), { flip: rub !== ROCK && (i * 7 + (i >> 2)) % 2 > 0 });
+        const f = this.on.look(rub === ROCK ? 'fels' : `schutt-${Math.min(3, rub)}`), z = r.atlas.size(f), q = this.shake[i] > 0 ? Math.round(Math.sin(this.shake[i] * 60) * 1.6) : 0;
+        r.spriteAt(f, Math.round(x + z.ox - z.w / 2) + q, Math.round(y + z.oy - z.h / 2 + (rub === ROCK ? 0 : 2)), { flip: rub !== ROCK && (i * 7 + (i >> 2)) % 2 > 0, tint: this.tint });
       }
-      if (!it || (held && i === d!.from)) continue;
+      if (!it || (held && i === from)) continue;
       const p = this.pose(it, i);
       if (p.wait > 0) continue;
       const pop = p.pop < 0.4 ? ease.back(clamp(p.pop / 0.28)) : 1, squash = p.pop < 0.5 ? 1 + Math.sin(p.pop * 26) * 0.16 * (1 - p.pop / 0.5) : 1;
@@ -200,7 +217,7 @@ export class Field {
       const p = this.poses.get(g.to), k = g.wait > 0 ? 0 : (g.t / g.time) ** 2, tx = p?.x ?? g.x, ty = p?.y ?? g.y, heat = g.wait > 0 && g.wait < 0.16 ? 1.12 : 1;
       this.thing(r, g.item.k, g.item.l, g.x + (tx - g.x) * k, g.y + (ty - g.y) * k, heat);
     }
-    if (held) this.thing(r, held.k, held.l, d!.x, d!.y - this.lift, 1.2);
+    if (held) this.thing(r, held.k, held.l, (q ?? d)!.x, (q ?? d)!.y - this.lift, 1.2);
   }
   /** Warm light where the glow runs, for the lit layer. */
   lights(r: Renderer) {

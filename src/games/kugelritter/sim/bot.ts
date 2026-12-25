@@ -9,7 +9,7 @@ export class Bot {
   private off = [0, 0]; private aim = [18, 18]; private wind = 0;
   constructor(private skill = 0.7, private rnd: () => number = Math.random) {}
   step(w: World, dt: number) {
-    if (w.phase === 'choose') { w.choose(w.offers()[0]); return; }
+    if (w.phase === 'choose') { if (w.gifts) { w.pick(w.gifts[0]); return; } w.choose(w.offers()[0]); return; }
     if (w.waiting && w.waiting.y > READY.y - 5) { if (!w.charging) { w.charge(true); this.wind = 0.15 + this.rnd() * 0.9; } else if ((this.wind -= dt) <= 0) w.charge(false); }
     for (const [i, side] of ([1, -1] as const).entries()) {
       if (this.off[i] > 0) { if ((this.off[i] -= dt) <= 0) w.press(side, false); continue; }

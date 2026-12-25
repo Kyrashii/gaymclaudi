@@ -1,13 +1,15 @@
 import { topOf, type Kind } from './data';
 
 export interface Item { k: Kind; l: number; /** Caught in a cobweb: cannot be moved, but something equal can be laid on it. */ web?: boolean }
-export interface Merge { at: number; /** Neighbours that were pulled in one after the other, with the level they made. */ steps: { from: number; l: number }[]; /** Rubble that was hit and what is left of it. */ hits: { i: number; left: number }[] }
-/** Rubble of this strength never breaks. */
+export interface Merge { at: number; /** Neighbours that were pulled in one after the other, with the level they made. */ steps: { from: number; l: number }[]; /** Rubble that was hit and what is left of it. `n` counts the links: 0 is the merge itself. */ hits: { i: number; left: number; n: number }[] }
+/** Rubble of this strength never breaks, except in the mine. */
 export const ROCK = 9;
+/** Links a glow needs in the mine before it blasts rock. */
+export const BLAST = 3;
 
 /** The rules of laying together. The cave and the puzzle box both use them. */
 export class Board {
-  constructor(readonly w: number, readonly h: number, public cells: (Item | null)[], public rubble: number[]) {}
+  constructor(readonly w: number, readonly h: number, public cells: (Item | null)[], public rubble: number[], /** In the mine a glow also hits the corners, and a long one blasts rock. */ readonly mine = false) {}
 
   /** Up, right, down, left: always in this order, so a glow can be planned. */
   around(i: number) {
@@ -29,6 +31,8 @@ export class Board {
     this.cells[from] = null;
     return this.raise(to, a.l + 1);
   }
+  /** Lays something that is not on the board yet on an equal thing. */
+  lay(item: Item, to: number): Merge { return this.raise(to, item.l + 1); }
   /** Lifts the thing on `at` to level `l` and lets the glow run. */
   raise(at: number, l: number): Merge {
     const k = this.cells[at]!.k, made: Merge = { at, steps: [], hits: [] };
@@ -44,7 +48,17 @@ export class Board {
     }
   }
   private shake(at: number, made: Merge) {
-    for (const i of this.around(at)) if (this.rubble[i] && this.rubble[i] < ROCK) made.hits.push({ i, left: --this.rubble[i] });
+    const n = made.steps.length;
+    for (const i of this.mine && n ? this.near(at) : this.around(at)) {
+      if (this.rubble[i] && this.rubble[i] < ROCK) made.hits.push({ i, left: --this.rubble[i], n });
+      else if (this.mine && this.rubble[i] === ROCK && n + 1 >= BLAST) made.hits.push({ i, left: (this.rubble[i] = 0), n });
+    }
+  }
+  /** All eight neighbours. */
+  near(i: number) {
+    const x = i % this.w, y = Math.floor(i / this.w), out: number[] = [];
+    for (let v = Math.max(0, y - 1); v <= Math.min(this.h - 1, y + 1); v++) for (let u = Math.max(0, x - 1); u <= Math.min(this.w - 1, x + 1); u++) if (u !== x || v !== y) out.push(v * this.w + u);
+    return out;
   }
 
   /** Free cell closest to `from`, or -1. */
@@ -68,5 +82,5 @@ export class Board {
     }
     return best;
   }
-  copy() { return new Board(this.w, this.h, this.cells.map((c) => c && { ...c }), [...this.rubble]); }
+  copy() { return new Board(this.w, this.h, this.cells.map((c) => c && { ...c }), [...this.rubble], this.mine); }
 }

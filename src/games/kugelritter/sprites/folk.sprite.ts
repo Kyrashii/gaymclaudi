@@ -47,6 +47,14 @@ export const HOSTS: Record<string, (k: Kit) => Live> = {
     const arms = [-1, 1].map((s) => { const q = k.group([0.55 * s, 0.6, 0.2], k.ball(0.17, m, [0.1 * s, 0, 0.05], [1.2, 0.8, 1])); g.add(q); return q; });
     return { root: k.group([0, 0, 0], g), pose: (a) => { g.position.y = 0.3 + sin(a) * 0.07; g.rotation.z = cos(a) * 0.05; arms.forEach((q, i) => (q.position.y = 0.6 + sin(a + i * 2) * 0.12)); } };
   },
+  mond(k) {
+    const m = k.mat('#ffe08a', { glow: 0.25 }), crater = k.mat('#f4c266'), cap = k.mat('#6a78d0'), stripe = k.mat('#aebcff'), pom = k.mat('#fff6ea'), puff = k.mat('#fff4f8'), low = k.mat('#e0bce4');
+    const g = k.group([0, 0.92, 0]), pits = [[-0.62, 0.42, 0.45], [0.55, -0.45, 0.55], [0.72, 0.2, 0.35], [-0.45, -0.62, 0.45]];
+    g.add(k.sdf(S.egg(0, 0, 0, 0.82, 0.8, 0.7), (x, y, z) => (pits.some(([a, b, c]) => Math.hypot(x - a, y - b, z - c) < 0.2) ? crater : m), [[-1, -1, -0.9], [1, 1, 0.9]]), face(k, { x: 0.29, y: 0.02, z: 0.64, r: 0.14, sleepy: m, blush: '#ff9d86', mouth: 'smile' }), k.ball(0.12, crater, [0, -0.1, 0.72], [1.1, 0.9, 0.8]));
+    const hat = k.group([0.05, 0.5, -0.02], k.lathe([[0.68, 0], [0.7, 0.13], [0.55, 0.32], [0.36, 0.52], [0.2, 0.68]], (_x, y) => (y < 0.14 ? pom : ((y * 5) % 1) < 0.45 ? stripe : cap)), k.sdf(S.melt(0.06, S.limb([0, 0.6, 0], [0.42, 0.72, 0.05], 0.22, 0.15), S.limb([0.42, 0.72, 0.05], [0.72, 0.36, 0.12], 0.15, 0.08)), (x) => (((x * 5 + 9) % 1) < 0.45 ? stripe : cap), [[-0.35, 0.05, -0.35], [0.95, 1, 0.4]], 0.04), k.ball(0.15, pom, [0.76, 0.24, 0.14])); hat.rotation.z = -0.12; hat.scale.set(1, 0.88, 1); g.add(hat);
+    const bed = k.sdf(S.melt(0.12, S.ball(-0.62, 0.1, 0.15, 0.36), S.ball(0, 0.05, 0.3, 0.42), S.ball(0.64, 0.1, 0.12, 0.36), S.ball(-0.3, 0, 0.35, 0.35), S.ball(0.34, 0, 0.35, 0.35)), (_x, y) => (y < 0.02 ? low : puff), [[-1.1, -0.5, -0.4], [1.1, 0.6, 0.9]]);
+    return { root: k.group([0, 0, 0], g, bed), pose: (a) => { g.rotation.z = sin(a) * 0.07; g.position.y = 0.92 + cos(a) * 0.03; } };
+  },
   zwerg(k) {
     const skin = k.mat('#f0b894'), beard = k.mat('#d9683f'), helm = k.mat('#8b93a8'), rimM = k.mat('#e8b04a', { weight: 1.6 }), apron = k.mat('#6a4a58'), lamp = k.mat('#fff0a8', { glow: 1, weight: 3 });
     const g = k.group(), head = k.group([0, 1.16, 0.06]);

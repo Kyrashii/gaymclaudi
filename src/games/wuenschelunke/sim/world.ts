@@ -4,19 +4,20 @@ import { CHARGE, HALF, QUAK_R, REACH, newHero, pricked, stepHero, tall, Terrain,
 import { guarded, hidden, KINDS, spawn, stepFoe, touches, type Foe } from './foes';
 import { CH, CW, Cell, T, type Item, type Room } from './room';
 import { outside } from './solver';
-import { maxHp, need, skillsOf, type State, type Tad } from './state';
+import { lostIn, type LostSpot } from './lost';
+import { folkOf, maxHp, need, skillsOf, type State, type Tad } from './state';
 import { WORLD_W } from '../data/rooms';
 
 export interface Shot { kind: string; x: number; y: number; vx: number; vy: number; r: number; life: number; age: number; g?: number; /** A tongue pops it. */ soft?: boolean; wave?: boolean; /** Flies through walls. */ ghost?: boolean; bounce?: boolean; wait?: number }
 export interface Coin { x: number; y: number; vx: number; vy: number; n: number; age: number; rest: boolean; heart?: boolean }
 export interface Jet { x: number; y: number; wait: number; age: number }
 export type EvName = HeroEvent | 'hop' | 'spore' | 'pop' | 'spit' | 'flap' | 'blow' | 'quiek' | 'steam' | 'snap' | 'dive' | 'dig' | 'bossjump' | 'bossland' | 'bosscast' | 'splashbig' | 'dizzy' | 'orb' | 'dark' | 'glint' | 'suck' | 'peck' | 'clack' | 'wings' | 'gust'
-  | 'hit' | 'clank' | 'gulp' | 'burst' | 'ouch' | 'thorn' | 'dead' | 'back' | 'coin' | 'heal' | 'funke' | 'pot' | 'item' | 'room' | 'rest' | 'bosswake' | 'bosshit' | 'bossdown' | 'bossend' | 'jet' | 'bucket' | 'popped';
+  | 'hit' | 'clank' | 'gulp' | 'burst' | 'ouch' | 'thorn' | 'dead' | 'back' | 'coin' | 'heal' | 'funke' | 'pot' | 'item' | 'room' | 'rest' | 'bosswake' | 'bosshit' | 'bossdown' | 'bossend' | 'jet' | 'bucket' | 'popped' | 'lost';
 export interface Ev { t: EvName; x: number; y: number; n?: number; kind?: string; item?: Item; tiles?: number[] }
 export type Near = { t: 'lily' | 'bucket' | 'folk' | 'sign'; n: number; x: number; y: number };
 
 export class World {
-  room!: Room; terrain!: Terrain; hero: Hero; skills: Skills;
+  room!: Room; /** Who is here today. */ folk: Room['folk'] = []; /** Something big from above that lies in this room. */ lost: LostSpot | null = null; terrain!: Terrain; hero: Hero; skills: Skills;
   foes: Foe[] = []; shots: Shot[] = []; coins: Coin[] = []; jets: Jet[] = []; boss: Boss | null = null; pots: { x: number; y: number; id: string }[] = [];
   events: Ev[] = []; time = 0; inv = 0; lashId = 0; dead = 0; quakT = 9; freeze = 0;
   /** Foes and pots that are gone until the next rest. */
@@ -38,7 +39,7 @@ export class World {
   /* ------------------------------------------------------------ rooms */
   enter(r: Room, h: Hero) {
     const s = this.s, broken = s.broken[r.id];
-    this.room = r; this.hero = h; this.shots = []; this.coins = []; this.jets = [];
+    this.room = r; this.folk = folkOf(r, s); this.lost = lostIn(r, s.mirror); this.hero = h; this.shots = []; this.coins = []; this.jets = [];
     let cells = r.cells;
     if (broken?.length) { cells = cells.slice(); const wet = (i: number) => [i - 1, i + 1, i - r.w].some((j) => r.cells[j] === Cell.Water); for (const i of broken) cells[i] = wet(i) ? Cell.Water : Cell.Air; }
     this.terrain = new Terrain(r, cells, this.skills.glow);
@@ -69,7 +70,7 @@ export class World {
     const h = this.hero, r = this.room; if (!h.ground || this.dead || this.boss?.awake) return null;
     let best: Near | null = null, q = 24;
     const look = (t: Near['t'], list: { x: number; y: number }[], reach = 24) => list.forEach((p, n) => { const d = Math.abs(p.x - h.x); if (d < Math.min(q, reach) && Math.abs(p.y - h.y) < 20) { q = d; best = { t, n, x: p.x, y: p.y }; } });
-    look('folk', r.folk); look('lily', r.lilies, 16); look('bucket', r.buckets, 18); look('sign', r.signs, 18);
+    look('folk', this.folk); look('lily', r.lilies, 16); look('bucket', r.buckets, 18); look('sign', r.signs, 18);
     return best;
   }
 
@@ -171,6 +172,7 @@ export class World {
     this.fight(dt);
     this.fly(dt);
     this.collect(dt);
+    const q = this.lost; if (q && h.ground && !s.lost.includes(q.what) && Math.abs(q.x - h.x) < 24 && Math.abs(q.y - h.y) < 20) { s.lost.push(q.what); this.say('lost', q.x, q.y - 26); this.pay(q.x, q.y - 30, 12); }
     this.look();
     s.here = { room: this.room.id, x: this.safe.x, y: this.safe.y };
   }

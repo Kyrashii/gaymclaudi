@@ -1,6 +1,6 @@
 import type { TableId } from './table';
 
-export const TABLE_ORDER: TableId[] = ['wald', 'teich', 'uhr', 'spuk', 'drache'];
+export const TABLE_ORDER: TableId[] = ['wald', 'teich', 'uhr', 'spuk', 'drache', 'himmel'];
 
 /** One thing a mission asks for. `any` lights all shots at once, otherwise each one has to be made. */
 export type Step =
@@ -49,7 +49,7 @@ export const INFO: Record<TableId, TableInfo> = {
       { id: 'raeder', name: 'Rad ab', text: 'Mir sind Zahnräder heruntergefallen. Alle. Schon wieder.', done: 'Passt, wackelt und tickt.', time: 95, steps: [collect('Sammle Zahnräder', 'zahnrad', 5)] },
       { id: 'aufziehen', name: 'Aufziehen, bitte', text: 'Der Turm geht nach. Dreh, so viel du kannst!', done: 'Jetzt geht er vor. Auch schön.', time: 95, steps: [count('Dreh die Drehkreuze', 'dreh', 20)] },
       { id: 'kaefer', name: 'Käfer im System', text: 'Aufziehkäfer knabbern am Getriebe. Lass sie ablaufen.', done: 'Tick, tack, still.', time: 95, steps: [shoo('Stoppe Aufziehkäfer', 5)] },
-      { id: 'fahrt', name: 'Alle Wege nach oben', text: 'Prüf für mich Aufzug, Federbahn und Kettenzug. Einer davon ist sicher.', done: 'Alle drei? Ich hatte auf einen gehofft!', time: 130, steps: [shots('Aufzug und Federbahn', 'schacht', 'feder'), shots('Und noch der Kettenzug', 'kette')] },
+      { id: 'fahrt', name: 'Alle Wege nach oben', text: 'Prüf für mich Aufzug, Federbahn und Kettenzug. Einer davon ist sicher.', done: 'Alle drei? Ich hatte auf einen gehofft!', time: 180, steps: [shots('Aufzug und Federbahn', 'schacht', 'feder'), shots('Und noch der Kettenzug', 'kette')] },
       { id: 'zaehne', name: 'Zahnarzt', text: 'Zwei Zähne wackeln, zwei Ziffern klemmen. Bitte einmal kräftig.', done: 'Sagen Sie mal Ahhh. Perfekt.', time: 155, steps: [count('Klopf die Zahnreihe', 'zahn', 2), count('Lös die Ziffern', 'ziffer', 2)] },
       { id: 'schlag', name: 'Fünf vor zwölf', text: 'Schwing dich auf die Räder und bring mir die goldene Feder.', done: 'Pünktlich! Zum ersten Mal seit 1804.', time: 155, steps: [count('Lass dich von Rädern werfen', 'rad', 8), collect('Fang die Federn', 'feder', 2), shots('Zur Uhrwerkstür', 'auftrag')] },
     ],
@@ -73,10 +73,61 @@ export const INFO: Record<TableId, TableInfo> = {
       { id: 'teufel', name: 'Funkenflug', text: 'Die Funkenteufelchen kokeln meine Werkbank an. Puste sie aus!', done: 'Fffft. Aus.', time: 100, steps: [shoo('Puste Funkenteufelchen aus', 6)] },
       { id: 'kanone', name: 'Probeschuss', text: 'Neue Kanone, keine Freiwilligen. Du siehst sehr rund aus.', done: 'Flugbahn: krumm. Landung: Ansichtssache.', time: 170, steps: [shots('Lad dich in die Zwergenkanone', 'kanone'), shots('Und über die Lavabrücke', 'lava')] },
       { id: 'erz', name: 'Unter Tage', text: 'In der Ader steckt gutes Erz. Klopfen, sammeln, fertig.', done: 'Daraus schmied ich dir was Feines.', time: 120, steps: [count('Klopf an die Erzader', 'erz', 3), collect('Sammle Erz', 'erz', 4)] },
-      { id: 'dampf', name: 'Dampf ablassen', text: 'Der Berg hat Blähungen. Drei Schlote müssen frei!', done: 'Aaah. Sagt der Berg. Ich natürlich nicht.', time: 195, steps: [shots('Dampfschlot, Klamm und Kamin', 'schlot', 'klamm', 'kamin'), shots('Zurück zur Schmiede', 'auftrag')] },
+      { id: 'dampf', name: 'Dampf ablassen', text: 'Der Berg hat Blähungen. Drei Schlote müssen frei!', done: 'Aaah. Sagt der Berg. Ich natürlich nicht.', time: 240, steps: [shots('Dampfschlot, Klamm und Kamin', 'schlot', 'klamm', 'kamin'), shots('Zurück zur Schmiede', 'auftrag')] },
+    ],
+  },
+  himmel: {
+    name: 'Wolkenschloss', line: 'Ganz oben. Hier landet alles, was glitzert.', host: 'mond', hostName: 'Onkel Mond', boss: 'elster', bossName: 'Klaudia Klau', bossLine: 'Geklaut? Gefunden! Und zwar auf deinem Kopf, Kügelchen!', bossWon: 'Sie steht dir sowieso besser. Darf ich wenigstens die Schachtel behalten?', bossTip: 'Schieß ihr erst die Juwelen weg. Dann sieht sie Sternchen und ist dran.', bossHp: 7, gem: 'Diamant', wicht: 'Wolkenlämmer', item: 'sternstueck',
+    missions: [
+      { id: 'sterne', name: 'Sternenputz', text: 'Mir sind Sterne heruntergepurzelt. Ich zähle immer nur bis vier.', done: 'Eins, zwei, drei … gääähn … alle!', time: 95, steps: [collect('Sammle Sterne', 'sternstueck', 5)] },
+      { id: 'laemmer', name: 'Schäfchen zählen', text: 'Ohne Schäfchen kann ich nicht einschlafen. Schubs sie über den Zaun!', done: 'Sechs Schäfchen. Schnarch. Was? Bin wach!', time: 100, steps: [shoo('Schubs Wolkenlämmer', 6)] },
+      { id: 'huepfen', name: 'Wolkenhüpfen', text: 'Wolken müssen aufgeschüttelt werden, sonst regnet es Klumpen.', done: 'So fluffig waren sie noch nie.', time: 95, steps: [count('Hüpf auf den Wolken', 'bumper', 18)] },
+      { id: 'farben', name: 'Alle Farben', text: 'Rutsch den Regenbogen blank und dann die Sternschnuppe gleich mit.', done: 'Sogar das Lila glänzt wieder!', time: 200, steps: [shots('Über den Regenbogen', 'regenbogen'), shots('Und auf die Sternschnuppe', 'schnuppe')] },
+      { id: 'wind', name: 'Rückenwind', text: 'Der Aufwind klemmt. Einmal hindurch und die Windräder anwerfen.', done: 'Hui! Jetzt fliegt meine Schlafmütze.', time: 150, steps: [shots('Hinauf mit dem Aufwind', 'aufwind'), count('Dreh die Windräder', 'dreh', 15)] },
+      { id: 'glocken', name: 'Gutenachtlied', text: 'Läute die Glocken, fang die Töne und bring sie mir ans Bett.', done: 'La, le, lu … den Rest summe ich.', time: 170, steps: [count('Läute das Glockenspiel', 'glocke', 3), collect('Fang die Töne', 'ton', 3), shots('Ab ins Mondbett', 'auftrag')] },
     ],
   },
 };
+
+/* ------------------------------------------------ gifts, for the rest of one game */
+export type BoonId = 'lang' | 'leicht' | 'gold' | 'flink' | 'magnet' | 'zeit' | 'kombo' | 'netz' | 'wucht' | 'schwester' | 'feder' | 'stern' | 'puls' | 'kugel';
+export const BOONS: Record<BoonId, { name: string; text: string; icon: string }> = {
+  lang: { name: 'Lange Flipper', text: 'Alle Flipper reichen ein Stück weiter.', icon: 'flipper' },
+  leicht: { name: 'Mondstaub', text: 'Alles fällt etwas langsamer.', icon: 'mond' },
+  gold: { name: 'Goldene Beulen', text: 'Jeder sechste Hüpfer spuckt eine Münze aus.', icon: 'beutel' },
+  flink: { name: 'Flinke Finger', text: 'Jeder dritte Treffer zählt im Auftrag doppelt.', icon: 'blitz' },
+  magnet: { name: 'Magnetherz', text: 'Was man sammeln kann, fliegt dir entgegen.', icon: 'magnet' },
+  zeit: { name: 'Zweite Sanduhr', text: 'Aufträge dauern ein Drittel länger.', icon: 'sanduhr' },
+  kombo: { name: 'Langer Atem', text: 'Kombos halten doppelt so lange.', icon: 'flamme' },
+  netz: { name: 'Flickzeug', text: 'Jeder getroffene Pfeil spannt das Netz für 3 Sekunden.', icon: 'netz' },
+  wucht: { name: 'Dickkopf', text: 'Treffer beim Boss wirken stärker.', icon: 'rempler' },
+  schwester: { name: 'Zu zweit', text: 'Bei jeder neuen Kugel rollt eine Schwester mit.', icon: 'horn' },
+  feder: { name: 'Fleißige Federn', text: 'Die Außenfedern spannen sich nach 30 Sekunden neu.', icon: 'feder' },
+  stern: { name: 'Sternenglanz', text: 'Alle Punkte zählen 30 % mehr.', icon: 'stern' },
+  puls: { name: 'Hüpfpulver', text: 'Hüpfer geben viermal so viele Punkte.', icon: 'puls' },
+  kugel: { name: 'Ersatzpanzer', text: 'Sofort eine Kugel mehr.', icon: 'herz' },
+};
+
+/* ------------------------------------------------ the roll of the day */
+export type TwistId = 'mond' | 'riesen' | 'nacht' | 'gewusel' | 'regen' | 'familie' | 'einzel' | 'gaben';
+export const TWISTS: Record<TwistId, { name: string; text: string; icon: string }> = {
+  mond: { name: 'Mondschwere', text: 'Rollo fällt wie eine Feder.', icon: 'mond' },
+  riesen: { name: 'Riesenflipper', text: 'Die Flipper sind heute länger.', icon: 'flipper' },
+  nacht: { name: 'Stockfinster', text: 'Weniger Zeit, dafür 50 % mehr Punkte.', icon: 'stern' },
+  gewusel: { name: 'Gewusel', text: 'Viel mehr kleine Besucher, jeder zählt dreifach.', icon: 'puls' },
+  regen: { name: 'Münzregen', text: 'Überall purzeln Münzen.', icon: 'beutel' },
+  familie: { name: 'Familientag', text: 'Mit jeder Kugel rollt eine Schwester los.', icon: 'horn' },
+  einzel: { name: 'Alles auf eine', text: 'Nur eine Kugel, aber alles zählt doppelt.', icon: 'herz' },
+  gaben: { name: 'Geschenketag', text: 'Du startest mit zwei Gaben.', icon: 'blitz' },
+};
+export interface Daily { day: string; table: TableId; twists: [TwistId, TwistId]; seed: number; goal: number }
+/** The same table and rules for everybody on one day, given as 2026-12-25. */
+export function dailyFor(day: string): Daily {
+  let h = 2166136261; for (const c of day) h = Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0;
+  const next = (n: number) => { h = Math.imul(h ^ (h >>> 15), 2246822507) >>> 0; h = (h ^ (h >>> 13)) >>> 0; return h % n; };
+  const table = TABLE_ORDER[next(TABLE_ORDER.length)], all = Object.keys(TWISTS) as TwistId[], a = all.splice(next(all.length), 1)[0], b = all[next(all.length)];
+  return { day, table, twists: [a, b], seed: next(1e9) + 1, goal: a === 'einzel' || b === 'einzel' ? 150000 : 250000 };
+}
 
 /* ------------------------------------------------ armour */
 export type ArmorId = 'eisen' | 'kupfer' | 'feder' | 'igel' | 'magnet' | 'glut' | 'geist' | 'krone';
@@ -107,7 +158,7 @@ export const UPS: Record<UpId, { name: string; text: string; costs: number[]; ic
 /* ------------------------------------------------ crests */
 export interface RunStats { score: number; missions: number; combo: number; jackpots: number; spins: number; shoos: number; siblings: number; bossWon: boolean; bossClean: boolean; hard: boolean; lanes: number }
 export interface Crest { id: string; name: string; text: string; ok(r: RunStats, done: number): boolean }
-export const SCORE_GOALS: Record<TableId, [number, number]> = { wald: [400000, 1500000], teich: [450000, 1800000], uhr: [350000, 1500000], spuk: [350000, 1500000], drache: [600000, 3000000] };
+export const SCORE_GOALS: Record<TableId, [number, number]> = { wald: [400000, 1500000], teich: [450000, 1800000], uhr: [350000, 1500000], spuk: [350000, 1500000], drache: [600000, 3000000], himmel: [600000, 3000000] };
 export const crests = (t: TableId): Crest[] => [
   { id: 'boss', name: 'Bezwungen', text: `Besiege ${INFO[t].bossName}`, ok: (r) => r.bossWon },
   { id: 'alle', name: 'Hilfsbereit', text: 'Erledige alle sechs Aufträge', ok: (_r, done) => done >= 6 },

@@ -114,7 +114,7 @@ export const STORY: Chapter[] = [
       silbe schief: Aber wenn er die Buchstaben klaut, warum schreibt er dann auf, wo sie fehlen?`),
   },
   {
-    name: 'Der Nachtwald', sub: 'Tauschen, stecken, knabbern', cast: ['frage', 'komma', 'gans', 'frage', 'punkt'],
+    name: 'Der Nachtwald', sub: 'Fragezeichen, die alles sein können', cast: ['frage', 'komma', 'gans', 'frage', 'punkt'],
     scenes: {
       0: scene(`
         frage: Wer bist du? Wo kommst du her? Magst du Käse?
@@ -122,7 +122,9 @@ export const STORY: Chapter[] = [
         frage froh: Darf ich mitkommen? Ich bin Fragolin? Ich weiß fast nichts, aber ich frage gut?
         silbe: Dann frag dich mal, wer die Buchstaben klaut.
         frage schief: Wer hat denn Zähnchen? Und wer ist nachts wach?
-        silbe: Hm. Eulen?`),
+        silbe: Hm. Eulen?
+        frage froh: Magst du ein Fragezeichen von mir? Es ist noch nichts? Es kann alles werden? Aber nur einmal?
+        silbe froh: Ein Buchstabe, der sich noch nicht entschieden hat! Her damit.`),
       5: scene(`
         frage: Darf ich was fragen?
         silbe: Du machst doch nichts anderes.
@@ -168,14 +170,16 @@ export const STORY: Chapter[] = [
       silbe schief: Das hat er nicht gesagt. Aber er hat mich dabei angesehen.`),
   },
   {
-    name: 'Die Burg', sub: 'Das Hohe Gericht', cast: ['gans', 'klammer', 'ausruf', 'punkt', 'frage'],
+    name: 'Die Burg', sub: 'Zitieren mit Gänsefüßchen', cast: ['gans', 'klammer', 'ausruf', 'punkt', 'frage'],
     scenes: {
       0: scene(`
         gans: „Ruhe!“ Ich bin heute Richterin. Ich habe die passende Perücke, nämlich mich.
         punkt: Der Esel hat Ecken geknickt. Punkt.
         eckbert traurig: Das stimmt. Alle. Dreiundsiebzig ungefähr.
         silbe: Aber die Buchstaben?
-        eckbert: Dazu sage ich nichts.`),
+        eckbert: Dazu sage ich nichts.
+        silbe: Frau Richterin, uns fehlen welche für die Beweise. Alle Buchstaben gibt es nur einmal!
+        gans froh: „Dann zitiere ich sie.“ Wo ich meine Füßchen hinsetze, steht alles noch einmal.`),
       5: scene(`
         silbe: Eckbert? Ich bin es. Ich hab dir einen Keks durchs Gitter geschoben.
         eckbert froh: Ein Butterkeks. Mit Buchstaben drauf. Du hast sie gar nicht abgeknabbert.

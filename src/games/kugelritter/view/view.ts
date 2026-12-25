@@ -40,13 +40,17 @@ export class View {
     if (this.look !== id) {
       this.look = id; this.art = paint(w.t, id);
       this.r.setImage('tisch', this.art.color, this.art.normal); this.r.setImage('bahnen', this.art.rails);
-      const f = w.t.flippers[0]; this.strip('hebel', paddles(this.th, f.rest, f.up, f.len, f.r0, f.r1));
+      
       for (const q of w.t.wheels) this.strip(`rad${q.r}`, cog(q.r, this.th));
       this.plant(id, w);
     }
+    this.levers(w.t.flippers[0].len);
     this.bits = []; this.words = []; this.rings = []; this.flown = []; this.shells.clear(); this.swings.clear(); this.shake = this.flash = this.freeze = this.slow = 0;
     this.floorNow = w.floor; this.camY = this.goal();
   }
+  /** Flippers may grow in the middle of a game. */
+  private levers(len: number) { const key = `${this.look}${len}`; if (key === this.lever) return; this.lever = key; this.strip('hebel', paddles(this.th, 0.47, -0.5, len, 5, 3)); }
+  private lever = '';
   /** Plants and clutter wherever the walls are wide enough to carry them. */
   private plant(id: string, w: World) {
     this.props = [];
@@ -116,6 +120,7 @@ export class View {
       case 'drain': if (e.saved) { this.ring(e.x, H - 10, 40, MINT, 0.5); this.burst(e.x, H - 8, 16, [MINT, WHITE], { v: 100, up: 80 }); } else this.burst(e.x, H - 4, 10, [ROSE, CREAM], { v: 70, up: 80 }); break;
       case 'nudge': if (!this.still) this.kickX = e.x * 6; this.bump(1); break;
       case 'extra': this.flash = 0.3; break;
+      case 'gift': { const b = w.focus; if (b) { this.burst(b.x, b.y, 26, [GOLD, ROSE, MINT, SKY, WHITE], { v: 130, life: 1, up: 60 }); this.ring(b.x, b.y, 44, GOLD, 0.7); } const f = w.t.flippers[0]; this.levers(f.len); this.flash = 0.2; break; }
       case 'boss':
         if (e.what === 'hurt') { this.burst(e.x, e.y, e.crit ? 34 : 20, [GOLD, ROSE, WHITE], { v: 160, life: 0.7 }); this.ring(e.x, e.y, 40, WHITE, 0.4); this.bump(e.crit ? 6 : 4); this.freeze = e.crit ? 0.11 : 0.07; if (e.crit) this.word(e.x, e.y - 16, 'Volltreffer!', ROSE, true); }
         else if (e.what === 'tock') this.burst(e.x, e.y, 5, [CREAM], { v: 60 });
@@ -170,19 +175,19 @@ export class View {
     for (const b of w.ph.balls) if (b.rail) { const p = lead(b); this.ball(b, p.x, p.y, true, w); }
     this.lights(t, seen);
     this.effects(dt);
-    r.end({ ambient: w.setup.hard ? [th.ambient[0] * 0.56, th.ambient[1] * 0.6, th.ambient[2] * 0.86] : th.ambient, haze: th.haze, vignette: 0.22, clear: th.clear });
+    r.end({ ambient: w.setup.hard || w.twist('nacht') ? [th.ambient[0] * 0.56, th.ambient[1] * 0.6, th.ambient[2] * 0.86] : th.ambient, haze: th.haze, vignette: 0.22, clear: th.clear });
   }
 
   private zones(w: World, t: number, seen: (y: number, m?: number) => boolean) {
     const { r } = this;
     for (const z of w.t.zones) {
       if (!seen(z.y + z.h / 2, z.h) || !w.zoneOn(z)) continue;
-      const wet = z.kind === 'wasser', n = round((z.w * z.h) / 330), v = wet ? hypot(z.fx, z.fy) * 0.32 : 95, across = abs(z.fx) > abs(z.fy), s = Math.sign(across ? z.fx : z.fy);
+      const lift = z.kind === 'auf', wet = z.kind === 'wasser', n = round((z.w * z.h) / 330), v = wet ? hypot(z.fx, z.fy) * 0.32 : 95, across = abs(z.fx) > abs(z.fy), s = Math.sign(across ? z.fx : z.fy);
       for (let i = 0; i < n; i++) {
         const span = across ? z.w : z.h, run = (hash2(i, 1, 5) * span + t * v * (0.75 + hash2(i, 3, 5) * 0.5)) % span, off = hash2(i, 2, 5) * (across ? z.h : z.w), a = min(1, run / 14, (span - run) / 14) * (wet ? 0.55 : 0.4), at = s > 0 ? run : span - run;
         const x = z.x + (across ? at : off + sin(t * 2 + i) * 2), y = z.y + (across ? off + sin(t * 1.6 + i * 2 + run * 0.06) * 2 : at);
         if (this.art.depth(x, y)) continue;
-        r.rect(x, y, across ? 7 + (i % 3) * 3 : 1, across ? 1 : 6 + (i % 3) * 3, wet ? (i % 3 ? SKY : WHITE) : i % 2 ? CREAM : EMBER, a);
+        r.rect(x, y, across ? 7 + (i % 3) * 3 : 1, across ? 1 : 6 + (i % 3) * 3, lift ? (i % 3 ? WHITE : SKY) : wet ? (i % 3 ? SKY : WHITE) : i % 2 ? CREAM : EMBER, a);
       }
     }
   }
@@ -193,14 +198,14 @@ export class View {
   private lamps(w: World, t: number, seen: (y: number, m?: number) => boolean) {
     const { r, th } = this, wanted = w.wanted(), beat = 0.5 + 0.5 * sin(t * 7);
     for (const s of w.t.shots) if (seen(s.y)) {
-      const on = wanted.includes(s.id), i = ((round((s.angle / 360) * 16) % 16) + 16) % 16, jack = on && w.multi && w.jackpots.includes(s.id);
+      const on = wanted.includes(s.id), i = ((round((s.angle / 360) * 16) % 16) + 16) % 16, jack = on && w.multi && w.jackpots.includes(s.id) && !w.quest?.todo.includes(s.id);
       const c = !on ? th.arrow : jack ? MINT : s.id === 'boss' && w.boss.awake ? ROSE : GOLD;
       if (on) { const a = (s.angle / 180) * PI; for (let k = 1; k < 3; k++) { const p = (t * 1.6 + k / 2) % 1; r.disc(s.x + cos(a) * (10 + p * 15), s.y + sin(a) * (10 + p * 15), 1.6, 1.6, c, 1 - p); } }
       this.glyph(i, s.x, s.y + 1, INK, 0.45); this.glyph(i, s.x, s.y, c, on ? 0.75 + beat * 0.25 : 0.55, on ? 0.4 + beat * 0.6 : 0);
       if (on) r.light(s.x, s.y, 34, c, 0.5 + beat * 0.7);
     }
     for (const l of w.t.lanes) if (seen(l.y)) {
-      const on = w.lit.has(l.id), skill = w.skill === l.id, g = l.group === 'innen' ? GLYPHS.shield : skill ? GLYPHS.star : GLYPHS.disc, c = skill ? GOLD : l.group === 'innen' ? MINT : th.arrow;
+      const on = w.lit.has(l.id), skill = w.skill === l.id || (l.group === 'innen' && w.calling), g = l.group === 'innen' && !skill ? GLYPHS.shield : skill ? GLYPHS.star : GLYPHS.disc, c = skill ? GOLD : l.group === 'innen' ? MINT : th.arrow;
       this.glyph(g, l.x, l.y + 1, INK, 0.45); this.glyph(g, l.x, l.y, c, skill ? 0.6 + beat * 0.4 : on ? 1 : 0.5, on || skill ? 0.8 : 0);
       if (on || skill) r.light(l.x, l.y, 26, c, 0.8);
     }
@@ -307,7 +312,7 @@ export class View {
     for (const c of b.clods) queue.push({ y: c.part.ay + 4, draw: () => { const k = min(1, c.age * 5); r.disc(c.part.ax + 2, c.part.ay + 5, 8, 5, INK, 0.3); r.sprite(r.atlas.look('klumpen', 'idle', 0).frame, c.part.ax, c.part.ay + 5, { sx: k, sy: k }); } });
     for (const p of b.fakes) queue.push({ y: p.ay + 8, draw: () => { r.disc(p.ax + 2, p.ay + 13, 12, 5, INK, 0.25); r.sprite(r.atlas.look('trug', 'idle', t).frame, p.ax, p.ay + 12); } });
     if (b.gone) return;
-    const feet: Record<string, number> = { maulwurf: 7, kroete: 9, kuckuck: 14, graf: 13, drache: 11 }, y = b.y + (feet[id] ?? 10);
+    const feet: Record<string, number> = { maulwurf: 7, kroete: 9, kuckuck: 14, graf: 13, drache: 11, elster: 12 }, y = b.y + (feet[id] ?? 10);
     queue.push({ y: b.y + 8, draw: () => {
       const hurt = b.hurt > 0.55 && b.awake;
       let clip = !b.awake ? 'nap' : hurt ? 'hurt' : 'idle', time = t, o: { sx?: number; sy?: number; alpha?: number } = {};
@@ -317,6 +322,7 @@ export class View {
       if (id === 'kroete' && b.act === 'platsch') o = { sx: 1.1, sy: 0.85 };
       if (id === 'kuckuck' && b.awake && !hurt) { clip = b.state === 'weg' ? 'nap' : b.act === 'gong' ? 'act' : 'idle'; if (b.act === 'gong') time = show.since * 1.6; }
       if (id === 'graf') { if (b.act === 'gaehnen') { clip = 'act'; time = show.since; o = { sx: 1.08, sy: 1.08 }; } if (b.state === 'weg') o = { alpha: 0 }; else if (b.act === 'da') { const k = min(1, show.since * 4); o = { sx: k, sy: k }; } }
+      if (id === 'elster' && b.awake && !hurt) { if (b.act === 'benommen') clip = 'dizzy'; else if (b.act === 'luft' || b.act === 'boe') { clip = 'act'; time = show.since * 2.5; } }
       if (id === 'drache' && b.fire) { clip = 'act'; time = show.since * 2; }
       if (o.alpha !== 0) { r.disc(b.x + 2, y, 18, 6, INK, 0.3); r.sprite(r.atlas.look(id, clip, time).frame, b.x, y, { ...o, flash: b.awake && b.hurt > 0.95 ? 0.75 : 0, sx: (o.sx ?? 1) * (1 + (b.angry && b.awake ? sin(t * 14) * 0.015 : 0)) }); }
       if (!b.awake) for (let i = 0; i < 3; i++) { const p = (t * 0.45 + i / 3) % 1; r.onTop(() => r.text('Z', b.x + 15 + p * 12 + sin(p * 6) * 3, b.y - 18 - p * 26, { color: SKY, alpha: sin(p * PI) })); }
@@ -326,6 +332,8 @@ export class View {
       r.light(b.x, b.y - 10, 80, b.angry && b.awake ? ROSE : this.th.lamp, b.awake ? 1 : 0.5);
     } });
     for (const p of b.wings) queue.push({ y: p.ay + 4, draw: () => { r.disc(p.ax + 2, p.ay + 7, 7, 4, INK, 0.3); r.sprite(r.atlas.look('fluegel', 'idle', t).frame, p.ax, p.ay + 7); r.light(p.ax, p.ay, 34, EMBER, 0.9); } });
+    b.jewels.forEach((p, i) => queue.push({ y: p.ay + 4, draw: () => { r.disc(p.ax + 2, p.ay + 7, 5, 3, INK, 0.3); r.sprite(r.atlas.look('juwel', `g${i % 4}`, t).frame, p.ax, p.ay + 6); r.light(p.ax, p.ay, 26, WHITE, 0.6); } }));
+    if (b.act === 'boe' || b.act === 'luft') for (let i = 0; i < 16; i++) { const p = b.act === 'luft' ? 1 - ((t * 1.8 + i / 16) % 1) : (t * 2.6 + i / 16) % 1, x = b.x + (hash2(i, 1, 9) - 0.5) * (60 + p * 110); queue.push({ y: 900, draw: () => r.rect(x, b.y + 12 + p * 130, 1.4, 12, WHITE, (1 - p) * 0.6) }); }
     const f = b.fire;
     if (f && f.warn > 0) queue.push({ y: 0, draw: () => { const k = 1 - f.warn / 0.9; r.rect(f.x, b.y + 110, 34 * k, 200, EMBER, 0.12 + 0.16 * Number(sin(t * 26) > 0)); } });
     else if (f) {
@@ -337,7 +345,7 @@ export class View {
   private lights(t: number, seen: (y: number, m?: number) => boolean) {
     const { r, th } = this;
     for (let f = 0; f < 3; f++) for (const x of [14, 194]) { const y = f * FLOOR + 190; if (seen(y, 80)) r.light(x, y, 76, th.lamp, 0.5 + sin(t * 1.7 + f + x) * 0.05); }
-    for (const p of this.props) if (/spuk-1|drache-0/.test(p.sheet) && seen(p.y)) r.light(p.x, p.y - 10, 40, MINT, 0.6 + sin(t * 5 + p.x) * 0.12);
+    for (const p of this.props) if (/spuk-1|drache-0|himmel-2/.test(p.sheet) && seen(p.y)) r.light(p.x, p.y - 10, 40, MINT, 0.6 + sin(t * 5 + p.x) * 0.12);
   }
 
   private effects(dt: number) {

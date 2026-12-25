@@ -6,7 +6,7 @@ import waresUrl from '../art/teile.png?url';
 import { DRESS, type Dress } from '../models/dress';
 import { HOME, TO_OPEN, type Progress } from '../progress';
 import { INFO, type Kind } from '../sim/kinds';
-import { FIRST, LEVELS, PER_WORLD, WORLD_COUNT, today, type Ref } from '../sim/levels';
+import { FIRST, GIANT, GIANTS, LEVELS, PER_WORLD, WORLD_COUNT, giantAt, today, type Ref } from '../sim/levels';
 import type { Board } from '../sim/share';
 import { WORLDS } from '../view/worlds';
 import { ICONS, TRAY, type Icon, type Ware } from './icons';
@@ -21,14 +21,14 @@ const fruits = (got: number, z = 0.75) => el('span', 'pw-fruits', ...[0, 1, 2].m
 export const WARE_NAME: Record<Ware, string> = { ...(Object.fromEntries(Object.entries(INFO).map(([k, v]) => [k, v.name])) as Record<Kind, string>), start: 'Start', nest: 'Laubnest', beere: 'Beere' };
 
 export interface Actions {
-  sound(k: 'tap' | 'back'): void; home(): void; worlds(world?: number): void; play(r: Ref): void; dresses(): void; wear(d: Dress | null): void; calendar(day?: number): void; workshop(): void; build(slot: number): void; drop(slot: number): void;
+  sound(k: 'tap' | 'back'): void; home(): void; worlds(world?: number): void; play(r: Ref): void; dresses(): void; wear(d: Dress | null): void; calendar(day?: number): void; workshop(): void; build(slot: number, tall?: boolean): void; giants(): void; drop(slot: number): void;
   grab(w: Ware, e: PointerEvent): void; go(): void; stop(): void; fast(on: boolean): void; turn(by: 1 | -1): void; bin(): void; done(): void; hint(): void; own(): void; scenery(): void; share(): void; back(): void; tint(): void;
 }
-export interface Result { fresh: number; all: number; dress: (typeof DRESS)[number] | null; world: number; ending: boolean; next: Ref | null; ref: Ref; run: number; streak: number; up: boolean }
+export interface Result { fresh: number; all: number; dress: (typeof DRESS)[number] | null; world: number; giant: boolean; ending: boolean; next: Ref | null; ref: Ref; run: number; streak: number; up: boolean }
 export interface Drawer { wares: { w: Ware; n: number }[]; chosen: { ware: Ware; turn: boolean; flip: boolean; own?: boolean; tint?: boolean; bin: boolean } | null; running: boolean; build: boolean; ready: boolean; proven: boolean }
 
 export class Ui {
-  private screen: HTMLElement | null = null; private hud: HTMLElement | null = null; private tray = el('div', 'pw-tray'); private toastEl = el('p', 'pw-toast'); private toastTimer = 0; private bar: HTMLElement | null = null; private hintKey: HTMLButtonElement | null = null; private tipEl: HTMLElement | null = null; private last = '';
+  private screen: HTMLElement | null = null; private hud: HTMLElement | null = null; private tray = el('div', 'pw-tray'); private toastEl = el('p', 'pw-toast'); private toastTimer = 0; private bar: HTMLElement | null = null; private hintKey: HTMLButtonElement | null = null; private tipEl: HTMLElement | null = null; private last = ''; private thumb: HTMLElement | null = null;
 
   constructor(readonly root: HTMLElement, private act: Actions, private haptic: (k: 'tick') => void) {
     for (const [k, v] of [['--icons', iconsUrl], ['--wares', waresUrl], ['--dress', dressUrl], ['--oma', omaUrl]]) root.style.setProperty(k, `url(${v})`);
@@ -44,7 +44,7 @@ export class Ui {
   /** The free part of the screen in CSS pixels. */
   area() {
     const box = this.root.getBoundingClientRect(), pad = getComputedStyle(this.root), top = parseFloat(pad.paddingTop) || 0, low = parseFloat(pad.paddingBottom) || 0, wide = box.width > box.height * 1.05;
-    if (!this.hud) return { x: 0, y: top + 60, w: box.width, h: box.height - top - low - (wide ? 70 : 250) };
+    if (!this.hud) return { x: 0, y: top + 60, w: box.width, h: box.height - top - low - (wide ? 70 : 312) };
     const side = wide ? 236 : 0; return { x: side, y: top + 54, w: box.width - side * 2, h: box.height - top - low - 54 - (wide ? 8 : 116) };
   }
   trayTop() { return this.tray.getBoundingClientRect(); }
@@ -52,7 +52,7 @@ export class Ui {
   title(p: Progress) {
     this.leaveHud(); const at = p.onward(), fresh = !Object.keys(p.data.got).length, day = today(), tab = (name: Icon, text: string, run: () => void, news = false) => { const b = this.button([icon(name), text], 'pw-tab', run); if (news) b.append(el('i', 'pw-new')); return b; }, back = el('a', 'pw-back', 'Setzkasten'); back.href = '/';
     this.show(el('div', 'pw-title', el('header', '', back, el('span', 'pw-sum', icon('beere', 0.85), `${p.berries()}`)), el('h2', 'pw-logo', ...[...'Purzelwerk'].map((c, i) => { const s = el('span', '', c); s.style.setProperty('--d', String(i)); return s; })), el('p', 'pw-claim', 'Ein Igel, eine Schublade und lauter Unfug'), el('div', 'pw-gap'),
-      el('div', 'pw-bottom', this.button(fresh ? 'Los geht’s' : `Weiter: ${at.world + 1}-${at.n + 1}`, 'key', () => this.act.play(at)), el('div', 'pw-tabs', tab('karte', 'Welten', () => this.act.worlds()), tab('tag', 'Tagesmaschine', () => this.act.calendar(), !fresh && !(p.got({ world: -1, n: day }) & HOME)), tab('schmuck', 'Stachelschmuck', () => this.act.dresses(), p.dresses() > Math.max(1, p.data.seen)), tab('bauen', 'Bastelzimmer', () => this.act.workshop())))));
+      el('div', 'pw-bottom', this.button(fresh ? 'Los geht’s' : `Weiter: ${at.world + 1}-${at.n + 1}`, 'key', () => this.act.play(at)), this.button([icon('riese', 1.5), el('span', '', 'Riesenmaschinen'), p.waiting().length ? el('i', 'pw-new') : null], 'pw-tab pw-wide', () => this.act.giants()), el('div', 'pw-tabs', tab('karte', 'Welten', () => this.act.worlds()), tab('tag', 'Tagesmaschine', () => this.act.calendar(), !fresh && !(p.got({ world: -1, n: day }) & HOME)), tab('schmuck', 'Stachelschmuck', () => this.act.dresses(), p.dresses() > Math.max(1, p.data.seen)), tab('bauen', 'Bastelzimmer', () => this.act.workshop())))));
   }
 
   worlds(p: Progress, focus = Math.max(0, p.data.at.world)) {
@@ -64,6 +64,14 @@ export class Ui {
       list.append(card);
     });
     this.show(el('div', 'pw-panel', el('header', '', el('h2', '', 'Welten'), el('span', 'pw-sum', icon('beere', 0.85), String(p.berries()))), list, this.button('Zurück', 'key quiet', () => this.act.home(), undefined, 'back'))); list.children[focus]?.scrollIntoView({ block: 'start' });
+  }
+
+  giants(p: Progress) {
+    this.leaveHud(); const got = GIANTS.reduce((n, _, i) => n + [1, 2, 4].filter((b) => p.got({ world: GIANT, n: i }) & b).length, 0), list = el('div', 'pw-list', el('p', 'pw-note', 'Doppelt so hoch und mit viel mehr Teilen. Wisch über die Wand, dann siehst du alles.'));
+    GIANTS.forEach((l, n) => {
+      const { world, need } = giantAt(n), can = p.giant(n), left = need - p.homes(world), r = { world: GIANT, n }, state = p.got(r), b = this.button([el('i', 'pw-tower'), el('span', 'pw-giant-name', el('strong', '', l.name), el('span', '', can ? WORLDS[world].name : p.open(world) ? `Noch ${left} ${left === 1 ? 'Maschine' : 'Maschinen'} ${WORLDS[world].name}` : `Erst muss „${WORLDS[world].name}“ offen sein`)), can ? fruits(state, 0.85) : icon('schloss')], `pw-giant${state & HOME ? ' done' : ''}`, () => this.act.play(r)); b.disabled = !can; b.style.setProperty('--c', WORLDS[world].color); list.append(b);
+    });
+    this.show(el('div', 'pw-panel', el('header', '', el('h2', '', 'Riesenmaschinen'), el('span', 'pw-sum', icon('beere', 0.85), `${got}/${GIANTS.length * 3}`)), list, this.button('Zurück', 'key quiet', () => this.act.home(), undefined, 'back')));
   }
 
   calendar(p: Progress, day: number) {
@@ -80,9 +88,9 @@ export class Ui {
   }
 
   workshop(boards: (Board | null)[]) {
-    this.leaveHud(); const list = el('div', 'pw-list', ...boards.map((b, i) => b && el('section', 'pw-world pw-slot', this.button([el('strong', '', `Maschine ${i + 1}`), el('span', '', `${WORLDS[b.world].name}, ${b.items.length} ${b.items.length === 1 ? 'Teil' : 'Teile'}${b.done ? ', läuft' : ''}`)], 'pw-open', () => this.act.build(i)), (() => { const k = this.button(icon('weg'), 'pw-small', () => { if (k.classList.contains('sure')) this.act.drop(i); else { k.classList.add('sure'); this.toast('Nochmal tippen, dann ist sie weg'); } }, 'Wegwerfen'); return k; })())));
+    this.leaveHud(); const list = el('div', 'pw-list', ...boards.map((b, i) => b && el('section', 'pw-world pw-slot', this.button([el('strong', '', `Maschine ${i + 1}`), el('span', '', `${WORLDS[b.world].name}, ${b.items.length} ${b.items.length === 1 ? 'Teil' : 'Teile'}${b.tall ? ', riesig' : ''}${b.done ? ', läuft' : ''}`)], 'pw-open', () => this.act.build(i)), (() => { const k = this.button(icon('weg'), 'pw-small', () => { if (k.classList.contains('sure')) this.act.drop(i); else { k.classList.add('sure'); this.toast('Nochmal tippen, dann ist sie weg'); } }, 'Wegwerfen'); return k; })())));
     if (!boards.length) list.append(el('div', 'pw-empty', el('i', 'pw-oma'), el('p', 'pw-note', 'Hier darfst du alles. Häng auf, was du magst, bring Purzel ins Nest und schick deine Maschine an Freunde. Was du in die Schublade legst, müssen sie selbst aufhängen.')));
-    const fresh = this.button('Neue Maschine', 'key', () => this.act.build(-1)); fresh.disabled = boards.length >= 20; this.show(el('div', 'pw-panel', el('header', '', el('h2', '', 'Bastelzimmer')), list, fresh, this.button('Zurück', 'key quiet', () => this.act.home(), undefined, 'back')));
+    const fresh = this.button('Neue Maschine', 'key', () => this.act.build(-1)); const huge = this.button('Neue Riesenmaschine', 'key', () => this.act.build(-1, true)); huge.disabled = fresh.disabled = boards.length >= 20; this.show(el('div', 'pw-panel', el('header', '', el('h2', '', 'Bastelzimmer')), list, el('div', 'pw-two pw-new-boards', fresh, huge), this.button('Zurück', 'key quiet', () => this.act.home(), undefined, 'back')));
   }
 
   /** Header and drawer of a puzzle. */
@@ -97,6 +105,9 @@ export class Ui {
     for (let y = top; y <= end; y += 8) { let c = (y - top) / 2000; for (const [, sy, , sh, w] of spots) if (sy + sh > y - 6 && sy - sh < y + h + 6) c += w; if (c < cost) { cost = c; best = y; } }
     t.style.top = `${best}px`;
   }
+  /** A small tower at the edge shows which part of a giant is on screen; marks are [height 0 to 1, kind]. */
+  tower(marks: [number, string][] | null) { this.thumb = null; this.hud?.querySelector('.pw-map')?.remove(); if (!marks || !this.hud) return; this.thumb = el('i', 'pw-thumb'); const m = el('div', 'pw-map', this.thumb, ...marks.map(([y, k]) => { const i = el('b', k); i.style.bottom = `${y * 100}%`; return i; })); this.hud.append(m); }
+  scrolled(low: number, high: number) { const t = this.thumb; if (!t) return; const v = `${low.toFixed(3)} ${high.toFixed(3)}`; if (t.dataset.v === v) return; t.dataset.v = v; t.style.bottom = `${low * 100}%`; t.style.height = `${(high - low) * 100}%`; }
   hideTip() { this.tipEl?.classList.add('gone'); }
   berries(got: number) { this.bar?.querySelectorAll('.pw-fruits .pw-icon').forEach((i, n) => i.classList.toggle('off', !(got & (1 << n)))); }
   nudgeHint(on: boolean) { this.hintKey?.classList.toggle('nudge', on); }
@@ -120,8 +131,8 @@ export class Ui {
   done(r: Result, act: { again(): void; next(): void; list(): void }) {
     const line = r.ref.world === -2 ? 'Die Maschine läuft!' : r.all === 7 ? (r.fresh ? 'Alle Beeren an den Stacheln!' : 'Alles schon gesammelt.') : r.run ? 'Ein paar Beeren hängen noch.' : 'Purzel liegt im Laub und schnarcht.';
     const card = el('div', `pw-done${r.up ? ' up' : ''}`, el('div', 'pw-paper', el('h3', '', 'Purzel ist daheim!'), r.ref.world === -2 ? null : el('div', 'pw-won', ...[0, 1, 2].map((n) => { const i = icon('beere', 1.7); if (!(r.all & (1 << n))) i.classList.add('off'); if (r.fresh & (1 << n)) i.classList.add('new'); i.style.setProperty('--d', String(n)); return i; })), el('p', '', line),
-      r.dress ? el('div', 'pw-gift', dressed(DRESS.indexOf(r.dress)), el('p', '', `Neu für die Stacheln: ${r.dress.name}`)) : null, r.world ? el('p', 'pw-open-world', `${WORLDS[r.world].name} ist jetzt offen!`) : null, r.streak > 1 ? el('p', '', `${r.streak} Tage in Folge`) : null,
-      this.button(r.ending ? 'Weiter' : r.next ? 'Nächste Maschine' : r.ref.world === -1 ? 'Zum Kalender' : r.ref.world === -2 ? 'Fertig' : 'Zu den Welten', 'key', r.ending ? () => this.ending(act.list) : r.next ? act.next : act.list), el('div', 'pw-two', this.button('Nochmal', 'pw-tab', act.again), r.next ? this.button('Welten', 'pw-tab', act.list) : null)));
+      r.dress ? el('div', 'pw-gift', dressed(DRESS.indexOf(r.dress)), el('p', '', `Neu für die Stacheln: ${r.dress.name}`)) : null, r.giant ? el('p', 'pw-open-world', 'Eine Riesenmaschine ist jetzt offen!') : null, r.world ? el('p', 'pw-open-world', `${WORLDS[r.world].name} ist jetzt offen!`) : null, r.streak > 1 ? el('p', '', `${r.streak} Tage in Folge`) : null,
+      this.button(r.ending ? 'Weiter' : r.next ? (r.ref.world === GIANT ? 'Nächster Riese' : 'Nächste Maschine') : r.ref.world === GIANT ? 'Zu den Riesen' : r.ref.world === -1 ? 'Zum Kalender' : r.ref.world === -2 ? 'Fertig' : 'Zu den Welten', 'key', r.ending ? () => this.ending(act.list) : r.next ? act.next : act.list), el('div', 'pw-two', this.button('Nochmal', 'pw-tab', act.again), r.next ? this.button(r.ref.world === GIANT ? 'Alle Riesen' : 'Welten', 'pw-tab', act.list) : null)));
     this.show(card);
   }
   private ending(then: () => void) { this.show(el('div', 'pw-cover pw-night', el('div', 'pw-paper', el('i', 'pw-oma'), el('h3', '', 'Gute Nacht, Purzel'), ...ENDING.map((t) => el('p', '', t)), this.button('Schlaf schön', 'key', then)))); }
