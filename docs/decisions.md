@@ -240,3 +240,9 @@
 - Funkelwacht tells its story in chapters of a few taps between nights, never during one. Players from before find the chapters of their places in the dream book instead of being stopped.
 - Funkelwacht's title is a camp in the chosen place, drawn by the game itself. The demo that played behind it is gone, it only made the text hard to read.
 - Funkelwacht's hearts belong to one hero each and come from time, lanterns and won nights, so trying another hero pays off. They do not count in the night of the day.
+- Dampfnudel: the train follows the finger while the rails are laid, instead of a start button afterwards. A mistake shows at once and is undone by sliding back.
+- Dampfnudel: three stamps per ride (arrive, shortest track, gold coin), counted across several tries, because the shortest way and the coin often exclude each other. Stamps are never spent, every fifth one brings a present.
+- Dampfnudel: boards are generated around a random walk and picked by a solver (tools/build.mjs). A test replays all 120 rides and proves every par.
+- Dampfnudel: sim/tage.json holds 400 daily rides, day 0 is 2026-12-25. They repeat after that, append only. A missed day can be ridden for a week, so nobody is punished for a break.
+- Dampfnudel: no timers on the journey. Hurry lives only in the signal box, which is optional.
+- Dampfnudel: rows and columns swap when the phone lies on its side, so cells keep their size.
