@@ -70,7 +70,20 @@ export default async ({ page, check, drag }) => {
   await page.waitForFunction(() => __game.debug.world.party);
   check(await page.locator('.bb-party').isVisible() && !(await page.locator('.bb-act').isVisible()), 'the feast game does not take over the screen');
   await world('(w.party.ready = 0, w.party.score = 17, w.party.t = 44.8, 0)');
-  await page.getByText('Genug gespielt').tap();
+  await page.getByText('Genug gespielt').waitFor(); await page.waitForTimeout(600); await page.getByText('Genug gespielt').tap();
   check((await world('s.party.fruehling')) >= 17 && (await world('w.party')) === null && (await world('s.minute')) < 725, 'the feast game is not booked');
   check(await page.locator('.bb-act').isVisible(), 'the buttons do not come back after the feast game');
+
+  // An invitation: from the pill through a whole scene by thumb, answer included, to the card with the present.
+  await world('(s.day = 26, s.nextInvite = 0, d.PERSON_IDS.forEach((p) => (s.people[p].met = 1)), w.invites(), 0)');
+  check((await world('s.invite')) === 'willkommen', 'nobody invites Pip');
+  await page.locator('.bb-goal.call').tap(); await page.waitForTimeout(600); await page.getByText('Hingehen').tap();
+  await page.waitForFunction(() => document.querySelector('.bb-line2'));
+  await page.goBack(); check(await page.locator('dialog[open]').isVisible(), 'a scene cannot be paused'); await page.getByText('Weiterspielen').tap();
+  let asked = false;
+  for (let i = 0; i < 90 && (await world('!!w.stage')); i++) { const pick = page.locator('.bb-options button').first(); if (await pick.isVisible()) { asked = true; await page.waitForTimeout(400); await pick.tap({ timeout: 2000 }).catch(() => {}); } else await page.locator('.bb-scene').tap({ position: { x: 100, y: 300 }, timeout: 2000 }).catch(() => {}); await page.waitForTimeout(200); }
+  check(asked, 'the scene does not ask Pip');
+  await page.waitForTimeout(700); await page.getByText('Das war schön').tap();
+  check((await world('s.stories.willkommen')) === 26 && (await world('s.bag.honigmilch')) >= 1 && (await world('d.mode')) === 'play', 'the scene leaves nothing behind');
+  check(await page.locator('.bb-act').isVisible(), 'the buttons do not come back after the scene');
 };

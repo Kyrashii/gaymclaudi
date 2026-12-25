@@ -101,6 +101,8 @@ const pip: Look = {
   },
 };
 
+/** Marks what a neighbour wears on the head, so that a knitted cap can take its place. */
+const hat = <O extends THREE.Object3D>(o: O) => { o.name = 'hat'; return o; };
 const looks: Look[] = [
   {
     name: 'wilma', fur: '#f2d3bf', belly: '#f9e4d4', dark: '#6b4a52', a: '#e8799f', b: '#fff6ec', c: '#fff6ec', size: 1.04, head: [0.5, 0.48, 0.5], feet: '#6b4a52', eyes: { x: 0.21, y: 0.0, z: 0.46 }, sleeve: 'b',
@@ -109,7 +111,7 @@ const looks: Look[] = [
       const wool = k.mat('#fff6ec'), bow = k.mat('#e8799f', { weight: 1.5 });
       head.add(k.sdf(S.melt(0.1, S.egg(0, 0.32, -0.12, 0.56, 0.42, 0.5), ...Array.from({ length: 9 }, (_, i) => S.ball(cos(i * 0.785) * 0.45 * (i < 8 ? 1 : 0), 0.45 + (i % 2) * 0.12 + (i > 7 ? 0.2 : 0), sin(i * 0.785) * 0.36 - 0.1, 0.2)), S.ball(-0.47, 0.1, -0.2, 0.22), S.ball(0.47, 0.1, -0.2, 0.22)), wool, [[-0.95, -0.3, -0.95], [0.95, 1.1, 0.7]], 0.05));
       for (const s of [-1, 1]) { const e = k.ball(0.2, m.fur, [0.6 * s, 0.1, 0.05], [1.2, 0.5, 0.5]); e.rotation.z = -0.35 * s; head.add(e); }
-      head.add(k.ball(0.11, bow, [0.2, 0.72, 0.3], [1.2, 0.9, 0.7]), k.ball(0.11, bow, [0.42, 0.66, 0.26], [1.2, 0.9, 0.7]), k.ball(0.07, m.b, [0.31, 0.7, 0.36]));
+      head.add(hat(k.group([0, 0, 0], k.ball(0.11, bow, [0.2, 0.72, 0.3], [1.2, 0.9, 0.7]), k.ball(0.11, bow, [0.42, 0.66, 0.26], [1.2, 0.9, 0.7]), k.ball(0.07, m.b, [0.31, 0.7, 0.36]))));
       const sh = k.torus(0.32, 0.14, wool, [0, 0.24, 0]); sh.rotation.x = PI / 2; body.add(sh, k.ball(0.14, wool, [0, -0.1, -0.38]));
     },
   },
@@ -117,7 +119,7 @@ const looks: Look[] = [
     name: 'bruno', fur: '#a8683f', belly: '#e9c79b', dark: '#6b3f2c', a: '#d95f4f', b: '#fff8ee', c: '#fff8ee', size: 1.22, head: [0.62, 0.53, 0.54], muzzle: [0.27, 0.19, 0.24], body: apron,
     dress(k, m, head) {
       for (const s of [-1, 1]) head.add(k.ball(0.2, m.fur, [0.45 * s, 0.5, -0.02], [1, 1, 0.6]), k.ball(0.12, m.belly, [0.45 * s, 0.5, 0.09], [1, 1, 0.5]));
-      const hat = k.group([0.04, 0.58, -0.02], k.tube(0.32, 0.34, 0.2, m.b, [0, 0, 0], 20), k.sdf(S.melt(0.1, S.ball(0, 0.36, 0, 0.3), S.ball(0.24, 0.32, 0.08, 0.2), S.ball(-0.24, 0.32, 0.06, 0.2), S.ball(0, 0.34, 0.22, 0.2), S.ball(0.05, 0.34, -0.22, 0.2)), m.b, [[-0.6, 0, -0.6], [0.6, 0.85, 0.6]], 0.05)); hat.rotation.z = -0.1; head.add(hat);
+      const chef = k.group([0.04, 0.58, -0.02], k.tube(0.32, 0.34, 0.2, m.b, [0, 0, 0], 20), k.sdf(S.melt(0.1, S.ball(0, 0.36, 0, 0.3), S.ball(0.24, 0.32, 0.08, 0.2), S.ball(-0.24, 0.32, 0.06, 0.2), S.ball(0, 0.34, 0.22, 0.2), S.ball(0.05, 0.34, -0.22, 0.2)), m.b, [[-0.6, 0, -0.6], [0.6, 0.85, 0.6]], 0.05)); chef.rotation.z = -0.1; head.add(hat(chef));
     },
   },
   {
@@ -127,7 +129,7 @@ const looks: Look[] = [
       const tooth = k.mat('#ffffff', { weight: 3 }), pencil = k.mat('#ffd76e', { weight: 2 });
       head.add(k.box(0.13, 0.1, 0.06, tooth, [0, -0.2, 0.56]));
       for (const s of [-1, 1]) head.add(k.ball(0.13, m.fur, [0.52 * s, 0.33, -0.05], [1, 1, 0.6]));
-      const hat = k.group([0, 0.36, -0.02], k.lathe([[0.62, 0], [0.63, 0.05], [0.53, 0.09], [0.5, 0.22], [0.34, 0.38], [0.01, 0.44]], m.c), k.box(0.12, 0.1, 0.9, m.c, [0, 0.36, 0]), k.box(0.5, 0.05, 0.3, m.c, [0, 0.04, 0.6])); hat.rotation.x = -0.12; head.add(hat);
+      const helmet = k.group([0, 0.36, -0.02], k.lathe([[0.62, 0], [0.63, 0.05], [0.53, 0.09], [0.5, 0.22], [0.34, 0.38], [0.01, 0.44]], m.c), k.box(0.12, 0.1, 0.9, m.c, [0, 0.36, 0]), k.box(0.5, 0.05, 0.3, m.c, [0, 0.04, 0.6])); helmet.rotation.x = -0.12; head.add(hat(helmet));
       const p = k.tube(0.035, 0.035, 0.36, pencil, [0.58, 0.18, -0.15], 9); p.rotation.x = 1.1; head.add(p);
       const tail = k.group([0, -0.25, -0.32], k.sdf(S.egg(0, 0.02, -0.34, 0.26, 0.07, 0.4), (x, _y, z) => (abs(((x * 9 + z * 9) % 1 + 1) % 1 - 0.5) < 0.16 ? m.fur : m.dark), [[-0.4, -0.2, -0.85], [0.4, 0.2, 0.2]], 0.035)); body.add(tail);
       return ({ a, clip }) => { tail.rotation.x = 0.35 + sin(a * (clip === 'walk' ? 2 : 1)) * 0.12; };
@@ -139,7 +141,7 @@ const looks: Look[] = [
       const rim = k.mat('#ffd76e', { weight: 2 }), glass = k.mat(['#5a9ac0', '#8fd0ec', '#c4f0ff', '#f2fdff', '#ffffff'], { weight: 1.4 });
       for (const s of [-1, 1]) { head.add(k.torus(0.18, 0.045, rim, [0.23 * s, 0.13, 0.5]), k.ball(0.165, glass, [0.23 * s, 0.13, 0.48], [1, 1, 0.4]), k.ball(0.055, m.eye, [0.2 * s, 0.11, 0.56], [1, 1.2, 0.5]), k.ball(0.08, m.pink, [0.45 * s, -0.08, 0.36], [1, 0.6, 0.5])); }
       head.add(k.box(0.12, 0.05, 0.05, rim, [0, 0.14, 0.54]), k.ball(0.1, k.mat('#ff8f9a', { weight: 1.6 }), [0, -0.03, 0.72], [1.1, 0.9, 0.8]));
-      const lamp = k.mat(['#e8a030', '#ffd76e', '#fff0a8', '#ffffff', '#ffffff'], { glow: 1, weight: 1.5 }), band = k.torus(0.52, 0.06, m.b, [0, 0.35, -0.02]); band.rotation.x = PI / 2 - 0.15; head.add(band, k.ball(0.12, lamp, [0, 0.46, 0.48], [1, 1, 0.7]));
+      const lamp = k.mat(['#e8a030', '#ffd76e', '#fff0a8', '#ffffff', '#ffffff'], { glow: 1, weight: 1.5 }), band = k.torus(0.52, 0.06, m.b, [0, 0.35, -0.02]); band.rotation.x = PI / 2 - 0.15; head.add(hat(k.group([0, 0, 0], band, k.ball(0.12, lamp, [0, 0.46, 0.48], [1, 1, 0.7]))));
       for (const [i, a] of arms.entries()) for (const x of [-0.08, 0, 0.08]) { const c = k.tube(0.035, 0.005, 0.16, m.dark, [(i ? 0.11 : -0.11) + x, -0.32, 0.14], 9); c.rotation.x = 2.6; a.add(c); }
     },
   },
@@ -150,7 +152,7 @@ const looks: Look[] = [
       head.position.y = 1.2; body.add(k.sdf(S.limb([0, 0.2, 0], [0, 0.55, 0.02], 0.24, 0.24), m.fur, [[-0.4, 0, -0.4], [0.4, 0.9, 0.4]], 0.05));
       head.add(k.sdf(S.melt(0.08, S.egg(0, 0.0, 0.5, 0.19, 0.09, 0.24), S.egg(0, -0.05, 0.44, 0.15, 0.07, 0.18)), beak, [[-0.3, -0.25, 0.1], [0.3, 0.2, 0.9]], 0.035));
       // Headscarf with a knot under the chin.
-      head.add(k.sdf(S.cut(S.egg(0, 0.14, -0.05, 0.53, 0.51, 0.5), S.egg(0, 0.02, 0.45, 0.43, 0.42, 0.5)), (x, y, z) => (sin(x * 17) * sin(y * 17) * sin(z * 17) > 0.35 ? m.b : m.c), [[-0.7, -0.6, -0.7], [0.7, 0.8, 0.6]], 0.04), k.ball(0.1, m.c, [0.08, -0.34, 0.32], [1.3, 0.7, 0.7]), k.ball(0.1, m.c, [-0.08, -0.34, 0.32], [1.3, 0.7, 0.7]));
+      head.add(hat(k.sdf(S.cut(S.egg(0, 0.14, -0.05, 0.53, 0.51, 0.5), S.egg(0, 0.02, 0.45, 0.43, 0.42, 0.5)), (x, y, z) => (sin(x * 17) * sin(y * 17) * sin(z * 17) > 0.35 ? m.b : m.c), [[-0.7, -0.6, -0.7], [0.7, 0.8, 0.6]], 0.04)), k.ball(0.1, m.c, [0.08, -0.34, 0.32], [1.3, 0.7, 0.7]), k.ball(0.1, m.c, [-0.08, -0.34, 0.32], [1.3, 0.7, 0.7]));
       const tail = k.sdf(S.limb([0, -0.15, -0.25], [0, 0.08, -0.55], 0.2, 0.05), m.fur, [[-0.3, -0.45, -0.75], [0.3, 0.3, 0.05]], 0.05); body.add(tail);
       return ({ a, clip }) => { head.position.y += 0.13; body.rotation.z = clip === 'walk' ? sin(a) * 0.09 : 0; tail.rotation.y = sin(a * 2) * 0.12; };
     },
@@ -160,7 +162,7 @@ const looks: Look[] = [
     mask: (_x, y, z, m) => (y < 0.0 && z > 0.05 ? m.belly : m.fur), body: (x, y, z, m) => (z > 0.2 && abs(x) < 0.035 ? m.b : y < -0.38 ? m.b : m.a),
     dress(k, m, head, body) {
       for (const s of [-1, 1]) head.add(k.ball(0.12, m.fur, [0.52 * s, 0.24, -0.02], [1, 1, 0.6]));
-      const hat = k.group([0, 0.32, -0.04], k.lathe([[0.72, -0.1], [0.74, -0.06], [0.5, 0.08], [0.46, 0.26], [0.28, 0.4], [0.01, 0.44]], m.a), k.torus(0.48, 0.045, m.c, [0, 0.11, 0])); (hat.children[1] as THREE.Mesh).rotation.x = PI / 2; hat.rotation.x = -0.16; head.add(hat);
+      const rain = k.group([0, 0.32, -0.04], k.lathe([[0.72, -0.1], [0.74, -0.06], [0.5, 0.08], [0.46, 0.26], [0.28, 0.4], [0.01, 0.44]], m.a), k.torus(0.48, 0.045, m.c, [0, 0.11, 0])); (rain.children[1] as THREE.Mesh).rotation.x = PI / 2; rain.rotation.x = -0.16; head.add(hat(rain));
       const collar = k.torus(0.3, 0.1, m.c, [0, 0.27, 0.02]); collar.rotation.x = PI / 2; body.add(collar);
       const tail = k.group([0, -0.25, -0.28], k.sdf(S.melt(0.1, S.limb([0, 0, 0], [0, -0.1, -0.4], 0.15, 0.1), S.limb([0, -0.1, -0.4], [0, 0.05, -0.72], 0.1, 0.05)), m.fur, [[-0.25, -0.3, -0.9], [0.25, 0.25, 0.2]], 0.045)); body.add(tail);
       return ({ a, clip }) => { tail.rotation.y = sin(a) * (clip === 'walk' ? 0.4 : 0.2); };
@@ -174,11 +176,34 @@ const looks: Look[] = [
       const eyes = [-1, 1].map((s) => { const e = k.group([0.25 * s, 0.11, 0.44], k.ball(0.19, ring, [0, 0, 0], [1, 1, 0.45]), k.ball(0.135, m.eye, [0, 0, 0.05], [1, 1.1, 0.45]), k.ball(0.035, m.shine, [-0.05, 0.07, 0.12])); head.add(e); return e; });
       const b = k.tube(0.08, 0.01, 0.2, beak, [0, 0.02, 0.52], 9); b.rotation.x = 2.5; head.add(b);
       for (const s of [-1, 1]) head.add(k.sdf(S.limb([0.36 * s, 0.4, 0.05], [0.56 * s, 0.76, 0.08], 0.17, 0.03), m.fur, [[-0.8, 0.1, -0.3], [0.8, 1, 0.4]], 0.045));
-      const cap = k.group([0, 0.58, -0.05], k.tube(0.28, 0.28, 0.13, m.c, [0, 0, 0], 16), k.box(0.78, 0.06, 0.78, m.c, [0, 0.16, 0])); (cap.children[1] as THREE.Mesh).rotation.y = PI / 4; const tassel = k.group([0.1, 0.2, 0.1], k.sdf(S.limb([0, 0, 0], [0.38, -0.24, 0.2], 0.03, 0.06), gold, [[-0.1, -0.4, -0.1], [0.55, 0.1, 0.35]], 0.035)); cap.add(tassel); cap.rotation.z = 0.08; head.add(cap);
+      const cap = k.group([0, 0.58, -0.05], k.tube(0.28, 0.28, 0.13, m.c, [0, 0, 0], 16), k.box(0.78, 0.06, 0.78, m.c, [0, 0.16, 0])); (cap.children[1] as THREE.Mesh).rotation.y = PI / 4; const tassel = k.group([0.1, 0.2, 0.1], k.sdf(S.limb([0, 0, 0], [0.38, -0.24, 0.2], 0.03, 0.06), gold, [[-0.1, -0.4, -0.1], [0.55, 0.1, 0.35]], 0.035)); cap.add(tassel); cap.rotation.z = 0.08; head.add(hat(cap));
       const shawl = k.torus(0.33, 0.13, m.c, [0, 0.24, 0]); shawl.rotation.x = PI / 2; body.add(shawl, k.cookie(star(5, 0.09, 0.045), 0.03, gold, [0.12, 0.2, 0.44], 0.01), k.cookie(star(5, 0.07, 0.035), 0.03, gold, [-0.18, 0.24, 0.42], 0.01));
       return ({ a, frame, clip }) => { tassel.rotation.y = sin(a) * 0.3; if (clip === 'idle' && frame === 3) for (const e of eyes) e.scale.set(1, 0.3, 1); else for (const e of eyes) e.scale.set(1, 1, 1); };
     },
   },
 ];
+const WOOL: Record<string, [string, string]> = { wilma: ['#e8799f', '#fff6ec'], bruno: ['#d95f4f', '#ffe08a'], balduin: ['#4f8fc4', '#fff6ec'], grabo: ['#e0a030', '#fff0c0'], gerlinde: ['#5f9ed6', '#ffffff'], ottilie: ['#3f9f8a', '#ffe27a'], eulalia: ['#7a5fc0', '#ffcfe0'] };
+/** Wilma's collection: a knitted cap cut to Pip's head, with two holes for ears nobody else has. */
+const capped = (l: Look): Look => ({ ...l, name: `${l.name}-muetze`, dress(k, m, head, body, arms) {
+  const pose = l.dress(k, m, head, body, arms); for (const o of [...head.children]) if (o.name === 'hat') head.remove(o);
+  const [x, y, z] = l.head ?? [0.62, 0.54, 0.54], fluffy = l.name === 'wilma' ? 0.12 : 0, r = x + 0.01 + fluffy, a = k.mat(WOOL[l.name][0], { weight: 1.3 }), b = k.mat(WOOL[l.name][1], { weight: 1.3 }), inner = k.mat('#f7aeb0', { weight: 1.5 });
+  const cap = k.group([0, 0.31 + fluffy, -0.03], k.lathe([[r, 0], [r * 1.01, 0.1], [r * 0.93, y * 0.45], [r * 0.7, y * 0.75], [r * 0.36, y * 0.95], [0.01, y]], (_x, q) => (abs(((q * 5.2) % 1) - 0.5) < 0.2 ? b : a))), brim = k.torus(r, 0.075, b, [0, 0.03, 0]); brim.rotation.x = PI / 2; cap.add(brim);
+  for (const s of [-1, 1]) cap.add(k.torus(0.25, 0.075, b, [0.45 * s, y * 1.0, 0]), k.ball(0.22, inner, [0.45 * s, y * 1.0, -0.02], [1, 1, 0.3]));
+  cap.scale.z = (z + 0.08) / x; cap.rotation.x = -0.14; head.add(cap); return pose;
+} });
+/** Ottilie's brother: the same family, salt in the fur and a captain's cap. */
+const otto: Look = {
+  name: 'otto', fur: '#8a7468', belly: '#f3e6d2', dark: '#33506e', a: '#f7f3ea', b: '#3f6f9f', c: '#c9503f', size: 1.14, head: [0.6, 0.5, 0.52], muzzle: [0.3, 0.19, 0.23], feet: '#33506e', nose: '#3a2430',
+  mask: (_x, y, z, m) => (y < 0.0 && z > 0.05 ? m.belly : m.fur), body: (_x, y, _z, m) => (y < -0.26 || abs(((y * 5.5 + 9) % 1) - 0.5) < 0.2 ? m.b : m.a),
+  dress(k, m, head, body) {
+    const white = k.mat('#ffffff', { weight: 1.3 }), gold = k.mat('#ffcf4a', { weight: 2 }), navy = k.mat('#2f4a6e');
+    for (const s of [-1, 1]) head.add(k.ball(0.12, m.fur, [0.53 * s, 0.24, -0.02], [1, 1, 0.6]));
+    const cap = k.group([0.05, 0.46, -0.02], k.tube(0.43, 0.45, 0.14, navy, [0, 0, 0], 20), k.lathe([[0.43, 0.12], [0.58, 0.24], [0.5, 0.34], [0.01, 0.36]], white), k.box(0.52, 0.05, 0.3, navy, [0, 0.03, 0.46]), k.cookie(star(5, 0.12, 0.06), 0.05, gold, [0, 0.13, 0.46], 0.01)); cap.rotation.set(-0.1, 0, -0.1); head.add(cap);
+    head.add(k.sdf(S.melt(0.08, S.egg(-0.2, -0.27, 0.36, 0.17, 0.1, 0.13), S.egg(0.2, -0.27, 0.36, 0.17, 0.1, 0.13), S.egg(0, -0.36, 0.33, 0.2, 0.12, 0.14)), white, [[-0.5, -0.6, 0.05], [0.5, 0, 0.65]], 0.04));
+    const scarf = k.torus(0.31, 0.1, m.c, [0, 0.27, 0.02]); scarf.rotation.x = PI / 2; body.add(scarf, k.cookie([[-0.1, 0.06], [0.1, 0.06], [0.04, -0.24], [-0.12, -0.2]], 0.06, m.c, [0.14, 0.2, 0.36], 0.03));
+    const tail = k.group([0, -0.25, -0.28], k.sdf(S.melt(0.1, S.limb([0, 0, 0], [0, -0.1, -0.4], 0.15, 0.1), S.limb([0, -0.1, -0.4], [0, 0.05, -0.72], 0.1, 0.05)), m.fur, [[-0.25, -0.3, -0.9], [0.25, 0.25, 0.2]], 0.045)); body.add(tail);
+    return ({ a, clip }) => { tail.rotation.y = sin(a) * (clip === 'walk' ? 0.4 : 0.2); };
+  },
+};
 export { pip, figure, looks };
-export default [figure(pip, 'pip'), figure(pip, 'held'), ...looks.flatMap((l) => [figure(l, 'npc'), figure(l, 'held')])];
+export default [figure(pip, 'pip'), figure(pip, 'held'), ...looks.flatMap((l) => [figure(l, 'npc'), figure(l, 'held')]), ...looks.map((l) => figure(capped(l), 'npc')), figure(otto, 'npc'), figure(otto, 'held')];
