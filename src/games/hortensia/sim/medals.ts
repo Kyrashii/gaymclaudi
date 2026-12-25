@@ -1,4 +1,4 @@
-import { CHAINS, DRAGONS, PIECES, ROOMS, TOP, VISITORS, type Extra } from './data';
+import { CHAINS, DRAGONS, KEEPSAKES, PIECES, ROOMS, TOP, VISITORS, type Extra } from './data';
 import type { State } from './game';
 
 export interface Medal { id: string; name: string; text: string; goal: number; now(s: State): number; gift: [Extra, number] }
@@ -33,6 +33,11 @@ export const MEDALS: Medal[] = [
   m('knobel1', 'Knobelflamme', '30 Sterne in der Rätselkiste', 30, stars, ['ei', 2]),
   m('knobel2', 'Kistenknackerin', '120 Sterne in der Rätselkiste', 120, stars, ['ei', 3]),
   m('tag', 'Knobelwoche', 'Sieben Tagesrätsel gelöst', 7, (s) => s.daily.length, ['ei', 3]),
+  m('stollen1', 'Mit Grubenlampe', 'Fünf Sohlen tief gegraben', 5, (s) => s.mine.depth - 1, ['ei', 2]),
+  m('stollen2', 'Omas Andenken', 'Alle zwanzig Andenken geborgen', KEEPSAKES.length, (s) => s.mine.depth - 1, ['ei', 3]),
+  m('stollen3', 'Mittelpunkt der Erde', 'Vierzig Sohlen tief gegraben', 40, (s) => s.mine.depth - 1, ['taler', 5]),
+  m('spreng', 'Sprengmeisterin', '25 große Gluten im Stollen', 25, (s) => s.mine.blasts, ['funke', 1]),
+  m('schau', 'Feuerkünstlerin', '20 Feuerwünsche erfüllt', 20, (s) => s.stats.shows, ['ei', 3]),
   m('kiste', 'Bodenlos', 'Eine Truhe voll ausgebaut', 6, (s) => Math.max(...s.chests.map((c) => c.lv)) + 1, ['funke', 1]),
 ];
 export const roomsDone = (s: State) => ROOMS.filter((r) => r.pieces.every((p) => p.id in s.placed)).length;

@@ -69,11 +69,8 @@ export class Field {
     this.on.fx.burst(from[0], from[1], 4, tones, 30);
     this.on.fx.burst(x, y, 9 + first * 2, tones, 58 + first * 5); this.on.fx.wave(x, y, this.c * 0.8, WHITE, 0.3);
     this.on.sound('legte', first); this.on.haptic('tick');
-    const step = 0.26, hits = [...m.hits], near = (at: number) => hits.splice(0, at);
-    // The hits come in groups: one after the first merge, one after each step.
-    const per = this.board.around(m.at).filter((i) => hits.some((h) => h.i === i)).length;
-    const groups: Merge['hits'][] = []; for (let s = 0; s <= m.steps.length; s++) { const seen = new Set<number>(); let n = 0; while (n < hits.length && !seen.has(hits[n].i) && n < per) seen.add(hits[n++].i); groups.push(near(n)); }
-    this.crack(groups[0]);
+    const step = 0.26, group = (n: number) => m.hits.filter((h) => h.n === n);
+    this.crack(group(0));
     m.steps.forEach((s, n) => {
       const g: Item = { k, l: s.l - 1 }, [gx, gy] = this.mid(s.from);
       this.ghosts.push({ item: g, x: gx, y: gy, to: item, wait: step * n + 0.12, t: 0, time: step - 0.12 });
@@ -83,7 +80,7 @@ export class Field {
         this.on.fx.burst(px, py, 14 + n * 6, [...FIRE, ...tones], 80 + n * 18, { life: 0.7 }); this.on.fx.wave(px, py, this.c * (1 + n * 0.25), GOLD, 0.35);
         this.on.fx.say(`${n + 2}×`, px, py - this.c * 0.5, FIRE[Math.min(3, n)], { scale: n > 1 ? 2 : 1, time: 0.6 });
         this.on.sound('glut', n); this.on.haptic(n > 1 ? 'thud' : 'bump');
-        this.crack(groups[n + 1]);
+        this.crack(group(n + 1));
       } });
     });
     return step * m.steps.length;

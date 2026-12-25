@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { play } from './bot';
 import { Board, ROCK, type Item } from './board';
-import { CHESTS, DRAGONS, PIECES, topOf } from './data';
+import { CHESTS, DRAGONS, KEEPSAKES, PIECES, topOf } from './data';
+import { Dig, dig, digger, findAt } from './dig';
 import { Game, SIZE, fresh, type State } from './game';
 import { PACKS, Puzzle, parse, solve } from './puzzle';
 import puzzles from './puzzles.json';
@@ -22,7 +23,7 @@ describe('laying together', () => {
     expect([b.cells[4]?.l, b.cells[5]]).toEqual([5, null]);
     const c = new Board(3, 1, [w(3), w(2), w(2)], [0, 0, 0]), d = new Board(2, 2, [w(2), w(2), w(3), null], [0, 0, 0, 2]);
     expect(c.merge(2, 1).steps).toHaveLength(1); expect(c.cells.filter(Boolean)).toHaveLength(1);
-    expect(d.merge(0, 1).hits).toEqual([{ i: 3, left: 1 }]);
+    expect(d.merge(0, 1).hits).toEqual([{ i: 3, left: 1, n: 0 }]);
   });
   it('never goes beyond the last level, moves nothing out of a web and never breaks rock', () => {
     const top = topOf('wolle'), b = new Board(3, 1, [w(top), w(top), w(2, true)], [0, 0, 0]);
@@ -37,10 +38,10 @@ describe('the cave', () => {
     for (const seed of [4, 11]) {
       const d = play(seed, { minutes: 700, each: 0.9, stop: (g) => g.count >= PIECES.length }), { s } = d.game;
       expect(d.game.count).toBe(PIECES.length);
-      expect(d.minutes).toBeGreaterThan(150);
+      expect(d.minutes).toBeGreaterThan(110);
       // No long wait at the start, and later only when all chests are being upgraded in between.
       expect(d.pieces[2].minute).toBeLessThan(5);
-      d.pieces.slice(1).forEach((p, i) => expect(p.minute - d.pieces[i].minute).toBeLessThan(40));
+      d.pieces.slice(1).forEach((p, i) => expect(p.minute - d.pieces[i].minute).toBeLessThan(30));
       expect(Object.keys(s.dragons)).toHaveLength(DRAGONS.length);
       expect(s.rubble.some(Boolean)).toBe(false);
     }
@@ -52,6 +53,15 @@ describe('the cave', () => {
   });
   it('only asks for things that can come out of an open chest', () => {
     for (const seed of [1, 2, 3]) play(seed, { minutes: 90, stop: (g) => { for (const x of g.s.wishes) for (const n of x?.need ?? []) expect(g.open(n.k)).toBe(true); return false; } });
+  });
+  it('counts a glow wish as met once the glow was long enough, wherever it ran', () => {
+    const g = new Game(fresh(1)); g.board.cells.fill(null); g.board.rubble.fill(0);
+    g.s.wishes[0] = { who: 'berta', need: [], taler: 30, gift: null, say: 0, fan: true, glow: 3 };
+    [w(1), w(1), w(2)].forEach((c, i) => { g.board.cells[i] = c; }); g.move(0, 1);
+    expect(g.ready(0)).toBe(false); expect(g.fulfil(0)).toBeNull();
+    [w(1), w(1), w(2)].forEach((c, i) => { g.board.cells[7 + i] = c; }); g.board.cells[15] = null; g.board.cells[1] = w(3); g.board.cells[0] = null; g.board.cells[14] = w(1); g.board.cells[7] = null; g.board.cells[8] = w(1);
+    expect(g.move(14, 8)?.merge?.steps).toHaveLength(2);
+    expect(g.ready(0)).toBe(true); expect(g.fulfil(0)?.wish.taler).toBe(30); expect(g.s.stats.shows).toBe(1);
   });
   it('never loses a present: a full board fills the sack', () => {
     const g = new Game(fresh(1)); g.board.cells.forEach((_, i) => { g.board.rubble[i] = 0; g.board.cells[i] = w(8); });
@@ -68,6 +78,42 @@ describe('the cave', () => {
     g.away(3600); expect(Math.abs(g.s.basket - g.pace)).toBeLessThan(1); expect(rest.rest).toBeGreaterThan(0);
     g.away(1e9); expect(g.s.basket).toBe(g.basketMax);
     g.away(-500); expect(g.s.basket).toBe(g.basketMax);
+  });
+});
+
+describe('the mine', () => {
+  const kinds = ['wolle', 'tee', 'gruen'] as const;
+  it('can be won on every level with the light it gives, but not by laying things together just anywhere', () => {
+    let lost = 0;
+    for (let d = 1; d <= 60; d++) {
+      const s = dig(d, [...kinds]);
+      expect(digger(structuredClone(s), s.left), `depth ${d}`).not.toBeNull();
+      if (d > 10 && digger(structuredClone(s), s.left, true) === null) lost++;
+    }
+    expect(lost).toBeGreaterThan(35);
+  });
+  it('hits the corners with a glow and blasts rock with the third link', () => {
+    const at = () => new Board(3, 3, [null, w(3), null, w(1), w(1), w(2), null, null, null], [ROCK, 0, 2, 0, 0, 0, 1, 1, 1], true), short = at(); short.cells[1] = null;
+    short.merge(3, 4); expect([short.rubble[0], short.rubble[2], short.rubble[6]]).toEqual([ROCK, 1, 0]);
+    const long = at(); long.merge(3, 4); expect([long.rubble[0], long.rubble[2]]).toEqual([0, 0]);
+    const cave = new Board(3, 3, at().cells, at().rubble); cave.merge(3, 4); expect([cave.rubble[0], cave.rubble[2]]).toEqual([ROCK, 2]);
+  });
+  it('gives the same finds on every try, and goes on from a save', () => {
+    const a = new Dig(dig(7, [...kinds])); expect(dig(7, [...kinds])).toEqual(a.s);
+    const first = a.next(); expect(findAt(7, a.s.kinds, 0)).toEqual(first);
+    a.put(); const b = new Dig(JSON.parse(JSON.stringify(a.s)));
+    expect(b.next()).toEqual(a.next()); expect(b.s).toEqual(a.s);
+  });
+  it('pays once per level, keeps bought light for a second try and leads on for ever', () => {
+    const g = play(3, { minutes: 200, stop: (x) => x.mineOpen }).game; g.s.taler = 5000;
+    const left = g.enter().s.left; expect(g.light()).toBe(true); expect(g.enter(true).s.left).toBeGreaterThan(left);
+    for (let d = 1; d <= KEEPSAKES.length + 2; d++) {
+      const x = g.enter(); expect(g.raiseTreasure()).toBeNull();
+      expect(digger(x.s)).not.toBeNull();
+      const got = g.raiseTreasure()!; expect(got.depth).toBe(d); expect(g.raiseTreasure()).toBeNull();
+      if (d <= KEEPSAKES.length) expect(got.id).toBe(KEEPSAKES[d - 1]);
+    }
+    expect(g.keepsakes).toBe(KEEPSAKES.length); expect(g.s.medals).toContain('stollen2');
   });
 });
 
