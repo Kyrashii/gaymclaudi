@@ -23,7 +23,7 @@ export class View {
   time = 0; shake = 0; /** Seconds the game holds its breath. */ stopp = 0; zeitlupe = 0;
   schweif: Schweif = 'pollen'; farben: [[string, string], [string, string]] = [['#e8505a', '#fff4e0'], ['#4f8fe0', '#fff4e0']];
   /** Path of a flicking finger in screen pixels. */
-  spur: { x: number; y: number; t: number }[] = [];
+  spur: { x: number; y: number; t: number }[][] = [[], []];
   /** Screen edges that are covered, in game pixels. */
   oben = 40;
   private dye: Rgb[][] = []; private platz: PlatzId | null = null; private camX = 0; private camY = 0; private neu = true; private bits: Bit[] = []; private texte: Text[] = [];
@@ -112,12 +112,13 @@ export class View {
     r.rect(CX, y0 - 23, half * 2 + 6, 5, C.ink, 0.9); r.rect(CX, y0 - 23, half * 2 + 4, 3, C.post, 1);
   }
 
-  draw(w: World, dt: number, o: { spiel: boolean; daumen: boolean }) {
+  draw(w: World, dt: number, o: { spiel: boolean; daumen: boolean; nah?: boolean }) {
+    const lupe = o.nah ? `scale(1.45)` : ''; if (this.vp.canvas.style.transform !== lupe) this.vp.canvas.style.transform = lupe; if (lupe) this.vp.canvas.style.transformOrigin = `${clamp((w.ball.x - this.camX) / this.vp.width) * 100}% ${clamp((w.ball.y - this.camY) / this.vp.height, 0.12, 0.88) * 100}%`;
     const { r, vp } = this, b = w.ball, id = w.a.platz, mood = MOOD[id]; this.time += dt; const t = this.time;
     for (const i of [0, 1] as const) this.jubel[i] = Math.max(0, this.jubel[i] - dt); if (this.netz) this.netz.t += dt; this.boing.forEach((_, i) => { this.boing[i] += dt; });
     /* camera: a little ahead of the ball, calm, and never past the last row of seats */
     const bw = vp.width, bh = vp.height, jub = w.phase === 'tor' && w.letzterSchuetze ? w.letzterSchuetze : null, fx = jub ? lerp(b.x, jub.x, 0.7) : b.x + clamp(b.vx * 0.08, -16, 16), fy = jub ? lerp(b.y, jub.y, 0.5) : b.y + clamp(b.vy * 0.12, -34, 34) ;
-    const grenze = (v: number, lo: number, hi: number) => (lo > hi ? (lo + hi) / 2 : clamp(v, lo, hi)), tx = grenze(fx - bw / 2, -RAND + 26, W + RAND - 26 - bw), vorn = w.phase === 'tor' ? 0.48 : (b.owner ?? b.last)?.team === 0 ? 0.6 : 0.42, ganzOben = -this.oben - 34;
+    const grenze = (v: number, lo: number, hi: number) => (lo > hi ? (lo + hi) / 2 : clamp(v, lo, hi)), tx = grenze(fx - bw / 2, -RAND + 26, W + RAND - 26 - bw), vorn = w.phase === 'tor' || w.a.zwei || o.nah ? 0.48 : (b.owner ?? b.last)?.team === 0 ? 0.6 : 0.42, ganzOben = -this.oben - 34;
     // Free kicks show the goal whenever ball and goal fit on one screen.
     const ty = w.a.szene && w.a.szene.y - ganzOben < bh * 0.86 ? ganzOben : grenze(fy - bh * vorn, ganzOben, H + 96 - bh);
     if (this.neu) { this.camX = tx; this.camY = ty; this.neu = false; } else { this.camX = damp(this.camX, tx, 4.5, dt); this.camY = damp(this.camY, ty, 3.2, dt); }
@@ -132,11 +133,11 @@ export class View {
     if (Math.abs(w.weite[0] - 40) > 0.1) this.breiter(id, true, w.weite[0]); if (Math.abs(w.weite[1] - 40) > 0.1) this.breiter(id, false, w.weite[1]);
 
     /* shadows and rings */
-    const act = o.spiel && w.phase !== 'ende' && w.phase !== 'tor' ? w.active : null;
+    const akt: Player[] = o.spiel && !o.nah && w.phase !== 'ende' && w.phase !== 'tor' ? (w.a.zwei ? [...w.aktiv] : [w.active]) : [];
     for (const p of w.players) {
       const c = this.dye[p.team][0]; r.disc(p.x, p.y + 1, 10, 5.5, C.shade, 0.24); r.ring(p.x, p.y + 1, 11, 6.5, c, 0.95, 2);
-      if (p === act) { const q = 1 + Math.sin(t * 7) * 0.06; r.ring(p.x, p.y + 1, 15 * q, 9 * q, C.white, 0.95, 2); if (b.owner === p && w.brummt(0)) r.ring(p.x, p.y + 1, 19 * q, 11.5 * q, C.honey, 0.9, 2); }
-      if (b.ziel === p && !b.owner && p.team === 0) r.ring(p.x, p.y + 1, 18 - ((t * 24) % 8), 11 - ((t * 15) % 5), C.honey, 0.7, 1);
+      if (akt.includes(p)) { const q = 1 + Math.sin(t * 7) * 0.06; r.ring(p.x, p.y + 1, 15 * q, 9 * q, C.white, 0.95, 2); if (b.owner === p && w.brummt(p.team)) r.ring(p.x, p.y + 1, 19 * q, 11.5 * q, C.honey, 0.9, 2); }
+      if (b.ziel === p && !b.owner && w.hand(p.team) && !o.nah) r.ring(p.x, p.y + 1, 18 - ((t * 24) % 8), 11 - ((t * 15) % 5), C.honey, 0.7, 1);
     }
     if (!b.loch && !(b.super?.art === 'tunnel' && b.z < 0)) { const q = clamp(1 - b.z / 130, 0.4, 1); r.disc(b.x, b.y + 1, 6 * q, 3.4 * q, C.shade, 0.34); }
 
@@ -158,12 +159,12 @@ export class View {
     if (mood.nacht && Math.random() < dt * 7) this.bit(cx + Math.random() * bw, cy + Math.random() * bh, 6, { vx: (Math.random() - 0.5) * 12, vy: -7, life: 2.6, size: 1, c: id === 'mond' ? C.pollen : rgb('#8ff0e0') });
     r.onTop(() => {
       for (const p of this.bits) { const k = p.age / p.life, a = k > 0.7 ? (1 - k) / 0.3 : 1, y = p.y - p.z * 0.85; if (p.shape === 'ring') { const s = p.spin ? p.size + p.spin * k : p.size; r.ring(p.x, y, s, s * (p.spin ? 0.6 : 1), p.c, a, p.spin ? 3 : 1); } else if (p.shape === 'rund') r.disc(p.x, y, p.size, p.size, p.c, a); else r.rect(p.x, y, p.size, p.spin ? p.size * Math.abs(Math.cos(p.age * p.spin)) + 0.6 : p.size, p.c, a, p.spin ? p.age * p.spin * 0.6 : 0); }
-      if (act && w.phase === 'spiel') { const y = act.y - 37 + Math.sin(t * 7) * 1.5; r.rect(act.x, y, 9, 2, C.ink, 1); r.rect(act.x, y + 1.5, 7, 4, C.ink, 1); r.rect(act.x, y, 7, 1, C.white, 1); r.rect(act.x, y + 1, 5, 1, C.white, 1); r.rect(act.x, y + 2, 3, 1, C.white, 1); r.rect(act.x, y + 3, 1, 1, C.white, 1); }
-      if (this.spur.length > 1) for (let i = 1; i < this.spur.length; i++) { const p = this.spur[i - 1], q = this.spur[i]; this.strich(p.x + cx, p.y + cy, q.x + cx, q.y + cy, C.white, 0.75 * clamp(1 - (t - q.t) * 3), 1 + (3 * i) / this.spur.length); }
+      if (w.phase === 'spiel') for (const act of akt) { const y = act.y - 37 + Math.sin(t * 7) * 1.5; r.rect(act.x, y, 9, 2, C.ink, 1); r.rect(act.x, y + 1.5, 7, 4, C.ink, 1); r.rect(act.x, y, 7, 1, C.white, 1); r.rect(act.x, y + 1, 5, 1, C.white, 1); r.rect(act.x, y + 2, 3, 1, C.white, 1); r.rect(act.x, y + 3, 1, 1, C.white, 1); }
+      for (const spur of this.spur) for (let i = 1; i < spur.length; i++) { const p = spur[i - 1], q = spur[i]; this.strich(p.x + cx, p.y + cy, q.x + cx, q.y + cy, C.white, 0.75 * clamp(1 - (t - q.t) * 3), 1 + (3 * i) / spur.length); }
       for (const l of this.texte) { const k = l.age / l.life, p = Math.min(1, l.age * 9); r.text(l.s, l.x, l.y - k * 12 - p * 3, { color: l.c, alpha: k > 0.75 ? (1 - k) * 4 : 1, scale: l.k }); }
     });
     for (const p of this.bits) { p.age += dt; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; p.vz -= p.g * dt; if (p.z < 0) { p.z = 0; p.vz = 0; p.vx *= 0.9; p.vy *= 0.9; } } this.bits = this.bits.filter((p) => p.age < p.life);
-    for (const l of this.texte) l.age += dt; this.texte = this.texte.filter((l) => l.age < l.life); this.spur = this.spur.filter((p) => t - p.t < 0.33);
+    for (const l of this.texte) l.age += dt; this.texte = this.texte.filter((l) => l.age < l.life); this.spur = this.spur.map((l) => l.filter((p) => t - p.t < 0.33));
     r.end({ ambient: mood.ambient, vignette: mood.vignette, haze: [0.02, 0.02, 0.01], clear: rgb(HIMMEL[id]) });
   }
 
@@ -194,9 +195,13 @@ export class View {
     const eine = (x: number, yy: number, alpha = 1) => { const l = flug ? this.atlas.look('hilde', 'flug', t, dir) : this.atlas.look('hilde', 'roll', this.roll * 0.5, dir); r.sprite(l.frame, x, yy + 6 - 6, { flip: l.flip, alpha, sx: gross, sy: gross, glow: b.super ? 0.7 : brumm ? 0.35 : 0 }); };
     if (b.super?.art === 'drilling') { const s = b.super, rest = clamp(Math.abs(w.zielY(b.kicker?.team ?? 0) - b.y) / 60), k = Math.min(1, s.t * 3) * 26 * rest; for (const i of [0, 1, 2]) { const off = (i - 1 - (1 - 1)) * k; if (i !== 1) eine(b.x - s.ay * off, y + s.ax * off, 0.92); } eine(b.x, y); return; }
     if (b.super?.art === 'blase') { eine(b.x, y); r.ring(b.x, y - 7, 13, 13, C.sky, 0.95, 2); r.rect(b.x - 5, y - 13, 3, 3, C.white, 0.9); return; }
+    // Dizzy after a long run on one foot.
+    if (w.phase === 'spiel' && w.schwindel > 0.12) for (let i = 0; i < 3; i++) { const a = t * 7 + (i * TAU) / 3, k = 6 + w.schwindel * 5; r.rect(b.x + Math.cos(a) * k, y - 15 + Math.sin(a) * 2.5, 3, 3, C.white, 0.4 + w.schwindel * 0.6); r.rect(b.x + Math.cos(a) * k, y - 15 + Math.sin(a) * 2.5, 1, 1, C.honey, 1); }
     if (brumm && !b.super) { const q = 9 + Math.sin(t * 20) * 1.2; r.ring(b.x, y - 6, q, q, C.honey, 0.8, 1); if (Math.random() < 0.3) this.bit(b.x + (Math.random() - 0.5) * 14, b.y, b.z + Math.random() * 12, { c: C.pollen, life: 0.4, size: 1, vz: 20 }); }
     eine(b.x, y);
   }
+  /** A cut: the camera jumps instead of gliding. */
+  schnitt() { this.neu = true; this.bits = this.bits.filter((b) => b.spin > 3 && b.shape === 'eck'); this.texte = []; }
   /** Where a point of the pitch is on the screen, in game pixels. */
   aufSchirm(x: number, y: number) { return { x: x - this.camX, y: y - this.camY }; }
 }
