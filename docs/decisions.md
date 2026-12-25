@@ -186,3 +186,8 @@
 - Kissenburg: friends join in only on plain blows with a foe between them, so friendship rewards good positions instead of making everything stronger.
 - Kissenburg: riddles came from a search that plays random boards, sets the watte of foes to what the found way takes off, and drops boards with more than five ways. Only the boards and one way each are stored; a test walks every way.
 - Kissenburg: riddles are not saved midway and never touch a battle that waits; they need everybody in the crew who appears in them.
+- Hummelkick: the whole match is played with one thumb and no buttons: drag runs, a tap passes, a flick shoots, a bent flick curves. Time slows for a moment after the thumb lifts, so there is time to aim.
+- Hummelkick: shirts are rendered in two key colours and dyed at runtime (`view/faerben.ts`), so one sheet per animal serves every team and the player's own shirt.
+- Hummelkick: opponents never field the four starting animals, because the same animal in both teams was hard to tell apart.
+- Hummelkick: there are no fouls, corners or throw-ins; boards keep Hilde in play. A draw goes into golden goal with goals that grow until one falls.
+- Hummelkick: the simulation is deterministic and a bot can play both sides, so the tests play whole matches and solve every free kick.
