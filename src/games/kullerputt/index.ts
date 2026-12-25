@@ -1,7 +1,7 @@
 import type { CreateGame, Game, Touch } from '@kit';
 import { LEGS, PRIZE, STAGES, cupHole, outcome, played, rivalOf, rivalRound, score, startCup, type Cup } from './cup';
 import { DAILY, FRESH, PARTY_CAP, Progress, TRAILS, WORLD_NAMES, advance, dailyHoles, runHearts, runPar, scored, startParty, startRun, today, turnOf, unkey, verdict, type Party, type Gain, type Key, type Run } from './progress';
-import type { HoleDef, P3, WorldId } from './sim/course';
+import type { HoleDef, P3, Treat, WorldId } from './sim/course';
 import { courseOf, type HoleId } from './sim/holes';
 import { courseOfOwn, decode, encode } from './sim/own';
 import { Replay } from './sim/replay';
@@ -32,16 +32,21 @@ interface Place { world: WorldId; mirror: boolean; def: HoleDef }
 const PULL = 118, DEAD = 13;
 const PUTTS = solutions as unknown as Record<string, Shot[]>;
 const { hypot, min, max, PI } = Math;
+const TREATS: Record<Treat, string> = { hopp: 'Tippen: Die Kugel hüpft!', halt: 'Tippen: Sie bleibt sofort kleben!', kurs: 'Tippen: Sie dreht zum Loch!' };
+/** What newcomers see behind the title, one after the other. */
+const SIGHTS: Key[] = ['wiese/2', 'rummel/4', 'lagune/1', 'schloss/0', 'spiel/2'];
 
 const create: CreateGame = (ctx) => {
   const { audio, haptic, input } = ctx, stage = new Stage(ctx.canvas), art = drawArt(stage), progress = new Progress(ctx.save('fortschritt', FRESH)), open = ctx.save<{ round: Round | null; state: State | null; tick: number }>('runde', { round: null, state: null, tick: 0 }), lots = ctx.save('bahnen', { list: [] as string[] });
   const camera = new Camera(stage), fx = new Fx(), aim = new Aim(stage), actor = new Actor(stage, progress.data.skin);
-  let world!: World, view: HoleView | null = null, key: Key = 'wiese/0', here: Place = unkey(key), sign = '', mode: 'title' | 'look' | 'play' | 'done' = 'title', round: Round | null = null, wait = 0, after: (() => void) | null = null, trail = 0, trailN = 0, tipOn = false, demo: { play: Replay; hold: number } | null = null, notch = 0;
+  let world!: World, view: HoleView | null = null, key: Key = 'wiese/0', here: Place = unkey(key), sign = '', mode: 'title' | 'look' | 'play' | 'done' | 'reel' = 'title', round: Round | null = null, wait = 0, after: (() => void) | null = null, trail = 0, trailN = 0, tipOn = false, demo: { play: Replay; hold: number } | null = null, notch = 0;
   /** Speed of the course clock: slow at the cup, fast under a resting thumb. */
   let rate = 1, owed = 0, held = 0, peek = 0, tense = 0, rolled = 0, fails = 0, trick = -1, last: { from: P3; pts: P3[] } | null = null, trace: { from: P3; pts: P3[] } | null = null;
   /** The rival of a cup match. It plays its recorded round on a course of its own, tick by tick with ours. */
   let foe: { play: Replay; world: World; actor: Actor; name: string } | null = null;
   let pull: { touch: Touch | null; angle: number; power: number } | null = null, path: P3[] = [], pathFor = '', keyAim = { on: false, angle: PI / 2, power: 0.4 };
+  /** The putt that is under way or was the last one, exact enough to show it again: `uses` are the ticks on which treats were used. */
+  let shot: { state: State; angle: number; power: number; uses: number[]; ticks: number } | null = null, back: (() => void) | null = null, linger = 0, sight = 0;
   const sound = (s: Sound, pitch = 0) => play(audio, s, pitch);
 
   const ui = new Ui(ctx.ui, art, progress, {
@@ -79,7 +84,7 @@ const create: CreateGame = (ctx) => {
   /** Room the menus take. A phone held sideways has them on the right instead of below. */
   function frame(low: number, high: number, side = 0) { const wide = side > 0 && ctx.view.width > ctx.view.height; camera.low = wide ? 0.05 : low; camera.high = high; camera.side = wide && ctx.view.height * ctx.view.css <= 560 ? side : 0; if (wide && !camera.side) camera.low = low; }
   /** Behind menus: the hole plays itself with the stored solution. */
-  function show(k: Key) { mode = 'look'; build(k); camera.idle = true; frame(0.42, 0.12, 0.54); camera.start(world, false); startDemo(); audio.play(SONGS[unkey(k).world]); }
+  function show(k: Key) { mode = 'look'; build(k); camera.idle = true; frame(0.53, 0.08, 0.54); camera.start(world, false); startDemo(); audio.play(SONGS[unkey(k).world]); }
   /** A way into the cup that is known to work. */
   const way = (): Shot[] | undefined => (round?.kind === 'own' ? undefined : PUTTS[trick >= 0 ? `trick/${trick}` : unkey(key).id]);
   function startDemo() { const s = way(); demo = s ? { play: new Replay(world, s), hold: 60 } : null; }
@@ -88,8 +93,8 @@ const create: CreateGame = (ctx) => {
   /** `quiet` when another menu opens right on top, so that the present is not covered. */
   function title(quiet = false) {
     menus();
-    const r = open.data.round, k = r?.key ?? progress.next(); build(k); camera.idle = true; frame(0.27, 0.2); camera.start(world, false); startDemo(); audio.play(SONGS.menu);
-    ui.title({ resume: r ? (r.kind === 'daily' ? `Tagesrunde ${r.scores.length + 1}/${DAILY}` : r.kind === 'run' ? `Dauerlauf ${r.run.n + 1}` : r.kind === 'trick' ? `Kunststück „${TRICKS[r.trick].name}“` : r.kind === 'cup' ? `Pokal, ${STAGES[r.cup.stage]}` : r.kind === 'own' ? `„${decode(r.code)?.name}“` : r.kind === 'party' ? `Zu mehrt, Bahn ${(turnOf(r.party)?.hole ?? 0) + 1}` : `${WORLD_NAMES[unkey(r.key).world]} ${unkey(r.key).index + 1}`) : null, dailyDone: progress.data.daily.day === today() && progress.data.daily.paid });
+    const r = open.data.round, k = r?.key ?? (progress.data.seen ? progress.next() : SIGHTS[sight]); build(k); camera.idle = true; frame(0.27, 0.2); camera.start(world, false); startDemo(); audio.play(SONGS.menu);
+    ui.title({ resume: r ? (r.kind === 'daily' ? `Tagesrunde ${r.scores.length + 1}/${DAILY}` : r.kind === 'run' ? `Dauerlauf ${r.run.n + 1}` : r.kind === 'trick' ? `Kunststück „${TRICKS[r.trick].name}“` : r.kind === 'cup' ? `Pokal, ${STAGES[r.cup.stage]}` : r.kind === 'own' ? `„${decode(r.code)?.name}“` : r.kind === 'party' ? `Zu mehrt, Bahn ${(turnOf(r.party)?.hole ?? 0) + 1}` : `${WORLD_NAMES[unkey(r.key).world]} ${unkey(r.key).index + 1}`) : null, starter: progress.data.totals.holes, dailyDone: progress.data.daily.day === today() && progress.data.daily.paid });
     if (!quiet && progress.data.seen && !location.hash.startsWith('#bahn=')) { const g = progress.unwrap(); if (g) ui.gift(g.skin, g.buttons, title); }
   }
   function home() { title(); }
@@ -105,6 +110,12 @@ const create: CreateGame = (ctx) => {
   function store() { if (mode !== 'play' || !round || after || world.s.mode === 'cup') return; open.data.round = round; if (world.ready) open.data.state = structuredClone(world.s); else if (!open.data.state || open.data.state.strokes > world.s.strokes) open.data.state = null; open.write(); }
   /** A putt counts the moment it is made, so closing the tab does not undo it. */
   function storePutt(before: State) { if (!round) return; open.data.round = round; open.data.state = { ...before, strokes: world.s.strokes }; open.write(); }
+  /** The last putt once more, up close and slowly. */
+  function reel(done: () => void) {
+    if (!shot || mode !== 'done') return;
+    const { state, angle, power, uses } = shot; mode = 'reel'; build(key, structuredClone(state)); demo = { play: new Replay(world, [[0, angle, power, ...uses]]), hold: 24 }; frame(0.08, 0.08); camera.start(world, false); camera.close = true; linger = 0; ui.film(true);
+    back = () => { back = null; demo = null; mode = 'done'; camera.close = false; frame(0.36, 0.13, 0.4); ui.film(false); done(); };
+  }
   function forget() { open.data.round = null; open.data.state = null; open.write(); }
   function resume() { const r = open.data.round, s = open.data.state; if (!r) return; round = r; begin(r.key, s ?? undefined); }
 
@@ -128,7 +139,7 @@ const create: CreateGame = (ctx) => {
     after = () => {
       mode = 'done'; ctx.pausable(false); ui.hud(null); frame(0.36, 0.13, 0.4);
       const n = TRICKS.length, next = Array.from({ length: n - 1 }, (_, k) => (i + 1 + k) % n).find((k) => progress.trickOpen(k) && !progress.data.tricks.includes(k)), show = (f: () => void) => { const list = [...gain.skins], one = () => { const s = list.shift(); if (s) ui.reveal(s, one); else f(); }; return one; };
-      ui.trickDone(i, gain, { next: next === undefined ? null : show(() => startTrick(next)), again: show(() => startTrick(i)), list: show(() => { title(); ui.tricks(title); }) });
+      ui.trickDone(i, gain, { next: next === undefined ? null : show(() => startTrick(next)), again: show(() => startTrick(i)), list: show(() => { title(); ui.tricks(title); }), film: () => reel(() => {}) });
     };
   }
 
@@ -213,7 +224,7 @@ const create: CreateGame = (ctx) => {
     mode = 'done'; ctx.pausable(false); ui.hud(null); frame(0.36, 0.13, 0.4);
     const next = progress.after(key), map = () => { const u = unkey(next ?? key); menus(); ui.worlds(u.world, u.mirror, title); }, go = () => { round = { kind: 'tour', key: next! }; begin(next!); };
     const cont = g.skins.length ? (f: () => void) => () => { const list = [...g.skins], one = () => { const s = list.shift(); if (s) ui.reveal(s, one); else f(); }; one(); } : (f: () => void) => f;
-    ui.result(g, how, { next: next ? (unkey(next).world !== unkey(key).world ? WORLD_NAMES[unkey(next).world] : 'Nächste Bahn') : null, go: cont(go), again: cont(() => { round = { kind: 'tour', key }; begin(key); }), home: cont(map) });
+    ui.result(g, how, { next: next ? (unkey(next).world !== unkey(key).world ? WORLD_NAMES[unkey(next).world] : 'Nächste Bahn') : null, go: cont(go), again: cont(() => { round = { kind: 'tour', key }; begin(key); }), home: cont(map), film: () => reel(() => {}) });
   }
   const offs = [ctx.pauseAction('Bahn neu beginnen', () => { if (mode === 'play' && round && !after && round.kind !== 'run' && round.kind !== 'party' && round.kind !== 'cup') begin(key); }), ctx.pauseAction('Zum Titel', () => { if (mode === 'play') { if (!after) store(); title(); } })];
 
@@ -221,6 +232,9 @@ const create: CreateGame = (ctx) => {
   const mirrored = () => here.mirror;
   function drop() { pull = null; path = []; pathFor = ''; actor.pull = 0; keyAim.on = false; camera.lead = { x: 0, y: 0 }; }
   input.on('down', (t) => {
+    if (mode === 'reel') { back?.(); return; }
+    // With a treat in hand a tap uses it. That finger does nothing else.
+    if (mode === 'play' && !after && world.armed) { use(); return; }
     if (mode !== 'play' || after) return;
     if (camera.flying) { camera.skip(); }
     if (input.touches.size > 1) { drop(); pinchFrom = null; return; }
@@ -248,25 +262,27 @@ const create: CreateGame = (ctx) => {
     const { angle, power } = pull; drop();
     if (mode === 'play' && !after && power > 0.02) putt(angle, power);
   });
+  function use() { if (!world.armed) return; const { treat } = world.s; shot?.uses.push(shot.ticks); world.use(); if (treat && !progress.data.treats.includes(treat)) { progress.data.treats.push(treat); progress.write(); } }
   function putt(angle: number, power: number) {
     if (!world.ready) return;
     const before = structuredClone(world.s);
     const from: P3 = [before.ball.x, before.ball.y, before.ball.h];
     if (!world.shoot(angle, max(0.05, power))) return;
-    trace = { from, pts: [] }; rolled = 0;
+    trace = { from, pts: [] }; rolled = 0; shot = { state: before, angle, power, uses: [], ticks: 0 };
     tipOn = false; camera.free(); ui.tipButton(false); actor.bump(3 + power * 6); camera.punch(power * 0.55, -Math.cos(angle) * (mirrored() ? -1 : 1), -Math.sin(angle)); counts(); if (mode === 'play') storePutt(before);
   }
   input.on('key', (k) => {
+    if (mode === 'reel') { back?.(); return; }
     ui.onKey?.(k);
     if (mode !== 'play' || after) return;
     if (k === 'KeyR' && round?.kind !== 'party' && round?.kind !== 'run' && round?.kind !== 'cup') begin(key);
-    if (k === 'Space' || k === 'Enter') { if (camera.flying) camera.skip(); else if (keyAim.on) { const { angle, power } = keyAim; drop(); putt(angle, power); } else { keyAim.on = true; const [cx, cy] = world.c.def.cup; keyAim.angle = Math.atan2(cy - world.ball.y, cx - world.ball.x); } }
+    if (k === 'Space' || k === 'Enter') { if (world.armed) use(); else if (camera.flying) camera.skip(); else if (keyAim.on) { const { angle, power } = keyAim; drop(); putt(angle, power); } else { keyAim.on = true; const [cx, cy] = world.c.def.cup; keyAim.angle = Math.atan2(cy - world.ball.y, cx - world.ball.x); } }
   });
-  function showTip() { begin(key); camera.skip(); tipOn = true; ui.toast('So könnte es gehen', 2); }
+  function showTip() { begin(key); camera.skip(); tipOn = true; ui.toast(way()?.[0][3] === undefined ? 'So könnte es gehen' : 'So könnte es gehen. Unterwegs tippen!', 2.4); }
 
   /* ------------------------------------------------ what happens on the course */
   function hear(e: SimEvent, loud: boolean) {
-    const b = world.ball, s = (n: Sound, p = 0) => { if (loud) sound(n, p); }, T = THEMES[here.world];
+    const b = world.ball, s = (n: Sound, p = 0) => { if (loud) sound(n, p); else if (mode === 'reel') sound(n, p - 5); }, T = THEMES[here.world];
     const idx = 'thing' in e ? world.c.def.things!.indexOf(e.thing) : -1;
     switch (e.t) {
       case 'putt': s('putt', e.power * 5 - 2); if (e.power > 0.5) s('swing'); fx.burst(b.x, b.y, b.h - 0.12, { n: 5 + e.power * 14, colors: ['#ffffff', T.felt], speed: 1 + e.power * 2.4, up: 1.6, life: 0.45, size: 4, fall: 6, drag: 3 }); if (loud) haptic(e.power > 0.6 ? 'bump' : 'tick'); break;
@@ -276,6 +292,8 @@ const create: CreateGame = (ctx) => {
       case 'hit': if (e.thing.kind === 'train') s('toot'); if (e.thing.kind === 'bell') { s('bell'); view!.poke(idx); } s('bonk', min(6, e.speed)); actor.bump(6); camera.punch(0.3); fx.burst(b.x, b.y, b.h + 0.1, { n: 8, colors: ['#ffe27a', '#ffffff'], speed: 2, up: 2.4, life: 0.4, size: 4 }); if (loud) haptic('bump'); break;
       case 'boost': s('boost'); fx.burst(b.x, b.y, b.h, { n: 12, colors: ['#ffcf4a', '#ff9d4a', '#fff6c4'], speed: 1.4, up: 1, life: 0.5, size: 4, drag: 2 }); break;
       case 'jump': s('jump'); view!.poke(idx); actor.bump(-10); fx.burst(b.x, b.y, b.h, { n: 22, colors: here.world === 'lagune' ? ['#ffffff', '#a8e6ff', '#6fc8f0'] : ['#ffcf4a', '#ffffff'], speed: 1.2, up: 6, life: 0.8, size: 4 }); if (loud) haptic('bump'); break;
+      case 'bag': s('bag'); actor.bump(4); fx.burst(e.thing.at[0], e.thing.at[1], b.h + 0.2, { n: 18, colors: ['#ffe27a', '#ffffff', ...T.bits], speed: 1.8, up: 3, life: 0.6, size: 4 }); if (loud) { haptic('tick'); if (!progress.data.treats.includes(e.thing.give)) ui.toast(TREATS[e.thing.give], 3); } break;
+      case 'use': s(e.treat); actor.shine(); actor.bump(e.treat === 'hopp' ? -9 : e.treat === 'halt' ? 12 : 5); camera.punch(e.treat === 'halt' ? 0.5 : 0.3); fx.burst(b.x, b.y, b.h, { n: 24, colors: { hopp: ['#7fd8b4', '#d8fff0', '#ffffff'], halt: ['#ff9fc8', '#ff7fb0', '#ffe0ee'], kurs: ['#ffd35c', '#fff3b8', '#ff8f6b'] }[e.treat], speed: e.treat === 'halt' ? 1.2 : 2.4, up: 2.2, life: 0.55, size: 5, drag: 2 }); if (loud) { haptic('bump'); ui.hush(); } break;
       case 'portal': s('portal'); for (const [x, y, h] of [e.from, e.to]) fx.burst(x, y, h + 0.2, { n: 22, colors: ['#b77bff', '#4fe0c0', '#ffffff'], speed: 2, up: 2, life: 0.6, size: 4, fall: 0, drag: 2.5 }); actor.shine(); if (loud) haptic('bump'); break;
       case 'rail': s('rail'); break;
       case 'load': s('load'); break;
@@ -302,6 +320,7 @@ const create: CreateGame = (ctx) => {
 
   /** How fast the course clock runs right now. */
   function pace(dt: number) {
+    if (mode === 'reel') { const [x, y] = world.c.def.cup, near = hypot(world.ball.x - x, world.ball.y - y) < 1.8, want = world.s.mode === 'cup' ? 1 : near ? 0.28 : 0.55; rate += (want - rate) * min(1, dt * 8); camera.drama = near ? 1 : 0; return; }
     const rolling = mode === 'play' && !after && !world.ready && world.s.mode !== 'cup';
     rolled = rolling ? rolled + dt : 0; held = rolling && pull?.touch && pull.power === 0 ? held + dt : 0;
     const fast = held > 0.28; ui.hurry(fast);
@@ -315,7 +334,8 @@ const create: CreateGame = (ctx) => {
       if (tense && !was) sound('slow');
     }
     camera.drama = matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : tense;
-    const want = fast ? 3 : tense ? 0.42 : 1; if (want >= 1) owed = 0;
+    // Time to read what the very first treat of its kind does.
+    const fresh = world.armed && !progress.data.treats.includes(world.s.treat!), want = fast ? 3 : fresh ? 0.3 : tense ? 0.42 : 1; if (want >= 1) owed = 0;
     rate = want >= 1 ? want : rate + (want - rate) * min(1, dt * 14);
   }
 
@@ -329,12 +349,13 @@ const create: CreateGame = (ctx) => {
       if (demo && (mode === 'title' || mode === 'look')) {
         // The course stands still for a moment first: the stored putts are timed from its very first tick.
         if (demo.hold > 0) { demo.hold--; return; }
-        if ((world.s.mode === 'cup' && world.s.timer > 150) || (demo.play.i >= demo.play.shots.length && world.ready)) { build(key); startDemo(); return; }
+        if ((world.s.mode === 'cup' && world.s.timer > 150) || (demo.play.i >= demo.play.shots.length && world.ready)) { if (mode === 'title' && !progress.data.seen && !open.data.round) { sight = (sight + 1) % SIGHTS.length; build(SIGHTS[sight]); camera.start(world, false); } else build(key); startDemo(); return; }
       }
-      pace(dt);
+      if (mode === 'reel' && demo) { if (demo.hold > 0) { demo.hold--; return; } if (world.s.mode === 'cup' && (linger += dt) > 1.1) { back?.(); return; } }
+      pace(dt); ui.treat(mode === 'play' && !after ? world.s.treat ?? null : null, world.armed);
       owed += rate;
       while (owed >= 0.999) {
-        owed = max(0, owed - 1); if (demo) demo.play.step(); else world.step(); if (foe) stepFoe();
+        owed = max(0, owed - 1); if (demo) demo.play.step(); else { world.step(); if (shot) shot.ticks++; } if (foe) stepFoe();
         const list = world.events; world.events = []; for (const e of list) hear(e, mode === 'play');
         if (trace && mode === 'play' && world.s.mode !== 'cup' && world.s.mode !== 'out' && !world.ready && world.s.tick % 3 === 0 && trace.pts.length < 400) trace.pts.push([world.ball.x, world.ball.y, world.ball.h]);
       }

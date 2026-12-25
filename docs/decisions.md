@@ -266,3 +266,7 @@
 - Madame Maulwurf: the deals of the long night are not stored. A bot tries a few and takes one that suits the hour, so the night starts easy whatever is left in the stock.
 - Madame Maulwurf: spider with four suits is missing, the solver could not prove a single deal.
 - Madame Maulwurf draws at full device resolution with one art pixel over several device pixels, so cards can turn and glide smoothly without losing the pixel look.
+- Kullerputt: treats from paper bags are the one thing to do while the ball rolls: a tap, whichever treat it is, so no new buttons are needed. Bags come back with every putt, so a wasted treat never spoils a hole.
+- Kullerputt: a stored putt may carry the ticks on which treats were used. Solutions, cup rivals and the slow motion after a hole all replay the same way, no video or positions are kept.
+- Kullerputt: the title menu grows with the first holes played instead of showing eight tiles to a newcomer. Players from before see everything.
+- Kullerputt: the small plans on the hole cards are drawn by `tools/charts.mjs` into `art/plans.png`. Run it after changing a hole.

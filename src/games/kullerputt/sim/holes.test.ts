@@ -54,3 +54,18 @@ it('goes on exactly the same from a saved state', () => {
     expect(b.s).toEqual(a.s);
   }
 });
+
+it('keeps a treat in hand over a closed tab, and gives the bag back for the next putt', () => {
+  const a = new World(courseOf('rummel/0'));
+  a.shoot(Math.PI / 2, 0.6);
+  for (let i = 0; i < 600 && !a.armed; i++) a.step();
+  const b = new World(courseOf('rummel/0'), JSON.parse(JSON.stringify(a.s)));
+  for (const w of [a, b]) { w.use(); settle(w); }
+  expect(b.s).toEqual(a.s);
+  expect(a.s.treat).toBeUndefined();
+  const [x, y] = a.c.def.things!.find((t) => t.kind === 'bag')!.at;
+  Object.assign(a.ball, { x, y: y - 1.5, h: 0.2 });
+  a.shoot(Math.PI / 2, 0.3);
+  for (let i = 0; i < 200 && !a.armed; i++) a.step();
+  expect(a.armed).toBe(true);
+});

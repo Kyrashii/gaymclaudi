@@ -2,8 +2,8 @@ import { boxOf } from './shape';
 import { knobs, type Course } from './course';
 import { World, type State } from './world';
 
-/** One putt: wait some ticks, then angle in radians and power 0..1. */
-export type Shot = [wait: number, angle: number, power: number];
+/** One putt: wait some ticks, then angle in radians and power 0..1. After that the ticks of its way on which a treat is used. */
+export type Shot = [wait: number, angle: number, power: number, ...uses: number[]];
 
 /** Walking distance to the cup from everywhere, over ramps, drops, rafts, rails and portals. */
 export function distances(c: Course, cell = 0.25) {
@@ -53,19 +53,29 @@ export function distances(c: Course, cell = 0.25) {
 }
 
 /** Lets the ball run until it can be hit again, drops in or is lost. */
-export function settle(w: World, most = 60 * 15) {
+export function settle(w: World, most = 60 * 15, uses: number[] = []) {
   w.s.lost = false;
-  for (let i = 0; i < most; i++) { w.step(); if (w.s.mode === 'cup') return 'cup'; if (w.ready) return w.s.lost ? 'lost' : 'rest'; }
+  for (let i = 0; i < most; i++) { if (uses.includes(i)) w.use(); w.step(); if (w.s.mode === 'cup') return 'cup'; if (w.ready) return w.s.lost ? 'lost' : 'rest'; }
   return 'rest';
 }
-export function putt(w: World, [wait, angle, power]: Shot) {
+export function putt(w: World, [wait, angle, power, ...uses]: Shot) {
   for (let i = 0; i < wait || !w.ready; i++) { w.step(); if (i > 60 * 30) break; }
   w.shoot(angle, power);
-  return settle(w);
+  return settle(w, undefined, uses);
+}
+/** The same putt with treats used at one moment or another, `n` ways for each treat that it picks up. */
+export function moments(start: () => World, shot: Shot, n: number, rnd: () => number): Shot[] {
+  const [wait, angle, power, ...uses] = shot, w = start(), ticks: number[] = [];
+  if (uses.length > 2) return [];
+  for (let i = 0; i < wait || !w.ready; i++) { w.step(); if (i > 60 * 30) break; }
+  w.shoot(angle, power);
+  for (let i = 0; i < 60 * 15 && w.s.mode !== 'cup' && !w.ready; i++) { if (uses.includes(i)) w.use(); w.step(); if (w.armed && i >= (uses.at(-1) ?? -1)) ticks.push(i + 1); }
+  if (!ticks.length) return [];
+  return Array.from({ length: n }, (_, k): Shot => [wait, angle, power, ...uses, ticks[Math.floor(((k + rnd()) / n) * ticks.length)]]).flatMap((s) => [s, ...moments(start, s, 2, rnd)]);
 }
 
 /** Rounded as stored, so the recording plays back exactly. */
-const tidy = ([wait, angle, power]: Shot): Shot => [wait, +angle.toFixed(4), +power.toFixed(4)];
+const tidy = ([wait, angle, power, ...uses]: Shot): Shot => [wait, +angle.toFixed(4), +power.toFixed(4), ...uses];
 const from = (c: Course, s: State) => new World(c, { ...s, ball: { ...s.ball }, safe: [...s.safe] });
 
 /** How far a state is from done: first to the switches (and coins, if they matter), then to the cup. */
@@ -77,18 +87,23 @@ export function compass(c: Course, wants = false) {
 /** Beam search for a way round the hole within par that a hand could repeat: `sure` is the share of slightly different last putts that drop too. */
 export function solve(c: Course, o: { par: number; most?: number; angles?: number; powers?: number[]; waits?: number[]; beam?: number; random?: () => number; won?: (s: State) => boolean; lost?: (s: State) => boolean; coins?: boolean }): { shots: Shot[]; state: State; sure: number } | null {
   const won = o.won ?? (() => true), far = compass(c, o.coins);
+  const treats = c.def.things?.some((t) => t.kind === 'bag');
   const { angles = 72, beam = 5, most = 6 } = o, powers = o.powers ?? [0.12, 0.2, 0.28, 0.36, 0.45, 0.55, 0.66, 0.78, 0.9, 1], waits = o.waits ?? [0], rnd = o.random ?? Math.random;
   interface Node { shots: Shot[]; state: State; score: number; from: State }
   let front: Node[] = [{ shots: [], state: new World(c).s, score: Infinity, from: new World(c).s }], best: { shots: Shot[]; state: State; sure: number } | null = null;
   for (let depth = 0; depth < most && !(best && (best.sure >= 0.6 || depth >= o.par)); depth++) {
     const next: Node[] = [], wins: Node[] = [];
     for (const f of front) for (const wait of waits) for (let i = 0; i < angles; i++) for (const p0 of powers) {
-      const shot = tidy([wait, ((i + rnd()) / angles) * Math.PI * 2, Math.min(1, p0 * (0.93 + rnd() * 0.14))]), w = from(c, f.state), r = putt(w, shot);
+      const shot = tidy([wait, ((i + rnd()) / angles) * Math.PI * 2, Math.min(1, p0 * (0.93 + rnd() * 0.14))]);
+      for (const s of treats ? [shot, ...moments(() => from(c, f.state), shot, 4, rnd)] : [shot]) add(f, s);
+    }
+    function add(f: Node, shot: Shot) {
+      const w = from(c, f.state), r = putt(w, shot);
       if (r !== 'lost' && !o.lost?.(w.s) && (r !== 'cup' || won(w.s))) (r === 'cup' ? wins : next).push({ shots: [...f.shots, shot], state: w.s, score: far(w.s), from: f.state });
     }
     for (const n of wins) {
-      const [wait, a, p] = n.shots.at(-1)!, tries = [[0.012, 0], [-0.012, 0], [0, 0.02], [0, -0.02], [0.025, 0], [-0.025, 0], [0.01, -0.04], [-0.01, 0.04]];
-      const sure = tries.filter(([da, dp]) => { const w = from(c, n.from); return putt(w, [wait, a + da, Math.min(1, p + dp)]) === 'cup' && won(w.s); }).length / tries.length + n.state.coins.toString(2).replaceAll('0', '').length * 0.01;
+      const [wait, a, p, ...uses] = n.shots.at(-1)!, tries: [number, number, number?][] = [...(uses.length ? [[0, 0, 4], [0, 0, -4], [0, 0, 7], [0, 0, -7]] as [number, number, number][] : []), [0.012, 0], [-0.012, 0], [0, 0.02], [0, -0.02], [0.025, 0], [-0.025, 0], [0.01, -0.04], [-0.01, 0.04]];
+      const sure = tries.filter(([da, dp, late = 0]) => { const w = from(c, n.from); return putt(w, [wait, a + da, Math.min(1, p + dp), ...uses.map((u) => u + late)]) === 'cup' && won(w.s); }).length / tries.length + n.state.coins.toString(2).replaceAll('0', '').length * 0.01;
       if (!best || sure > best.sure + 0.1 * (n.shots.length - best.shots.length)) best = { shots: n.shots, state: n.state, sure };
     }
     next.sort((a, b) => a.score - b.score);
