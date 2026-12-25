@@ -3,12 +3,13 @@ import atlasJson from './art/atlas.json';
 import colorUrl from './art/atlas.png?url';
 import normalUrl from './art/atlas.n.png?url';
 import { world as allRooms } from './data/rooms';
-import { FINALE, GIFTS, INTRO, QUESTS, SHOP, hint, isQuest } from './data/talk';
+import { FINALE, GIFTS, INTRO, NAMES, QUESTS, SHOP, hint, isQuest } from './data/talk';
 import { STILL, hookFor, newHero } from './sim/hero';
-import { FRESH, TADS, fresh, wishes, type State } from './sim/state';
+import { LOST_AT } from './sim/lost';
+import { FRESH, TADS, VILLAGE, fresh, maxHp, wishes, type State } from './sim/state';
 import { World, type Ev, type Near } from './sim/world';
 import { SONGS, play } from './sound';
-import { Ui } from './ui/ui';
+import { PARADE, Ui, watch } from './ui/ui';
 import { Controls } from './view/controls';
 import { C } from './view/look';
 import { View } from './view/view';
@@ -21,13 +22,15 @@ const create: CreateGame = async (ctx) => {
   const [atlas, font] = await Promise.all([Atlas.load(atlasJson as AtlasJson, colorUrl, normalUrl), pixelFont('Jersey', 13)]);
   const view = new View(new Renderer(ctx.canvas, atlas, font)), save = ctx.save<State>('brunnen', FRESH);
   let mode: Mode = 'title', world = new World(save.data, 7 + (Date.now() % 1000)), saveIn = 10, steps = 0, resting = 0, upWas = false, tongueWas = false, later: (() => void) | null = null, wait = 0, ending = 0, quiet = 0;
+  /** The dream of all bosses runs on a copy of the save, so nothing in it can be lost or won. */
+  let dream: { n: number; hp: number } | null = null;
   const controls = new Controls(input, ctx.view, () => mode === 'play');
   const store = () => save.write(), s = () => save.data;
 
   const ui: Ui = new Ui(ctx.ui, {
     sound: (k, pitch) => play(audio, k === 'back' ? 'back_' : k, pitch),
     go: () => { if (s().seen.length && (s().talk.start ?? 0)) run(); else begin(); },
-    fresh: (mirror) => { save.data = fresh(mirror); world = new World(save.data, 7 + (Date.now() % 1000)); view.forget(); begin(); },
+    fresh: (mirror) => { const best = s().dream; save.data = { ...fresh(mirror), dream: best }; world = new World(save.data, 7 + (Date.now() % 1000)); view.forget(); begin(); },
     ride: (id) => { ui.close(); world.ride(id); run(); },
     buy: (id) => { const g = SHOP.find((q) => q.id === id)!, d = s(); if (d.coins < g.price || d.bought.includes(id)) return false; d.coins -= g.price; d.bought.push(id); if (id === 'heart') world.heart(); else if (id === 'pepper') d.pepper++; else world.tad(id as 'flitz' | 'schnueffel'); store(); return true; },
     wear: (t) => { const w = s().wear, i = w.indexOf(t); if (i >= 0) { w.splice(i, 1); s().hp = Math.min(s().hp, s().hearts + (w.includes('polli') ? 2 : 0)); store(); return 'aus'; } if (w.length >= s().slots) { if (s().slots > 1) return 'voll'; w.length = 0; } w.push(t); if (t === 'polli') s().hp += 2; store(); return 'an'; },
@@ -42,10 +45,20 @@ const create: CreateGame = async (ctx) => {
   function tune() { const b = world.boss?.awake && !world.boss.dead; audio.layer('hot', 0); audio.play(b ? SONGS[world.boss!.kind === 'storch' ? 'adebar' : 'boss'] : SONGS[s().done && world.room.id === 'h7' ? 'ende' : world.room.zone]); }
   const card = (f: () => void) => { calm('card'); f(); };
   const target = () => ((s().talk.gustav ?? 0) > 0 ? hint(s()).room : null);
-  function chart() { if (mode !== 'play' || world.dead) return; play(audio, 'map'); card(() => ui.map(s(), target())); }
+  /* ------------------------------------------------------------ the dream */
+  function sleep() { const d = structuredClone(s()); d.bosses = []; d.hp = maxHp(d); d.time = 0; d.funken = 0; world = new World(d, 5 + (Date.now() % 1000)); dream = { n: 0, hp: d.hp }; next(); run(); }
+  function next() { const r = [...allRooms(s().mirror).rooms.values()].find((q) => q.boss?.kind === PARADE[dream!.n])!; world.gone.clear(); world.enter(r, newHero(r.boss!.x - 114, 192)); world.inv = 1; drain(); }
+  function wakeUp(won: boolean) {
+    const n = dream!.n, time = world.s.time, best = s().dream; dream = null; later = null;
+    const record = won && (!best.best || time < best.best); if (record) best.best = time; best.far = Math.max(best.far, n);
+    world = new World(s(), 7 + (Date.now() % 1000)); world.events = []; view.enter(world, true); tune(); store(); play(audio, won ? 'skill' : 'back'); haptic('cheer'); card(() => ui.woke({ won, n, time, record }, sleep));
+  }
+  const asleep = () => { if (dream) ui.toast('Das geht nur im Wachen'); return !!dream; };
+  function chart() { if (mode !== 'play' || world.dead || asleep()) return; play(audio, 'map'); card(() => ui.map(s(), target())); }
   ctx.pauseAction('Karte', chart);
-  ctx.pauseAction('Zurück zur Seerose', () => { if (mode !== 'play' || world.dead) return; world.wake(); play(audio, 'back'); drain(); tune(); store(); });
-  ctx.pauseAction('Zum Titel', () => { if (mode === 'play') { store(); title(); } });
+  ctx.pauseAction('Fundbuch', () => { if (mode !== 'play' || world.dead || asleep()) return; card(() => ui.book(s())); });
+  ctx.pauseAction('Zurück zur Seerose', () => { if (mode !== 'play' || world.dead) return; if (dream) { wakeUp(false); return; } world.wake(); play(audio, 'back'); drain(); tune(); store(); });
+  ctx.pauseAction('Zum Titel', () => { if (mode === 'play') { if (dream) { dream = null; later = null; world = new World(s(), 9); world.events = []; view.enter(world, true); } store(); title(); } });
 
   /* ------------------------------------------------------------ people and places */
   function use(n: Near) {
@@ -57,19 +70,19 @@ const create: CreateGame = async (ctx) => {
     }
     if (n.t === 'bucket') { if (d.buckets.length < 2) ui.toast('Der Eimer kennt noch keinen anderen Halt'); else card(() => ui.bucket(d, r.id)); return; }
     if (n.t !== 'folk') return;
-    const who = r.folk[n.n].who, k = d.talk[who] ?? 0, set = (v: number) => { d.talk[who] = v; store(); };
+    const who = world.folk[n.n].who, k = d.talk[who] ?? 0, set = (v: number) => { d.talk[who] = v; store(); };
     calm('card');
-    if (who === 'gustav') { const h = hint(d); ui.talk(who, k ? h.lines : ['Ulla! Du bist ja schon wach. Ich bin zu alt zum Klettern, aber ich kenne jeden Stein in diesem Brunnen.', ...h.lines, ...(h.room ? ['Ich mache dir einen Kreis auf die Karte. Frag mich, wenn du nicht weiterweißt.'] : [])]); set(k + 1); }
+    if (who === 'gustav') { const h = hint(d); ui.talk(who, k ? h.lines : ['Ulla! Du bist ja schon wach. Ich bin zu alt zum Klettern, aber ich kenne jeden Stein in diesem Brunnen.', ...h.lines, ...(h.room ? ['Ich mache dir einen Kreis auf die Karte. Frag mich, wenn du nicht weiterweißt.'] : [])], d.done ? () => ui.dream(d, sleep) : undefined); set(k + 1); }
     else if (who === 'krämer') { const open = () => ui.shop(d); if (k) open(); else ui.talk(who, ['Willkommen, willkommen! Ein Glücksgroschen hier, ein Glücksgroschen da, und schon gehört es dir.'], open); set(1); }
     else if (who === 'teich') { if (d.tads.length) ui.pond(d); else ui.talk(who, ['Blubb. Der Teich ist leer. Früher schwammen hier zehn kleine Kaulquappen, und jede konnte etwas Besonderes.']); }
     else if (who === 'baum') { const give = () => { const g = GIFTS[d.gifts], open = () => ui.tree(d); if (!g || wishes(d) < g.at) { open(); return; } d.gifts++; if (g.what === 'slot') d.slots++; else if (g.what === 'tad') world.tad('polli'); else if (g.what === 'pepper') d.pepper++; else if (g.what === 'heart') world.heart(); store(); play(audio, 'item'); haptic('cheer'); ui.found({ icon: ({ slot: 'slot', tad: 'polli', pepper: 'pfeffer', heart: 'herzblatt', crown: 'krone' } as const)[g.what], over: `Danke für ${g.at} Wünsche`, name: 'Ein Geschenk vom Baum', text: `${g.text}.`, how: g.what === 'tad' ? TADS.polli.text : undefined }, give); }; if (k) give(); else ui.talk(who, ['Ich … war einmal … ganz hell.', 'Bring mir die verlorenen Wünsche, kleine Unke. Ich hebe sie auf, bis der Weg nach oben frei ist.'], give); set(1); }
     else if (isQuest(who)) {
       const q = QUESTS[who];
-      if (k > 1) ui.talk(who, [...q.after]);
+      if (k > 1) ui.talk(who, r.id === VILLAGE ? [...q.home] : [...q.after]);
       else if (d.quests.includes(q.item)) ui.talk(who, [...(k ? [] : [q.ask[0]]), ...q.thanks], () => {
         set(2); play(audio, 'item'); haptic('cheer');
         if ('tad' in q) { world.tad(q.tad); ui.found({ icon: q.tad as 'kuller', over: 'Neue Kaulquappe', name: TADS[q.tad].name, text: TADS[q.tad].text, how: 'Wer mitschwimmt, wählst du auf jeder Seerose' }); } else { world.heart(); ui.found({ icon: 'herzblatt', name: 'Herzblatt', text: 'Du hast jetzt ein Herz mehr, für immer.' }); }
-        store();
+        store(); ui.toast(`${NAMES[who]} zieht zum Unkenplatz`, 4);
       });
       else { ui.talk(who, [...q.ask]); set(1); }
     } else run();
@@ -89,13 +102,14 @@ const create: CreateGame = async (ctx) => {
       case 'quak': case 'thud': case 'shatter': case 'fling': case 'spring': play(audio, e.t); haptic('bump'); break;
       case 'ouch': case 'thorn': play(audio, 'ouch'); haptic('thud'); break;
       case 'dead': play(audio, 'dead'); haptic('thud'); audio.play(null); break;
-      case 'back': play(audio, 'back'); if (!world.thornT) tune(); break;
+      case 'back': if (dream && !world.thornT && !world.boss) { wakeUp(false); break; } play(audio, 'back'); if (!world.thornT) tune(); break;
       case 'rest': play(audio, 'rest'); haptic('cheer'); view.note('Ausgeruht', e.x, e.y - 34, C.pink); break;
       case 'bosswake': play(audio, 'bosswake'); haptic('thud'); tune(); break;
       case 'bosshit': play(audio, 'bosshit'); haptic('bump'); audio.layer('hot', world.boss && world.boss.hp < world.boss.max / 2 ? 1 : 0); break;
       case 'bossland': case 'splashbig': play(audio, e.t); haptic('bump'); break;
-      case 'bossdown': play(audio, 'bossdown'); haptic('cheer'); audio.play(null); break;
-      case 'bossend': store(); tune(); if (e.kind === 'storch') { later = finale; wait = 1.4; } else ui.toast('Ein schwerer Seufzer löst sich auf'); break;
+      case 'lost': { play(audio, 'item'); haptic('cheer'); store(); const n = s().lost.length, all = Object.keys(LOST_AT).length; ui.toast(n === all ? 'Fundbuch voll! Du hast alles gefunden' : `Neu im Fundbuch: ${n} von ${all}`, 3); break; }
+      case 'bossdown': if (dream) dream.hp = world.s.hp; play(audio, 'bossdown'); haptic('cheer'); audio.play(null); break;
+      case 'bossend': if (dream) { dream.n++; world.s.hp = Math.min(maxHp(world.s), dream.hp + 2); later = dream.n < PARADE.length ? next : () => wakeUp(true); wait = 1.1; break; } store(); tune(); if (e.kind === 'storch') { later = finale; wait = 1.4; } else ui.toast('Ein schwerer Seufzer löst sich auf'); break;
       case 'crack': break;
       default: play(audio, e.t);
     }
@@ -128,12 +142,12 @@ const create: CreateGame = async (ctx) => {
     render(alpha, dt) {
       dt = Math.min(dt, 0.05); if (ending) ending = Math.min(1, ending + dt * 0.4); if (ending && mode === 'play' && world.room.id !== 'h7') ending = 0;
       const on = mode === 'play', near = on ? world.near : null, d = s(), prompt = near ? (near.t === 'lily' && resting > 0 ? (d.tads.length ? 'Kaulquappen' : null) : PROMPT[near.t] || null) : null;
-      view.draw(world, dt, { alpha: on ? alpha : 1, hud: on, controls: on ? controls : null, panel: on ? 0 : ui.covered() / ctx.view.css, prompt, free: mode === 'title', pose: ending && !on ? 'cheer' : resting > 0 || mode === 'title' ? 'rest' : null, ending });
+      view.draw(world, dt, { alpha: on ? alpha : 1, hud: on, controls: on ? controls : null, panel: on ? 0 : ui.covered() / ctx.view.css, prompt, free: mode === 'title', pose: ending && !on ? 'cheer' : resting > 0 || mode === 'title' ? 'rest' : null, ending, note: dream && on ? `${Math.min(6, dream.n + 1)}/6   ${watch(world.s.time)}` : undefined });
     },
     pause: store,
     destroy() { offView(); controls.destroy(); view.destroy(); },
   };
-  if (ctx.debug) Object.assign(game, { debug: { get world() { return world; }, get mode() { return mode; }, get steps() { return steps; }, get state() { return save.data; }, view, controls, ui, run, chart, finale, use, tune,
+  if (ctx.debug) Object.assign(game, { debug: { get world() { return world; }, get mode() { return mode; }, get steps() { return steps; }, get state() { return save.data; }, view, controls, ui, run, chart, finale, use, tune, sleep, get dream() { return dream; },
     /** Straight into a room, at a tile, with everything needed to look around. */
     go(id: string, x?: number, y?: number, more: Partial<State> = {}) { Object.assign(save.data, more); world = new World(save.data, 3); const r = allRooms(save.data.mirror).rooms.get(id)!, p = r.lilies[0] ?? r.start ?? { x: 40, y: r.h * 16 - 32 }; world.enter(r, newHero(x === undefined ? p.x : x * 16 + 8, y === undefined ? p.y : y * 16)); world.events = []; run(); view.enter(world, true); } } });
   return game;

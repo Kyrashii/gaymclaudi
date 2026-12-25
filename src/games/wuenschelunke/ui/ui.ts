@@ -4,11 +4,12 @@ import atlasUrl from '../art/atlas.png?url';
 import iconsUrl from '../art/icons.png?url';
 import bigUrl from '../art/ulla-gross.png?url';
 import { world } from '../data/rooms';
-import { GIFTS, NAMES, QUESTS, SHOP, SKILLS, WISHES, ZONES, isQuest } from '../data/talk';
-import { CW, T, type Item, type Zone } from '../sim/room';
+import { GIFTS, LOST, NAMES, QUESTS, SHOP, SKILLS, WISHES, ZONES, isQuest } from '../data/talk';
+import type { Item, Zone } from '../sim/room';
+import { LOST_AT, type Lost } from '../sim/lost';
 import { TADS, wishes, type State, type Tad } from '../sim/state';
 import { ICONS, type Icon } from './icons';
-import { SQ, paintMap } from './map';
+import { locks, paintMap } from './map';
 
 type Kid = Node | string | null | false | undefined;
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', ...kids: Kid[]): HTMLElementTagNameMap[K] { const e = document.createElement(tag); if (cls) e.className = cls; e.append(...kids.filter((k): k is Node | string => !!k)); return e; }
@@ -22,6 +23,11 @@ function figure(sheet: string, k: number) {
 export const clock = (s: number) => `${Math.floor(s / 3600) ? `${Math.floor(s / 3600)} Std. ` : ''}${Math.floor((s % 3600) / 60)} Min.`;
 /** Everything there is to find, in percent. */
 export function percent(s: State) { const all = [...world(false).rooms.values()].reduce((n, r) => n + r.items.length, 0) + 6 + Object.keys(QUESTS).length + SHOP.length + GIFTS.length; return Math.floor((100 * (s.items.length + s.bosses.length + Object.keys(QUESTS).filter((q) => (s.talk[q] ?? 0) > 1).length + s.bought.length + s.gifts)) / all); }
+
+export const watch = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+export const PARADE = ['maulwurf', 'krabbe', 'quietsch', 'schnecke', 'laterne', 'storch'] as const;
+/** Times for all six bosses, about twice what the bot of the tests needs. */
+export const MEDALS = [{ name: 'Gold', at: 180 }, { name: 'Silber', at: 270 }, { name: 'Bronze', at: 420 }];
 
 export type Beep = 'tap' | 'back' | 'nope' | 'buy' | 'talk' | 'page' | 'map';
 export interface Actions { sound(k: Beep, pitch?: number): void; go(): void; fresh(mirror: boolean): void; ride(room: string): void; buy(id: string): boolean; wear(t: Tad): 'an' | 'aus' | 'voll'; /** A screen over the game was closed. */ back(): void }
@@ -101,14 +107,31 @@ export class Ui {
     this.panel('Eimerfahrt', 'Einsteigen, festhalten, wohin darf es gehen?', s, list);
   }
   map(s: State, target: string | null) {
-    const c = el('canvas', 'wu-map'), box = el('div', 'wu-chart', c), me = big('wu-me'), at = paintMap(c, s, target), k = () => c.clientWidth / c.width; box.append(me); c.style.width = `${c.width * 1.35}px`;
+    const c = el('canvas', 'wu-map'), box = el('div', 'wu-chart', c), me = big('wu-me'), at = paintMap(c, s, target), k = () => c.clientWidth / c.width; const shut = locks(s), signs = shut.map((l) => { const i = icon(l.skill as Icon, 0.55); i.classList.add('wu-lock', l.can ? 'can' : 'cannot'); return i; }); box.append(...signs, me); c.style.width = `${c.width * 1.35}px`;
     const zones = [...new Set(s.seen.map((i) => { for (const r of world(s.mirror).rooms.values()) { const x = i % 26, y = Math.floor(i / 26); if (x >= r.cx && x < r.cx + r.cw && y >= r.cy && y < r.cy + r.ch) return r.zone; } return 'grund' as Zone; }))];
     this.panel('Karte', target ? 'Der rote Kreis zeigt, wohin Gustav dich schickt.' : 'Gelbe Stummel sind Wege, die du noch nicht gegangen bist.', s, box, 'wu-chartpanel', el('div', 'wu-purse', el('span', '', `${percent(s)} %`)));
     box.after(el('div', 'wu-legend', ...zones.map((z) => el('span', `zone-${z}`, el('i', 'wu-zone'), ZONES[z]))));
-    me.style.left = `${at.x * k()}px`; me.style.top = `${at.y * k()}px`; box.scrollLeft = at.x * k() - box.clientWidth / 2; box.scrollTop = at.y * k() - box.clientHeight / 2; void SQ; void CW; void T;
+    if (shut.length) box.after(el('p', 'wu-line wu-key', shut.some((l) => !l.can) ? el('span', '', el('i', 'wu-dot cannot'), 'Dafür fehlt dir noch etwas') : null, shut.some((l) => l.can) ? el('span', '', el('i', 'wu-dot can'), 'Das schaffst du jetzt') : null));
+    signs.forEach((i, n) => { i.style.left = `${shut[n].x * k()}px`; i.style.top = `${shut[n].y * k()}px`; });
+    me.style.left = `${at.x * k()}px`; me.style.top = `${at.y * k()}px`; box.scrollLeft = at.x * k() - box.clientWidth / 2; box.scrollTop = at.y * k() - box.clientHeight / 2;
+  }
+  /** Everything big she has looked at so far. */
+  book(s: State) {
+    const all = Object.keys(LOST_AT) as Lost[], n = s.lost.length, list = el('div', 'wu-list', ...all.map((q) => { const own = s.lost.includes(q); return el('div', `wu-row wu-find${own ? ' own' : ' shut'}`, el('div', 'wu-pic', figure(`alt-${q}`, 1)), el('span', 'wu-text', el('small', '', own ? LOST[q] : 'Liegt noch irgendwo im Brunnen'))); }));
+    this.panel('Fundbuch', n === all.length ? 'Alles gefunden. Abgeholt hat es noch niemand.' : 'Große Dinge, die von oben kamen. Stell dich davor und schau sie dir an.', s, list, '', el('div', 'wu-purse', el('span', '', `${n}/${all.length}`)));
+  }
+  /** All bosses in a row. */
+  dream(s: State, start: () => void) {
+    const { best, far } = s.dream, medal = best ? MEDALS.findIndex((m) => best <= m.at) : -1, body = el('div', 'wu-list wu-dream', el('div', 'wu-parade', ...PARADE.map((b, i) => { const d = el('div', i < far ? 'have' : '', figure(b, 1)); return d; })), el('div', 'wu-goal', icon(best ? 'krone' : 'zack', 1.2), el('span', '', best ? `Deine Bestzeit: ${watch(best)}${medal >= 0 ? `, ${MEDALS[medal].name}` : ''}` : far ? `Bisher kamst du bis Nummer ${far}` : 'Du hast noch nicht geträumt')), el('p', '', 'Alle sechs hintereinander. Nach jedem Sieg heilen zwei Herzen. Im Traum geht nichts verloren.'), el('div', 'wu-medals', ...MEDALS.map((m) => el('span', best && best <= m.at ? 'have' : '', el('b', '', m.name), el('small', '', watch(m.at))))), this.button('Augen zu', 'key', start));
+    this.panel('Seufzertraum', '', s, body, '', null);
+  }
+  /** The dream is over, one way or the other. */
+  woke(o: { won: boolean; n: number; time: number; record: boolean }, again: () => void) {
+    const medal = MEDALS.find((m) => o.time <= m.at), card = el('div', 'wu-card wu-end wu-woke', big(o.won ? 'wu-cheer' : ''), el('small', '', o.won ? 'Ausgeträumt' : 'Aufgewacht'), el('h3', '', o.won ? (o.record ? 'Neue Bestzeit!' : 'Alle sechs geschafft!') : `${o.n} von 6 geschafft`), o.won ? el('p', 'wu-time', watch(o.time)) : null, el('p', '', o.won ? (medal ? `Dafür gibt es ${medal.name}.` : `Unter ${watch(MEDALS.at(-1)!.at)} gibt es Bronze.`) : o.n ? 'Beim nächsten Mal kommst du weiter.' : 'Das war nur ein kurzer Traum. Noch mal umdrehen?'), el('div', 'wu-two', this.button('Aufstehen', 'key quiet', this.leave, 'back'), this.button('Noch einmal', 'key', again)));
+    this.show(el('section', 'wu-over', card), card);
   }
   end(s: State, done: () => void) {
-    const n = wishes(s), card = el('div', 'wu-card wu-end', big('wu-cheer'), el('small', '', s.mirror ? 'Auch im Spiegel' : 'Der Brunnen ist frei'), el('h3', '', n === 24 ? 'Alle Wünsche sind oben!' : 'Die Wünsche steigen wieder!'), el('div', 'wu-tally', ...([['wunsch', `${n}/24`, 'Wünsche'], ['herz', String(s.falls), s.falls === 1 ? 'Nickerchen' : 'Nickerchen'], ['krone', `${percent(s)} %`, 'gefunden'], ['zack', clock(s.time), 'unterwegs']] as const).map(([i, b, t]) => el('div', '', icon(i), el('b', '', b), el('small', '', t)))), el('p', '', s.mirror ? 'Danke, dass du noch einmal hinabgestiegen bist.' : 'Im Titel wartet jetzt der Spiegelbrunnen. Aber vielleicht gibt es hier unten noch etwas zu finden?'), this.button('Weiter quaken', 'key', done));
+    const n = wishes(s), card = el('div', 'wu-card wu-end', big('wu-cheer'), el('small', '', s.mirror ? 'Auch im Spiegel' : 'Der Brunnen ist frei'), el('h3', '', n === 24 ? 'Alle Wünsche sind oben!' : 'Die Wünsche steigen wieder!'), el('div', 'wu-tally', ...([['wunsch', `${n}/24`, 'Wünsche'], ['herz', String(s.falls), s.falls === 1 ? 'Nickerchen' : 'Nickerchen'], ['krone', `${percent(s)} %`, 'gefunden'], ['zack', clock(s.time), 'unterwegs']] as const).map(([i, b, t]) => el('div', '', icon(i), el('b', '', b), el('small', '', t)))), el('p', '', s.mirror ? 'Danke, dass du noch einmal hinabgestiegen bist.' : 'Im Titel wartet jetzt der Spiegelbrunnen. Und der alte Gustav kennt einen Traum, in dem alle Seufzer noch einmal auftauchen.'), this.button('Weiter quaken', 'key', done));
     this.show(el('section', 'wu-over', card), card);
   }
 }
