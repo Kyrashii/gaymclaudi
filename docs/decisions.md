@@ -199,3 +199,8 @@
 - Hortensia: visitors never leave in anger, "Später" costs nothing, and anything put on the hoard can be taken back once.
 - Hortensia: the puzzle box uses the same board rules. All riddles were generated and picked by a solver; `rules.test.ts` proves the number of moves again.
 - Hortensia: sprites on the board are never scaled. Tablets and desktops show more of the cave and get larger menus instead.
+- Wünschelunke: Pfiffikus has levels and Moosherz looks from above, so the metroidvania is one connected side view world where abilities open old places.
+- Wünschelunke: `data/ways.json` holds a way through every door and to every find; the test replays them in the normal and the mirrored world. After changing rooms or movement: `WAYS=1 npx vitest run src/games/wuenschelunke/sim/ways.test.ts`.
+- Wünschelunke: upright the controls sit on their own panel below the picture, lying down they float over it.
+- Wünschelunke: rock is painted by code, not stored. A worker paints the neighbouring rooms ahead, so doors do not stutter on a phone.
+- Wünschelunke: the bubble jump can be reached before the pebble belly. That order was not planned, but nothing breaks, so it stays.
