@@ -26,6 +26,10 @@ const KINDS: Record<StageId, Kind[]> = {
     { sheet: 'wolkenbaum', weight: 5, solid: 6, likes: 'grove' }, { sheet: 'wolkenbaum-b', weight: 4, solid: 6, likes: 'grove' }, { sheet: 'wolkenbusch', weight: 5 }, { sheet: 'wolkenstein', weight: 2, solid: 8 }, { sheet: 'mondstein', weight: 1.4, solid: 9, glow: 1 }, { sheet: 'windrad', weight: 2.2 },
     { sheet: 'wolkengras', weight: 14 }, { sheet: 'sternblume', weight: 7, glow: 1, likes: 'meadow' },
   ],
+  mond: [
+    { sheet: 'mondbaum', weight: 5, solid: 6, likes: 'grove' }, { sheet: 'mondbaum-b', weight: 4, solid: 6, likes: 'grove' }, { sheet: 'kissen', weight: 2.2, solid: 9 }, { sheet: 'kissen-b', weight: 2.2, solid: 9 }, { sheet: 'kaesestein', weight: 2.4, solid: 9 }, { sheet: 'mondbrocken', weight: 2.5, solid: 8 },
+    { sheet: 'mondgras', weight: 14 }, { sheet: 'traumblume', weight: 7, glow: 1, likes: 'meadow' },
+  ],
 };
 
 type Spot = [sheet: string, dx: number, dy: number, solid?: number];
@@ -57,6 +61,12 @@ const SCENES: Record<StageId, Spot[][]> = {
     [['ballon', 66, -8, 9], ['windrad', 44, 26], ['sternblume', 92, 20]],
     [['mondstein', 0, -58, 9], ['sternblume', -34, -46], ['sternblume', 34, -46], ['windrad', -58, -22], ['windrad', 58, -22]],
   ],
+  mond: [
+    [['bett', -72, 0, 20], ['kissen', -40, 28, 9], ['traumblume', -104, 20]],
+    [['rakete', 70, -6, 12], ['mondbrocken', 96, 16, 8], ['traumblume', 46, 26]],
+    [['standuhr', 0, -58, 11], ['kissen-b', -38, -46, 9], ['traumblume', 34, -46], ['traumblume', 54, -30]],
+    [['bett', 70, -8, 20], ['standuhr', 112, -20, 11], ['kissen-b', 44, 28, 9]],
+  ],
 };
 
 export interface Pond { x: number; y: number; r: number; seed: number }
@@ -83,7 +93,7 @@ export class Land {
       for (let k = i ? 1 : 0; k <= n; k++) { const t = k / n, off = Math.sin(t * Math.PI) * bend + Math.sin(t * Math.PI * 4) * wave * Math.sin(t * Math.PI); this.trail.push({ x: from.x + dx * t - (dy / d) * off, y: from.y + dy * t + (dx / d) * off }); }
       from = to;
       const all = SCENES[stage], pick = all[(Math.floor(hash2(0, 3, seed) * all.length) + i) % all.length], m = hash2(i, 4, seed) > 0.5 ? -1 : 1;
-      for (const [sheet, x, y, solid = 0] of pick) this.scenery.push({ sheet, x: to.x + x * m, y: to.y + y, flip: m < 0, solid, glow: ['leuchtpilz', 'kristall', 'sternblume', 'mondstein'].includes(sheet) ? 1 : 0 });
+      for (const [sheet, x, y, solid = 0] of pick) this.scenery.push({ sheet, x: to.x + x * m, y: to.y + y, flip: m < 0, solid, glow: ['leuchtpilz', 'kristall', 'sternblume', 'mondstein', 'traumblume'].includes(sheet) ? 1 : 0 });
     });
   }
 

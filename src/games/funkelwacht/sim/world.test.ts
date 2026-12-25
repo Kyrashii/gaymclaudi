@@ -140,3 +140,30 @@ it('winning opens the next place and pays quests once', () => {
   expect(again.quests).toEqual([]); expect(again.stage).toBeNull(); expect(p.data.dust - dust).toBe(again.dust);
   expect(STAGE_ORDER.filter((s) => p.hasStage(s))).toEqual(['garten', 'moor']);
 });
+
+it('a shy one stands still while the hero walks towards it and sneaks up otherwise', () => {
+  const w = new World(setup({ stage: 'mond' })), f = w.addFoe('schuechterling', 180, 0);
+  w.weapons = [];
+  f.hp = f.maxHp = 1e6;
+  const way = (dir: number) => { const x = f.x; for (let i = 0; i < 30; i++) { w.hero.hp = w.hero.maxHp; w.step(1 / 60, dir, 0); } return Math.abs(f.x - x); };
+  way(1);
+  expect(way(1)).toBeLessThan(2);
+  expect(way(-1)).toBeGreaterThan(10);
+});
+it('a hero with five hearts starts with a dream, a gift and a full light, and the night survives a reload before choosing', () => {
+  const w = new World(setup({ bond: 5 })), again = new World(w.setup, JSON.parse(JSON.stringify(w.snapshot())) as Snapshot);
+  for (const x of [w, again]) {
+    expect(x.phase).toBe('choose');
+    expect(x.offers()[0].kind).toBe('dream'); x.choose(x.offers()[0]);
+    expect(x.offers()[0].kind).not.toBe('dream'); x.choose(x.offers()[0]);
+    expect(x.phase).toBe('play'); expect(x.weapons[0].level).toBeGreaterThanOrEqual(2); expect(x.releaseNova()).toBe(true);
+  }
+});
+it('players from before the story find the chapters of their places in the book, new ones hear them', () => {
+  const old = new Progress(openSave('alt-geschichte', { ...structuredClone(FRESH), totals: { ...FRESH.totals, nights: 9 }, best: { ...FRESH.best, won: ['garten', 'moor'] } }));
+  expect(old.fresh('start', 'garten', 'garten!', 'moor!')).toEqual([]);
+  expect(old.fresh('gipfel')).toEqual(['gipfel']);
+  const fresh = new Progress(openSave('neu-geschichte', structuredClone(FRESH)));
+  expect(fresh.fresh('start', 'garten')).toEqual(['start']);
+  expect(fresh.fresh('start', 'garten')).toEqual([]);
+});

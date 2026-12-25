@@ -1,6 +1,6 @@
 ---
 import Layout from '../shell/Layout.astro';
-import { games } from '../shell/games';
+import { games, SHELVES, type Entry } from '../shell/games';
 import '../shell/shelf.css';
 
 const art = import.meta.glob<{ default: ImageMetadata }>('/src/shelf/art/*.png', { eager: true });
@@ -8,51 +8,86 @@ const url = (name: string) => art[`/src/shelf/art/${name}.png`].default.src;
 const TRINKETS = [
   ['pilzhaus', 'Pilzhaus'], ['teetasse', 'Teetasse'], ['kaktus', 'Kaktus'], ['roboter', 'Roboter'], ['buecher', 'Bücher mit Wurm'], ['schneekugel', 'Schneekugel'], ['papierboot', 'Papierboot'], ['sternenglas', 'Sternenglas'],
 ];
-// The newest game takes four compartments. Trinkets fill the rest of a grid that works with two and four columns.
-const used = 3 + games.length, spare = Math.ceil((used + 1) / 4) * 4 - used;
-const trinkets = Array.from({ length: spare }, (_, i) => TRINKETS[i % TRINKETS.length]);
-// Spread them between the games instead of piling them up at the end.
-type Cell = { game: (typeof games)[number] } | { trinket: string[] };
-const cells: Cell[] = games.slice(1).map((game) => ({ game }));
-trinkets.forEach((trinket, i) => cells.splice(Math.round(((i + 0.5) / spare) * cells.length) + i, 0, { trinket }));
-const all: Cell[] = [{ game: games[0] }, ...cells];
+// Trinkets fill the last row of every shelf.
+let next = 0;
+const shelves = SHELVES.map((s) => ({ ...s, spare: Array.from({ length: (3 - (s.games.length % 3)) % 3 }, () => { const n = next++; return { n: n + 1, t: TRINKETS[n % TRINKETS.length] }; }) }));
+const cover = (g: Entry) => `--img:url(${g.coverUrl});--n:${g.cover?.frames ?? 1};--s:${(g.cover?.frames ?? 1) / (g.cover?.fps ?? 6)}s;--night:${g.colors.night};--glow:${g.colors.glow}`;
+const facts = Object.fromEntries(games.map((g) => [g.slug, { title: g.title, genre: g.genre ?? '', tagline: g.tagline, about: g.about, facts: g.facts ?? [], look: cover(g) }]));
 ---
 <Layout title="Setzkasten – kleine Welten zum Mitnehmen" description="Eine Kiste voller liebevoll gebauter Spiele für unterwegs. Ohne Anmeldung, ohne Werbung." color="#f0b3a4" class="home">
+  <script is:inline>
+    // Before the first paint: the room is dark at night and has fairy lights around the turn of the year. ?abend and ?winter show both at any time.
+    (() => {
+      const d = new Date(), h = d.getHours(), m = d.getMonth(), c = document.documentElement.classList, q = location.search;
+      if (h >= 20 || h < 6 || q.includes('abend')) { c.add('evening'); document.querySelector('meta[name=theme-color]').content = '#3b3565'; }
+      if (m === 11 || (m === 0 && d.getDate() < 7) || q.includes('winter')) c.add('winter');
+    })();
+  </script>
   <header class="room">
     <h1>Setzkasten</h1>
-    <p>Kleine Welten zum Mitnehmen</p>
+    <p>{games.length} kleine Welten zum Mitnehmen</p>
   </header>
-  <main class="shelf">
-    <button class="cat" data-squeak="0" aria-label="Krümel streicheln" style={`--img:url(${url('kruemel')})`}></button>
-    <div class="frame">
-      {all.map((cell, i) => 'game' in cell ? (
-        <a class:list={['cell', 'game', { big: i === 0 }]} href={`/spiele/${cell.game.slug}`} data-slug={cell.game.slug} style={`--night:${cell.game.colors.night};--glow:${cell.game.colors.glow}`}>
-          <span class="cover" style={`--img:url(${cell.game.coverUrl});--n:${cell.game.cover?.frames ?? 1};--s:${(cell.game.cover?.frames ?? 1) / (cell.game.cover?.fps ?? 6)}s`}></span>
-          <span class="plate"><strong>{cell.game.title}</strong>{i === 0 && <span>{cell.game.tagline}</span>}</span>
+  <main style={`--signs:url(${url('zeichen')})`}>
+    <section class="shelf first" aria-label="Für dich">
+      <button class="cat" data-squeak="0" aria-label="Krümel streicheln" style={`--img:url(${url('kruemel')})`}></button>
+      <div class="frame">
+        <a class="cell big" data-slot="0" href={`/spiele/${games[0].slug}`} style={cover(games[0])}>
+          <span class="cover"></span><span class="ribbon">Tipp des Tages</span>
+          <span class="front"><strong>{games[0].title}</strong><span data-line>{games[0].genre}</span><b class="go">Anschauen</b></span>
         </a>
-      ) : (
-        <button class="cell trinket" data-squeak={i} aria-label={cell.trinket[1]} style={`--img:url(${url(cell.trinket[0])})`}><i></i></button>
-      ))}
-    </div>
+        <a class="cell game" data-slot="1" href={`/spiele/${games[1].slug}`} style={cover(games[1])}><span class="cover"></span><span class="label"><strong>{games[1].title}</strong><small>{games[1].genre}</small></span></a>
+        <button class="cell trinket dice" data-dice style={`--img:url(${url('wuerfel')})`}><i></i><span class="label"><strong>Würfeln</strong><small>Überrasch mich</small></span></button>
+      </div>
+    </section>
+    {shelves.map((s) => (
+      <section class="shelf" id={s.id} aria-labelledby={`${s.id}-name`}>
+        <h2 id={`${s.id}-name`}><i class="sign" style={`--i:${s.sign}`}></i><span>{s.name}<small>{s.line}</small></span></h2>
+        <div class="frame">
+          {s.games.map((g) => (
+            <a class="cell game" href={`/spiele/${g.slug}`} data-slug={g.slug} style={cover(g)}><span class="cover"></span><span class="label"><strong>{g.title}</strong><small>{g.genre}</small></span></a>
+          ))}
+          {s.spare.map(({ n, t }) => <button class="cell trinket" data-squeak={n} aria-label={t[1]} style={`--img:url(${url(t[0])})`}><i></i></button>)}
+        </div>
+      </section>
+    ))}
+    <nav class="jump" aria-label="Regale">
+      {shelves.map((s) => <a href={`#${s.id}`}><i class="sign" style={`--i:${s.sign}`}></i>{s.name}</a>)}
+    </nav>
   </main>
   <footer class="room">
     <p>Alles spielt sich mit dem Daumen. Spielstände bleiben auf deinem Gerät.</p>
+    <p id="been" hidden></p>
   </footer>
+
+  <dialog class="peek" aria-labelledby="peek-title">
+    <div class="peek-pic"><span class="cover"></span><button class="peek-x" data-close aria-label="Schließen">×</button><button class="peek-turn" data-turn="-1" aria-label="Voriges Spiel">‹</button><button class="peek-turn" data-turn="1" aria-label="Nächstes Spiel">›</button></div>
+    <div class="peek-text">
+      <p class="peek-genre"></p>
+      <h2 id="peek-title"></h2>
+      <p class="peek-line"></p>
+      <p class="peek-about"></p>
+      <ul></ul>
+    </div>
+    <div class="peek-keys"><button class="key quiet" data-again hidden>Nochmal würfeln</button><a class="key" href="/">Spielen</a></div>
+  </dialog>
+  <script is:inline type="application/json" id="spiele" set:html={JSON.stringify(facts).replace(/</g, '\\u003c')}></script>
+  <script is:inline>
+    // Also before the first paint: what was played last comes first, everybody else gets a tip that changes every day.
+    (() => {
+      const all = JSON.parse(document.getElementById('spiele').textContent), slugs = Object.keys(all);
+      let recent = [];
+      try { recent = JSON.parse(localStorage.getItem('spielebox:zuletzt') ?? 'null') ?? [localStorage.getItem('spielebox:last')]; } catch { /* private mode */ }
+      recent = recent.filter((s) => all[s]);
+      const d = new Date(), day = Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5), fresh = slugs.filter((s) => !recent.includes(s)), tip = (n) => fresh[(day * 7 + n * 5) % fresh.length];
+      const put = (slot, slug, own) => {
+        const a = document.querySelector(`[data-slot="${slot}"]`), g = all[slug];
+        a.href = `/spiele/${slug}`; a.style.cssText = g.look; a.dataset.pick = slug; a.querySelector('strong').textContent = g.title;
+        if (own) a.dataset.own = '';
+        if (slot) { a.querySelector('small').textContent = g.genre; return; }
+        a.querySelector('.ribbon').textContent = own ? 'Zuletzt gespielt' : 'Tipp des Tages'; a.querySelector('[data-line]').textContent = own ? g.tagline : g.genre; a.querySelector('.go').textContent = own ? 'Weiterspielen' : 'Anschauen';
+      };
+      put(0, recent[0] ?? tip(0), !!recent[0]); put(1, recent[1] ?? tip(1), !!recent[1]);
+    })();
+  </script>
 </Layout>
-<script>
-  import { Audio } from '@kit/audio';
-  import { haptic } from '@kit/settings';
-
-  const last = localStorage.getItem('spielebox:last');
-  if (last) document.querySelector(`[data-slug="${CSS.escape(last)}"]`)?.setAttribute('data-last', '');
-
-  // Every trinket has a voice of its own; Krümel purrs.
-  const audio = new Audio(), scale = [0, 2, 4, 7, 9, 12, 14, 16];
-  for (const b of document.querySelectorAll<HTMLElement>('[data-squeak]')) b.addEventListener('click', () => {
-    const n = Number(b.dataset.squeak);
-    haptic(n ? 'tick' : 'bump');
-    if (n) audio.sfx({ wave: 'triangle', from: 440 * 2 ** (scale[n % scale.length] / 12), time: 0.32, gain: 0.3, arp: [0, 7, 12], echo: 0.5 });
-    else audio.sfx({ wave: 'sawtooth', from: 52, to: 46, time: 1.1, gain: 0.3, attack: 0.2, soft: 320, vibrato: 0.25 });
-    b.classList.remove('hop'); void b.offsetWidth; b.classList.add('hop');
-  });
-</script>
+<script>import '../shell/home';</script>

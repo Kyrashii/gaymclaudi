@@ -11,6 +11,8 @@ const TONES: Record<StageId, { trail: string[]; speck: string[]; water: string[]
   gipfel: { trail: ['#8d9fcc', '#8193c2', '#7588b9', '#6c7fb2'], speck: ['#b5c6e6', '#60719f'], water: ['#b8e4f2', '#97cfea', '#7fb9e0', '#6fa6d6'], shore: '#d9e8f6', glint: '#ffffff' },
   // A rainbow to walk on, and holes with the sky in them.
   wolken: { trail: ['#f2a7c3', '#f7d59a', '#b7e6b0', '#a6cff2'], speck: ['#ffffff', '#e8dcff'], water: ['#5c59a8', '#443f8c', '#342f74', '#292460'], shore: '#eeeaff', glint: '#fff6c8' },
+  // Moon dust, and lakes of warm milk.
+  mond: { trail: ['#b9b2cc', '#cdc6dd', '#ddd7ea', '#ebe6f4'], speck: ['#fff2b8', '#a59fbd'], water: ['#e9ecff', '#d3d9fb', '#bfc7f5', '#aeb7ee'], shore: '#7d7899', glint: '#ffffff' },
   strand: { trail: ['#cdb5a8', '#d8c2b0', '#e2cfb8', '#e8d6bd'], speck: ['#fff0d8', '#b79f9c'], water: ['#5fb6c0', '#3f97b4', '#337da6', '#2c6896'], shore: '#d6bfae', glint: '#d6fbff' },
 };
 const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];

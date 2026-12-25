@@ -7,9 +7,10 @@ import frog from '../art/held-frog.png?url';
 import cat from '../art/held-cat.png?url';
 import owl from '../art/held-owl.png?url';
 import type { Atlas } from '@kit';
-import { DREAMS, FOES, FRIENDS, HEROES, LORE, MOONS, MOON_RULES, NIGHT, NOVAS, PASSIVES, PERMS, QUESTS, STAGES, STAGE_ORDER, TOP_LEVEL, WEAPONS, type FoeId, type HeroId, type PermId, type StageId, type WeaponId, type WeaponStats } from '../sim/data';
+import { BONDS, DREAMS, FOES, FRIENDS, HEROES, LORE, MOONS, MOON_RULES, NIGHT, NOVAS, PASSIVES, PERMS, QUESTS, STAGES, STAGE_ORDER, TOP_LEVEL, WEAPONS, type FoeId, type HeroId, type PermId, type StageId, type WeaponId, type WeaponStats } from '../sim/data';
 import { NOVA_COST, type Offer, type RunSetup, type World } from '../sim/world';
 import { DAILY_DUST, nightOfTheDay, today, type Progress } from '../progress';
+import { CHAPTERS, type Chapter } from '../story';
 import { ICONS, type Icon } from './icons';
 
 const PORTRAIT: Record<HeroId, string> = { fox, rabbit, hedgehog, frog, cat, owl };
@@ -45,11 +46,22 @@ export function offerText(o: Offer) {
   return (Object.keys(WORDS) as (keyof WeaponStats)[]).filter((k) => a[k] !== b[k]).map((k) => WORDS[k](a[k], b[k])).join(', ');
 }
 
+const hearts = (points: number) => {
+  const n = BONDS.filter((b) => points >= b.need).length, h = el('span', 'fw-hearts', ...BONDS.map((b, i) => { const e = el('i', i < n ? 'on' : ''); if (i === n) e.style.setProperty('--part', `${Math.round(((points - (BONDS[i - 1]?.need ?? 0)) / (b.need - (BONDS[i - 1]?.need ?? 0))) * 100)}%`); return e; }));
+  h.setAttribute('role', 'img'); h.ariaLabel = `${n} von 5 Herzen`;
+  return h;
+};
+
+/** What stands around in the story, far to near. */
+const BACKDROP: Record<StageId, string[]> = { garten: ['baum-a', 'baum-b'], moor: ['baum-c', 'zelt-moor'], gipfel: ['schneetanne', 'iglu'], strand: ['palme', 'sandburg'], wolken: ['wolkenbaum', 'wolkenschloss'], mond: ['mondbaum-b', 'standuhr'] };
+
 export interface Actions {
-  sound(kind: 'tap' | 'back' | 'nope' | 'buy'): void;
+  sound(kind: 'tap' | 'back' | 'nope' | 'buy' | 'page'): void;
   start(o: Omit<RunSetup, 'perms'> & { perms?: RunSetup['perms'] }): void;
   resume(): void;
   look(hero: HeroId, stage: StageId): void;
+  /** The hero at this point of the title picture. */
+  touch(x: number, y: number): HeroId | null;
   buy(id: PermId): boolean;
   befriend(id: FoeId | null): void;
   nova(): void;
@@ -72,7 +84,7 @@ export class Ui {
     root.append(this.toastEl);
   }
 
-  private show(e: HTMLElement | null) { this.lift = null; this.screen?.remove(); this.screen = e; this.onKey = null; if (e) this.root.append(e); }
+  private show(e: HTMLElement | null) { this.hearth = null; this.screen?.remove(); this.screen = e; this.onKey = null; if (e) this.root.append(e); }
   close() { this.show(null); }
   private button(label: string | Kid[], cls: string, run: () => void, sound: 'tap' | 'back' | null = 'tap') {
     const b = el('button', cls, ...(Array.isArray(label) ? label : [label]));
@@ -82,65 +94,89 @@ export class Ui {
   }
 
   /* ------------------------------------------------ title */
+  hero: HeroId = 'fox';
   title(p: Progress, resumeAt: { time: number; hero: HeroId } | null) {
-    const heroes = Object.keys(HEROES) as HeroId[];
+    const heroes = Object.keys(HEROES) as HeroId[], back0 = () => this.title(p, resumeAt);
     const played = p.data.daily.day === today();
-    let hero = p.data.hero, stage = p.data.stage, endless = false, moon = 0;
-    const face = el('div', 'fw-hero'), info = el('div', 'fw-hero-info'), stages = el('div', 'fw-stages'), go = el('div', 'fw-go');
-    const turn = (d: number) => { hero = heroes[(heroes.indexOf(hero) + d + heroes.length) % heroes.length]; draw(); if (p.hasHero(hero)) this.act.look(hero, stage); };
+    let stage = p.data.stage, endless = false, moon = 0;
+    this.hero = p.data.hero;
+    const face = el('div', 'fw-hero'), info = el('div', 'fw-hero-info'), place = el('div', 'fw-place'), go = el('div', 'fw-go');
+    const choose = (h: HeroId) => { this.hero = h; this.act.look(h, stage); draw(); };
+    const turn = (d: number) => choose(heroes[(heroes.indexOf(this.hero) + d + heroes.length) % heroes.length]);
+    const travel = (d: number) => { stage = STAGE_ORDER[(STAGE_ORDER.indexOf(stage) + d + STAGE_ORDER.length) % STAGE_ORDER.length]; endless = false; moon = 0; this.act.look(this.hero, stage); draw(); };
+    const step = (label: string, sign: string, run: () => void) => { const b = this.button(sign, 'fw-turn', run); b.ariaLabel = label; return b; };
     const draw = () => {
-      const open = p.hasHero(hero), H = HEROES[hero], quest = Object.values(QUESTS).find((q) => q.hero === hero);
+      const { hero } = this, open = p.hasHero(hero), free = p.hasStage(stage), H = HEROES[hero], quest = Object.values(QUESTS).find((q) => q.hero === hero), points = p.data.bond[hero] ?? 0;
       face.replaceChildren(portrait(hero, !open));
-      info.replaceChildren(
-        el('h3', '', open ? H.name : '???'),
-        open ? el('p', 'fw-line', H.line) : el('p', 'fw-line', el('span', '', `${quest!.text} (${Math.min(quest!.goal, Math.floor(quest!.read(p.data.totals, p.data.best)))}/${quest!.goal})`)),
-        open ? el('p', 'fw-bonus', icon(H.weapon, 1), ` ${WEAPONS[H.weapon].name}. ${H.bonusText}.`) : '',
-        open ? el('p', 'fw-bonus burst', el('b', '', `${NOVAS[hero].name}: `), NOVAS[hero].text) : '');
-      stages.replaceChildren(...STAGE_ORDER.map((s, i) => {
-        const free = p.hasStage(s), b = this.button([free ? null : icon('schloss', 1), STAGES[s].name], `fw-stage${s === stage ? ' on' : ''}`, () => {
-          if (!free) { this.toast(`Beruhige zuerst: ${STAGES[STAGE_ORDER[i - 1]].name}`); return; }
-          stage = s; endless = false; moon = 0; this.act.look(p.hasHero(hero) ? hero : p.data.hero, stage); draw();
-        });
-        b.setAttribute('aria-pressed', String(s === stage));
-        if (!free) b.classList.add('shut');
-        return b;
-      }), this.button([icon('stern', 1), 'Nacht des Tages', played ? null : el('b', 'fw-badge', '!')], 'fw-stage fw-daily', () => this.daily(p, () => this.title(p, resumeAt))));
-      const start = this.button(resumeAt ? 'Neue Nacht' : 'Los geht’s', `key${resumeAt ? ' quiet' : ''}`, () => this.act.start({ hero, stage, endless, moon, pal: p.data.pal }));
-      start.disabled = !open;
+      if (open) { const b = this.button([hearts(points)], 'fw-bond', () => this.bond(p, hero, back0)); b.ariaLabel = `Herzen von ${H.name}`; info.replaceChildren(el('h3', '', H.name, b), el('p', 'fw-bonus', icon(H.weapon, 1), ` ${WEAPONS[H.weapon].name}. ${H.bonusText}.`), el('p', 'fw-bonus burst', el('b', '', `${NOVAS[hero].name}: `), NOVAS[hero].text)); }
+      else info.replaceChildren(el('h3', '', '???'), el('p', 'fw-line', `${quest!.text} (${Math.min(quest!.goal, Math.floor(quest!.read(p.data.totals, p.data.best)))}/${quest!.goal})`));
+      const i = STAGE_ORDER.indexOf(stage), dots = el('span', 'fw-dots', ...STAGE_ORDER.map((s) => el('i', `${s === stage ? 'on' : ''}${p.data.best.won.includes(s) ? ' won' : ''}${p.hasStage(s) ? '' : ' shut'}`)));
+      place.replaceChildren(step('Vorheriger Ort', '‹', () => travel(-1)), el('div', free ? '' : 'shut', el('strong', '', free ? null : icon('schloss', 0.75), STAGES[stage].name), el('small', '', free ? STAGES[stage].line : `Beruhige zuerst: ${STAGES[STAGE_ORDER[i - 1]].name}`), dots), step('Nächster Ort', '›', () => travel(1)));
+      const start = this.button(resumeAt ? 'Neue Nacht' : 'Los geht’s', `key${resumeAt ? ' quiet' : ''}`, () => this.act.start({ hero, stage, endless, moon, pal: p.data.pal, perms: {} }));
+      start.disabled = !open || !free;
       go.replaceChildren(...[
         p.data.best.won.includes(stage) ? el('div', 'fw-modes',
           this.button([icon('mond', 1), el('span', '', el('strong', '', MOONS[moon]), el('small', '', MOON_RULES[moon]))], `fw-toggle${moon ? ' on' : ''}`, () => { moon = (moon + 1) % (p.topMoon(stage) + 1); draw(); }),
-          this.button([el('b', 'fw-check', endless ? '✓' : ''), 'Endlos'], `fw-toggle${endless ? ' on' : ''}`, () => { endless = !endless; draw(); })) : el('p', 'fw-line', STAGES[stage].line),
+          this.button([el('b', 'fw-check', endless ? '✓' : ''), 'Endlos'], `fw-toggle${endless ? ' on' : ''}`, () => { endless = !endless; draw(); })) : null,
         resumeAt ? el('div', 'fw-pair-keys', this.button(`Weiter wachen (${clock(resumeAt.time)})`, 'key', () => this.act.resume()), start) : start].filter((x) => x !== null));
     };
-    const back0 = () => this.title(p, resumeAt), pal = p.data.pal, near = p.friends().length;
+    const pal = p.data.pal, near = p.friends().length;
     const friend = this.button([pal ? this.picture(FOES[pal].sheet, 40) : el('b', '', '+'), el('small', '', pal ? FRIENDS[pal]!.name : 'Freund')], `fw-pal${pal ? '' : ' none'}`, () => this.pals(p, back0));
     friend.ariaLabel = pal ? `Freund: ${FRIENDS[pal]!.name}` : 'Freund aussuchen'; if (near) friend.append(el('i', '', String(near)));
     const ready = Object.keys(PERMS).filter((id) => p.canBuy(id as PermId)).length, dust = el('span', 'fw-dust', icon('staub', 1), String(p.data.dust));
     const back = el('a', 'fw-back', 'Setzkasten'); back.href = '/';
+    const tab = (i: Icon, name: string, badge: string | null, open: () => void, cls = '') => this.button([icon(i, 1), name, badge ? el('b', 'fw-badge', badge) : null], `fw-small${cls}`, open);
     const s = el('section', 'fw-title',
       el('header', '', back, dust),
       el('h2', 'fw-logo', ...[...'Funkelwacht'].map((c, i) => { const x = el('span', '', c); x.style.setProperty('--d', String(i)); return x; })),
-      el('div', 'fw-pick', this.button('‹', 'fw-turn', () => turn(-1)), face, this.button('›', 'fw-turn', () => turn(1)), friend), info,
-      el('div', 'fw-bottom', stages, go, el('nav', 'fw-nav',
-        this.button([icon('schein', 1), 'Werkstatt', ready ? el('b', 'fw-badge', String(ready)) : null], 'fw-small', () => this.workshop(p, () => this.title(p, resumeAt))),
-        this.button([icon('klee', 1), 'Aufgaben'], 'fw-small', () => this.quests(p, () => this.title(p, resumeAt))),
-        this.button([icon('buch', 1), 'Traumbuch'], 'fw-small', () => this.book(p, () => this.title(p, resumeAt))))));
-    (s.querySelectorAll('.fw-turn')[0] as HTMLElement).ariaLabel = 'Vorherige Figur'; (s.querySelectorAll('.fw-turn')[1] as HTMLElement).ariaLabel = 'Nächste Figur';
+      el('div', 'fw-pick', step('Vorherige Figur', '‹', () => turn(-1)), face, step('Nächste Figur', '›', () => turn(1)), friend), info,
+      el('div', 'fw-bottom', place, go, el('nav', 'fw-nav',
+        tab('schein', 'Werkstatt', ready ? String(ready) : null, () => this.workshop(p, back0)), tab('klee', 'Aufgaben', null, () => this.quests(p, back0)), tab('buch', 'Traumbuch', null, () => this.book(p, back0)), tab('stern', 'Heute', played ? null : '!', () => this.daily(p, back0), ' fw-daily'))));
     let x0 = 0;
     face.addEventListener('pointerdown', (e) => { x0 = e.clientX; face.setPointerCapture(e.pointerId); });
-    face.addEventListener('pointerup', (e) => { const d = e.clientX - x0; if (Math.abs(d) > 24) turn(d < 0 ? 1 : -1); });
+    face.addEventListener('pointerup', (e) => { const d = e.clientX - x0; if (Math.abs(d) > 24) { turn(d < 0 ? 1 : -1); return; } const h = this.act.touch(e.clientX, e.clientY); if (h) { this.act.sound('tap'); this.haptic('tick'); choose(h); } });
     draw();
     this.show(s);
-    this.onKey = (k) => { if (k === 'ArrowLeft' || k === 'KeyA') turn(-1); if (k === 'ArrowRight' || k === 'KeyD') turn(1); };
+    this.onKey = (k) => { if (k === 'ArrowLeft' || k === 'KeyA') turn(-1); if (k === 'ArrowRight' || k === 'KeyD') turn(1); if (k === 'ArrowUp' || k === 'KeyW') travel(1); if (k === 'ArrowDown' || k === 'KeyS') travel(-1); };
   }
 
-  /** How far the feet of the big portrait stand above the middle of the screen, in game pixels. */
-  portraitLift(css: number) {
-    if (this.lift === null) { const f = this.screen?.querySelector('.fw-hero')?.getBoundingClientRect(); this.lift = f ? (window.innerHeight / 2 - (f.top + f.height / 2) - 60) / css : 0; }
-    return this.lift;
+  /** Where the fire burns behind the big portrait, away from the middle of the screen in game pixels. */
+  fireplace(css: number) {
+    if (this.hearth) return this.hearth;
+    const f = this.screen?.querySelector('.fw-pick')?.getBoundingClientRect(), logo = this.screen?.querySelector('.fw-logo')?.getBoundingClientRect();
+    const at = f ? { dx: (f.left + f.width * 0.63 - window.innerWidth / 2) / css, dy: (f.top + f.height * 0.72 - window.innerHeight / 2) / css, room: (f.top + f.height * 0.72 - (logo?.bottom ?? 0)) / css } : { dx: 26, dy: -40, room: 0 };
+    if (f) this.hearth = at;
+    return at;
   }
-  private lift: number | null = null;
+  private hearth: { dx: number; dy: number; room: number } | null = null;
+
+  /** What a hero gives back for the nights you spent together. */
+  private bond(p: Progress, hero: HeroId, done: () => void) {
+    const points = p.data.bond[hero] ?? 0, n = p.rank(hero), next = BONDS[n];
+    this.panel(HEROES[hero].name, null, el('div', 'fw-list',
+      el('div', 'fw-day-top', portrait(hero), el('div', '', el('h3', '', n ? BONDS[n - 1].name : 'Noch ganz neu'), hearts(points), el('p', '', next ? `Noch ${next.need - points} Punkte bis zum nächsten Herz` : 'Mehr Herz geht nicht.'))),
+      el('p', 'fw-note', 'Jede gewachte Minute, jede Laterne und jede ruhige Nacht bringt euch näher zusammen.'),
+      ...BONDS.map((b, i) => el('div', `fw-row${i < n ? ' can' : ' shut'}`, icon('herz', 1.5), el('span', 'fw-text', el('strong', '', b.name), el('small', '', b.text)), el('em', '', i < n ? 'Da' : `${b.need}`)))), done);
+  }
+
+  /** The story: a big picture, a paper with words, a tap for the next one. */
+  story(c: Chapter, hero: HeroId, done: () => void) {
+    let i = 0, over = false;
+    const pic = el('div', 'fw-tale-pic'), name = el('strong', ''), text = el('p', ''), dots = el('span', 'fw-dots'), born = () => performance.now(); let shown = 0;
+    const end = () => { if (!over) { over = true; done(); } };
+    const page = () => {
+      const g = c.pages[i], who = g.who; shown = born();
+      pic.replaceChildren(who === 'hero' ? portrait(hero) : this.picture(who, 230, 5)); pic.classList.remove('in'); void pic.offsetWidth; pic.classList.add('in');
+      name.textContent = who === 'hero' ? HEROES[hero].name : who in LORE ? LORE[who as FoeId][0] : c.name; text.textContent = g.text; text.classList.toggle('song', !!g.song);
+      dots.replaceChildren(...c.pages.map((_, k) => el('i', k === i ? 'on' : k < i ? 'won' : '')));
+    };
+    const next = () => { if (born() - shown < 260) return; this.act.sound('page'); this.haptic('tick'); if (++i >= c.pages.length) end(); else page(); };
+    const box = el('button', 'fw-tale-box', name, text, dots); box.type = 'button';
+    const skip = this.button('Überspringen', 'fw-tale-skip', end, 'back'), s = el('section', `fw-tale at-${c.stage}`, el('header', '', el('h2', '', c.name), skip), el('div', 'fw-tale-land', ...BACKDROP[c.stage].map((p) => this.picture(p, 170, 3))), pic, box);
+    s.onclick = (e) => { if (e.target !== skip) next(); };
+    page(); this.show(s);
+    this.onKey = (k) => { if (k === 'Enter' || k === 'Space' || k === 'ArrowRight') next(); if (k === 'Escape') end(); };
+  }
 
   private panel(name: string, dust: number | null, body: HTMLElement, done: () => void) {
     this.show(el('section', 'fw-panel', el('header', '', el('h2', '', name), dust === null ? null : el('span', 'fw-dust', icon('staub', 1), String(dust))), body, this.button('Zurück', 'key quiet', done, 'back')));
@@ -193,8 +229,8 @@ export class Ui {
   }
 
   /** One frame of a sheet as a still picture. */
-  private picture(sheet: string, size: number) {
-    const { json, color } = this.atlas, f = json.sheets[sheet].clips.move.frames[0][0] * 6, [x, y, w, h] = json.frames.slice(f, f + 4), c = document.createElement('canvas'), z = Math.min(3, size / Math.max(w, h)), k = z >= 1 ? Math.floor(z) : z;
+  private picture(sheet: string, size: number, most = 3) {
+    const { json, color } = this.atlas, { clips } = json.sheets[sheet], f = (clips.move ?? clips.idle).frames[0][0] * 6, [x, y, w, h] = json.frames.slice(f, f + 4), c = document.createElement('canvas'), z = Math.min(most, size / Math.max(w, h)), k = z >= 1 ? Math.floor(z) : z;
     c.width = w; c.height = h; c.style.width = `${w * k}px`; c.style.height = `${h * k}px`;
     c.getContext('2d')!.drawImage(color, x, y, w, h, 0, 0, w, h);
     return c;
@@ -212,6 +248,8 @@ export class Ui {
       el('div', 'fw-grid', ...foes.map((f) => { const n = p.data.book[f] ?? 0; return cell(n > 0, this.picture(FOES[f].sheet, 60), LORE[f][0], n.toLocaleString('de'), LORE[f][1] + (FRIENDS[f] && !p.isFriend(f) ? ` Wird nach ${FRIENDS[f]!.need} Mal dein Freund.` : '')); })),
       el('h3', '', `Erstrahlte Gaben ${p.data.shone.length}/${gifts.length}`),
       el('div', 'fw-grid', ...gifts.map((g) => { const W = WEAPONS[g], on = p.data.shone.includes(g); return cell(on, icon(g, 2), W.evo.name, '', `${W.evo.text} Entsteht aus ${W.name} und ${PASSIVES[W.pair].name}.`); })));
+    const told = Object.entries(CHAPTERS).filter(([id]) => p.data.told.includes(id));
+    if (told.length) list.prepend(el('h3', '', `Geschichte ${told.length}/${Object.keys(CHAPTERS).length}`), el('div', 'fw-chapters', ...told.map(([, c]) => this.button([c.name], 'fw-small', () => this.story(c, p.data.hero, () => this.book(p, done))))));
     list.append(el('h3', '', 'Träume'), el('div', 'fw-grid', ...Object.values(DREAMS).map((D) => cell(true, icon(D.icon as Icon, 2), D.name, '', D.text))));
     this.panel('Traumbuch', null, el('div', 'fw-pages', list, note), done);
   }
@@ -288,7 +326,7 @@ export class Ui {
     this.onKey = (k) => { if (k === 'Enter' || k === 'Space') b.click(); };
   }
 
-  over(w: World, o: { won: boolean; dust: number; quests: string[]; opened: string | null; friends: FoeId[]; daily: { score: number; best: number; record: boolean; row: number } | null }, again: () => void, home: () => void) {
+  over(w: World, o: { won: boolean; dust: number; quests: string[]; opened: string | null; friends: FoeId[]; bond: { gained: number; up: boolean } | null; hearts: number; daily: { score: number; best: number; record: boolean; row: number } | null }, again: () => void, home: () => void) {
     this.hush();
     const names: Record<string, string> = { nova: 'Funkelstoß', licht: 'Laternen und Gläser', freund: w.pal ? FRIENDS[w.pal.kind]!.name : 'Freund', traum: 'Träume' }, dealt = Object.entries(w.dealt).sort((a, b) => b[1] - a[1]).slice(0, 5), top = dealt[0]?.[1] ?? 1;
     const born = performance.now(), guard = (f: () => void) => () => { if (performance.now() - born > 700) f(); };
@@ -296,6 +334,7 @@ export class Ui {
     this.show(el('section', `fw-over${o.won ? ' won' : ''}`,
       el('div', 'fw-over-top', portrait(w.setup.hero), el('h2', '', o.won ? 'Die Nacht ist hell' : 'Licht aus'), el('p', '', o.won ? `${STAGES[w.setup.stage].name} schläft jetzt friedlich${w.moon ? `, trotz ${MOONS[w.moon]}` : ''}.` : ['Morgen brennt die Laterne wieder.', 'Ein Kakao, und dann noch einmal.', 'Die Grummel winken dir zum Abschied.'][w.sleep % 3])),
       el('p', 'fw-gain', icon('staub', 1.5), `+${o.dust} Sternenstaub`),
+      o.bond ? el('div', `fw-closer${o.bond.up ? ' up' : ''}`, hearts(o.hearts), el('span', '', o.bond.up ? `Ein Herz mehr: ${BONDS.filter((b) => o.hearts >= b.need).at(-1)!.text}` : `${HEROES[w.setup.hero].name} mag dich jetzt noch lieber`)) : null,
       o.daily ? el('p', 'fw-news day', `${o.daily.score.toLocaleString('de')} Punkte${o.daily.record ? ', dein Bestes heute!' : `. Dein Bestes heute: ${o.daily.best.toLocaleString('de')}`}${o.daily.row > 1 ? ` ${o.daily.row} Tage hintereinander.` : ''}`) : null,
       ...o.friends.map((f) => el('div', 'fw-news friend', this.picture(FOES[f].sheet, 48), el('span', '', el('strong', '', `${FRIENDS[f]!.name} ist jetzt dein Freund!`), el('small', '', FRIENDS[f]!.text)))),
       o.opened ? el('p', 'fw-news', o.opened) : null,

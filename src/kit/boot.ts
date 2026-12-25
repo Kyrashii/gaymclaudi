@@ -8,6 +8,15 @@ import type { CreateGame, Game, GameContext, GameMeta } from './game';
 
 const games = import.meta.glob<{ default: CreateGame }>('/src/games/*/index.ts');
 
+/** Tells the home page what was played last. */
+function remember(slug: string) {
+  try {
+    const old = JSON.parse(localStorage.getItem('spielebox:zuletzt') ?? '[]') as string[];
+    localStorage.setItem('spielebox:zuletzt', JSON.stringify([slug, ...old.filter((s) => s !== slug)].slice(0, 6)));
+    localStorage.setItem('spielebox:last', slug);
+  } catch { /* private mode */ }
+}
+
 /** Runs one game inside the page made by src/pages/spiele/[slug].astro. */
 export async function boot(stage: HTMLElement, slug: string, meta: GameMeta) {
   const $ = <T extends HTMLElement = HTMLElement>(name: string) => stage.querySelector<T>(`[data-${name}]`)!;
@@ -92,7 +101,7 @@ export async function boot(stage: HTMLElement, slug: string, meta: GameMeta) {
     if (debug) (window as any).__game = game;
     frame = requestAnimationFrame(tick);
     stage.dataset.ready = 'true';
-    try { localStorage.setItem('spielebox:last', slug); } catch { /* private mode */ }
+    remember(slug);
     curtain.classList.add('gone');
   } catch (e) { fail(e); }
 }
