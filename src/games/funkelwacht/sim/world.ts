@@ -8,7 +8,7 @@ import { CELL, Land } from './terrain';
 export interface Body { x: number; y: number; px: number; py: number }
 export interface Foe extends Body {
   id: number; kind: FoeId; def: FoeDef; hp: number; maxHp: number; dmg: number; elite: boolean;
-  vx: number; vy: number; kx: number; ky: number; heading: number;
+  vx: number; vy: number; kx: number; ky: number; heading: number; /** Seconds of being wide awake, after an alarm. */ rush: number;
   age: number; mode: number; timer: number; hurt: number; stun: number; ghost: number; seed: number;
   /** Straight flight for flocks. */
   dir: { x: number; y: number } | null;
@@ -48,7 +48,7 @@ export type SimEvent =
   | { t: 'bolt'; pts: number[] }
   | { t: 'ouch'; dmg: number }
   | { t: 'pick'; kind: DropKind; tier: number }
-  | { t: 'level'; dream: boolean } | { t: 'leader'; trick: TrickId; x: number; y: number } | { t: 'shell'; x: number; y: number; gone: boolean } | { t: 'skin' } | { t: 'gust'; a: number } | { t: 'pal'; work: string; x: number; y: number } | { t: 'inhale' }
+  | { t: 'level'; dream: boolean } | { t: 'leader'; trick: TrickId; x: number; y: number } | { t: 'shell'; x: number; y: number; gone: boolean } | { t: 'skin' } | { t: 'gust'; a: number } | { t: 'pal'; work: string; x: number; y: number } | { t: 'inhale' } | { t: 'ring'; x: number; y: number } | { t: 'dark' }
   | { t: 'lantern'; x: number; y: number; n: number; light: LightId } | { t: 'alllanterns' }
   | { t: 'boss'; name: string; foe: Foe } | { t: 'angry'; x: number; y: number } | { t: 'bosscast' } | { t: 'land'; x: number; y: number } | { t: 'bossdown'; x: number; y: number }
   | { t: 'chest'; gifts: Offer[] } | { t: 'revive' } | { t: 'dead' } | { t: 'won' } | { t: 'beat'; kind: 'ring' | 'flock' } | { t: 'nova' }
@@ -61,7 +61,7 @@ export type Offer =
   | { kind: 'heal' } | { kind: 'dust' }
   | { kind: 'dream'; id: DreamId };
 
-export interface RunSetup { hero: HeroId; stage: StageId; endless: boolean; /** Moon phase, 0 to 5. */ moon?: number; perms: Partial<Record<PermId, number>>; seed?: number; /** The friend who comes along. */ pal?: FoeId | null; /** Night of the day: its date and what it starts with. */ daily?: { day: string; dream: DreamId; gift: WeaponId } }
+export interface RunSetup { hero: HeroId; stage: StageId; endless: boolean; /** Moon phase, 0 to 5. */ moon?: number; perms: Partial<Record<PermId, number>>; seed?: number; /** The friend who comes along. */ pal?: FoeId | null; /** How close the hero is, 0 to 5. */ bond?: number; /** Night of the day: its date and what it starts with. */ daily?: { day: string; dream: DreamId; gift: WeaponId } }
 export interface Snapshot {
   setup: RunSetup; seed: number; rng: number; time: number; hp: number; x: number; y: number; level: number; xp: number; dust: number; sleep: number; chests: number; evos: number; rerolls: number; revives: number; pending: number; nova: number; bosses: number; eliteAt: number; beatAt: number; bossDone: number;
   weapons: { id: WeaponId; level: number }[]; passives: { id: PassiveId; level: number }[]; lanterns: (Omit<Lantern, 'light'> & { light?: LightId })[];
@@ -96,6 +96,8 @@ export class World {
   /** Seconds in which everybody sleeps to Olga's song. */
   slumber = 0;
   gust: { a: number; left: number } | null = null;
+  /** Seconds in which the lamp burns low, because the Long Night blew on it. */
+  dark = 0;
   weapons: { id: WeaponId; level: number; timer: number; spin: number; count?: number }[] = [];
   passives: { id: PassiveId; level: number }[] = [];
   foes: Foe[] = []; shots: Shot[] = []; foeShots: FoeShot[] = []; drops: Drop[] = []; zones: Zone[] = []; lanterns: Lantern[] = []; clouds: Cloud[] = [];
@@ -129,6 +131,12 @@ export class World {
       this.weapons.push({ id: HEROES[setup.hero].weapon, level: 1, timer: 0.4, spin: 0 });
       const { daily } = setup;
       if (daily) { this.gain({ kind: 'dream', id: daily.dream }); this.weapons.push({ id: daily.gift, level: 3, timer: 0.6, spin: 0 }); }
+      const bond = setup.bond ?? 0;
+      if (bond >= 2) this.weapons[0].level = 2;
+      if (bond >= 3) this.pending = 1;
+      if (bond >= 4) this.nova = NOVA_COST;
+      if (bond >= 5) this.dreamsDue = 1;
+      if (this.pending || this.dreamsDue) this.phase = 'choose';
       this.refresh(); this.hero.hp = this.hero.maxHp;
       const turn = this.rng.range(0, TAU), lights = this.rng.shuffle([...LIGHT_IDS]);
       for (let i = 0; i < 6; i++) {
@@ -156,6 +164,7 @@ export class World {
     for (const [id, n] of Object.entries(this.setup.perms)) { const p = PERMS[id as PermId]; if (p.stat) s[p.stat] += p.per! * n; }
     for (const p of this.passives) s[PASSIVES[p.id].stat] += PASSIVES[p.id].per * p.level;
     for (const l of this.lanterns) if (l.lit) s[LIGHTS[l.light].stat] += LIGHTS[l.light].per;
+    if (this.setup.bond) s.might += 0.05;
     if (this.has('riese')) { s.area += 0.4; s.speed -= 0.08; }
     if (this.has('kerze')) { s.might += 0.6; s.maxHp = Math.round(s.maxHp / 2); }
     const old = this.hero.maxHp;
@@ -237,7 +246,7 @@ export class World {
     h.px = h.x; h.py = h.y;
     h.moving = l > 0.05;
     if (h.moving) { h.still = 0; h.run += dt; } else { h.still += dt; h.run = Math.max(0, h.run - dt * 6); }
-    h.skin = Math.max(0, h.skin - dt); this.slumber = Math.max(0, this.slumber - dt);
+    h.skin = Math.max(0, h.skin - dt); this.slumber = Math.max(0, this.slumber - dt); this.dark = Math.max(0, this.dark - dt);
     if (h.moving) { h.aim = Math.atan2(my, mx); h.x += mx * v * dt; h.y += my * v * dt; }
     if (p) this.runPower(p, dt);
     h.safe = Math.max(0, h.safe - dt); h.hurt = Math.max(0, h.hurt - dt);
@@ -286,7 +295,7 @@ export class World {
     if (this.moon) scale *= 1.3 + (this.moon - 1) * 0.09;
     const hp = def.hp * scale;
     const f: Foe = {
-      id: this.nextId++, kind, def, hp, maxHp: hp, dmg: def.dmg * (boss ? 1 : 0.88 * hard ** 0.6) * (elite ? 1.5 : 1) * (1 + late * 0.1), elite, x, y, px: x, py: y, vx: 0, vy: 0, kx: 0, ky: 0, heading: 1.57,
+      id: this.nextId++, kind, def, hp, maxHp: hp, dmg: def.dmg * (boss ? 1 : 0.88 * hard ** 0.6) * (elite ? 1.5 : 1) * (1 + late * 0.1), elite, x, y, px: x, py: y, vx: 0, vy: 0, kx: 0, ky: 0, heading: 1.57, rush: 0,
       age: this.rng.range(0, 9), mode: 0, timer: this.rng.range(1, 3), hurt: 0, stun: 0, ghost: 0, seed: this.rng.next(), dir: null, hitBy: null, z: 0, tx: 0, ty: 0, count: 0, attack: 0, trick: null,
     };
     if (elite) { const id = this.rng.pick(TRICK_IDS); f.trick = { id, t: 3, mode: 0, x: 0, y: 0, shell: id === 'blase' ? 12 : 0 }; this.events.push({ t: 'leader', trick: id, x, y }); }
@@ -340,8 +349,8 @@ export class World {
       const dx = h.x - f.x, dy = h.y - f.y, d = Math.hypot(dx, dy) || 1;
       if (f.def.brain === 'boss') this.bossBrain(f, dt, dx / d, dy / d, d);
       else {
-        let vx = dx / d, vy = dy / d, v = f.def.speed * (f.elite ? 1.15 : 1) * (1 + Math.min(this.time / 60, 12) * 0.022) * (this.moon >= 2 ? 1.12 : 1);
-        f.timer -= dt;
+        let vx = dx / d, vy = dy / d, v = f.def.speed * (f.elite ? 1.15 : 1) * (1 + Math.min(this.time / 60, 12) * 0.022) * (this.moon >= 2 ? 1.12 : 1) * (f.rush > 0 ? 1.75 : 1);
+        f.timer -= dt; f.rush = Math.max(0, f.rush - dt);
         if (f.dir) { vx = f.dir.x; vy = f.dir.y; v *= 1.9; if (f.timer < 0) f.dir = null; }
         else if (f.def.brain === 'flutter') { const w = Math.sin(f.age * 4 + f.seed * 6) * 0.9; [vx, vy] = [vx - vy * w, vy + vx * w]; }
         else if (f.def.brain === 'ghost') { if (f.timer < 0) { f.ghost = 1.1; f.timer = 3.5 + f.seed * 2; } if (f.ghost > 0) v *= 1.7; }
@@ -377,6 +386,13 @@ export class World {
           if (f.mode === 0 && d < 165 && f.timer < 0) { f.mode = 1; f.timer = 0.5; }
           else if (f.mode === 1) { v = 0; if (f.timer < 0) { this.bolt(h.x + this.rng.range(-10, 10), h.y + this.rng.range(-10, 10), 0.85, f.dmg); f.mode = 0; f.timer = 3.1 + f.seed; } }
           else if (d < 80) v = 0;
+        }
+        else if (f.def.brain === 'shy') {
+          // Freezes while the hero walks towards it, sneaks up quickly behind their back.
+          const seen = h.moving && Math.cos(h.aim) * -dx / d + Math.sin(h.aim) * -dy / d > 0.45; f.mode = seen ? 1 : 0; v = seen ? 0 : v * (h.moving ? 1.55 : 0.95);
+        } else if (f.def.brain === 'ring') {
+          if (f.mode === 0 && d < 125 && f.timer < 0) { f.mode = 1; f.timer = 1; }
+          else if (f.mode === 1) { v = 0; if (f.timer < 0) { this.near(f.x, f.y, 95, (o) => { if (o !== this.boss) { o.rush = 2.6; o.stun = 0; } }); this.events.push({ t: 'ring', x: f.x, y: f.y }); f.mode = 0; f.timer = 4 + f.seed; } }
         }
         if (f.trick) { const go = this.runTrick(f, f.trick, dt, d, dx / d, dy / d); if (go) [vx, vy, v] = go; }
         if (f.stun > 0) v = 0;
@@ -486,6 +502,26 @@ export class World {
         else if (f.count === 1) { const h = this.hero, pull = d > 34 ? 44 : 0; h.x -= ux * pull * dt; h.y -= uy * pull * dt; if (f.timer < 0) { f.count = 2; ring(angry ? 22 : 16, 92); f.timer = 0.4; } }
         else if (f.timer < 0) { ring(angry ? 22 : 16, 70, 0.14); if (angry) for (let i = 0; i < 5; i++) this.bolt(this.hero.x + this.rng.range(-70, 70), this.hero.y + this.rng.range(-80, 80), 0.9 + i * 0.12, f.dmg); rest(2.4); }
       }
+    } else if (f.kind === 'langenacht') {
+      const h = this.hero;
+      if (f.mode === 1) {
+        // Two arms of stars that turn against each other: the way out keeps moving.
+        v = 0;
+        if (f.timer < 0) { const n = angry ? 3 : 2; for (let i = 0; i < n; i++) { const a = (i / n) * TAU; this.foeShot(f.x, f.y - 18, a + f.count * 0.24, 72, f.dmg); if (f.count % 2) this.foeShot(f.x, f.y - 18, a - f.count * 0.17, 58, f.dmg); } f.timer = 0.13; if (++f.count >= (angry ? 40 : 28)) rest(2.2); }
+      } else if (f.mode === 2) {
+        // Hands come up in a wall that sweeps across the hero, with one gap to slip through.
+        v = 0;
+        if (f.timer < 0) {
+          const a = f.count % 2 ? aim + Math.PI / 2 : aim, gap = Math.round(this.rng.range(-1.4, 1.4)), c = Math.cos(a), s = Math.sin(a);
+          for (let row = 0; row < (angry ? 3 : 2); row++) for (let i = -4; i <= 4; i++) { if (i === gap || (!angry && i === gap + 1)) continue; const u = (row - 0.5) * 46, w = i * 35; this.arm(h.x + c * u - s * w, h.y + (s * u + c * w) * 0.9, 0.95 + row * 0.42, f.dmg); }
+          f.timer = 1.9 * pace; if (++f.count >= 3) rest(2);
+        }
+      } else {
+        // Blows the light low and sends rings with a door in them.
+        v = 0;
+        if (f.count === 0) { if (f.timer < 0) { f.count = 1; f.timer = 0.9; this.dark = angry ? 6.5 : 5; this.events.push({ t: 'dark' }); for (let i = 0; i < 4; i++) { const p = this.edge(this.rng.range(0, TAU), 10); this.addFoe('schuechterling', p.x, p.y); } } }
+        else if (f.timer < 0) { const n = 26, door = aim + this.rng.range(-0.8, 0.8); for (let i = 3; i < n - 2; i++) this.foeShot(f.x, f.y - 14, door + (i / n) * TAU, 66, f.dmg); f.timer = 1.15 * pace; if (++f.count > (angry ? 5 : 3)) rest(2.4); }
+      }
     } else {
       if (f.mode === 1) { v = 0; if (f.timer < 0) { this.warn(this.hero.x, this.hero.y, 27, 0.9, f.dmg); this.warn(this.hero.x + this.rng.range(-75, 75), this.hero.y + this.rng.range(-75, 75), 27, 1.05, f.dmg); f.timer = 0.38 * pace; if (++f.count >= (angry ? 11 : 7)) rest(2.2); } }
       else if (f.mode === 2) {
@@ -521,7 +557,7 @@ export class World {
     if (this.has('snack') && this.sleep % 40 === 0) this.heal(8);
     if (this.has('kissen') && this.feathers.length < 12 && this.rng.chance(0.35)) this.feathers.push({ x: f.x, y: f.y });
     if (f === this.boss) {
-      this.boss = null; this.bosses++; this.bossDone++; this.foeShots.length = 0; this.zones = this.zones.filter((z) => !z.foe); this.dust += 40 + 20 * this.bosses;
+      this.dark = 0; this.boss = null; this.bosses++; this.bossDone++; this.foeShots.length = 0; this.zones = this.zones.filter((z) => !z.foe); this.dust += 40 + 20 * this.bosses;
       this.events.push({ t: 'bossdown', x: f.x, y: f.y });
       if (!this.setup.endless) { this.phase = 'won'; this.events.push({ t: 'won' }); } else { this.drop('truhe', f.x, f.y); if (this.dreams.length < 12) this.dreamsDue++; }
       return;
