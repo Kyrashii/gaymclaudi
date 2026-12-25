@@ -191,3 +191,8 @@
 - Hummelkick: opponents never field the four starting animals, because the same animal in both teams was hard to tell apart.
 - Hummelkick: there are no fouls, corners or throw-ins; boards keep Hilde in play. A draw goes into golden goal with goals that grow until one falls.
 - Hummelkick: the simulation is deterministic and a bot can play both sides, so the tests play whole matches and solve every free kick.
+- Hortensia: a merge game without energy. Chests never run dry; rested ones only give better finds, so nobody has to wait or come back at a set time.
+- Hortensia: merging pulls in an equal neighbour of the new thing, and so on. That chain glow is what makes the place on the board matter, and it is previewed while dragging.
+- Hortensia: visitors never leave in anger, "Später" costs nothing, and anything put on the hoard can be taken back once.
+- Hortensia: the puzzle box uses the same board rules. All riddles were generated and picked by a solver; `rules.test.ts` proves the number of moves again.
+- Hortensia: sprites on the board are never scaled. Tablets and desktops show more of the cave and get larger menus instead.
