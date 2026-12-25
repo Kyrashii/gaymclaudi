@@ -230,3 +230,6 @@
 - Silbenfischchen: the daily page is rolled from the date, day 0 is 2026-12-24. Changing the word lists or the dice changes every later day.
 - Purzelwerk: giants are 32 units high instead of 16 and scroll. They open early (after 3 and 8 machines of their world), because long chains are the best part of the game.
 - Purzelwerk: dots show Purzel's flight up to the first thing he touches and no further. That takes the guessing out of the first piece and leaves the puzzle alone.
+- Silbenfischchen: every chapter needs its own trick. The night forest got a question mark that becomes any letter once, the castle quotation marks that copy one. Both are characters in the belly string, so the solver, undo and saves work unchanged.
+- Silbenfischchen: spending an odd tile badly can make a page impossible. That is allowed, because undo is free and the hint says how many steps back the page still worked.
+- Silbenfischchen: a begun page carries a signature of its start. A page that was rewritten since then starts anew instead of resuming a state that cannot be solved.

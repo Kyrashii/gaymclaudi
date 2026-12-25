@@ -20,11 +20,17 @@ export interface Rules extends Skills {
   nails?: Record<number, number[]>;
 }
 export type Move =
-  | { kind: 'swap' | 'add'; slot: number; at: number; letter: string }
+  /** `letter` may be ANY, then `as` says what it turns into. */
+  | { kind: 'swap' | 'add'; slot: number; at: number; letter: string; as?: string }
+  /** Copies a letter into the belly and uses up a QUOTE. */
+  | { kind: 'quote'; slot: number; at: number }
   | { kind: 'eat'; slot: number; at: number }
   | { kind: 'shake'; slot: number; to: string }
   | { kind: 'glue'; from: number; to: number }
   | { kind: 'cut'; slot: number };
+
+/** Two odd tiles that only ever lie in the belly: a question mark that becomes any letter once, and quotation marks that copy one. */
+export const ANY = '?', QUOTE = '*';
 
 /** More letters do not fit into the little belly. */
 export const BELLY = 7;
@@ -67,9 +73,14 @@ export function spell(s: State, r: Rules, m: Move): string | null {
   if (!w) return null;
   if (m.kind === 'cut') return r.glue && w.includes('+') && s.words.includes('') ? w : null;
   if (w.includes('+')) return null;
+  if (m.kind === 'quote') return s.belly.includes(QUOTE) && w[m.at] ? w : null;
+  if (m.kind === 'swap' || m.kind === 'add') {
+    const c = m.letter === ANY ? m.as : m.letter;
+    if (!c || c === QUOTE || !s.belly.includes(m.letter)) return null;
+    if (m.kind === 'swap') return nailed(r, m.slot, m.at) || w[m.at] === c ? null : w.slice(0, m.at) + c + w.slice(m.at + 1);
+    return !r.grow || nailed(r, m.slot) ? null : w.slice(0, m.at) + c + w.slice(m.at);
+  }
   switch (m.kind) {
-    case 'swap': return !s.belly.includes(m.letter) || nailed(r, m.slot, m.at) || w[m.at] === m.letter ? null : w.slice(0, m.at) + m.letter + w.slice(m.at + 1);
-    case 'add': return !r.grow || !s.belly.includes(m.letter) || nailed(r, m.slot) ? null : w.slice(0, m.at) + m.letter + w.slice(m.at);
     case 'eat': return !r.grow || s.belly.length >= BELLY || w.length < 2 || nailed(r, m.slot) ? null : w.slice(0, m.at) + w.slice(m.at + 1);
     case 'shake': return !r.shake || nailed(r, m.slot) || m.to === w || sortLetters(m.to) !== sortLetters(w) ? null : m.to;
   }
@@ -87,6 +98,7 @@ export function play(s: State, r: Rules, m: Move): State | null {
   let belly = s.belly;
   if (m.kind === 'swap') belly = sortLetters(without(belly, m.letter) + old[m.at]);
   else if (m.kind === 'add') belly = without(belly, m.letter);
+  else if (m.kind === 'quote') belly = sortLetters(without(belly, QUOTE) + old[m.at]);
   else if (m.kind === 'eat') belly = sortLetters(belly + old[m.at]);
   return { words, belly };
 }
@@ -100,7 +112,10 @@ export function* moves(s: State, r: Rules): Generator<Move> {
       if (w.includes('+')) { yield { kind: 'cut', slot }; continue; }
       for (let to = 0; to < s.words.length; to++) if (to !== slot && COMPOUND.has(`${w}+${s.words[to]}`)) yield { kind: 'glue', from: slot, to };
     }
+    if (s.belly.includes(QUOTE)) for (let at = 0; at < w.length; at++) if (w.indexOf(w[at]) === at) yield { kind: 'quote', slot, at };
+    const any = s.belly.includes(ANY);
     for (const e of edges(w)) {
+      if (any && e.take && (e.kind === 'swap' ? !nailed(r, slot, e.at) : r.grow && !nailed(r, slot))) yield { kind: e.kind as 'swap' | 'add', slot, at: e.at, letter: ANY, as: e.take };
       if (e.take && !s.belly.includes(e.take)) continue;
       if (e.kind === 'swap') { if (!nailed(r, slot, e.at)) yield { kind: 'swap', slot, at: e.at, letter: e.take }; }
       else if (nailed(r, slot)) continue;

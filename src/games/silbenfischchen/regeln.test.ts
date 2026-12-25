@@ -40,7 +40,7 @@ describe('the book', () => {
 describe('letters', () => {
   it('are never lost, and every move can be taken back', () => {
     const r = { grow: true, shake: true, glue: true };
-    for (const p of PAGES.slice(60)) {
+    for (const p of PAGES.slice(60).filter((q) => !/[?*]/.test(q.belly))) {
       const start: State = { words: p.words, belly: p.belly }, way = solve(start, r, (s) => solved(s.words, p.waves[0].wants))!;
       let s = start;
       for (const m of way) { const next = play(s, r, m)!; expect(letters(next)).toBe(letters(start)); s = next; }
@@ -52,6 +52,13 @@ describe('letters', () => {
     expect(spell(s, { nails: { 0: [0] } }, { kind: 'swap', slot: 0, at: 0, letter: 'R' })).toBeNull();
     expect(play(s, { grow: true }, { kind: 'eat', slot: 1, at: 0 })).toBeNull();
     expect(play(s, {}, { kind: 'swap', slot: 0, at: 0, letter: 'R' })).toEqual({ words: ['ROSE', 'HAND'], belly: 'HRRRRRR' });
+  });
+  it('odd tiles work once: a question mark becomes a letter, quotation marks copy one, even a nailed one', () => {
+    const s = { words: ['HASE', 'HOSE'], belly: '*?' }, r = { nails: { 1: [0] } };
+    const a = play(s, r, { kind: 'swap', slot: 0, at: 0, letter: '?', as: 'N' })!; expect(a).toEqual({ words: ['NASE', 'HOSE'], belly: '*H' });
+    expect(play(a, r, { kind: 'swap', slot: 0, at: 0, letter: '?', as: 'V' })).toBeNull();
+    expect(play(s, r, { kind: 'swap', slot: 0, at: 0, letter: '?', as: 'X' })).toBeNull();
+    expect(play(a, r, { kind: 'quote', slot: 1, at: 2 })).toEqual({ words: ['NASE', 'HOSE'], belly: 'HS' });
   });
   it('one thing cannot grant two wishes', () => {
     expect(solved(['HUND', 'HAND'], [GROUPS.fell.words, ['HUND']])).toBe(false);
