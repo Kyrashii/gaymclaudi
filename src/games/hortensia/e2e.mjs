@@ -17,7 +17,7 @@ export default async ({ page, check, drag }) => {
   check((await game('s.stats.finds')) === 1, 'tapping the basket brings no find');
 
   // Onto Hortensia and back again.
-  const at = await game('s.cells.findIndex((x) => x?.k === "wolle")'), l = await game(`s.cells[${at}].l`);
+  const at = await game('s.cells.findIndex((x) => x?.k === "wolle" && !x.web)'), l = await game(`s.cells[${at}].l`);
   await page.waitForTimeout(500);
   await drag([await cell(at), await game('at([cave.l.hort.x, cave.l.hort.y - 30])')]);
   check((await game(`s.cells[${at}]`)) === null, 'a thing dragged onto Hortensia stays on the board');
