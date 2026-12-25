@@ -34,16 +34,17 @@ export interface State {
   round: number; phase: 'hero' | 'foe' | 'won' | 'lost'; cols: number; rows: number; h: number[]; t: Tile[]; item: (Item | null)[];
   units: Unit[]; nextId: number; omens: Omen[]; got: Record<Item, number>; downs: HeroId[]; home: number[]; captive: { at: number; id: HeroId; level: number } | null;
   seed: number; bonus: number; step: number; ko: number;
+  /** What friends did for each other, by pair. */ near: Record<string, number>;
 }
 export type Ev =
   | { t: 'walk'; id: number; path: number[]; sled?: boolean } | { t: 'act'; id: number; skill: SkillId; at: number; cells: number[] } | { t: 'hurt'; id: number; n: number; hp: number; how: 'hit' | 'bump' | 'fall' | 'spike' | 'block'; by?: number; soft?: boolean }
   | { t: 'heal'; id: number; n: number; hp: number } | { t: 'shield'; id: number; n: number } | { t: 'slide'; id: number; from: number; to: number; stop: 'free' | 'bump' | 'fall' } | { t: 'leap'; id: number; to: number }
   | { t: 'ko'; id: number } | { t: 'spawn'; unit: Unit } | { t: 'fx'; id: number; fx: Fx; on: boolean } | { t: 'omen'; list: Omen[] } | { t: 'strike'; omen: Omen } | { t: 'topple'; at: number; cells: number[] } | { t: 'tile'; at: number; tile: Tile }
   | { t: 'pick'; id: number; item: Item; at: number } | { t: 'drop'; item: Item; at: number } | { t: 'round'; n: number; phase: 'hero' | 'foe' } | { t: 'level'; id: number; level: number } | { t: 'xp'; id: number; n: number } | { t: 'free'; id: number } | { t: 'again'; id: number }
+  | { t: 'duo'; id: number; by: number }
   | { t: 'back'; id: number; at: number } | { t: 'jam'; id: number } | { t: 'plug'; id: number } | { t: 'eat'; id: number; prey: number } | { t: 'steal'; id: number; at: number } | { t: 'gone'; id: number } | { t: 'end'; won: boolean };
 
 export const DIRS: readonly [number, number][] = [[1, 0], [0, 1], [-1, 0], [0, -1]];
-/** Levels above this one still count, but slowly. */
 export const xpFor = (_level: number) => 100;
 
 const FLOOR: Record<string, [Tile, number]> = { '.': ['boden', 0], '1': ['boden', 1], '2': ['boden', 2], k: ['kissen', 0], K: ['kissen', 1], '~': ['pfuetze', 0], '^': ['spitz', 0], '#': ['wand', 0], T: ['turm', 0], _: ['leer', 0], X: ['ziel', 0], x: ['ziel', 1], S: ['schalter', 0], '=': ['gleis', 0] };
@@ -70,6 +71,12 @@ export function figures(id: HeroId, level: number, talents: number[] = [], patch
   f.max = Math.round(f.max); f.atk = Math.round(f.atk); f.def = Math.round(f.def);
   return f;
 }
+/** Name of a pair, the same from both sides. */
+export const pairOf = (a: string, b: string) => (a < b ? `${a}+${b}` : `${b}+${a}`);
+/** How hard a friend joins in, by how good the friendship is. */
+export const DUO = [0, 0.35, 0.5, 0.65];
+/** One battle cannot make best friends. */
+const MOST = 8;
 const blank = { shield: 0, moved: false, acted: false, n: 0, face: 1, xp: 0 };
 export function heroUnit(who: Recruit, id: number, c: number, r: number, gifts: Mod[] = []): Unit {
   const f = figures(who.id, who.level, who.talents, who.patches, gifts), d = HEROES[who.id];
@@ -80,11 +87,12 @@ export function foeUnit(kind: FoeId, level: number, hard: boolean, id: number, c
   return { ...blank, id, kind, side: 'foe', c, r, size: d.size ?? 1, hp: max, max, atk: Math.round((d.atk + d.grow.atk * l) * (hard ? 1.1 : 1)), def: Math.round(d.def + d.grow.def * l), move: d.move, jump: d.jump ?? 1, fly: d.fly, boss: d.boss, level, cd: {}, fx: {}, skills: [...d.skills], p: [...(d.p ?? [])], tune: {}, mode, talents: [], patches: [] };
 }
 
+const spotOf = (b: Battle, u: Unit) => b.i(u.c, u.r);
 const copyUnit = (u: Unit): Unit => ({ ...u, cd: { ...u.cd }, fx: { ...u.fx } });
-export const copyState = (s: State): State => ({ ...s, h: s.h, t: [...s.t], item: [...s.item], units: s.units.map(copyUnit), omens: [...s.omens], got: { ...s.got }, downs: [...s.downs], captive: s.captive && { ...s.captive } });
+export const copyState = (s: State): State => ({ ...s, h: s.h, t: [...s.t], item: [...s.item], units: s.units.map(copyUnit), omens: [...s.omens], got: { ...s.got }, downs: [...s.downs], near: { ...s.near }, captive: s.captive && { ...s.captive } });
 
 export interface Reach { cost: Map<number, number>; from: Map<number, number> }
-export interface Setup { mission: Mission; squad: Recruit[]; hard?: boolean; seed?: number; /** Presents of the dream tower, and how much watte is left there, 0..1. */ gifts?: Mod[]; left?: Partial<Record<HeroId, number>> }
+export interface Setup { mission: Mission; squad: Recruit[]; hard?: boolean; seed?: number; /** How good friends are, 0 to 3, by pair. */ bonds?: Record<string, number>; /** Fixed numbers for a riddle: watte of foes by letter, tricks of friends. Nobody learns there. */ riddle?: { hp: Record<string, number>; skills: Partial<Record<HeroId, SkillId[]>> }; /** Presents of the dream tower, and how much watte is left there, 0..1. */ gifts?: Mod[]; left?: Partial<Record<HeroId, number>> }
 
 export class Battle {
   s: State;
@@ -95,11 +103,12 @@ export class Battle {
   constructor(readonly setup: Setup, from?: State) {
     this.m = setup.mission; this.hard = !!setup.hard;
     this.s = from ? copyState(from) : this.fresh();
+    this.s.near ??= {};
   }
 
   private fresh(): State {
     const { m, setup } = this, plan = m.map.map(cells), rows = plan.length, cols = plan[0].length, n = rows * cols;
-    const s: State = { round: 1, phase: 'hero', cols, rows, h: Array(n).fill(0), t: Array(n).fill('boden'), item: Array(n).fill(null), units: [], nextId: 1, omens: [], got: { keks: 0, knopf: 0, batterie: 0, puzzle: 0 }, downs: [], home: [], captive: null, seed: setup.seed ?? (Math.random() * 2 ** 32) >>> 0, bonus: 0, step: 0, ko: 0 };
+    const s: State = { round: 1, phase: 'hero', cols, rows, h: Array(n).fill(0), t: Array(n).fill('boden'), item: Array(n).fill(null), units: [], nextId: 1, omens: [], got: { keks: 0, knopf: 0, batterie: 0, puzzle: 0 }, downs: [], home: [], captive: null, seed: setup.seed ?? (Math.random() * 2 ** 32) >>> 0, bonus: 0, step: 0, ko: 0, near: {} };
     this.s = s;
     plan.forEach((row, r) => {
       if (row.length !== cols) throw new Error(`${m.id}: row ${r} has ${row.length} tiles instead of ${cols}`);
@@ -110,11 +119,12 @@ export class Battle {
         else if (w === '?') { if (m.captive) { s.captive = { at: i, id: m.captive, level: m.level }; s.t[i] = 'wand'; } }
         else if (w === '+') { const a = ALLIES[m.ally!]; const max = Math.round(a.hp + a.grow.hp * (m.level - 1)); s.units.push({ ...blank, id: s.nextId++, kind: m.ally!, side: 'ally', c, r, size: 1, hp: max, max, atk: 0, def: Math.round(a.def + a.grow.def * (m.level - 1)), move: 0, jump: 0, level: m.level, cd: {}, fx: {}, skills: [], p: ['stark'], tune: {}, mode: 'fest', talents: [], patches: [] }); }
         else if (THING[w]) s.item[i] = THING[w];
-        else if (w) { const p = m.who?.[w]; if (!p) throw new Error(`${m.id}: nobody is called "${w}"`); this.enter(p, i); }
+        else if (w) { const p = m.who?.[w]; if (!p) throw new Error(`${m.id}: nobody is called "${w}"`); const u = this.enter(p, i), hp = setup.riddle?.hp[w]; if (hp) u.hp = u.max = hp; }
       }
     });
     if (s.home.length < setup.squad.length) throw new Error(`${m.id}: room for ${s.home.length} only`);
     setup.squad.forEach((h, k) => s.units.push(heroUnit(h, s.nextId++, s.home[k] % cols, Math.floor(s.home[k] / cols), setup.gifts)));
+    if (setup.riddle) for (const u of s.units) u.skills = setup.riddle.skills[u.kind as HeroId] ?? u.skills;
     for (const u of s.units) { const part = setup.left?.[u.kind as HeroId]; if (part !== undefined) u.hp = Math.max(1, Math.round(u.max * part)); }
     return s;
   }
@@ -268,14 +278,14 @@ export class Battle {
   armour(b: Unit) { return b.kind === 'tacker' && b.n < 0 ? 0 : b.def; }
   plugged(b: Unit) { return b.kind === 'sauger' && this.s.units.some((u) => u.kind === 'stecker'); }
   wet(b: Unit) { return !!b.fx.nass || this.cellsOf(b).some((i) => this.s.t[i] === 'pfuetze'); }
-  /** A friend stands right on the other side. */
-  pincer(a: Unit, b: Unit, at: number) {
+  /** The friend who stands right on the other side. */
+  pincer(a: Unit, b: Unit, at: number): Unit | null {
     const i = this.nearest(at, b), { cols } = this.s;
-    if (this.dist(at, i) !== 1) return false;
+    if (this.dist(at, i) !== 1) return null;
     const [x, y] = this.heading(at, i), c = (i % cols) + x * b.size, r = Math.floor(i / cols) + y * b.size;
-    if (!this.inside(c, r)) return false;
+    if (!this.inside(c, r)) return null;
     const f = this.unitAt(this.i(c, r));
-    return !!f && f !== a && f !== b && !this.hostile(a, f) && f.side !== 'ally' && !f.fx.schlaf;
+    return f && f !== a && f !== b && !this.hostile(a, f) && f.side !== 'ally' && !f.fx.schlaf ? f : null;
   }
 
   /* ------------------------------------------------------------ actions */
@@ -363,7 +373,6 @@ export class Battle {
         const d = FOES[u.kind as FoeId];
         if (u.kind !== 'stecker') this.learn(by, 15 * (d.xp ?? 1) * clamp(1 + (u.level - by.level) * 0.3, 0.1, 2));
         if (by.p.includes('mampf')) this.mend(by, Math.round(by.max * 0.2));
-        
       }
       if (u.kind === 'brocken') for (let k = 0; k < 2; k++) { const i = this.spot(at); if (i !== null) this.spawn(['wollmaus', 'jagd', u.level - this.m.level - (this.hard ? 2 : 0)], i); }
       if (u.kind === 'stecker') { const v = s.units.find((x) => x.kind === 'sauger'); if (v) { v.n = -2; s.omens = s.omens.filter((o) => o.by !== v.id); this.emit({ t: 'omen', list: s.omens }); this.emit({ t: 'plug', id: v.id }); } }
@@ -379,7 +388,7 @@ export class Battle {
   }
 
   private learn(u: Unit, n: number) {
-    if (u.side !== 'hero' || u.level >= MAX_LEVEL || u.hp <= 0) return;
+    if (u.side !== 'hero' || u.level >= MAX_LEVEL || u.hp <= 0 || this.setup.riddle) return;
     n = Math.round(n * (u.p.includes('klug') ? 1.3 : 1));
     if (n <= 0) return;
     u.xp += n; this.emit({ t: 'xp', id: u.id, n });
@@ -450,12 +459,15 @@ export class Battle {
     const here = this.i(u.c, u.r);
     for (const w of list) {
       if (w.hp <= 0 || !s.units.includes(w)) continue;
-      const enemy = this.hostile(u, w);
+      const enemy = this.hostile(u, w), mate = enemy && k.mult && u.side === 'hero' ? this.pincer(u, w, here) : null;
+      if (mate) this.warm(u, mate, 2); else if (!enemy && w !== u && w.side === 'hero' && u.side === 'hero' && (k.shield || k.extra === 'again' || (k.heal && w.hp < w.max) || (k.fx && k.on === 'friend'))) this.warm(u, w, 2);
       if (enemy && k.mult) {
         const wet = k.kind === 'strom' && k.shape === 'line' && this.wet(w);
         this.learn(u, 5 * clamp(1 + (w.level - u.level) * 0.3, 0.1, 1.6)); struck = true;
         const gone = this.lose(w, this.damage(u, w, k, k.extra === 'through' ? at : here, scale), 'hit', u);
         if (!gone && wet) this.setFx(w, 'schlaf', 1);
+        const bond = mate && basic ? this.bond(u, mate) : 0;
+        if (!gone && mate && bond) { this.emit({ t: 'duo', id: mate.id, by: u.id }); this.emit({ t: 'act', id: mate.id, skill: mate.skills[0], at: spotOf(this, w), cells: [spotOf(this, w)] }); this.lose(w, this.damage(mate, w, SKILLS.tatze, this.i(mate.c, mate.r), DUO[bond]), 'hit', mate); }
       }
       if (!enemy && w.side !== 'ally') {
         if (k.heal) { const n = this.mend(w, Math.round(u.atk * k.heal)); if (n) useful = true; if (u.p.includes('verarzten') && id === 'flicken') this.guard(w, Math.round(u.atk * 0.6)); }
@@ -479,6 +491,8 @@ export class Battle {
     this.judge();
     return true;
   }
+  bond(a: Unit, b: Unit) { return this.setup.bonds?.[pairOf(a.kind, b.kind)] ?? 0; }
+  private warm(a: Unit, b: Unit, n: number) { const p = pairOf(a.kind, b.kind); this.s.near[p] = Math.min(MOST, (this.s.near[p] ?? 0) + n); }
   private guard(u: Unit, n: number) { if (n <= u.shield) return; u.shield = n; this.emit({ t: 'shield', id: u.id, n }); }
   private straight(a: number, b: number) { const [x, y] = this.heading(a, b), { cols } = this.s, out = [a]; for (let i = a, k = 0; i !== b && k < 20; k++) out.push((i += x + y * cols)); return out; }
   /** Only plain attacks are answered, never skills. */

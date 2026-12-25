@@ -25,8 +25,9 @@ export interface Look {
   /** Watte after the planned blow, by unit. */
   forecast: Map<number, { hp: number; shield: number; to: number | null }> | null;
   soon: number[]; hint: number | null; focus: number | null;
+  /** Riddles show watte as numbers. */ count: boolean;
 }
-export const emptyLook = (): Look => ({ inset: { top: 0, right: 0, bottom: 0, left: 0 }, pick: null, walk: null, targets: [], good: false, area: [], threat: null, ghost: null, path: [], cursor: null, forecast: null, soon: [], hint: null, focus: null });
+export const emptyLook = (): Look => ({ inset: { top: 0, right: 0, bottom: 0, left: 0 }, pick: null, walk: null, targets: [], good: false, area: [], threat: null, ghost: null, path: [], cursor: null, forecast: null, soon: [], hint: null, focus: null, count: false });
 
 const MOOD: Record<ChapterId, { ambient: Rgb; haze: Rgb; vignette: number; lamp: Rgb; clear: Rgb; mote: Rgb }> = {
   zimmer: { ambient: [0.82, 0.77, 0.96], haze: [0.03, 0.02, 0.01], vignette: 0.22, lamp: rgb('#ffcf8a'), clear: rgb('#1d1838'), mote: rgb('#ffe9b8') },
@@ -185,6 +186,7 @@ export class View {
       case 'xp': { if (a && e.n >= 10) { const p = this.center(a); this.tween(0.01, () => {}, () => this.say(p.x, p.y - 20, `+${e.n} EP`, C.lilac, 0.8), 0.15); } return 0; }
       case 'free': { const at = this.captive; this.captive = null; if (at !== null) { const p = this.place(at); this.tiles[at] = 'boden'; this.burst(p.x, p.y - 10, 26, [C.gold, C.cream, C.coral], 90, 3, 0.9); this.shake = 4; } this.cue('befreit'); return 0.1; }
       case 'again': { if (!a) return 0; a.done = false; const p = this.center(a); this.say(p.x, p.y - 14, 'Noch mal!', C.butter); this.ring(p.x, p.y, 22, C.butter, 0.4, 0.2); this.hop(a, 8, 0.28); this.cue('freude'); return 0.3; }
+      case 'duo': { const w = this.actors.get(e.by); if (!a || !w) return 0; const p = this.center(a); this.hop(a, 7, 0.22); this.say(p.x, p.y - 14, 'Zu zweit!', C.pink, 1); for (const o of [a, w]) { const q = this.center(o); this.burst(q.x, q.y - 4, 5, C.pink, 34, 2, 0.8, -40, 'herzchen'); } this.cue('freude'); return 0.24; }
       case 'back': { if (!a) return 0; const p = this.place(e.at); Object.assign(a, { x: p.x, y: p.y, h: p.h, at: e.at, z: 0, scale: 1, rot: 0, alpha: 1 }); this.hop(a, 14, 0.35); this.burst(p.x, p.y - p.h, 8, C.cream, 40, 2, 0.4); this.cue('plopp'); return 0.3; }
       case 'jam': { if (!a) return 0; a.stuck = true; const p = this.center(a); this.say(p.x, p.y - 16, 'Klemmt!', C.gold, 1.5); this.shake = 4; this.cue('klemmt'); return 0.6; }
       case 'plug': { if (!a) return 0; const p = this.center(a); this.say(p.x, p.y - 26, 'Kein Strom!', C.gold, 1.8); this.burst(p.x, p.y, 24, [C.gold, C.white], 90, 2, 0.7); this.shake = 6; this.cue('stromweg'); return 0.8; }
@@ -360,7 +362,7 @@ export class View {
       if (a) { const f = at.look(a.kind, 'idle', t, (a.face * Math.PI) / 2); r.onTop(() => r.sprite(f.frame, p.x, p.y - p.h, { flip: f.flip, alpha: 0.72 + Math.sin(t * 6) * 0.12 })); }
     }
     r.onTop(() => { for (const a of this.actors.values()) this.badge(a, t, look); });
-    this.effects(dt);
+    this.effects(dt, look);
     this.lights(mood, t, still);
     r.end({ ambient: mood.ambient, haze: mood.haze, vignette: mood.vignette, clear: mood.clear });
   }
@@ -400,7 +402,8 @@ export class View {
       if (f) { const now = px(a.hp), then = px(f.hp), lo = Math.min(now, then), d = Math.abs(now - then); if (d) r.rect(x - w / 2 + lo + d / 2, y, d, 3, f.hp < a.hp ? C.white : C.mint, 0.55 + Math.sin(t * 9) * 0.4); }
     }
     if (f) { const d = f.hp - a.hp, out = f.hp <= 0; if (d || out) r.text(out ? (a.side === 'foe' ? 'Weg!' : 'K. o.!') : d > 0 ? `+${d}` : String(d), x, y - 9 + Math.sin(t * 5) * 1, { color: d > 0 ? C.mint : a.side === 'foe' ? C.butter : C.coral }); if (f.to !== null) { const p = this.place(f.to); r.ring(p.x, p.y - p.h - 1, 9, 5, C.white, 0.6 + Math.sin(t * 6) * 0.3, 2); const q = { x: a.x, y: a.y - a.h - 2 }; for (let k = 0; k < 4; k++) { const s = (k + (t * 3) % 1) / 4; r.rect(lerp(q.x, p.x, s), lerp(q.y, p.y - p.h - 1, s), 2, 2, C.white, 0.9); } } return; }
-    if (!look.good && !look.area.length && look.targets.includes(a.at) && a.side !== 'hero') { const q = y - 7 - Math.abs(Math.sin(t * 4)) * 3; for (let k = 0; k < 7; k++) r.rect(x, q - k, Math.min(3 + k * 2, 11), 1, C.ink, 1); for (let k = 0; k < 5; k++) r.rect(x, q - 1 - k, 1 + k * 2, 1, k > 3 ? C.cream : C.red, 1); }
+    if (look.count && a.side === 'foe') r.text(String(Math.round(a.shownHp)), x, y - 8, { color: look.targets.includes(a.at) && !look.good ? C.butter : C.white });
+    else if (!look.good && !look.area.length && look.targets.includes(a.at) && a.side !== 'hero') { const q = y - 7 - Math.abs(Math.sin(t * 4)) * 3; for (let k = 0; k < 7; k++) r.rect(x, q - k, Math.min(3 + k * 2, 11), 1, C.ink, 1); for (let k = 0; k < 5; k++) r.rect(x, q - 1 - k, 1 + k * 2, 1, k > 3 ? C.cream : C.red, 1); }
     if (a.fx.schlaf || a.stuck) for (let k = 0; k < 2; k++) { const s = (t * 0.6 + k * 0.5) % 1; if (a.stuck) this.sprite('sternchen', x + Math.cos(t * 4 + k * 3) * 11, top + Math.sin(t * 4 + k * 3) * 3); else this.sprite('zzz', x + 6 + s * 8, top - s * 14, { alpha: Math.sin(s * Math.PI), sx: 0.6 + s * 0.4, sy: 0.6 + s * 0.4 }); }
     let n = 0; const sign = (d: (sx: number, sy: number) => void) => { d(x + w / 2 + 5 + n * 7, y); n++; };
     const arrow = (sx: number, sy: number, up: boolean, c: Rgb) => { for (let k = 0; k < 3; k++) r.rect(sx, sy + (up ? k - 2 : 2 - k), 1 + k * 2, 1, c, 1); r.rect(sx, sy + (up ? 2 : -2), 1, 3, c, 1); };
@@ -408,12 +411,13 @@ export class View {
     if (a.boss && this.omens.some((o) => o.by === a.id)) r.text('!', x, y - 10 - Math.abs(Math.sin(t * 5)) * 3, { color: C.red, scale: 2 });
   }
 
-  private effects(dt: number) {
+  private effects(dt: number, look: Look) {
     const { r } = this, d = dt * Math.max(1, this.pace * 0.7);
     r.onTop(() => {
       for (const w of this.waves) { w.age += d; const k = clamp(w.age / w.life), q = ease.out(k) * w.r; if (w.fill) r.disc(w.x, w.y, q, q * 0.72, w.color, w.fill * (1 - k)); r.ring(w.x, w.y, q, q * 0.72, w.color, 1 - k, 2); }
       for (const s of this.shows) { if (s.wait > 0) { s.wait -= d; continue; } s.age += d; if (s.top && s.age < s.life) s.draw(s.age / s.life); }
       for (const p of this.bits) { p.age += d; p.vy += p.g * d; p.x += p.vx * d; p.y += p.vy * d; p.vx *= 1 - 1.6 * d; const k = p.age / p.life; if (p.sheet) this.sprite(p.sheet, p.x, p.y, { alpha: clamp((1 - k) * 2.5), rot: (p.spin ?? 0) * p.age * 0.4 }); else { const s = k > 0.6 ? Math.max(1, p.size - 1) : p.size; r.rect(p.x, p.y, s, s, p.color, clamp((1 - k) * 3)); } }
+      if (look.hint !== null && !this.busy) { const p = this.place(look.hint), w = this.b.unitAt(look.hint), y = p.y - p.h - (w ? (TALL[w.kind] ?? 27) + (look.count && w.side === 'foe' ? 20 : 8) : 6) - Math.abs(Math.sin(this.time * 4)) * 5; for (let k = 0; k < 9; k++) r.rect(p.x, y - k, Math.min(3 + k * 2, 17), 1, C.ink, 1); r.rect(p.x, y - 12, 9, 8, C.ink, 1); for (let k = 0; k < 7; k++) r.rect(p.x, y - 1 - k, 1 + k * 2, 1, C.butter, 1); r.rect(p.x, y - 12, 7, 8, C.butter, 1); }
       for (const l of this.labels) { l.age += d; const k = l.age / l.life, pop = l.age < 0.12 ? l.age / 0.12 : 1, w = r.measure(l.text) / 2 + 3, x = clamp(l.x, r.camX + w, r.camX + r.width - w); r.text(l.text, x, l.y - ease.out(clamp(k)) * 15 + (1 - pop) * 6, { color: l.color, alpha: clamp((1 - k) * 4), scale: l.scale }); }
     });
     for (const s of this.shows) if (s.age >= s.life) s.end?.();
