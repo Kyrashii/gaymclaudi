@@ -1,13 +1,13 @@
-import { H, W, type Item, type Level } from './kinds';
+import { H, INFO, W, type Item, type Level } from './kinds';
 import { Physics, SUB, overlap, type Body, type Hit, type Rope } from './physics';
 import { NOTCH, cos, len, sin } from './trig';
 
 export const R = 0.55;
-const DT = 1 / 60, HOP = 11.6, SPIT = 13;
+const DT = 1 / 60, HOP = 11.6, SPIT = 13, TURN = 1.7, SHOVE = 11;
 export type Mode = 'sit' | 'roll' | 'bubble' | 'frog' | 'hole' | 'home' | 'stuck' | 'wet';
 export type Event =
   | { t: 'go' | 'snip' | 'pop' | 'home' | 'stuck' | 'wet' | 'bubble' | 'burst' | 'gate'; x: number; y: number; item?: number }
-  | { t: 'bounce' | 'swallow' | 'spit' | 'dive' | 'rise' | 'press'; x: number; y: number; item: number }
+  | { t: 'bounce' | 'swallow' | 'spit' | 'dive' | 'rise' | 'press' | 'shove'; x: number; y: number; item: number }
   | { t: 'berry'; x: number; y: number; n: number }
   | { t: 'knock'; x: number; y: number; speed: number; a: string; b: string };
 /** The outline of a piece, for placing it: boxes as [x, y, half width, half height] and circles as [x, y, r], in its own frame. */
@@ -35,9 +35,11 @@ export function parts(i: Item): Part[] {
     case 'pfuetze': return [[0, 0, (i.w ?? 2) / 2, 0.14]];
     case 'haenger': return [[0, -(i.h ?? 3) - 0.5, 0.5, 0.5]];
     case 'schwebe': return [[0, 0, 0.5, 0.5], [0, 1.5, 0.5]];
+    case 'rad': return [[0, 0, 1.5, 0.12], [0, 0, 0.12, 1.5], [0, 0, 0.4]];
+    case 'kuckuck': return [[0, 0, 0.5, 0.6]];
   }
 }
-const angle = (i: Item) => (i.k === 'wippe' || i.k === 'raupe' ? 0 : (i.a ?? 0) * NOTCH);
+const angle = (i: Item) => (INFO[i.k].flip ? 0 : (i.a ?? 0) * NOTCH);
 
 function solid(p: Physics, b: Body, i: Item, o: { friction?: number; bounce?: number; belt?: number } = {}) { for (const q of parts(i)) if (q.length === 3) p.circle(b, q[0], q[1], q[2], o); else p.rect(b, q[0], q[1], q[2], q[3], o); }
 const mass = (b: Body, m: number, inertia: number) => { b.im = 1 / m; b.ii = 1 / inertia; };
@@ -47,16 +49,18 @@ const PLANKS = new Set(['brett', 'leiste', 'mauer']);
 /** Tells whether a new piece may hang where it is: inside the box and clear of everything else. */
 export class Room {
   private p = new Physics(); private fixed: Body[] = [];
-  constructor(level: Pick<Level, 'items' | 'start' | 'nest' | 'berries'>, placed: Item[] = []) {
+  private top: number;
+  constructor(level: Pick<Level, 'items' | 'start' | 'nest' | 'berries' | 'h'>, placed: Item[] = []) {
+    this.top = level.h ?? H;
     for (const i of [...level.items, ...placed]) this.fixed.push(this.shape(i));
     const s = this.p.body('start', -1, level.start.x, level.start.y); this.p.rect(s, 0, 0.35, 0.65, 0.75);
     const n = this.p.body('nest', -1, level.nest.x, level.nest.y); this.p.rect(n, 0, 0.5, 0.85, 0.6); this.fixed.push(s, n);
     for (const [x, y] of level.berries) { const b = this.p.body('berry', -1, x, y); this.p.circle(b, 0, 0, 0.2); this.fixed.push(b); }
   }
-  private shape(i: Item) { const b = this.p.body(i.k, 0, i.x, i.y, angle(i)); solid(this.p, b, i); if (i.k === 'haenger') this.p.rect(b, 0, -(i.h ?? 3) / 2, 0.08, (i.h ?? 3) / 2); return b; }
+  private shape(i: Item) { const b = this.p.body(i.k, 0, i.x, i.y, angle(i)); if (i.k === 'rad') this.p.circle(b, 0, 0, 1.52); else solid(this.p, b, i); if (i.k === 'haenger') this.p.rect(b, 0, -(i.h ?? 3) / 2, 0.08, (i.h ?? 3) / 2); return b; }
   fits(i: Item) {
     const b = this.shape(i);
-    for (const s of b.shapes) if (s.box[0] < -0.02 || s.box[1] < -0.02 || s.box[2] > W + 0.02 || s.box[3] > H + 0.02) return false;
+    for (const s of b.shapes) if (s.box[0] < -0.02 || s.box[1] < -0.02 || s.box[2] > W + 0.02 || s.box[3] > this.top + 0.02) return false;
     // Two pieces may touch, so that planks can be joined to one long ramp.
     return !this.fixed.some((f) => f.shapes.some((q) => b.shapes.some((s) => overlap(s, q) > (PLANKS.has(f.tag) || PLANKS.has(i.k) ? 0.17 : 0.06))));
   }
@@ -94,7 +98,8 @@ export class Machine {
         case 'kekse': this.p.bodies.pop(); for (const [x] of parts(i)) { const c = p.body('keks', at, i.x + x, i.y + 0.25); p.rect(c, 0, 0, 0.14, 0.75, { friction: 0.5, bounce: 0 }); mass(c, 0.55, 0.107); } break;
         case 'raupe': solid(p, b, i, { friction: 1.2, belt: i.a ? -4.5 : 4.5 }); break;
         case 'frosch': case 'puste': case 'blase': case 'loch': b.on = i.k === 'puste'; solid(p, b, i); break;
-        case 'knopf': solid(p, b, i); break;
+        case 'knopf': case 'kuckuck': solid(p, b, i); break;
+        case 'rad': solid(p, b, i, { friction: 0.9, bounce: 0 }); break;
         case 'tor': solid(p, b, i); break;
         case 'pfuetze': b.on = false; solid(p, b, i); break;
         case 'haenger': { const l = i.h ?? 3; this.p.bodies.pop(); const c = p.body('kiste', at, i.x, i.y - l - 0.5); p.rect(c, 0, 0, 0.5, 0.5, { friction: 0.55 }); mass(c, 1.6, 0.27); rope = { body: c, lx: 0, ly: 0.5, x: i.x, y: i.y, length: l, on: true, acc: 0 }; p.ropes.push(rope); this.bodies[at] = c; break; }
@@ -120,6 +125,7 @@ export class Machine {
     const { hog, p } = this;
     if (this.mode === 'bubble') { hog.vy += 14 * h; const k = Math.min(1, 3 * h); hog.vx -= hog.vx * k * 0.6; hog.vy += (2.3 - hog.vy) * k; }
     this.items.forEach((f, n) => {
+      if (f.k === 'rad') { const b = this.bodies[n]!; b.w = f.a ? TURN : -TURN; b.place(b.x, b.y, b.a + b.w * h); return; }
       if (f.k !== 'puste') return;
       const dx = cos(angle(f)), dy = sin(angle(f));
       for (const b of p.bodies) {
@@ -167,6 +173,10 @@ export class Machine {
   private rules() {
     const { hog, items, level, events } = this;
     items.forEach((i, n) => {
+      if (i.k !== 'kuckuck' || this.cool[n] > 0) return; const to = i.a ? -1 : 1;
+      for (const b of this.p.bodies) { const far = (b.x - i.x) * to; if (!b.on || !b.im || far < 0.5 || far > 1.6 || Math.abs(b.y - i.y) > 0.8) continue; if (b === hog && this.mode === 'bubble') this.mode = 'roll'; b.vx = to * SHOVE * (b.im < 0.9 ? 0.7 : 1); b.vy = Math.max(b.vy * 0.3, 0) + 3; this.p.forget(b); this.cool[n] = 1; events.push({ t: 'shove', x: i.x + to * 0.9, y: i.y, item: n }); }
+    });
+    items.forEach((i, n) => {
       if (i.k !== 'tor') return; const g = i.g ?? 0, b = this.bodies[n]!;
       if (this.pressed & (1 << g) && this.open[g] < 1) { if (!this.gone.has(n)) { this.gone.add(n); events.push({ t: 'gate', x: i.x, y: i.y, item: n }); } }
       if (this.gone.has(n)) { const o = Math.min(1, this.open[g] + (this.first(g) === n ? DT * 2.2 : 0)); this.open[g] = o; b.on = o < 0.85; const d = (i.h ?? 3) * o * 0.95; b.place(i.x - b.s * d, i.y + b.c * d); }
@@ -192,7 +202,7 @@ export class Machine {
     // Rocking back and forth in one spot counts as resting too.
     if (this.time % 1 < DT) { if (len(hog.x - this.lx, hog.y - this.ly) < 0.4) this.calm++; else this.calm = 0; this.lx = hog.x; this.ly = hog.y; }
     this.still = slow ? this.still + DT * (busy ? 0.35 : 1) : 0;
-    if (this.still > 1.1 || this.calm > 4 || this.time > 30) { this.mode = 'stuck'; events.push({ t: 'stuck', x: hog.x, y: hog.y }); }
+    if (this.still > 1.1 || this.calm > 4 || this.time > (level.h ? 60 : 30)) { this.mode = 'stuck'; events.push({ t: 'stuck', x: hog.x, y: hog.y }); }
   }
   private lx = -9; private ly = -9;
   private first(g: number) { return this.items.findIndex((i) => i.k === 'tor' && (i.g ?? 0) === g); }

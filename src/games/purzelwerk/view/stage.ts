@@ -69,7 +69,7 @@ export class Stage {
     this.caster = new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, side: THREE.DoubleSide, vertexShader: vertex, fragmentShader: 'precision highp float; out vec4 A; void main() { A = vec4(1.0); }' }); this.caster.uniforms = { view: this.shared.view, screen: this.shared.screen, mode: this.shared.mode, wall: this.shared.wall };
     this.kit = new LiveKit(this.looks.plain);
     const full = (frag: string, uniforms: Record<string, THREE.IUniform>) => new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, depthTest: false, depthWrite: false, uniforms, vertexShader: 'out vec2 uv0; void main() { uv0 = position.xy * 0.5 + 0.5; gl_Position = vec4(position.xy, 0.0, 1.0); }', fragmentShader: `precision highp float; in vec2 uv0; ${frag}` });
-    this.paper = full('uniform sampler2D map, shade; layout(location = 0) out vec4 A; layout(location = 1) out vec4 B; void main() { vec3 c = texture(map, uv0).rgb; if (texture(shade, uv0).r > 0.5) c = c * vec3(0.72, 0.68, 0.84); A = vec4(c, 1.0); B = vec4(c * 0.6, 0.0); }', { map: { value: null }, shade: this.shared.wallShade });
+    this.paper = full('uniform sampler2D map, shade; uniform int slide; layout(location = 0) out vec4 A; layout(location = 1) out vec4 B; void main() { vec3 c = texelFetch(map, ivec2(int(gl_FragCoord.x), min(int(gl_FragCoord.y) + slide, textureSize(map, 0).y - 1)), 0).rgb; if (texture(shade, uv0).r > 0.5) c = c * vec3(0.72, 0.68, 0.84); A = vec4(c, 1.0); B = vec4(c * 0.6, 0.0); }', { map: { value: null }, slide: { value: 0 }, shade: this.shared.wallShade });
     this.last = full(`uniform sampler2D a, b; out vec4 C;
       void main() {
         ivec2 p = ivec2(gl_FragCoord.xy); vec3 c = texelFetch(a, p, 0).rgb; float d = texelFetch(b, p, 0).a, best = d + 0.034;
@@ -90,7 +90,9 @@ export class Stage {
     for (const s of this.shade) s.setSize(w, h); this.shared.screen.value.set(w, h);
     this.last.uniforms.a.value = this.color.textures[0]; this.last.uniforms.b.value = this.color.textures[1];
   }
-  /** The painted wall, exactly as large as the canvas. */
+  /** How many pixels of the painted wall lie below the screen. */
+  slide(px: number) { this.paper.uniforms.slide.value = px; }
+  /** The painted wall, as wide as the canvas and at least as tall. */
   paint(picture: HTMLCanvasElement) { (this.paper.uniforms.map.value as THREE.Texture | null)?.dispose(); const t = new THREE.CanvasTexture(picture); t.minFilter = t.magFilter = THREE.NearestFilter; t.generateMipmaps = false; this.paper.uniforms.map.value = t; }
   look(o: THREE.Object3D, look: Look) { const m = this.looks[look]; o.traverse((c) => { if ((c as THREE.Mesh).isMesh) (c as THREE.Mesh).material = m; }); }
 

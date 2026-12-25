@@ -1,5 +1,5 @@
 /** Everything that can hang on the wall of the box. Order matters: shared machines store the place in this list, so only append. */
-export const KINDS = ['mauer', 'brett', 'leiste', 'pilz', 'kiste', 'wippe', 'kekse', 'raupe', 'frosch', 'blase', 'puste', 'loch', 'nuss', 'knopf', 'tor', 'pfuetze', 'haenger', 'schwebe', 'eis', 'honig'] as const;
+export const KINDS = ['mauer', 'brett', 'leiste', 'pilz', 'kiste', 'wippe', 'kekse', 'raupe', 'frosch', 'blase', 'puste', 'loch', 'nuss', 'knopf', 'tor', 'pfuetze', 'haenger', 'schwebe', 'eis', 'honig', 'rad', 'kuckuck'] as const;
 export type Kind = (typeof KINDS)[number];
 
 /**
@@ -9,6 +9,8 @@ export type Kind = (typeof KINDS)[number];
 export interface Item { k: Kind; x: number; y: number; a?: number; w?: number; h?: number; g?: number }
 export interface Level {
   name: string;
+  /** Height of the box; giants are twice as tall. */
+  h?: number;
   /** Said once by Oma Distel. */
   tip?: string;
   start: { x: number; y: number; dir: 1 | -1 };
@@ -20,7 +22,7 @@ export interface Level {
   /** One machine that works and catches every berry. */
   way?: Item[];
 }
-export const W = 12, H = 16;
+export const W = 12, H = 16, TALL = 32;
 
 export interface Info { name: string; text: string; /** Notches per tap on the arrows; 0 cannot turn. */ turn: number; flip?: boolean; tray: boolean }
 export const INFO: Record<Kind, Info> = {
@@ -44,6 +46,8 @@ export const INFO: Record<Kind, Info> = {
   schwebe: { name: 'Ballonkiste', text: 'Fällt, wenn der Ballon platzt.', turn: 0, tray: false },
   eis: { name: 'Eisbrett', text: 'Spiegelglatt.', turn: 1, tray: true },
   honig: { name: 'Honigbrett', text: 'Klebt. Purzel wird ganz langsam.', turn: 1, tray: true },
+  rad: { name: 'Mühlrad', text: 'Dreht sich immerzu und nimmt alles mit.', turn: 0, flip: true, tray: true },
+  kuckuck: { name: 'Kuckucksuhr', text: 'Schubst jeden weg, der vor die Tür kommt.', turn: 0, flip: true, tray: true },
 };
 export const angles = (k: Kind) => { const i = INFO[k]; return i.flip ? [0, 1] : i.turn ? Array.from({ length: 24 / i.turn }, (_, n) => (n * i.turn > 12 ? n * i.turn - 24 : n * i.turn)) : [0]; };
 /** The next angle for a turn to the right (1) or left (-1). */
