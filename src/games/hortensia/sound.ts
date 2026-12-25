@@ -32,6 +32,10 @@ export const SONGS = {
   raetsel: band(96, 'Am Dm Am E F Dm E Am',
     'A4 . C5 . E5 . D5 C5 | D5 - F5 - - - . . | E5 . C5 . A4 . C5 E5 | B4 - G#4 - - - . . | A4 . C5 . F5 . E5 C5 | D5 - A4 - F4 - . . | G#4 . B4 . E5 . D5 B4 | C5 - A4 - - - . .',
     { swing: 0.2, bass: '1...2...1...2.1.', pluck: '..1...3...2...3.', drums: ['x.......x.......', '....x.......x...', 'x.x.x.x.x.x.x.x.'], bells: '..........3.2...' }),
+  // The mine: slow steps, drops of water, something sparkles ahead.
+  stollen: band(76, 'Dm Bb Gm A Dm F Gm A Bb F Gm Dm Bb Gm A Dm',
+    'D5 - - A4 F4 - . . | D5 - F5 - D5 - . . | Bb4 - - G4 D5 - - . | C#5 - - - A4 - . . | D5 - - A4 F5 - E5 D5 | C5 - - - A4 - . . | Bb4 - D5 - G5 - F5 D5 | E5 - - - - . . . | F5 - - D5 Bb4 - . . | A4 - C5 - F5 - . . | D5 - - Bb4 G4 - Bb4 - | A4 - - - . . . . | F5 - D5 - Bb4 - . . | G4 - Bb4 - D5 - . . | C#5 - E5 - A4 - C#5 - | D5 - - - - . . .',
+    { bass: '1.......2.......', pluck: '..1.2...3...2...', drums: ['x...............', '............x...', '....x.......x.x.'], bells: '......3.....2.3.' }),
 } satisfies Record<string, Song>;
 export type SongName = keyof typeof SONGS;
 

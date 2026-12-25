@@ -134,7 +134,7 @@ export const CHESTS: { id: string; name: string; chains: [Chain, Chain] }[] = [
 ];
 /** Chance per item level for each chest level. */
 export const DROPS = [[1], [0.75, 0.25], [0.5, 0.38, 0.12], [0.3, 0.4, 0.24, 0.06], [0.15, 0.35, 0.35, 0.15], [0, 0.3, 0.42, 0.28]];
-export const CHEST_COST = [60, 240, 800, 2200, 5200];
+export const CHEST_COST = [60, 220, 650, 1600, 3400];
 export const chestRest = (level: number) => 12 + level * 4;
 /** Seconds until a chest has one more rested find. */
 export const REST_TIME = 25;
@@ -162,7 +162,7 @@ export const ROOMS: Room[] = [
     ['kissenthron', 'Kissenthron', [0, -2.9]], ['festtafel', 'Festtafel', [-0.1, 1]], ['orgel', 'Orgel', [-3.6, -3]], ['luester', 'Lüster', [0, -1.4, 4.1], 1.3], ['banner', 'Banner', [2.4, -3.9, 2.6]], ['torte', 'Turmtorte', [3.5, -1.2]], ['hort', 'Der Hort', [-3.6, 0.2]]]),
 ];
 export const PIECES = ROOMS.flatMap((r) => r.pieces);
-PIECES.forEach((p, i) => { const raw = 10 + 9 * i + 0.8 * i ** 2.24; p.price = raw < 100 ? Math.round(raw / 5) * 5 : Math.round(raw / 10) * 10; });
+PIECES.forEach((p, i) => { const raw = 10 + 9 * i + 0.8 * i ** 2.12; p.price = raw < 100 ? Math.round(raw / 5) * 5 : Math.round(raw / 10) * 10; });
 
 /* ------------------------------------------------ visitors */
 export interface Visitor { id: string; name: string; from: number; likes: Chain[]; hello: string[]; thanks: string[]; /** One beat at each step of HEARTS. */ story: [string, string, string, string] }
@@ -217,5 +217,45 @@ export const DRAGONS: { id: string; name: string; text: string; perk: Perk }[] =
   { id: 'kupfer', name: 'Kupferstich', text: 'Sammelt Schrauben, die übrig bleiben.', perk: 'sammeln' },
   { id: 'glanz', name: 'Perlchen', text: 'Schimmert, wenn man sie lobt.', perk: 'wunsch' },
 ];
-export const HATS = [['', 'Ohne alles', 0], ['schleife', 'Schleife', 3], ['muetze', 'Bommelmütze', 7], ['blumen', 'Blumenkranz', 12], ['zylinder', 'Zylinder', 18], ['krone', 'Krone', 25]] as const;
+/** Hats and the medals they need. The helmet comes from the mine instead. */
+export const HATS = [['', 'Ohne alles', 0], ['schleife', 'Schleife', 3], ['muetze', 'Bommelmütze', 7], ['blumen', 'Blumenkranz', 12], ['zylinder', 'Zylinder', 18], ['krone', 'Krone', 25], ['lampe', 'Grubenhelm', 0]] as const;
 export type HatId = (typeof HATS)[number][0];
+
+/* ------------------------------------------------ Grandmother's mine */
+/** Pieces that have to stand before the mine is found. */
+export const MINE_FROM = 7;
+export interface Treasure { name: string; /** Cells it covers. */ size: [w: number, h: number]; /** A line from Grandmother's diary. */ text: string }
+/** The further down, the younger Grandmother was when she lost it. */
+export const KEEPSAKES = ['brille', 'giesskanne', 'schirm', 'muehle', 'flasche', 'waage', 'schatz', 'zepter', 'topf', 'helm', 'koffer', 'flieger', 'kompass', 'medaillon', 'schuhe', 'tafel', 'steckenpferd', 'schale', 'kelch', 'wolli'] as const;
+export const TREASURES: Record<string, Treasure> = {
+  brille: { name: 'Lesebrille', size: [2, 1], text: 'Gut weggeräumt, damit ich sie nicht verlege. Seitdem suche ich sie.' },
+  giesskanne: { name: 'Gießkanne', size: [2, 2], text: 'Ich habe Blumen gepflanzt. Unter der Erde. Man muss es ja mal versucht haben.' },
+  schirm: { name: 'Regenschirm', size: [1, 2], text: 'Es tropft von der Decke. Opa sagt, das sei gemütlich. Opa steht ja auch nicht drunter.' },
+  muehle: { name: 'Kaffeemühle', size: [2, 2], text: 'Vier Uhr früh, Kaffee gemahlen. Der ganze Berg war wach. Gern geschehen.' },
+  flasche: { name: 'Wärmflasche', size: [2, 2], text: 'Für die Füße. Gold wärmt ja nicht.' },
+  waage: { name: 'Goldwaage', size: [2, 2], text: 'Jeden Abend alles gewogen. Es war immer genug. Gelacht habe ich dabei nie.' },
+  schatz: { name: 'Schatztruhe', size: [2, 2], text: 'Drei Schlösser! Sicherer geht es nicht. Die Schlüssel habe ich hineingelegt.' },
+  zepter: { name: 'Zepter', size: [1, 2], text: 'Sehr wertvoll. Ich kratze mich damit am Rücken.' },
+  topf: { name: 'Goldenes Töpfchen', size: [2, 2], text: 'Wer hatte diese Idee? Kalt. Sehr, sehr kalt.' },
+  helm: { name: 'Ritterhelm', size: [2, 2], text: 'Heute war ein Ritter da. Ich wollte nur Hallo sagen. Er hat den Helm vergessen.' },
+  koffer: { name: 'Reisekoffer', size: [2, 2], text: 'Einmal um die Welt! Nach zwei Tagen war ich wieder da. Mir hat mein Kissen gefehlt.' },
+  flieger: { name: 'Fliegerbrille', size: [2, 1], text: 'Mein erster Flug: siebzehn Meter. Sechzehn davon nach unten.' },
+  kompass: { name: 'Kompass', size: [2, 2], text: 'Er zeigt immer nach Hause. Ich glaube, er ist kaputt. Ich glaube, er ist wunderbar.' },
+  medaillon: { name: 'Medaillon', size: [2, 2], text: 'Drinnen ist er. Er schaut, als hätte er gerade Kuchen gesehen. Es war aber ich.' },
+  schuhe: { name: 'Tanzschuhe', size: [2, 1], text: 'Bis Mitternacht getanzt. Dann ist der Boden eingebrochen. Bester Abend.' },
+  tafel: { name: 'Schiefertafel', size: [2, 2], text: 'Feuerspucken: sehr gut. Stillsitzen: Wir sprechen mit den Eltern.' },
+  steckenpferd: { name: 'Steckenpferd', size: [1, 2], text: 'Es heißt Donner und hat Angst vor Gewitter. Ich halte ihm dann die Ohren zu.' },
+  schale: { name: 'Eierschale', size: [2, 2], text: 'Da bin ich raus. Ich habe versucht, wieder reinzukommen. Mama hat gelacht.' },
+  kelch: { name: 'Goldkelch', size: [1, 2], text: 'So schön hat er geglänzt! Ich habe Wolli dafür hergegeben. Der Kelch war leer. Er ist leer geblieben.' },
+  wolli: { name: 'Wolli', size: [2, 2], text: 'Der Händler hat ihn gar nicht mitgenommen. Er lag all die Jahre genau unter dem Kelch.' },
+  klumpen: { name: 'Goldklumpen', size: [1, 1], text: 'Schwer, gelb und kein bisschen kuschelig.' },
+  knochen: { name: 'Urzeitknochen', size: [2, 1], text: 'Jemand hat ihn vor sehr langer Zeit vergraben. Bestimmt für später.' },
+  geode: { name: 'Glitzergeode', size: [2, 2], text: 'Außen Kartoffel, innen Sternenhimmel.' },
+  ammonit: { name: 'Steinschnecke', size: [2, 2], text: 'Seit hundert Millionen Jahren unterwegs. Gleich ist sie da.' },
+};
+/** The main treasure of a dig: first the keepsakes, then whatever the mountain holds. */
+export const treasure = (depth: number) => KEEPSAKES[depth - 1] ?? (['geode', 'ammonit', 'knochen'] as const)[depth % 3];
+export const ZONES = [
+  { from: 1, name: 'Wurzelgang' }, { from: 6, name: 'Goldkammer' }, { from: 11, name: 'Kristallkluft' }, { from: 16, name: 'Kinderstube' }, { from: 21, name: 'Tiefer Berg' },
+] as const;
+export const zoneAt = (depth: number) => ZONES.reduce((z, q, i) => (q.from <= depth ? i : z), 0);

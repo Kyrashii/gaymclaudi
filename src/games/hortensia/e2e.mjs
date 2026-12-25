@@ -54,4 +54,25 @@ export default async ({ page, check, drag }) => {
   }
   check((await game('s.puzzles["funken-0"]')) === 3, 'following the hints does not solve the riddle with three stars');
   await page.locator('.ho-window .key').last().tap();
+
+  // Grandmother's mine: a find out of the cart, a killed tab, and the first keepsake.
+  await game('(s.placed = Object.fromEntries(["kamin", "sessel", "teppich", "stehlampe", "holz", "tischchen", "bild"].map((k) => [k, 0])), __game.debug.kept.data.tips.push("stollen"), app.go("cave"), 0)');
+  await page.locator('[data-nav=stollen]').tap(); await page.locator('.ho-daily.deep .key').tap();
+  const mine = (f) => game(`(({ mine }, m = mine) => ${f})(__game.debug)`), spot = await mine('m.dig.board.cells.findIndex((c, i) => m.dig.board.free(i))'), next = await mine('m.dig.next()'), light = await mine('m.dig.s.left');
+  await drag([await mine('at(m.cartAt())'), await mine(`at(m.field.mid(${spot}))`)]);
+  check((await mine(`m.dig.board.cells[${spot}]?.k + m.dig.board.cells[${spot}]?.l`)) === next.k + next.l, 'a find dragged out of the cart does not land where it was let go');
+  check((await mine('m.dig.s.left')) === light - 1, 'taking a find does not cost light');
+  await page.setViewportSize({ width: 320, height: 568 }); await page.waitForTimeout(150);
+  check(!(await wide()), `the mine is wider than the screen: ${await wide()}`);
+  await page.setViewportSize({ width: 390, height: 664 });
+  const dug = await mine('JSON.stringify(m.dig.s)');
+  await page.reload(); await page.waitForSelector('[data-ready]');
+  await page.locator('.ho-start .key').tap(); await page.locator('[data-nav=stollen]').tap(); await page.locator('.ho-daily.deep .key').tap();
+  check((await mine('JSON.stringify(m.dig.s)')) === dug, 'the dig is not as it was after a reload');
+  // Only one cell of the treasure is left, and a pair lies beside it.
+  await mine('((b, g) => { b.rubble.fill(0); b.cells.fill(null); const i = m.dig.cellsOf(g)[0], n = b.around(i).filter((j) => !m.dig.cellsOf(g).includes(j))[0]; b.rubble[i] = 1; m.field.reset(b); b.cells[n] = { k: "wolle", l: 1 }; b.cells[(n + 21) % 49] = { k: "wolle", l: 1 }; window.pair = [(n + 21) % 49, n]; })(m.dig.board, m.dig.s.goals[0])');
+  const [from, to] = await page.evaluate('window.pair');
+  await drag([await mine(`at(m.field.mid(${from}))`), await mine(`at(m.field.mid(${to}))`)]);
+  await page.locator('.ho-window .key').last().tap({ timeout: 15000 });
+  check((await game('s.mine.depth')) === 2 && (await mine('m.depth')) === 2, 'digging up the first treasure does not lead to the second level');
 };

@@ -32,6 +32,8 @@ export function play(seed: number, o: { minutes: number; each?: number; stop?(g:
     const chest = CHESTS.map((_, i) => i).filter((i) => g.chestOpen(i) && g.chestCost(i) !== null).sort((a, c) => g.chestCost(a)! - g.chestCost(c)!)[0];
     if (chest !== undefined && s.taler >= g.chestCost(chest)! && (!buy || g.chestCost(chest)! < buy.price * 2.5)) { g.upgrade(chest); continue; }
     if (buy && s.taler >= buy.price) { g.place(buy.id, 0); out.pieces.push({ n: g.count, minute: t / 60, taps }); t += 6; continue; }
+    // Glows happen by themselves or not at all.
+    const show = s.wishes.findIndex((w) => w?.glow && !w.lit); if (show >= 0 && g.rng.chance(0.01)) { g.later(show); continue; }
     const need = s.wishes.flatMap((w) => w?.need ?? []), wanted = new Set(need.map((n) => n.k + n.l)), pair = couple(g, wanted);
     if (pair) { g.move(pair[0], pair[1]); continue; }
     const fire = b.cells.findIndex((c) => c?.k === 'funke' && !c.web), best = b.cells.reduce((m, c, i) => (c && isChain(c.k) && c.l < 8 && (m < 0 || c.l > b.cells[m]!.l) ? i : m), -1);

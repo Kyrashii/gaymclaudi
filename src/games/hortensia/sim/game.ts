@@ -1,10 +1,11 @@
 import { Rng } from '@kit/math';
 import { Board, type Item, type Merge } from './board';
-import { CHAIN, CHAINS, CHESTS, CHEST_COST, DRAGONS, DROPS, EXTRA, HEARTS, PIECES, REST_TIME, ROOMS, TALER, VISITORS, chestRest, isChain, topOf, type Chain, type Extra, type HatId, type Kind, type Perk } from './data';
+import { Dig, OIL, dig, type DigState } from './dig';
+import { CHAIN, CHAINS, CHESTS, CHEST_COST, DRAGONS, DROPS, EXTRA, HEARTS, KEEPSAKES, MINE_FROM, PIECES, REST_TIME, ROOMS, TALER, VISITORS, chestRest, isChain, topOf, type Chain, type Extra, type HatId, type Kind, type Perk } from './data';
 import { MEDALS } from './medals';
 
 export const SIZE = 7;
-export interface Wish { who: string; need: { k: Chain; l: number }[]; taler: number; gift: { k: Extra; l: number } | null; say: number; /** Something was asked for that the visitor loves. */ fan: boolean }
+export interface Wish { who: string; need: { k: Chain; l: number }[]; taler: number; gift: { k: Extra; l: number } | null; say: number; /** Something was asked for that the visitor loves. */ fan: boolean; /** Wants to see a glow with this many links instead of a thing. */ glow?: number; /** That glow has been shown. */ lit?: boolean }
 export interface State {
   rng: number;
   cells: (Item | null)[]; rubble: number[]; hidden: (Item | null)[];
@@ -19,7 +20,9 @@ export interface State {
   medals: string[]; hat: HatId;
   puzzles: Record<string, number>; daily: string[]; post: string;
   spot: number;
-  stats: { merges: number; chain: number; chains: number; wishes: number; finds: number; seconds: number };
+  stats: { merges: number; chain: number; chains: number; wishes: number; finds: number; seconds: number; shows: number };
+  /** Grandmother's mine: the dig that is next, the deepest one done, and the one that is under way. */
+  mine: { depth: number; dig: DigState | null; blasts: number };
 }
 export type Event =
   | { t: 'new'; k: Kind; l: number }
@@ -55,7 +58,8 @@ export function fresh(seed: number): State {
     chests: CHESTS.map(() => ({ lv: 0, rest: 6, pick: 0, tick: 0 })),
     wishes: [{ who: 'ritter', need: [{ k: 'wolle', l: 3 }], taler: 12, gift: null, say: 0, fan: true }, null, null], wait: [0, 4, 30], lastWho: ['ritter'],
     hearts: {}, seen: { wolle: 2 }, dragons: {}, sack: [], basket: 0, basketFinds: 0, medals: [], hat: '', puzzles: {}, daily: [], post: '', spot: 24,
-    stats: { merges: 0, chain: 0, chains: 0, wishes: 0, finds: 0, seconds: 0 },
+    stats: { merges: 0, chain: 0, chains: 0, wishes: 0, finds: 0, seconds: 0, shows: 0 },
+    mine: { depth: 1, dig: null, blasts: 0 },
   };
 }
 
@@ -132,6 +136,7 @@ export class Game {
   private after(m: Merge): Merge {
     const { s } = this, item = this.board.cells[m.at]!, n = m.steps.length;
     s.stats.merges += 1 + n;
+    for (const w of s.wishes) if (w?.glow && n + 1 >= w.glow) w.lit = true;
     for (let l = item.l - n; l <= item.l; l++) this.see(item.k, l);
     if (n) {
       s.stats.chains++; s.stats.chain = Math.max(s.stats.chain, n + 1);
@@ -198,13 +203,13 @@ export class Game {
     const used = new Set<number>();
     return w.need.map((n) => { const i = this.board.cells.findIndex((c, j) => !!c && !c.web && c.k === n.k && c.l === n.l && !used.has(j)); if (i < 0) return null; used.add(i); return i; });
   }
-  ready(i: number) { const w = this.s.wishes[i]; return !!w && this.match(w).every((x) => x !== null); }
+  ready(i: number) { const w = this.s.wishes[i]; return !!w && (w.glow ? !!w.lit : this.match(w).every((x) => x !== null)); }
   fulfil(i: number): { wish: Wish; from: number[]; hearts: number } | null {
     const w = this.s.wishes[i];
     if (!w || !this.ready(i)) return null;
     const from = this.match(w) as number[], { s } = this;
     from.forEach((c) => { this.board.cells[c] = null; });
-    s.spot = from[0];
+    if (w.glow) s.stats.shows++; else s.spot = from[0];
     s.wishes[i] = null; s.wait[i] = 1.6; s.stats.wishes++;
     this.earn(w.taler);
     const before = s.hearts[w.who] ?? 0, hearts = (s.hearts[w.who] = before + (w.fan ? 2 : 1));
@@ -220,10 +225,17 @@ export class Game {
   makeWish(): Wish {
     const { s, rng } = this, here = new Set(s.wishes.map((w) => w?.who)), around = VISITORS.filter((v) => v.from <= this.count && !here.has(v.id)), others = around.filter((v) => !s.lastWho.slice(-2).includes(v.id));
     const who = rng.weighted(others.length ? others : around, (v) => ((s.hearts[v.id] ?? 0) < 12 ? 3 : (s.hearts[v.id] ?? 0) < 55 ? 1.6 : 1));
+    s.lastWho = [...s.lastWho, who.id].slice(-3);
+    if (this.count > 1 && s.stats.chains && !s.wishes.some((w) => w?.glow) && rng.chance(0.12)) {
+      const glow = this.count < 12 ? 2 : this.count < 35 ? rng.int(2, 3) : rng.int(3, 4);
+      return { who: who.id, need: [], taler: Math.round((8 + 2 ** (this.levelCap('wolle') - 2) * 3) * (glow - 0.8) * (1 + 0.04 * this.perk('taler'))), gift: glow > 2 ? { k: 'ei', l: glow - 1 } : { k: 'funke', l: 1 }, say: rng.int(0, 2), fan: true, glow };
+    }
     const taken = new Set(s.wishes.flatMap((w) => w?.need.map((n) => n.k + n.l) ?? [])), liked = who.likes.filter((k) => this.open(k));
+    // What has been begun is asked for more often, or ten sorts would clog the board.
+    const begun = new Map<Kind, number>(); for (const c of this.board.cells) if (c && !c.web) begun.set(c.k, (begun.get(c.k) ?? 0) + c.l * 0.35);
     const need: Wish['need'] = [], many = 1 + (this.count > 3 && rng.chance(0.25 + this.count * 0.007) ? 1 : 0);
     for (let tries = 0; need.length < many && tries < 30; tries++) {
-      const k = liked.length && rng.chance(0.55) ? rng.pick(liked) : rng.pick(this.chains), cap = this.levelCap(k) - need.length;
+      const k = liked.length && rng.chance(0.4) ? rng.pick(liked) : rng.weighted(this.chains, (c) => 1 + (begun.get(c) ?? 0)), cap = this.levelCap(k) - need.length;
       const l = Math.max(2, cap - rng.weighted([0, 1, 2], (d) => [3, 4, 2][d]));
       if (taken.has(k + l)) continue;
       taken.add(k + l); need.push({ k, l });
@@ -232,7 +244,6 @@ export class Game {
     const fan = need.some((n) => who.likes.includes(n.k));
     const taler = Math.round(need.reduce((t, n) => t + 2 ** (n.l - 1) * 3 + n.l, 0) * (need.length > 1 ? 1.15 : 1) * (1 + 0.04 * this.perk('taler')));
     const gift = rng.chance(0.16 + 0.05 * this.perk('wunsch')) ? rng.weighted([{ k: 'ei', l: 1 }, { k: 'funke', l: 1 }, { k: 'schere', l: 1 }, { k: 'kissen', l: 1 }] as const, (g) => ({ ei: 5, funke: 3, schere: 1.4, kissen: 1.6 })[g.k]) : null;
-    s.lastWho = [...s.lastWho, who.id].slice(-3);
     return { who: who.id, need, taler, gift: gift && { ...gift }, say: rng.int(0, 1), fan };
   }
 
@@ -317,6 +328,36 @@ export class Game {
     this.check();
     return gift;
   }
+
+  /* Grandmother's mine */
+  get mineOpen() { return this.count >= MINE_FROM; }
+  private at: Dig | null = null;
+  /** The dig that is under way, or null. */
+  get dig() { const { dig: d } = this.s.mine; if (!d) return (this.at = null); if (this.at?.s !== d) this.at = new Dig(d); return this.at; }
+  /** Starts the next dig, or the same one from the beginning. Light that was paid for stays. */
+  enter(again = false) {
+    const m = this.s.mine;
+    if (!m.dig || again) { const oil = m.dig?.oil ?? 0; m.dig = dig(m.depth, this.chains); m.dig.oil = oil; m.dig.left += oil * OIL; }
+    return this.dig!;
+  }
+  /** More light costs more the deeper it has to be carried. */
+  get oilCost() { const { depth, dig: d } = this.s.mine; return Math.round((20 + depth * 8) * (1 + (d?.oil ?? 0)) / 5) * 5; }
+  light() {
+    const d = this.s.mine.dig, c = this.oilCost;
+    if (!d || c > this.s.taler) return false;
+    this.s.taler -= c; d.oil++; d.left += OIL;
+    return true;
+  }
+  /** Everything has been dug up: brings it home and opens the way down. */
+  raiseTreasure(): { depth: number; id: string; taler: number; gift: { k: Extra; l: number } } | null {
+    const m = this.s.mine, d = this.dig;
+    if (!d?.solved) return null;
+    const { depth } = m, taler = d.s.loot + Math.round(40 + 14 * depth + 1.1 * Math.min(depth, 40) ** 2) + d.s.left * (2 + depth), gift: { k: Extra; l: number } = depth % 5 === 0 ? { k: 'ei', l: 3 } : depth % 5 === 2 ? { k: 'funke', l: 1 } : depth % 5 === 4 ? { k: 'kissen', l: 1 } : { k: 'ei', l: 2 };
+    m.blasts += d.s.blasts; m.depth++; m.dig = null; this.at = null;
+    this.earn(taler); this.s.sack.push({ ...gift }); this.check();
+    return { depth, id: d.s.goals[0].id, taler, gift };
+  }
+  get keepsakes() { return Math.min(KEEPSAKES.length, this.s.mine.depth - 1); }
 
   private check() {
     for (const m of MEDALS) if (!this.s.medals.includes(m.id) && m.now(this.s) >= m.goal) { this.s.medals.push(m.id); this.s.sack.push({ k: m.gift[0], l: m.gift[1] }); this.events.push({ t: 'medal', id: m.id }); }
