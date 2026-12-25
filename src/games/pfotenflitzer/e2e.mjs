@@ -18,7 +18,7 @@ export default async ({ page, check, drag }) => {
   await page.waitForTimeout(250);
   check((await race('r.input.steer')) > 0.3 && (await race('k.drift')) === 0, 'dragging a little does not just steer');
   await race("(k.roll = k.spin = 0, k.safe = 9, r.give(k, 'keks'))");
-  await thumb.second(page.locator('.pf-slot'));
+  await thumb.second(page.locator('.pf-slot').first());
   await page.waitForTimeout(30);
   await thumb.up();
   await page.waitForTimeout(50);

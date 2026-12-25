@@ -6,7 +6,7 @@ import { BODIES, BODY_IDS, CLASSES, CLASS_IDS, CUPS, CUP_IDS, HATS, HAT_IDS, POI
 import { rivals, type Race, type Setup, type Snapshot } from './sim/race';
 import { TRACKS } from './sim/tracks';
 
-export interface Stats { races: number; podiums: number; wins: number; turbos: number; pink: number; starts: number; tricks: number; hits: number; coins: number; clean: number; comeback: number; rich: number; pops: number; drafts: number; daily: number; walkers: number; knock: number; dark: number }
+export interface Stats { races: number; podiums: number; wins: number; turbos: number; pink: number; starts: number; tricks: number; hits: number; coins: number; clean: number; comeback: number; rich: number; pops: number; drafts: number; daily: number; walkers: number; knock: number; dark: number; duo: number }
 export interface Progress {
   taler: number; racers: RacerId[]; bodies: BodyId[]; racer: RacerId; body: BodyId; cls: ClassId;
   /** Bought hats; earned ones follow from the tasks. */
@@ -24,15 +24,19 @@ export interface Progress {
   daily: { day: string; place: number };
   learned: { steer: boolean; drift: number; item: number };
   two: boolean; assist: boolean;
+  /** Bad races in a row; the rivals go easier after two. */
+  unlucky: number;
+  /** What the two players drove last time. */
+  pair: { racer: RacerId; body: BodyId }[];
 }
 const FRESH: Progress = {
   taler: 0, racers: RACER_IDS.filter((r) => !RACERS[r].cost), bodies: BODY_IDS.filter((b) => !BODIES[b].cost), racer: 'kruemel', body: 'seifenkiste', cls: 'ruhig', hats: [], hat: '', cups: {}, best: {}, lap: {}, trial: {}, exams: {}, marks: {}, sky: 'tag', winners: [], driven: [], tasks: [],
-  stats: { races: 0, podiums: 0, wins: 0, turbos: 0, pink: 0, starts: 0, tricks: 0, hits: 0, coins: 0, clean: 0, comeback: 0, rich: 0, pops: 0, drafts: 0, daily: 0, walkers: 0, knock: 0, dark: 0 },
-  daily: { day: '', place: 0 }, learned: { steer: false, drift: 0, item: 0 }, two: false, assist: true,
+  stats: { races: 0, podiums: 0, wins: 0, turbos: 0, pink: 0, starts: 0, tricks: 0, hits: 0, coins: 0, clean: 0, comeback: 0, rich: 0, pops: 0, drafts: 0, daily: 0, walkers: 0, knock: 0, dark: 0, duo: 0 },
+  daily: { day: '', place: 0 }, learned: { steer: false, drift: 0, item: 0 }, two: false, assist: true, unlucky: 0, pair: [],
 };
 
 export interface CupRun { cup: CupId; cls: ClassId; round: number; points: number[]; last: number[]; crew: ReturnType<typeof rivals>; racer: RacerId; body: BodyId }
-export type Kind = 'cup' | 'single' | 'time' | 'daily' | 'knock' | 'exam';
+export type Kind = 'cup' | 'single' | 'time' | 'daily' | 'knock' | 'exam' | 'duo';
 export interface Running { kind: Kind; race: Snapshot | null; cup: CupRun | null }
 export interface Ghost { racer: RacerId; body: BodyId; time: number; /** x, y, z in decimetres and the heading in hundredths, ten times a second. */ path: number[] }
 
@@ -77,6 +81,7 @@ export const TASKS: Task[] = [
   { id: 'taeglich', name: 'Stammgast', line: 'Fahr das Rennen des Tages', goal: 5, pay: 60, have: st('daily') },
   { id: 'sterne', name: 'Musterschüler', line: 'Sammle Sterne in der Pfotenprüfung', goal: 45, pay: 150, have: (p) => starsOf(p) },
   { id: 'duelle', name: 'Fünf auf einen Streich', line: 'Gewinne jedes Duell der Pfotenprüfung', goal: 5, pay: 150, have: (p) => MISSIONS.filter((m) => m.boss && p.exams[m.id]).length },
+  { id: 'zuzweit', name: 'Geteilte Freude', line: 'Fahrt Rennen zu zweit', goal: 5, pay: 60, have: st('duo') },
   { id: 'wetter', name: 'Bei Wind und Wetter', line: 'Gewinne nachts oder im Regen', goal: 5, pay: 60, have: st('dark') },
   { id: 'pokale', name: 'Pokalregal', line: 'Gewinne goldene Pokale', goal: 8, pay: 150, have: golds },
   { id: 'meister', name: 'Pfotenmeister', line: 'Hol acht goldene Pokale auf Rasant oder Spiegel', goal: 8, pay: 300, have: (p) => CUP_IDS.flatMap((c) => [p.cups[`rasant:${c}`], p.cups[`spiegel:${c}`]]).filter((v) => v === 1).length },
@@ -111,6 +116,9 @@ export class Book {
     return true;
   }
 
+  /** 0 to 2: how much the rivals hold back. */
+  get ease() { return Math.min(2, Math.max(0, this.p.unlucky - 1)); }
+
   /* races */
   daily(day = new Date().toLocaleDateString('sv')): Setup & { day: string } {
     const rng = new Rng([...day].reduce((h, c) => (Math.imul(h, 31) + c.charCodeAt(0)) >>> 0, 7));
@@ -125,7 +133,7 @@ export class Book {
     if (run.round) rank.forEach((r, i) => { grid[r.id] = i; });
     // The faster classes also race through rain and at night.
     const track = CUPS[run.cup].tracks[run.round], sky = skyOn(track, run.cls === 'spiegel' ? 'nacht' : run.cls === 'rasant' && run.round === 1 ? 'regen' : 'tag');
-    return { track, sky, cls: run.cls, racer: run.racer, body: run.body, mode: 'race', rivals: run.crew, grid: run.round ? grid : undefined, assist: this.p.assist };
+    return { track, sky, cls: run.cls, racer: run.racer, body: run.body, mode: 'race', rivals: run.crew, grid: run.round ? grid : undefined, assist: this.p.assist, ease: this.ease };
   }
 
   store(kind: Kind, race: Race | null, cup: CupRun | null) { Object.assign(this.running.data, { kind, race: race && race.me.finish === 0 ? race.snapshot() : null, cup }); this.running.write(); }
@@ -157,6 +165,7 @@ export class Book {
       s.races++; if (out.place <= 3) s.podiums++; if (me.coins >= 10) s.rich++;
       if (out.place === 1) { s.wins++; if (race.setup.sky && race.setup.sky !== 'tag') s.dark++; if (kind === 'knock') s.knock++; if (!p.winners.includes(me.racer)) p.winners.push(me.racer); if (!this.tally.hit) s.clean++; if (this.tally.lastLapPlace >= 5) s.comeback++; }
       if (kind !== 'knock') { out.record = out.time < (p.best[key] ?? 1e9); if (out.record) p.best[key] = out.time; }
+      if (kind === 'cup' || kind === 'single') p.unlucky = out.place >= 5 ? Math.min(3, p.unlucky + 1) : out.place <= 3 ? 0 : p.unlucky;
       out.pay.push({ what: `Platz ${out.place}`, n: Math.round(PLACE_PAY[out.place - 1] * k) }); if (me.coins) out.pay.push({ what: 'Gesammelt', n: me.coins });
       if (kind === 'daily') { const day = this.daily().day; if (p.daily.day !== day) { s.daily++; p.daily = { day, place: out.place }; out.pay.push({ what: 'Rennen des Tages', n: 30 }); } else p.daily.place = Math.min(p.daily.place, out.place); }
       if (cup) {
@@ -166,6 +175,13 @@ export class Book {
     }
     this.settle(out, before);
     if (cup && cup.round < 3) this.store('cup', null, cup); else if (kind !== 'time') this.clear();
+    return out;
+  }
+
+  /** A race with a friend pays a little and leaves cups and records alone. */
+  together(race: Race): Outcome {
+    const before = this.opened(), rows = race.results().map(({ k, time }) => ({ id: k.id, racer: k.racer, time })), out: Outcome = { rows, place: rows.findIndex((r) => r.id === 0) + 1, time: race.me.finish, record: false, bestLap: 0, pay: [{ what: 'Zu zweit gefahren', n: 10 }], tasks: [], medal: 0, opened: [], hats: [] };
+    this.p.stats.duo++; this.settle(out, before);
     return out;
   }
 

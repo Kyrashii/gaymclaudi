@@ -253,3 +253,5 @@
 - Every Pfiffikus level hides one lost breakfast guest. Finding them counts at once, like a spoon, and they follow only for show, so nobody has to escort them.
 - The long table in Pfiffikus is an ordinary level without foes, so walking, bubbles and the way out need no second set of rules.
 - Foes popped in one go without landing pay growing sugar, at most five a foe, so chains are worth trying but no farm.
+- Two players in Pfotenflitzer share one phone: upright they sit opposite each other and the upper half is turned round, sideways they sit next to each other. Everybody may drive everything there, and it leaves cups and records alone.
+- Rivals in Pfotenflitzer hold back after two bad races in a row, and only the loading screen hints at it. Exams, the race of the day and the knockout stay the same for everybody.
