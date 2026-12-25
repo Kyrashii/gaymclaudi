@@ -27,3 +27,6 @@ export function kopf(t: Tier, laune: Laune = 'ruhig', cls = '') {
 }
 export const kekse = (n: number, von: number) => h('span.dd-kekse', { 'aria-label': `${n} von ${von} Keksen` }, ...Array.from({ length: von }, (_, i) => { const k = ding('keks'); if (i >= n) k.classList.add('weg'); return k; }));
 export const pfoten = (n: number, cls = '') => { const e = h('span', { 'aria-label': `${n} von 3 Pfoten` }, ...[0, 1, 2].map((i) => h(i < n ? 'i.an' : 'i', null))); e.className = `dd-pfoten ${cls}`; return e; };
+
+/** For things that are rubbed or dragged. Without it Chrome takes the end of a quick stroke for a scroll with momentum and swallows the next tap, wherever it lands. */
+export const nurZiehen = <T extends HTMLElement>(el: T) => { el.addEventListener('touchstart', (e) => e.preventDefault(), { passive: false }); return el; };
