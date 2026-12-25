@@ -1,8 +1,11 @@
 import './ui.css';
 import bauUrl from '../art/bau.png?url';
+import fundeUrl from '../art/funde.png?url';
 import iconsUrl from '../art/icons.png?url';
 import { BAU, DAY, GOODS, GOOD_IDS, NEEDS, NODES, PLANTS, SEASON_DAYS, SEASON_NAME, TIERS, WAYS, WAY_IDS, bau, isWay, type BauId, type Good, type Plan, type Tab, type WayId } from '../sim/data';
-import { GROUNDS, RANKS, SCENES, TAB_NAME, planName, type FreePick, type Goal, type Ground, type Who } from '../sim/scenes';
+import { FEST_TIME, GUESTS, feed, festBlocked, festCost } from '../sim/besuch';
+import { FUNDE, FUND_IDS, PAGES } from '../sim/funde';
+import { GROUNDS, RANKS, SCENES, TAB_NAME, isOpen, planName, type FreePick, type Goal, type Ground, type Who } from '../sim/scenes';
 import type { House, World, Wusel } from '../sim/world';
 import type { Sound } from '../sound';
 import { bar, costOf, el, face, goodName, icon, nice, pic, price, type Kid } from './dom';
@@ -14,7 +17,7 @@ export interface Host {
   speed(): number; setSpeed(n: number): void; select(h: House | null): void; move(h: House): void; remove(h: House): void; upgrade(h: House): void;
   goTo(x: number, y: number): void; follow(w: Wusel | null): void;
   /** A window that stops the clock opened or closed. */ paused(on: boolean): void;
-  leave(): void; seen: Set<string>;
+  leave(): void; seen: Set<string>; found(): readonly string[]; feast(h: House): void; /** Takes the picture as a postcard. */ snap(): Promise<Blob | null>;
 }
 export interface Slot { pick: FreePick; name: string; pop: number; rank: number }
 export interface Menu { stars: Record<string, number>; saved(id: string): boolean; slots: (Slot | null)[]; last: string | null; play(id: string, fresh: boolean): void; free(slot: number, pick: FreePick | null): void; drop(slot: number): void }
@@ -27,10 +30,10 @@ const SEASON_SIGN = { fruehling: 'bluete', sommer: 'sonne', herbst: 'blatt', win
 /** Everything made of HTML: title, heads-up display, building drawer, sheets and talks. */
 export class Ui {
   readonly hud = el('div', 'kh-hud'); private toasts = el('div', 'kh-toasts'); private low = el('div', 'kh-low'); private side = el('div', 'kh-side'); private screen: HTMLElement | null = null; private veil: HTMLElement | null = null; private sheet: HTMLElement | null = null; private refresh: (() => void) | null = null; private onClose: (() => void) | null = null;
-  private tab: Tab = 'wohnen'; private keys: Record<string, string> = {}; private wait = 0; /** What the lower part shows. */ low_: 'keys' | 'drawer' | 'place' | 'brush' | 'sheet' = 'keys';
+  private tab: Tab = 'wohnen'; private keys: Record<string, string> = {}; private wait = 0; /** What the lower part shows. */ low_: 'keys' | 'drawer' | 'place' | 'brush' | 'sheet' | 'foto' = 'keys';
   private p = { pop: el('span'), glad: el('span'), knopf: el('span'), season: el('div', 'kh-season'), goal: this.key([], 'kh-goal', () => this.book('ziele')), stock: this.key([], 'kh-stock', () => this.book('lager')), speed: this.key([], 'kh-round', () => this.speed()) };
   constructor(private root: HTMLElement, private host: Host) {
-    root.style.setProperty('--icons', `url(${iconsUrl})`); root.style.setProperty('--icon-count', String(ICONS.length)); root.style.setProperty('--bau', `url(${bauUrl})`); root.style.setProperty('--bau-count', String(PICTURES.length));
+    root.style.setProperty('--icons', `url(${iconsUrl})`); root.style.setProperty('--icon-count', String(ICONS.length)); root.style.setProperty('--bau', `url(${bauUrl})`); root.style.setProperty('--bau-count', String(PICTURES.length)); root.style.setProperty('--funde', `url(${fundeUrl})`); root.style.setProperty('--funde-count', String(FUND_IDS.length));
     this.toasts.setAttribute('role', 'status'); this.p.stock.setAttribute('aria-label', 'Lager'); this.p.speed.setAttribute('aria-label', 'Tempo');
     const plate = this.key([el('span', 'kh-num', icon('wusel', 0.86), this.p.pop), el('span', 'kh-num', icon('herz', 0.8), this.p.glad), el('span', 'kh-num', icon('knopf', 0.8), this.p.knopf), this.p.season], 'kh-plate', () => this.book('dorf')); plate.setAttribute('aria-label', 'Dorfbuch');
     this.hud.append(plate, this.p.goal, this.p.stock, this.side, this.low); root.append(this.toasts);
@@ -43,16 +46,16 @@ export class Ui {
   title(m: Menu) {
     const back = el('a', 'kh-home', 'Setzkasten'); back.href = '/';
     const name = m.last ? (m.last.startsWith('frei') ? m.slots[Number(m.last.slice(4))]?.name : SCENES.find((s) => s.id === m.last)?.name) : undefined;
-    const keys = el('div', 'kh-title-keys', name && this.key([el('span', '', 'Weiter', el('small', '', name))], 'key', () => (m.last!.startsWith('frei') ? m.free(Number(m.last!.slice(4)), null) : m.play(m.last!, false))), this.key(name ? 'Kapitel' : 'Los geht’s', `key ${name ? 'quiet' : ''}`, () => (name || Object.keys(m.stars).length ? this.chapters(m) : m.play('stiefel', false))), this.key('Freies Spiel', 'key quiet', () => this.meadows(m)));
+    const keys = el('div', 'kh-title-keys', name && this.key([el('span', '', 'Weiter', el('small', '', name))], 'key', () => (m.last!.startsWith('frei') ? m.free(Number(m.last!.slice(4)), null) : m.play(m.last!, false))), this.key(name ? 'Kapitel' : 'Los geht’s', `key ${name ? 'quiet' : ''}`, () => (name || Object.keys(m.stars).length ? this.chapters(m) : m.play('stiefel', false))), this.key('Freies Spiel', 'key quiet', () => this.meadows(m)), this.host.found().length > 0 && this.key([el('span', '', 'Fundbuch', el('small', '', `${this.host.found().length} von ${FUNDE.length}`))], 'key quiet', () => this.page('Fundbuch', () => this.title(m), ...this.finds())));
     this.show(el('section', 'kh-title', el('header', '', back), el('h2', 'kh-logo', ...[...'Knopfhausen'].map((c, i) => { const s = el('span', '', c); s.style.setProperty('--d', String(i)); return s; })), el('p', 'kh-tag', 'Ein Dorf aus verlorenen Sachen'), keys));
   }
   private page(head: string, back: () => void, ...kids: Kid[]) { const x = this.key('‹', 'kh-x', back, 'back'); x.setAttribute('aria-label', 'Zurück'); this.show(el('section', 'kh-page', el('header', '', x, el('h2', '', head)), el('div', 'kh-body', ...kids))); }
   chapters(m: Menu) {
-    let open = true;
-    this.page('Kapitel', () => this.title(m), ...SCENES.map((s, i) => {
-      const bits = m.stars[s.id] ?? 0, can = open; open = (bits & 1) > 0; const saved = m.saved(s.id);
-      const b = this.key([el('span', 'kh-nr', i + 1), el('span', 'kh-text', el('strong', '', can ? s.name : '???'), el('small', '', can ? s.sub : `Schaffe erst Kapitel ${i}`)), can ? el('span', 'kh-stars', ...[1, 2, 4].map((n) => { const q = icon('stern', 0.8); if (!(bits & n)) q.classList.add('off'); return q; })) : icon('schloss', 0.9)], `kh-row ${can && !(bits & 1) ? 'hot' : ''}`, () => (saved ? this.again(s.name, () => m.play(s.id, false), () => m.play(s.id, true)) : m.play(s.id, true)));
-      b.disabled = !can; return b;
+    const first = SCENES.findIndex((s) => s.after);
+    this.page('Kapitel', () => this.title(m), ...SCENES.flatMap((s, i) => {
+      const bits = m.stars[s.id] ?? 0, can = isOpen(i, m.stars), saved = m.saved(s.id);
+      const b = this.key([el('span', 'kh-nr', i + 1), el('span', 'kh-text', el('strong', '', can ? s.name : '???'), el('small', '', can ? s.sub : `Schaffe erst Kapitel ${s.after ? SCENES.findIndex((q) => q.id === s.after) + 1 : i}`)), can ? el('span', 'kh-stars', ...[1, 2, 4].map((n) => { const q = icon('stern', 0.8); if (!(bits & n)) q.classList.add('off'); return q; })) : icon('schloss', 0.9)], `kh-row ${can && !(bits & 1) ? 'hot' : ''}`, () => (saved ? this.again(s.name, () => m.play(s.id, false), () => m.play(s.id, true)) : m.play(s.id, true)));
+      b.disabled = !can; return i === first ? [el('h3', '', 'Zugabe'), b] : [b];
     }));
   }
   private again(name: string, go: () => void, fresh: () => void) { this.modal(el('div', 'kh-card', el('h2', '', name), el('p', '', 'Hier steht schon ein Dorf von dir.'), this.key('Weiterbauen', 'key', () => { this.close(); go(); }), this.key('Von vorn anfangen', 'key quiet', () => { this.close(); fresh(); }))); }
@@ -91,14 +94,27 @@ export class Ui {
   }
 
   /* ------------------------------------------------ the village book */
-  book(tab: 'dorf' | 'lager' | 'ziele' = 'dorf') {
+  book(tab: 'dorf' | 'lager' | 'ziele' | 'wusel' | 'funde' = 'dorf') {
     const w = this.host.world(); this.host.sound('page');
-    const tabs = el('div', 'kh-tabs', ...(['ziele', 'dorf', 'lager'] as const).map((t) => this.key({ ziele: 'Ziele', dorf: 'Dorf', lager: 'Lager' }[t], t === tab ? 'on' : '', () => this.book(t), null)));
-    this.modal(this.panel(w.scene.free ? `${RANKS[Math.min(7, w.s.step)]}` : w.scene.name, tab === 'ziele' ? this.goals(w) : tab === 'lager' ? this.store(w) : this.village(w), tabs), { cls: 'full' });
+    const tabs = el('div', 'kh-tabs', ...(['ziele', 'dorf', 'wusel', 'lager', 'funde'] as const).map((t) => this.key({ ziele: 'Ziele', dorf: 'Dorf', wusel: 'Wusel', lager: 'Lager', funde: 'Funde' }[t], t === tab ? 'on' : '', () => this.book(t), null)));
+    this.modal(this.panel(w.scene.free ? `${RANKS[Math.min(7, w.s.step)]}` : w.scene.name, tab === 'ziele' ? this.goals(w) : tab === 'lager' ? this.store(w) : tab === 'wusel' ? this.everybody(w) : tab === 'funde' ? this.finds() : this.village(w), tabs), { cls: 'full' });
   }
   private goals(w: World) {
     const row = (g: Goal, won = false) => { const n = Math.min(g.n, g.read(w)), ok = won || n >= g.n; return el('div', `kh-goalrow ${ok ? 'done' : ''}`, icon(ok ? 'haken' : g.sign, 1), el('span', 'kh-text', el('strong', '', g.text), !ok && bar(n / g.n)), !ok && el('em', '', `${nice(n)}/${nice(g.n)}`), !ok && g.plan && w.allow.includes(g.plan) && !isWay(g.plan) && this.key('Bauen', 'kh-btn', () => { this.close(); this.host.build(g.plan!); })); };
     return [el('p', 'kh-note', w.s.won ? w.scene.end : w.chapter.say), ...(w.s.won ? [] : w.chapter.goals.map((g) => row(g))), w.scene.bonus.length > 0 && el('h3', '', 'Für die Sterne'), ...w.scene.bonus.map((g, i) => row(g, w.s.bonus[i]))];
+  }
+  /** Everybody by name; a tap finds them on the meadow. */
+  private everybody(w: World) {
+    return [el('p', 'kh-note', 'Tipp auf einen Namen, und du siehst, wo er gerade steckt.'), el('div', 'kh-names', ...[...w.s.folk].sort((a, b) => a.name.localeCompare(b.name, 'de')).map((q) => { const job = q.job ? w.house(q.job) : undefined; return this.key([job ? pic(job.k, 1.15) : icon('wusel', 1.05), el('span', 'kh-text', el('strong', '', q.name), el('small', '', job ? w.name(job) : 'hilft überall'))], 'kh-row', () => { this.close(); this.host.follow(q); }); }))];
+  }
+  /** The collection. What is missing shows only its shape. */
+  private finds() {
+    const found = this.host.found(), text = el('p', 'kh-tale', found.length ? 'Tipp auf ein Fundstück.' : 'Im Gras glitzert manchmal etwas. Tipp darauf, dann landet es hier.');
+    return [text, ...PAGES.flatMap((p) => {
+      const n = p.list.filter((q) => found.includes(q.id)).length, full = n === p.list.length;
+      return [el('h3', 'kh-pagehead', el('span', '', p.name), el('small', '', `${n}/${p.list.length}`)), el('div', 'kh-finds', ...p.list.map((q) => { const has = found.includes(q.id), i = el('i', `kh-find ${has ? '' : 'off'}`), b = this.key(i, has ? 'has' : '', () => { text.replaceChildren(el('strong', '', has ? q.name : 'Noch verschollen'), has ? q.text : 'Das liegt noch irgendwo im Gras.'); }); i.style.setProperty('--i', String(FUND_IDS.indexOf(q.id))); b.setAttribute('aria-label', has ? q.name : 'Noch nicht gefunden'); return b; })),
+        el('div', `kh-gift ${full ? 'on' : ''}`, pic(p.gift, 1.5), el('span', '', full ? `${bau(p.gift).name} steht jetzt im Bauplan unter Schmuck, in jedem Dorf.` : `Volle Seite: ${bau(p.gift).name} für alle Dörfer`))];
+    })];
   }
   private store(w: World) {
     const cap = w.cap(), known = GOOD_IDS.filter((g) => w.knows(g));
@@ -106,7 +122,7 @@ export class Ui {
   }
   private village(w: World) {
     const homes = w.s.houses.filter((h) => h.ok && w.live(h).length), needs = [...new Set(homes.flatMap((h) => w.needsOf(h)))], work = w.s.folk.filter((q) => q.job).length;
-    return [el('div', 'kh-facts', el('span', '', icon('wusel', 1), el('b', '', w.pop), 'Wusel'), el('span', '', icon('bett', 1), el('b', '', Math.max(0, w.beds - w.pop)), 'freie Betten'), el('span', '', icon('hammer', 1), el('b', '', work), 'bei der Arbeit'), el('span', '', icon('knopf', 1), el('b', '', `+${Math.round(homes.reduce((a, h) => a + TIERS[h.tier].rent * h.glad * w.live(h).length, 0))}`), 'pro Minute')),
+    return [this.key([icon('foto', 1), 'Postkarte machen'], 'kh-btn wide', () => { this.close(); this.photo(); }), el('div', 'kh-facts', el('span', '', icon('wusel', 1), el('b', '', w.pop), 'Wusel'), el('span', '', icon('bett', 1), el('b', '', Math.max(0, w.beds - w.pop)), 'freie Betten'), el('span', '', icon('hammer', 1), el('b', '', work), 'bei der Arbeit'), el('span', '', icon('knopf', 1), el('b', '', `+${Math.round(homes.reduce((a, h) => a + TIERS[h.tier].rent * h.glad * w.live(h).length, 0))}`), 'pro Minute')),
       el('h3', '', 'Was sich die Wusel wünschen'), ...needs.map((k) => { const l = homes.filter((h) => w.needsOf(h).includes(k)), m = l.reduce((a, h) => a + (h.mood[k] ?? 0), 0) / l.length; return el('div', 'kh-good', icon(NEEDS[k].sign, 1), el('span', 'kh-text', el('strong', '', NEEDS[k].name), bar(m, m < 0.5 ? 'low' : '')), el('b', '', `${Math.round(m * 100)} %`)); }),
       el('p', 'kh-note', w.free > 1 ? `${w.free} Wusel haben gerade frei. Sie tragen und bauen, bis eine Werkstatt sie braucht.` : 'Fast alle haben zu tun. Mehr Häuser bringen neue Helfer.')];
   }
@@ -121,8 +137,27 @@ export class Ui {
     this.modal(el('div', 'kh-card', icon('wunsch', 2), el('h2', '', `${q.name} wünscht sich etwas`), el('p', '', `„${q.text}“`), el('div', 'kh-swap big', q.give ? icon(q.give, 1.4) : pic(q.build!, 2), el('b', '', `${Math.max(0, Math.min(have, q.n))}/${q.n}`), el('span', '', q.give ? goodName(q.give) : planName(q.build!))), el('p', 'kh-pay', 'Dafür gibt es', icon('knopf', 0.8), el('b', '', q.pay)), q.give ? give : this.key('Aufstellen', 'key', () => { this.close(); this.host.build(q.build!); }), el('div', 'kh-two', this.key('Lieber nicht', 'kh-btn plain', () => { w.dropWish(); this.close(); }, 'back'), this.key('Später', 'kh-btn plain', () => this.close(), 'back'))));
   }
 
+  /** What the hedgehog would like to eat. */
+  hungry() {
+    const w = this.host.world(), g = w.s.guest; if (g?.k !== 'igel' || !g.want) return; if (g.done || g.phase !== 'da') { this.toast(g.done ? 'Ignaz ist pappsatt.' : 'Ignaz ist noch unterwegs.', 'igel'); return; }
+    const { g: k, n } = g.want, have = Math.floor(w.stock(k)), give = this.key('Füttern', 'key', () => { if (feed(w)) this.close(); }); give.disabled = have < n;
+    this.modal(el('div', 'kh-card', icon('igel', 2.4), el('h2', '', 'Ignaz hat Hunger'), el('p', '', '„Schnüff. Riecht gut bei euch. Hättet ihr wohl ein Häppchen? Oder ein paar?“'), el('div', 'kh-swap big', icon(k, 1.4), el('b', '', `${Math.min(have, n)}/${n}`), el('span', '', goodName(k))), el('p', 'kh-note', 'Satte Igel pflanzen Beeren und lassen Fundstücke da.'), give, this.key('Später', 'kh-btn plain', () => this.close(), 'back')));
+  }
+
+  /* ------------------------------------------------ postcards */
+  /** Everything but the shutter goes away; the meadow can still be moved. */
+  photo() {
+    const x = this.key(icon('kreuz', 1.2), 'kh-round no', () => this.host.cancel(), 'back'), snap = this.key(icon('foto', 1.7), 'kh-round yes', () => void this.shoot(), null); x.setAttribute('aria-label', 'Abbrechen'); snap.setAttribute('aria-label', 'Auslösen'); this.host.cancel(); this.hush();
+    this.setLow('foto', x, el('span', 'kh-finder', 'Such dir einen schönen Ausschnitt'), snap);
+  }
+  private async shoot() {
+    this.host.sound('foto'); this.host.haptic('bump'); const blob = await this.host.snap(); if (!blob) return; const url = URL.createObjectURL(blob), file = new File([blob], 'knopfhausen.png', { type: 'image/png' }), img = el('img', 'kh-card-photo'); img.src = url; img.alt = 'Deine Postkarte aus Knopfhausen';
+    const save = el('a', 'key', 'Speichern'); save.href = url; save.download = 'knopfhausen.png'; const share = navigator.canShare?.({ files: [file] });
+    this.modal(el('div', 'kh-post', img, el('div', 'kh-two', share && this.key('Teilen', 'key', () => { navigator.share({ files: [file] }).catch(() => {}); }), save, this.key('Zurück', 'key quiet', () => this.close(), 'back'))), { closed: () => { URL.revokeObjectURL(url); this.host.cancel(); } });
+  }
+
   /* ------------------------------------------------ the lower part of the screen */
-  private setLow(mode: Ui['low_'], ...kids: Kid[]) { this.low_ = mode; this.low.className = `kh-low is-${mode}`; this.low.replaceChildren(...(kids.filter(Boolean) as Node[])); this.hud.classList.toggle('open', mode !== 'keys'); this.sheet = null; this.keys = {}; }
+  private setLow(mode: Ui['low_'], ...kids: Kid[]) { this.low_ = mode; this.low.className = `kh-low is-${mode}`; this.low.replaceChildren(...(kids.filter(Boolean) as Node[])); this.hud.classList.toggle('open', mode !== 'keys'); this.hud.classList.toggle('foto', mode === 'foto'); this.sheet = null; this.keys = {}; }
   idle() {
     const news = this.fresh().length, b = this.key([icon('hammer', 1.2), 'Bauen'], 'key kh-build', () => this.drawer(), 'drawer'); if (news) b.append(el('em', '', news));
     this.setLow('keys', this.round('buch', 'Dorfbuch', () => this.book('ziele')), this.p.speed, b); this.wait = 0;
@@ -154,7 +189,7 @@ export class Ui {
   house(h: House) { const e = el('div', 'kh-sheet'); this.setLow('sheet', e); this.sheet = e; this.fill(h); }
   private fill(h: House) {
     const w = this.host.world(), b = bau(h.k), home = h.k === 'haus' || h.k === 'stiefel', staff = w.staff(h).length, live = home ? w.live(h) : [], blocked = h.k === 'haus' && h.tier < 4 ? w.upBlocked(h) : null, up = TIERS[h.tier + 1], can = h.k === 'haus' && h.tier < 4 && w.mayTier(h.tier + 1);
-    const state = JSON.stringify([h.ok, h.works && [h.works.got, Math.floor((h.works.done / h.works.time) * 20)], staff, h.crew, h.off, h.lack, h.in, h.out, h.plant, h.tier, live.map((q) => q.id), h.works ? 0 : Math.round(h.glad * 20), Object.values(h.mood).map((m) => m! > 0.5), blocked, Math.floor(h.grow * 10), Math.round(h.charm * 10), can && [Math.floor(w.s.knopf) >= (up?.knopf ?? 0), up && Object.entries(up.up ?? {}).map(([g, n]) => w.stock(g as Good) >= n!)], w.s.crow.here]);
+    const state = JSON.stringify([h.ok, h.works && [h.works.got, Math.floor((h.works.done / h.works.time) * 20)], staff, h.crew, h.off, h.lack, h.in, h.out, h.plant, h.tier, live.map((q) => q.id), h.works ? 0 : Math.round(h.glad * 20), Object.values(h.mood).map((m) => m! > 0.5), blocked, Math.floor(h.grow * 10), Math.round(h.charm * 10), can && [Math.floor(w.s.knopf) >= (up?.knopf ?? 0), up && Object.entries(up.up ?? {}).map(([g, n]) => w.stock(g as Good) >= n!)], w.s.crow.here, b.kind === 'fest' && [festBlocked(w, h), festCost(w), Math.ceil(w.s.fest?.t ?? 0)]]);
     if (this.keys.sheet === state || !this.sheet) return; this.keys.sheet = state;
     const x = this.key('×', 'kh-x', () => this.host.select(null), 'back'); x.setAttribute('aria-label', 'Schließen'); const box = this.sheet, goods = (l: Partial<Record<Good, number>>) => Object.entries(l).filter(([, n]) => n! >= 0.5).map(([g, n]) => el('span', '', icon(g, 0.72), Math.round(n!)));
     const kids: Kid[] = [el('header', '', pic(h.k === 'haus' && h.tier > 1 ? `haus-${h.tier}` : h.k, 1.7), el('span', 'kh-text', el('strong', '', w.name(h)), el('small', '', this.word(h, w))), x)];
@@ -165,6 +200,10 @@ export class Ui {
     }
     if (h.ok && b.jobs) { const crew = (d: number) => { const q = this.key(d > 0 ? '+' : '−', 'kh-step', () => { h.crew = Math.max(0, Math.min(b.jobs!, h.crew + d)); this.fill(h); }); q.disabled = d > 0 ? h.crew >= b.jobs! : h.crew <= 0; q.setAttribute('aria-label', d > 0 ? 'Mehr Helfer' : 'Weniger Helfer'); return q; }; kids.push(el('div', 'kh-crew', crew(-1), el('span', '', ...Array.from({ length: b.jobs }, (_, i) => { const q = icon('wusel', 0.95); if (i >= staff) q.classList.add('off'); if (i >= h.crew) q.classList.add('none'); return q; })), crew(1), el('span', 'kh-price', ...goods(h.in), (Object.keys(h.in).length > 0 || b.makes) && el('i', '', '›'), ...goods(h.out), !goods(h.out).length && b.makes && el('span', 'soft', icon(b.makes, 0.72))))); if (b.kind === 'feld') kids.push(bar(h.grow)); }
     if (h.k === 'gaertner' && h.ok) kids.push(el('div', 'kh-brushes', ...PLANTS.map((p) => { const q = this.key(icon({ busch: 'zweige', beere: 'beeren', puste: 'flausch', blume: 'honig' }[p], 1.1), `kh-round ${h.plant === p ? 'on' : ''}`, () => { h.plant = p; this.fill(h); }); q.setAttribute('aria-label', NODES[p].name); return q; })));
+    if (b.kind === 'fest' && h.ok) {
+      if (w.s.fest) kids.push(bar(w.s.fest.t / FEST_TIME));
+      else { const why = festBlocked(w, h), go = this.key([icon('fest', 1), el('span', '', 'Fest feiern'), el('span', 'kh-price', icon('beeren', 0.72), icon('fisch', 0.72), icon('brot', 0.72), festCost(w))], 'kh-btn wide', () => { if (why) { this.host.sound('nope'); this.toast(why, 'fest'); } else this.host.feast(h); }, null); if (why) go.classList.add('dim'); kids.push(go, el('small', 'kh-hint', why ?? 'Danach sind alle eine Weile glücklicher, und neue Wusel kommen schneller.')); }
+    }
     if (h.k === 'post' && w.s.crow.here) kids.push(this.key([icon('kraehe', 1), 'Mit Kora handeln'], 'kh-btn wide', () => this.trade()));
     if (h.k !== 'stiefel') kids.push(el('div', 'kh-acts', this.key([icon('umzug', 0.8), 'Umziehen'], 'kh-btn plain', () => this.host.move(h)), h.ok && !!b.jobs && this.key([icon('schlaf', 0.8), h.off ? 'Wecken' : 'Pause'], `kh-btn plain ${h.off ? 'on' : ''}`, () => { h.off = !h.off; this.fill(h); }), this.key([icon('kreuz', 0.8), 'Abbauen'], 'kh-btn plain', () => this.sure(`${w.name(h)} abbauen?`, 'Du bekommst alles zurück, was drinsteckt.', 'Abbauen', () => this.host.remove(h)))));
     box.replaceChildren(...(kids.filter(Boolean) as Node[]));
@@ -175,6 +214,7 @@ export class Ui {
     if (h.off) return 'Macht Pause.';
     if (h.lack) return LACK[h.lack] ?? `Es fehlt: ${GOODS[h.lack as Good].name}.`;
     if (h.k === 'haus' || h.k === 'stiefel') { if (!live.length) return `${w.bedsOf(h)} freie Betten`; const bad = w.needsOf(h).filter((k) => (h.mood[k] ?? 0) < 0.5); return bad.length ? `Sie wünschen sich ${NEEDS[bad[0]].want}.` : `Hier wohnen ${live.slice(0, 3).map((q) => q.name).join(', ')}${live.length > 3 ? ` und ${live.length - 3} mehr` : ''}.`; }
+    if (b.kind === 'fest') return w.s.fest ? 'Alle tanzen!' : (w.s.festT ?? 0) > w.s.t ? `Alle ruhen sich aus, noch ${Math.ceil(w.s.festT! - w.s.t)} Sekunden.` : b.text;
     if (h.k === 'post') return w.s.crow.here ? 'Kora ist da!' : `Kora kommt in ${Math.ceil(w.s.crow.t)} Sekunden.`;
     if (b.kind === 'feld') { const s = w.soilOf(h.x, h.y); return h.sown ? (h.grow >= 1 ? 'Reif für die Ernte!' : s > 0.5 ? 'Wächst prächtig auf dunkler Erde.' : 'Wächst. Auf dunkler Erde ginge es schneller.') : 'Gleich wird gesät.'; }
     return b.text;
@@ -196,7 +236,7 @@ export class Ui {
     this.set('stock', p.stock, JSON.stringify(list), () => list.map(([g, n, l]) => el('span', l ? 'low' : '', icon(g, 0.78), n)));
     const goal = s.won ? undefined : w.chapter.goals.find((g) => g.read(w) < g.n), n = goal ? Math.max(0, Math.floor(goal.read(w))) : 0; this.set('goal', p.goal, goal ? `${s.step}${goal.text}${n}` : 'x', () => (goal ? [icon(goal.sign, 0.9), el('span', '', goal.text), goal.n > 1 && el('b', '', `${nice(n)}/${nice(goal.n)}`)] : [])); p.goal.hidden = !goal;
     const sp = this.host.speed(); this.set('speed', p.speed, String(sp), () => [el('i', `kh-speed s${sp}`, ...(sp === 0 ? [el('b'), el('b')] : Array.from({ length: sp === 3 ? 2 : 1 }, () => el('u'))))]); p.speed.classList.toggle('on', sp !== 1);
-    this.set('side', this.side, `${!!s.wish}${s.crow.here}${s.wish?.give && w.stock(s.wish.give) >= s.wish.n}`, () => [s.wish && this.round('wunsch', `Wunsch von ${s.wish.name}`, () => this.wish(), s.wish.give && w.stock(s.wish.give) >= s.wish.n ? 'glow' : ''), s.crow.here && this.round('kraehe', 'Kora ist da', () => this.trade(), 'glow')]);
+    this.set('side', this.side, `${!!s.wish}${s.crow.here}${s.guest?.k}${s.guest?.done}${s.guest?.phase}${s.wish?.give && w.stock(s.wish.give) >= s.wish.n}`, () => [s.guest && s.guest.phase !== 'geht' && this.round(s.guest.k, `${GUESTS[s.guest.k].name} ist zu Besuch`, () => { const g = w.s.guest; if (!g) return; this.host.goTo(g.x, g.y - 1); if (g.k === 'igel' && g.phase === 'da' && !g.done) this.hungry(); }, s.guest.done ? '' : 'glow'), s.wish && this.round('wunsch', `Wunsch von ${s.wish.name}`, () => this.wish(), s.wish.give && w.stock(s.wish.give) >= s.wish.n ? 'glow' : ''), s.crow.here && this.round('kraehe', 'Kora ist da', () => this.trade(), 'glow')]);
     if (sel && this.sheet) this.fill(sel);
     if (this.low_ === 'drawer') { const k = `${Math.floor(s.knopf / 3)}${GOOD_IDS.map((g) => Math.floor(w.stock(g))).join()}`; if (this.keys.drawer && this.keys.drawer !== k) for (const e of this.low.querySelectorAll<HTMLElement>('[data-plan]')) { const q = costOf(e.dataset.plan as Plan); e.querySelector('.kh-price')!.replaceWith(price(w, ...q)); } this.keys.drawer = k; }
     this.refresh?.();

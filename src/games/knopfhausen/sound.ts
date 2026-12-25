@@ -51,6 +51,11 @@ export const SONGS = {
     tune: 'E5 - - G5 B5 - - - | G5 - E5 - C5 - - - | D5 - - G5 B5 - A5 - | F#5 - - - - - . . | G5 - - B5 E6 - D6 - | C6 - G5 - E5 - - - | A5 - G5 - E5 - C5 - | B4 - D5 - F#5 - - -',
     box: `. . . . . . B5 E6 | ${REST} | . . . . . . D6 G6 | . . D6 F#6 A6 - . . | ${REST} | . . . . . . G6 E6 | ${REST} | . . F#6 D6 B5 - - -`,
   }),
+  fest: song(138, 'D A Bm G D A G A D A Bm G D A D D', {
+    swing: 0.2, pluck: '0.2.1.3.0.2.1.3.', bass: '1...2...1...2...', taps: 'x.xxx.xxx.xxx.xx', thump: 'x...x...x...x...', lead: 'triangle',
+    tune: 'D5 F#5 A5 - F#5 A5 - F#5 | E5 A5 C#6 - A5 E5 - - | F#5 B5 D6 - B5 F#5 - B5 | B5 A5 G5 - D5 - G5 - | F#5 A5 D6 - A5 F#5 - D5 | C#5 E5 A5 - E5 - C#5 - | B4 D5 G5 - B5 - G5 - | A5 - A5 - E5 - . . | D6 - A5 F#5 - A5 D6 - | C#6 - A5 E5 - A5 - - | B5 D6 B5 F#5 - B5 - - | G5 B5 D6 - B5 G5 - - | A5 F#5 D5 F#5 A5 - D6 - | C#6 A5 E5 - A5 - C#6 - | D6 - A5 F#5 D5 - - - | . . . . . . . .',
+    box: `${REST} | . . . . . . C#6 E6 | ${REST} | . . . . . . B5 D6 | ${REST} | . . . . . . E6 C#6 | ${REST} | . . . . . . C#6 E6 | F#6 - - - D6 - - - | E6 - - - C#6 - - - | D6 - - - F#6 - - - | B5 - - - D6 - - - | F#6 - - - A6 - - - | E6 - - - - - - - | F#6 D6 A5 - D6 - - - | . . F#6 A6 D7 - . .`,
+  }),
 } satisfies Record<string, Song>;
 
 const s = <T extends Record<string, Sfx>>(x: T) => x;
@@ -86,6 +91,13 @@ export const SFX = s({
   wind: { wave: 'noise', from: 380, to: 700, time: 2.2, gain: 0.05, attack: 0.9, vary: 3 },
   vogel: { wave: 'sine', from: 2300, time: 0.3, gain: 0.028, arp: [0, 4, 2, 5], vary: 5, echo: 0.6 },
   grille: { wave: 'square', from: 4100, time: 0.24, gain: 0.005, arp: [0, -12, 0, -12, 0, -12], soft: 6000 },
+  stapf: { wave: 'sine', from: 95, to: 44, time: 0.2, gain: 0.34, vary: 1.5, gap: 0.2, and: { wave: 'noise', from: 420, to: 140, time: 0.12, gain: 0.12, gap: 0.2 } },
+  miau: { wave: 'sawtooth', from: 520, to: 760, time: 0.42, gain: 0.1, soft: 1700, vibrato: 0.05, echo: 0.3 },
+  schnurr: { wave: 'sawtooth', from: 58, to: 52, time: 0.42, gain: 0.2, soft: 320, vibrato: 0.35, attack: 0.05, gap: 0.12 },
+  schmatz: { wave: 'noise', from: 700, to: 1700, time: 0.07, gain: 0.16, vary: 3, gap: 0.12, and: { wave: 'triangle', from: 300, to: 480, time: 0.06, gain: 0.12, vary: 3, gap: 0.12 } },
+  plopp: { wave: 'sine', from: 320, to: 760, time: 0.12, gain: 0.24, vary: 2 },
+  rakete: { wave: 'noise', from: 1500, to: 260, time: 0.55, gain: 0.13, vary: 3, echo: 0.4, and: { wave: 'triangle', from: 1400, to: 900, time: 0.3, gain: 0.03, vary: 5, echo: 0.5 } },
+  foto: { wave: 'noise', from: 5200, to: 1800, time: 0.07, gain: 0.24, and: { wave: 'square', from: 1800, to: 900, time: 0.05, gain: 0.05 } },
   trudi: { wave: 'triangle', from: 660, to: 720, time: 0.055, gain: 0.12, vary: 3.5, gap: 0.055 },
   kora: { wave: 'sawtooth', from: 250, to: 215, time: 0.06, gain: 0.1, soft: 1300, vary: 2.5, gap: 0.065 },
 });

@@ -41,4 +41,11 @@ export default async ({ page, check, drag }) => {
 
   const pop = await get('w.s.houses.length'); await page.evaluate(() => __game.debug.store()); await page.waitForTimeout(100); await page.reload(); await page.waitForSelector('[data-ready]');
   await page.getByRole('button', { name: /^Weiter / }).tap(); check((await get('w.s.houses.length')) === pop, 'the village is gone after a reload');
+
+  // The big cat lies down; a finger that rubs its fur must not move the meadow.
+  await page.evaluate(() => { const { world: w, view: v } = __game.debug; w.scene.guests = ['kater']; w.s.guest = { k: 'kater', x: w.boot.x + 1, y: w.boot.y + 6, px: w.boot.x + 1, py: w.boot.y + 6, tx: w.boot.x + 1, ty: w.boot.y + 6, phase: 'da', t: 60, joy: 0, done: false, left: true, busy: 0 }; v.x = w.boot.x + 1; v.y = w.boot.y + 5; }); await page.waitForTimeout(100);
+  const vx = await get('v.x'); await drag([[0.35, 0.49], [0.65, 0.49], [0.35, 0.49], [0.65, 0.49]]);
+  check((await get('w.s.guest.joy')) > 1, 'rubbing does not please the cat'); check((await get('v.x')) === vx, 'rubbing the cat moves the meadow');
+  await page.getByRole('button', { name: 'Dorfbuch' }).last().tap(); await page.getByText('Dorf', { exact: true }).last().tap(); await page.getByText('Postkarte machen').tap(); await page.getByLabel('Auslösen').tap();
+  await page.locator('.kh-card-photo').waitFor(); check(await page.evaluate(async () => { const i = document.querySelector('.kh-card-photo'); await i.decode(); const c = document.createElement('canvas'); c.width = c.height = 40; const g = c.getContext('2d'); g.drawImage(i, 0, 0, 40, 40); return new Set(new Uint32Array(g.getImageData(6, 6, 28, 24).data.buffer)).size > 50; }), 'the postcard is empty');
 };

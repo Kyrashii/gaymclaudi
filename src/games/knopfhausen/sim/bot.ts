@@ -1,4 +1,5 @@
 import { BAU, BAU_IDS, GOODS, NEEDS, TIERS, bau, isWay, type BauId, type Good, type Need, type NodeKind } from './data';
+import { feed, festBlocked, festCost, startFest, touch } from './besuch';
 import { T } from './maps';
 import { World } from './world';
 
@@ -69,16 +70,18 @@ export class Bot {
     if (s.crow.here) s.crow.deals.forEach((d, i) => { if (d.give !== 'knopf' ? w.stock(d.give) - d.giveN > 12 : s.knopf - d.giveN > 80 && w.stock(d.get as Good) < 8) w.deal(i); });
     if (s.wish?.give && w.stock(s.wish.give) > s.wish.n + 8) w.giveWish();
     for (const h of s.houses) if (h.k === 'haus' && w.homes(h.tier + 1) <= w.count('haus') * 0.85 && !s.houses.some((o) => o.works?.up) && !w.missing(TIERS[h.tier + 1]?.up ?? {}).length && w.upgrade(h)) { this.log.push(`${this.clock()} Ausbau ${h.tier + 1}`); break; }
+    const big = s.guest; if (big) { if (big.k === 'igel') { if (big.want && w.stock(big.want.g) > big.want.n + 3) feed(w); } else for (let i = 0; i < 3; i++) touch(w); }
+    const fire = s.houses.find((h) => h.k === 'feuer' && h.ok); if (fire && !festBlocked(w, fire) && w.stock('beeren') + w.stock('fisch') + w.stock('brot') > festCost(w) * 1.7) startFest(w, fire);
     const pot = s.houses.find((h) => h.k === 'gaertner'); if (pot) pot.plant = 'busch';
 
     const food = w.stock('beeren') + w.stock('fisch'), per = (x: number) => Math.ceil(n / x);
     if (want('beerler', 1) || want('brunnen', 1) || want('zweigler', 1)) return;
     if (w.scene.dark && want('laterne', 4)) return;
     for (const g of w.chapter.goals) {
-      if (g.read(w) >= g.n || !g.plan || g.plan === 'haus') continue;
+      if (g.read(w) >= g.n || !g.plan || g.plan === 'haus' || (g.plan === 'feuer' && have('feuer'))) continue;
       if (isWay(g.plan)) { for (let y = 1; y < w.size - 1; y++) for (let x = 1; x < w.size - 1; x++) if (g.read(w) < g.n && Math.hypot(x - w.boot.x, y - w.boot.y) < 14) w.paint(g.plan, x, y); continue; }
       if (s.houses.some((h) => h.k === g.plan && !h.ok)) continue;
-      const b = bau(g.plan); if (b.kind === 'wunder' ? !w.missing(b.cost).some((x) => w.stock(x) < b.cost[x]! * 0.6) && this.build(g.plan) : this.build(g.plan)) return;
+      if (this.build(g.plan)) return;
     }
     if (food < n * 0.7 && this.old('beerler', 70) && (want('beerler', per(12)) || want('angler', per(14)))) return;
     if (w.stock('tau') < n * 0.4 && this.old('brunnen', 60) && want('brunnen', per(8))) return;
@@ -88,11 +91,13 @@ export class Bot {
     // Whatever a workshop or a home waits for gets one more maker.
     const short = new Set<string>(s.houses.map((h) => h.lack)); for (const h of s.houses) for (const k in h.mood) if (h.mood[k as Need]! < 0.4) { const q = NEEDS[k as Need] as { goods?: readonly Good[]; at?: BauId }; if (q.goods) short.add(q.goods[q.goods.length - 1]); else if (this.old(q.at!, 90) && want(q.at!, per(20))) return; }
     for (const g of w.chapter.goals) if (g.read(w) < g.n && g.sign in GOODS) short.add(g.sign);
+    // A wonder is saved up for, so nothing pretty in the meantime.
+    let saving = false; for (const g of w.chapter.goals) if (g.plan && !isWay(g.plan) && bau(g.plan).kind === 'wunder' && !have(g.plan)) { saving = true; for (const x of w.missing(bau(g.plan).cost)) short.add(x); }
     if (n > 9) for (const k of BAU_IDS) { const m = bau(k).makes; if (m && !['beeren', 'tau', 'zweige', 'bretter'].includes(m) && short.has(m) && this.old(k, 100) && want(k, 1 + Math.floor(n / 14))) return; }
-    const chain: [number, BauId[]][] = [[10, ['hafer', 'muehle', 'toaster', 'spieluhr']], [18, ['puster', 'spule', 'strick', 'post']], [24, ['minze', 'teestube', 'badetasse', 'gaertner']], [30, ['hummeln', 'glas', 'kerzler', 'papierer', 'tinte', 'buecherei']]];
+    const chain: [number, BauId[]][] = [[10, ['hafer', 'muehle', 'toaster', 'spieluhr']], [16, ['feuer']], [18, ['puster', 'spule', 'strick', 'post']], [24, ['minze', 'teestube', 'badetasse', 'gaertner']], [30, ['hummeln', 'glas', 'kerzler', 'papierer', 'tinte', 'buecherei']]];
     for (const [m, list] of chain) if (n > m) for (const k of list) if (want(k, 1)) return;
     if (s.houses.some((h) => h.lack === 'leer') && this.old('gaertner', 120) && want('gaertner', 3)) return;
-    if (s.knopf > 60 && n > 12) for (const k of ['blumen', 'domino', 'laterne', 'zwerg', 'kreisel', 'murmeln'] as const) if (want(k, k === 'murmeln' ? 1 : per(9))) return;
+    if (s.knopf > 60 && n > 12 && !saving) for (const k of ['blumen', 'domino', 'laterne', 'zwerg', 'kreisel', 'murmeln'] as const) if (want(k, k === 'murmeln' ? 1 : Math.min(10, per(9)))) return;
   }
   /** At least `t` seconds since the last one of these was started. */
   private old(k: BauId, t: number) { return this.w.s.t - (this.begun.get(k) ?? -1e9) > t; }
