@@ -20,11 +20,12 @@ export interface Sketch {
  * `.` meadow, space nothing, `~` water, `1`-`3` things of that height, `a` crate, `b` churn (2 high),
  * `f` sunflower, `m` moon rune, `s` sun rune, `=` gate, `c` cat, `o` bean, `@` calf, `x` puddle, `*` clover,
  * `Z` and `N` crystals leaning like the middle stroke of the letter, `h` and `j` moon holes, each letter twice,
- * `A` crate on a moon rune, `B` crate on a sun rune.
+ * `g` the little sister Flocke, who needs a second puddle, `A` crate on a moon rune, `B` crate on a sun rune.
  */
 export function parse(k: Sketch): Level {
   const l = read(k);
-  if (!look(l, l.start).shade[l.start.hero]) throw new Error(`${k.name}: the calf starts in the sun`);
+  const { shade } = look(l, l.start);
+  if (!shade[l.start.hero] || (l.start.pal !== undefined && !shade[l.start.pal])) throw new Error(`${k.name}: the calf starts in the sun`);
   return l;
 }
 /** The same without asking for a calf in the shade, for boards that are still being built. */
@@ -47,6 +48,7 @@ export function read(k: Sketch): Level {
     else if (ch === 'c') s.cats.push(c);
     else if (ch === '*') l.star = c;
     else if (ch === '@') s.hero = c;
+    else if (ch === 'g') s.pal = c;
     else if (ch === 'Z' || ch === 'N') { l.mirror[c] = ch === 'Z' ? 1 : 2; l.rock[c] = 1; }
     else if (ch === 'h' || ch === 'j') holes[ch].push(c);
     else if (!'.~=xms'.includes(ch)) throw new Error(`${k.name}: unknown letter ${ch}`);

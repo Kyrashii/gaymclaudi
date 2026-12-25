@@ -24,6 +24,7 @@ interface Node { s: State; cells: number[]; f: Field; from: Node | null; step: S
  * `cheap` counts only moves of the sun; otherwise pushes count too, which gives calmer hints.
  */
 export function solve(l: Level, start: State, o: { star?: boolean; cheap?: boolean; limit?: number } = {}): Solution | null {
+  if (start.pal !== undefined) return solveTogether(l, start, o);
   const seen = new Map<string, number>(), limit = o.limit ?? 200000, n = l.w * l.h;
   // Buckets by cost: every action costs 0 or 1, so two lists are enough.
   let now: Node[] = [], later: Node[] = [], count = 0;
@@ -81,7 +82,7 @@ export function replay(l: Level, start: State, sol: Solution): Move[] {
   const run = (m: Move) => { const to = move(l, s, m); if (typeof to === 'string') throw new Error(`${to} at move ${out.length}`); s = to; out.push(m); };
   // The clover may lie on the way inside a patch, so fetch it whenever it is in reach.
   for (const step of sol.steps) {
-    if (!s.star && l.star >= 0) path(l, s, l.star)?.forEach((dir) => run({ t: 'step', dir }));
+    if (!s.star && l.star >= 0 && s.pal === undefined) path(l, s, l.star)?.forEach((dir) => run({ t: 'step', dir }));
     const way = path(l, s, step.at);
     if (!way) throw new Error('no way');
     for (const dir of way) { run({ t: 'step', dir }); }
@@ -89,4 +90,30 @@ export function replay(l: Level, start: State, sol: Solution): Move[] {
   }
   if (!won(l, s)) throw new Error('not at the goal');
   return out;
+}
+
+/**
+ * With Flocke every single step matters, so this one goes step by step: fewest moves of the sun first, then fewest steps.
+ * Steps then hold one move each, and `pushes` counts all steps.
+ */
+function solveTogether(l: Level, start: State, o: { star?: boolean; limit?: number }): Solution | null {
+  interface Spot { s: State; from: Spot | null; m: Move | null; turns: number }
+  const seen = new Set<string>(), fields = new Map<string, Field>(), n = l.w * l.h, limit = o.limit ?? 200000;
+  const lie = (s: State) => String.fromCharCode(s.sun * 2 + (s.low ? 1 : 0), ...[...s.crates].sort((a, b) => a - b), 999, ...s.beans, ...s.cats, 999, ...s.clouds, 999, ...s.filled), id = (s: State) => String.fromCharCode(s.hero * n + s.pal!, s.star ? 1 : 0) + lie(s);
+  // Light depends on the cats' cells and those on nothing else here, so fields can be shared.
+  const light = (s: State) => { const k = lie(s); let f = fields.get(k); if (!f) fields.set(k, (f = look(l, s))); return f; };
+  let now: Spot[] = [{ s: start, from: null, m: null, turns: 0 }];
+  while (now.length) {
+    const later: Spot[] = [];
+    for (const a of now) {
+      const k = id(a.s); if (seen.has(k)) continue; seen.add(k);
+      if (won(l, a.s) && (!o.star || a.s.star)) { const steps: Step[] = [{ at: a.s.hero, move: null }]; for (let p: Spot = a; p.from; p = p.from) steps.unshift({ at: p.from.s.hero, move: p.m }); return { steps, seen: seen.size, turns: a.turns, pushes: steps.length - 1 - a.turns }; }
+      if (seen.size > limit) return null;
+      const f = light(a.s);
+      for (const dir of DIRS) { const s = move(l, a.s, { t: 'step', dir }, f); if (typeof s !== 'string' && !seen.has(id(s))) now.push({ s, from: a, m: { t: 'step', dir }, turns: a.turns }); }
+      for (const by of TURNS) { if (by === 0 && !l.dusk) continue; const s = move(l, a.s, { t: 'turn', by }, f); if (typeof s !== 'string' && !seen.has(id(s))) later.push({ s, from: a, m: { t: 'turn', by }, turns: a.turns + 1 }); }
+    }
+    now = later;
+  }
+  return null;
 }

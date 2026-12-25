@@ -41,8 +41,9 @@ export default async ({ page, check, drag }) => {
   // A puzzle of the day, reached and left through the calendar, that brings the first hat.
   await page.evaluate(() => { for (const n of [5, 6]) __game.debug.progress.data.got[`1-${n}`] = 7; });
   await page.locator('.pause-button').tap();
-  await page.getByText('Zu den Welten').tap();
-  await page.getByText('Zurück', { exact: true }).tap();
+  await page.getByText('Rätsel verlassen').tap();
+  await page.getByText('Zur Karte').tap();
+  await page.getByRole('button', { name: 'Zurück' }).tap();
   await page.getByText('Tagesrätsel').tap();
   await page.locator('.mk-panel > .key').first().tap();
   await page.evaluate(() => { for (const m of __game.debug.solve(true)) __game.debug.act(m); });
@@ -84,9 +85,26 @@ export default async ({ page, check, drag }) => {
   await page.getByText('Zur Werkstatt').tap();
   check((await at('Object.keys(d.progress.data.got).length')) === marksBefore, 'a home-made puzzle counts as progress');
 
+  // Flocke's island on the map opens after twenty levels, and she copies a swipe.
+  await page.evaluate(() => { const { got } = __game.debug.progress.data; for (const w of [1, 2]) for (let n = 1; n <= 10; n++) got[`${w}-${n}`] = 7; });
+  await page.getByRole('button', { name: 'Zurück' }).tap();
+  await page.getByText('Karte', { exact: true }).tap();
+  check(await page.locator('.mk-stop.w3').isDisabled(), 'the map lets the player into a world that is still shut');
+  await page.locator('.mk-stop.w10').tap();
+  await page.locator('.mk-cell').first().tap();
+  await page.getByText('Los!', { exact: true }).tap();
+  await page.waitForTimeout(500);
+  const before = await at('[s.hero, s.pal]');
+  await drag([[0.7, 0.6], [0.55, 0.6]]);
+  await page.waitForTimeout(500);
+  const after = await at('[s.hero, s.pal]');
+  check(after[0] === before[0] - 1 && after[1] === before[1], 'Flocke does not wait at the lolly while the calf walks');
+  await page.evaluate(() => { for (const m of __game.debug.solve()) __game.debug.act(m); });
+  await page.waitForSelector('.mk-done', { timeout: 8000 });
+
   // Every level has to fit between the bars, also on the smallest phone.
   await page.setViewportSize({ width: 320, height: 568 });
-  for (let world = 0; world < 10; world++) for (let n = 0; n < 12; n++) {
+  for (let world = 0; world < 11; world++) for (let n = 0; n < 12; n++) {
     const bad = await page.evaluate(([world, n]) => {
       const d = __game.debug; d.open({ world, n });
       const k = document.querySelector('canvas'), css = k.clientWidth / k.width, [x, y] = d.scene.at(0, 0), [r, b] = d.scene.at(d.level.w, d.level.h), top = (document.querySelector('.mk-tip') ?? document.querySelector('.mk-top')).getBoundingClientRect().bottom, low = document.querySelector('.mk-controls').getBoundingClientRect();

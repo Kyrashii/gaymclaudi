@@ -27,6 +27,7 @@ export const LOOKS: Look[] = [
   { id: 'abend', ground: ['#f0b58c', '#e6a682', '#ffd3a4', '#c98472'], pattern: 'sand', cliff: ['#b9627c', '#964d72', '#713d65'], water: ['#7f8fe0', '#a9b7f5'], sky: ['#8f7be0', '#ffc0a8'], shade: '#6a4fae' },
   { id: 'see', ground: ['#b5e3d6', '#a6d9cf', '#dcf7ea', '#83bdb9'], pattern: 'sand', cliff: ['#7e9cc4', '#6580ad', '#4e6391'], water: ['#4fb3dc', '#8fe0f0'], sky: ['#7fd4e6', '#ffe9dc'], shade: '#4d6ab8', wings: ['#ffb0cb', '#bfe4ff'] },
   { id: 'mond', ground: ['#d3cce8', '#c8c0e0', '#ebe6f8', '#a79dc9'], pattern: 'mond', cliff: ['#9a90c2', '#7c72a8', '#5f568c'], water: ['#5f7fd6', '#8fb4f0'], sky: ['#1c1a45', '#6a5bb0'], shade: '#4a47a0', night: true },
+  { id: 'watte', ground: ['#ffdbe8', '#f8cfe0', '#fff1f5', '#e2a9cb'], pattern: 'schnee', cliff: ['#c9a6e6', '#ab8bd2', '#8a6fb8'], water: ['#7fc4ee', '#b4e6fa'], sky: ['#b9b4f4', '#ffe3ea'], shade: '#6f62bf', wings: ['#ffffff', '#ffdf6e', '#bfe4ff'] },
 ];
 /** The light follows the side the sun stands on: midnight sun, morning, noon, evening. */
 export const HOURS: Rgb[] = [[0.98, 0.97, 1.05], [1.05, 0.99, 0.97], [1.03, 1.02, 0.97], [1.07, 0.97, 0.87]];

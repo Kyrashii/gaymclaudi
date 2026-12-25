@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { openSave, type Save } from '@kit/save';
 import { FIRST } from './levels/daily';
+import { SISTER } from './levels/index';
 import { CLOVER, FRESH, HOME, PAR, Progress, TO_OPEN, type ProgressData } from './progress';
 
 const fresh = () => new Progress(openSave('t', FRESH, {}, null));
@@ -12,9 +13,9 @@ it('keeps marks from different tries and never takes one away', () => {
 it('opens the next world after enough levels, and one unsolved level never blocks the way', () => {
   const p = fresh();
   expect(p.playable({ world: 0, n: 1 })).toBe(true); expect(p.playable({ world: 0, n: 2 })).toBe(false);
-  let news = -1;
+  let news: number[] = [];
   for (let n = 1; n <= TO_OPEN; n++) news = p.finish({ world: 0, n }, 5, 5, false).opened;
-  expect(news).toBe(1); expect(p.playable({ world: 1, n: 0 })).toBe(true); expect(p.after({ world: 0, n: 8 })).toEqual({ world: 0, n: 9 });
+  expect(news).toEqual([1]); expect(p.playable({ world: 1, n: 0 })).toBe(true); expect(p.after({ world: 0, n: 8 })).toEqual({ world: 0, n: 9 });
 });
 
 const load = (data: Partial<ProgressData>) => new Progress({ data: { ...structuredClone(FRESH), ...data }, write() {} } as unknown as Save<ProgressData>);
@@ -45,6 +46,11 @@ describe('dailies, hats and old saves', () => {
   });
   it('never counts a home-made puzzle, however often it is solved', () => {
     const p = load({}); expect(p.finish({ world: -2, n: 0 }, 0, 0, true)).toMatchObject({ now: 7, fresh: 0, hat: null, item: null }); expect(p.data.got).toEqual({}); expect(p.stars()).toBe(0);
+  });
+  it('opens Flocke’s world after twenty levels, even together with another one, and she moves into the garden later', () => {
+    const p = load({ got: Object.fromEntries([...Array.from({ length: 12 }, (_, i) => `1-${i + 1}`), ...Array.from({ length: 7 }, (_, i) => `2-${i + 1}`)].map((k) => [k, 1])) });
+    expect(p.open(SISTER)).toBe(false); expect(p.finish({ world: 1, n: 7 }, 9, 1, false).opened).toEqual([2, SISTER]); expect(p.sister()).toBe(false);
+    for (let n = 0; n < TO_OPEN; n++) p.finish({ world: SISTER, n }, 9, 1, false); expect(p.sister()).toBe(true); expect(p.moon()).toBe(1);
   });
   it('does not move the place in the worlds when a puzzle of the day is solved', () => {
     const p = load({ got: solved(1), at: { world: 1, n: 3 } }); p.finish({ world: -1, n: FIRST }, 5, 5, true);

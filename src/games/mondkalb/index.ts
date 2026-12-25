@@ -35,13 +35,13 @@ const create: CreateGame = async (ctx) => {
     wear: (h) => { progress.data.hat = scene.hat = h; progress.write(); sound('hat'); },
     turn: (by) => { if (mode === 'build') { if (by) { board = { ...board, sun: 'nesw'[('nesw'.indexOf(board.sun) + by + 4) % 4] as Board['sun'] }; rebuild(); } return; } queue = [{ t: 'turn', by }]; }, undo, restart, hint: showHint, drag,
   }, haptic);
-  const pausing = [ctx.pauseAction('Rätsel neu beginnen', () => { if (mode === 'play') restart(); }), ctx.pauseAction('Zu den Welten', () => leave())];
+  const pausing = [ctx.pauseAction('Rätsel neu beginnen', () => { if (mode === 'play') restart(); }), ctx.pauseAction('Rätsel verlassen', () => leave())];
   scene.hat = progress.data.hat;
 
   /* ------------------------------------------------ screens */
   function title() { mode = 'title'; ctx.pausable(false); ui.title(progress); attract(); tune(audio, 'menu'); }
   function menu() { if (mode === 'play') store(); mode = 'menu'; ctx.pausable(false); tune(audio, 'menu'); }
-  function worlds(world?: number) { menu(); ui.worlds(progress, world); }
+  function worlds(world?: number) { menu(); if (world === undefined) ui.map(progress); else ui.world(progress, world); }
   function calendar(day = today()) { menu(); ui.calendar(progress, today(), day); }
   function hats() { menu(); ui.hats(progress); }
   /* the calf's own island */
@@ -49,7 +49,7 @@ const create: CreateGame = async (ctx) => {
   function garden() {
     if (mode === 'play') store(); mode = 'garden'; ctx.pausable(false); ui.close(); tune(audio, 'mond');
     const { data } = progress; let song = 0;
-    gardener = new Gardener(scene, data.garden, { mama: data.ended, save: () => progress.write(), sound: (k) => sound(k), music: () => tune(audio, JUKEBOX[song++ % JUKEBOX.length]), changed: () => ui.shelf(progress) });
+    gardener = new Gardener(scene, data.garden, { mama: data.ended, sister: progress.sister(), save: () => progress.write(), sound: (k) => sound(k), music: () => tune(audio, JUKEBOX[song++ % JUKEBOX.length]), changed: () => ui.shelf(progress) });
     level = scene.level; state = scene.state; ui.garden(progress); ui.night(true); fit(); input.release();
   }
 
@@ -96,7 +96,7 @@ const create: CreateGame = async (ctx) => {
   function leave() { if (ref.world === OWN) workshop(); else if (ref.world < 0) calendar(ref.n); else worlds(ref.world); }
   /** Behind the title the calf solves puzzles on its own. */
   function attract() {
-    const w = Math.floor(Math.random() * (1 + Math.max(...WORLDS.map((_, i) => (progress.open(i) ? i : 0))))), n = Math.floor(Math.random() * 5);
+    const doors = WORLDS.flatMap((_, i) => (progress.open(i) ? [i] : [])), w = doors[Math.floor(Math.random() * doors.length)], n = Math.floor(Math.random() * 5);
     level = parse(WORLDS[w].levels[n]); state = level.start;
     const s = solve(level, state, { cheap: true, limit: 8000 }); demo = s ? replay(level, state, s) : []; demoWait = 1.2;
     scene.load(level, state, w, w * 40 + n); ui.night(!!LOOKS[w].night); fit();
@@ -121,7 +121,7 @@ const create: CreateGame = async (ctx) => {
     const k = Math.max(1, Math.min(Math.floor((a.w * dpr) / W), Math.floor((a.h * dpr) / H), Math.ceil(full / 150)));
     const short = Math.floor(full / k);
     if (Math.abs(short - shortNow) > 0.5) { shortNow = short; view.configure({ short }); }
-    const c = view.css;
+    const c = view.css; scene.ceiling = a.y / c;
     scene.stage.origin = [Math.round((a.x + a.w / 2) / c - (level.w * CW) / 2), Math.round((a.y + a.h / 2) / c - (level.h * CH) / 2 + (H > a.h / c ? 0 : 5))];
   }
   let shortNow = 216;
@@ -135,7 +135,7 @@ const create: CreateGame = async (ctx) => {
       queue = []; dragged = 0;
       scene.refuse(to, m.t === 'step' ? m.dir : undefined, m.t === 'turn' ? m.by : undefined); haptic('bump'); sound(to === 'bright' ? 'bright' : 'blocked');
       if (m.t === 'turn') { scene.nudge = m.by * 0.42; recoil = 0.24; }
-      if (to === 'bright' && !progress.data.told) { ui.toast(m.t === 'turn' ? 'Dann stünde das Kalb in der Sonne' : 'Da scheint die Sonne hin'); if (++scares > 3) { progress.data.told = true; progress.write(); } }
+      if (to === 'bright' && !progress.data.told) { ui.toast(m.t === 'turn' ? (state.pal === undefined ? 'Dann stünde das Kalb in der Sonne' : 'Dann stünde einer von beiden in der Sonne') : 'Da scheint die Sonne hin'); if (++scares > 3) { progress.data.told = true; progress.write(); } }
       return false;
     }
     past.push({ s: state, turns }); if (past.length > HISTORY) past.shift();
@@ -151,6 +151,7 @@ const create: CreateGame = async (ctx) => {
     const f = scene.field;
     if (m.t === 'turn') { sound('turn', [0, 2, 4, 7][state.sun] - (state.low ? 5 : 0)); haptic('tick'); }
     else if (state.filled.length > old.filled.length) { sound('splash'); haptic('thud'); } else if (state.crates.some((c, i) => c !== old.crates[i])) { sound('push'); haptic('tick'); } else if (warped(old, m)) { sound('warp'); haptic('thud'); } else sound('step');
+    if (m.t === 'step' && state.pal !== old.pal) sound('patter');
     if (f.beam.some((b, c) => b && !was.beam[c])) sound('beam');
     if (state.star && !old.star) { sound('clover'); haptic('cheer'); }
     if (state.cats.some((c, i) => c !== old.cats[i])) sound('meow');
@@ -170,6 +171,7 @@ const create: CreateGame = async (ctx) => {
     const { at, move: m } = s.steps[0];
     sound('hint'); ui.point(m?.t === 'turn' ? m.by : undefined); hint = { at, dir: m?.t === 'step' ? m.dir : null };
     const how = m?.t === 'turn' ? (m.by === 0 ? (state.low ? 'hebe die Sonne' : 'senke die Sonne') : m.by > 0 ? 'dreh die Sonne nach rechts' : 'dreh die Sonne nach links') : m ? 'schieb in Pfeilrichtung' : 'spring in die Mondpfütze';
+    if (state.pal !== undefined && m?.t === 'step') { ui.toast('Geh in Pfeilrichtung', 2.5); return; }
     ui.toast(at === state.hero ? how[0].toUpperCase() + how.slice(1) : `Geh zum Ring, dann ${how}`, 4);
   }
 

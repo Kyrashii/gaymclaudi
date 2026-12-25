@@ -10,4 +10,5 @@ export const LETTERS = [
   'Dein Bett ist aufgeschüttelt und der Kakao steht auf dem Tisch. Nur noch dieser eine Abend, mein Schatz.',
   'Jetzt weißt du ja, wie man heimkommt. Also darfst du auch mal ausreißen! Am Spiegelsee war ich als junges Kalb. Pass auf die Kristalle auf.',
   'Psst, komm mal mit hinter den Mond. Da sind Löcher, von denen nicht einmal die Sterne wissen. Wer zuletzt am Kakaotisch ist, spült!',
+  'Stell dir vor, deine kleine Schwester Flocke wollte dich suchen und ist auch heruntergekullert, mitten in die Wattewolken! Sie macht dir jeden Schritt nach. Bringt euch gut heim, ihr zwei.',
 ] as const;

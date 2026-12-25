@@ -22,6 +22,9 @@
 - Mondkalb's puzzle of the day comes from 53 fixed weeks of boards in the player's own time zone, needs no server, and past days stay open; making them up counts for the streak.
 - Mondkalb's stars unlock furniture for the moon garden: stars had no use before, and the garden is decoration only, so nobody needs them to go on.
 - Home-made Mondkalb puzzles live entirely in their link: no server, no names and no free text, so there is nothing to moderate. They earn no marks.
+- In Mondkalb's eleventh world the little sister copies each step but waits at things and at the edge of the shade. It needs no new buttons, and changing the distance between the two is the puzzle.
+- That world lies beside Mondkalb's way and opens after 20 solved levels anywhere, so people meet the new idea early instead of after ten worlds. It does not count for the moon.
+- With the sister, Mondkalb's hint shows one step at a time: where she ends up depends on every single step, so "walk to the ring" would not be enough.
 - Kullerputt draws live 3D at about a third of the screen resolution instead of sprites, because balls roll, courses tilt and the camera pans. Holes are plain data (`sim/holes`), physics is a pure 240 Hz simulation without a library.
 - Kullerputt stores one known way round every hole in `sim/solutions.json`. The solver prefers putts that still drop when slightly off. The tests replay it, the tip button and the title screen show it. After changing a hole or the physics run `node src/games/kullerputt/tools/solve.mjs [hole]`.
 - Kullerputt's cover comes from the game's own renderer (`tools/cover.mjs`), so it is not part of `npm run sprites`.
