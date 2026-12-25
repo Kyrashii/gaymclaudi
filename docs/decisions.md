@@ -253,3 +253,9 @@
 - Every Pfiffikus level hides one lost breakfast guest. Finding them counts at once, like a spoon, and they follow only for show, so nobody has to escort them.
 - The long table in Pfiffikus is an ordinary level without foes, so walking, bubbles and the way out need no second set of rules.
 - Foes popped in one go without landing pay growing sugar, at most five a foe, so chains are worth trying but no farm.
+- Madame Maulwurf is a solitaire without luck as an excuse: every table is a searched deal, and `sim/plan.test.ts` proves that three candles are possible without help. Undo is free because the crystal ball already shows the next card.
+- Madame Maulwurf: a hint costs the third candle and nothing else, so nobody gets stuck for good.
+- Madame Maulwurf: the four suits have four colours and faces, because red and black alone are hard to tell apart on a small screen.
+- Madame Maulwurf: the deals of the long night are not stored. A bot tries a few and takes one that suits the hour, so the night starts easy whatever is left in the stock.
+- Madame Maulwurf: spider with four suits is missing, the solver could not prove a single deal.
+- Madame Maulwurf draws at full device resolution with one art pixel over several device pixels, so cards can turn and glide smoothly without losing the pixel look.
