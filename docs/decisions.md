@@ -260,3 +260,9 @@
 - CSS and keyframes of a game are limited to it by the build, because Astro puts the CSS of all games on every game page. Pfiffikus and Pfotenflitzer had both picked the prefix `pf-` and styled each other.
 - Two players in Pfotenflitzer share one phone: upright they sit opposite each other and the upper half is turned round, sideways they sit next to each other. Everybody may drive everything there, and it leaves cups and records alone.
 - Rivals in Pfotenflitzer hold back after two bad races in a row, and only the loading screen hints at it. Exams, the race of the day and the knockout stay the same for everybody.
+- Madame Maulwurf is a solitaire without luck as an excuse: every table is a searched deal, and `sim/plan.test.ts` proves that three candles are possible without help. Undo is free because the crystal ball already shows the next card.
+- Madame Maulwurf: a hint costs the third candle and nothing else, so nobody gets stuck for good.
+- Madame Maulwurf: the four suits have four colours and faces, because red and black alone are hard to tell apart on a small screen.
+- Madame Maulwurf: the deals of the long night are not stored. A bot tries a few and takes one that suits the hour, so the night starts easy whatever is left in the stock.
+- Madame Maulwurf: spider with four suits is missing, the solver could not prove a single deal.
+- Madame Maulwurf draws at full device resolution with one art pixel over several device pixels, so cards can turn and glide smoothly without losing the pixel look.
