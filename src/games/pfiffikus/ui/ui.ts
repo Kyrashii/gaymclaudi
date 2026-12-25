@@ -9,9 +9,12 @@ import nacht from '../art/kanne-nacht.png?url';
 import hummel from '../art/kanne-hummel.png?url';
 import lok from '../art/kanne-lok.png?url';
 import taube from '../art/kanne-taube.png?url';
+import marmelade from '../art/kanne-marmelade.png?url';
+import fest from '../art/kanne-fest.png?url';
 import guss from '../art/kanne-guss.png?url';
 import gold from '../art/kanne-gold.png?url';
 import { BY_ID } from '../levels';
+import { gastOf } from '../levels/gaeste';
 import type { WorldId } from '../sim/level';
 import { TEAS, type TeaId } from '../sim/teas';
 import type { World } from '../sim/world';
@@ -20,7 +23,7 @@ import { ICONS, type Icon } from './icons';
 import { EXTRAS, hearts, type Climb, type Extra } from '../sim/turm';
 import { SKINS, STEAMS, type SkinId, type SteamId } from './skins';
 
-const FACE: Record<SkinId, string> = { rot, minze, delft, kupfer, rose, nacht, hummel, lok, taube, guss, gold };
+const FACE: Record<SkinId, string> = { rot, minze, delft, kupfer, rose, nacht, hummel, lok, taube, guss, gold, marmelade, fest };
 type Kid = Node | string | null | false | undefined;
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', ...kids: Kid[]): HTMLElementTagNameMap[K] {
   const e = document.createElement(tag);
@@ -48,6 +51,8 @@ export interface Actions {
   climb(fresh: boolean): void;
   choose(e: Extra): void;
   reroll(): void;
+  /** Visits the long table. */
+  table(): void;
   /** All bosses in a row; `fresh` drops a feast that was left half way. */
   feast(fresh: boolean): void;
 }
@@ -103,10 +108,11 @@ export class Ui {
     const card = el('div', 'pf-card',
       el('div', 'pf-worlds', ...WORLDS.map((w, i) => { const open = p.worldOpen(w.id), b = this.button([open ? null : icon('schloss', 0.7), w.id === world ? w.name : String(i + 1)], `pf-world${w.id === world ? ' on' : ''}${open ? '' : ' shut'}`, () => (open ? this.act.world(w.id) : this.toast(p.shut(`${w.id}-1`)!))); b.setAttribute('aria-pressed', String(w.id === world)); b.ariaLabel = w.name; return b; })),
       el('div', 'pf-level', turn(-1, 'Level davor', '‹'), el('div', '', el('small', '', label(id)), el('h3', '', shut && n === '6' ? 'Geheimes Level' : def.name),
-        shut ? el('p', 'pf-why', shut) : el('div', 'pf-marks', ...[0, 1, 2].map((i) => icon(m.spoons.includes(i) ? 'loeffel' : 'loeffel-leer')), n === '5' ? null : icon(m.clock ? 'uhr' : 'uhr-leer'), el('small', '', m.best ? clock(m.best) : `Ziel ${clock(def.par).slice(0, -2)}`))), turn(1, 'Nächstes Level', '›')),
+        shut ? el('p', 'pf-why', shut) : el('div', 'pf-marks', ...[0, 1, 2].map((i) => icon(m.spoons.includes(i) ? 'loeffel' : 'loeffel-leer')), n === '5' ? null : icon(m.clock ? 'uhr' : 'uhr-leer'), gastOf(id) ? icon(p.data.guests.includes(id) ? 'gast' : 'gast-leer') : null, el('small', '', m.best ? clock(m.best) : `Ziel ${clock(def.par).slice(0, -2)}`))), turn(1, 'Nächstes Level', '›')),
       go,
-      el('nav', 'pf-nav', this.button([icon('hagebutte'), 'Teeregal'], 'pf-small', () => this.shelf(p, id)), this.button([icon('dampf'), 'Kannen'], 'pf-small', () => this.pots(p, id)),
-        this.button([icon(p.turmOpen() ? 'turm' : 'schloss'), 'Turm'], `pf-small${p.turmOpen() ? '' : ' shut'}`, () => (p.turmOpen() ? this.turm(p, id) : this.toast('Der Turm öffnet, wenn der Toaster besiegt ist')), p.turmOpen() ? 'tap' : 'nope')));
+      el('nav', 'pf-nav four', this.button([icon('hagebutte'), 'Teeregal'], 'pf-small', () => this.shelf(p, id)), this.button([icon('dampf'), 'Kannen'], 'pf-small', () => this.pots(p, id)),
+        this.button([icon(p.turmOpen() ? 'turm' : 'schloss'), 'Turm'], `pf-small${p.turmOpen() ? '' : ' shut'}`, () => (p.turmOpen() ? this.turm(p, id) : this.toast('Der Turm öffnet, wenn der Toaster besiegt ist')), p.turmOpen() ? 'tap' : 'nope'),
+        this.button([icon('gast'), 'Tisch'], 'pf-small', () => this.act.table())));
     this.show(el('section', 'pf-map', el('header', '', this.button('Titel', 'pf-back', () => this.act.title(), 'back'), this.purse(p)), card), card);
     this.onKey = (k) => { if (k === 'ArrowLeft' || k === 'KeyA') this.act.move(-1); if (k === 'ArrowRight' || k === 'KeyD') this.act.move(1); if (k === 'Enter' || k === 'Space') go.click(); if (k === 'Escape') this.act.title(); };
   }
@@ -132,7 +138,7 @@ export class Ui {
     list.scrollTop = scroll;
   }
   private pots(p: Progress, id: string, scroll = 0) {
-    const unit = { loeffel: 'Goldlöffel', uhr: 'Uhren', turm: 'Meter im Turm', torte: 'Sieg im Boss-Büfett' }, d = p.data;
+    const unit = { loeffel: 'Goldlöffel', uhr: 'Uhren', turm: 'Meter im Turm', torte: 'Sieg im Boss-Büfett', gast: 'Gäste am Tisch' }, d = p.data;
     const again = () => { this.haptic('bump'); this.pots(p, id, list.scrollTop); };
     const pots = SKINS.map((s) => {
       const { have, need } = p.toward(s.id), open = have >= need, b = el('button', `pf-pot${d.skin === s.id ? ' on' : ''}${open ? '' : ' shut'}`, kettle(s.id), el('strong', '', open ? s.name : '???'), open ? null : el('small', '', icon(s.need, 0.7), `${have}/${need}`));
@@ -147,7 +153,7 @@ export class Ui {
       return b;
     });
     const list = el('div', 'pf-list pf-grid', ...pots, el('h3', '', 'Dampf'), ...steams);
-    this.panel('Kannen', 'Löffel, Uhren, Turm und Büfett öffnen Kannen.', p, list, id);
+    this.panel('Kannen', 'Löffel, Uhren, Gäste und der Turm öffnen Kannen.', p, list, id);
     list.scrollTop = scroll;
   }
 

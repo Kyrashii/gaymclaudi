@@ -1,5 +1,5 @@
 import { Rng } from '@kit/math';
-import { Cell, Level, T, type FoeKind, type LevelDef } from './level';
+import { Cell, Level, T, type FoeKind, type LevelDef, type Spot } from './level';
 import { BASIC, HALF, TALL, bounce, inDanger, newHero, stepHero, type Hero, type HeroEvent, type Pad, type Skills } from './hero';
 import { Terrain } from './terrain';
 import { makeBoss, type Boss } from './bosses';
@@ -14,10 +14,10 @@ export interface Puddle { x: number; y: number; w: number; life: number }
 
 export type Ev =
   | { t: HeroEvent; x: number; y: number; tiles?: number[] }
-  | { t: 'sugar' | 'lamp' | 'spoon' | 'pop' | 'squish' | 'shoot' | 'splat' | 'charge' | 'drip' | 'clank' | 'bosswake' | 'bosshit' | 'bossdown' | 'bosscast' | 'bossland' | 'beat' | 'won' | 'ouch' | 'poof' | 'back' | 'dead' | 'jet'; x: number; y: number; n?: number; kind?: string };
+  | { t: 'sugar' | 'lamp' | 'spoon' | 'pop' | 'squish' | 'shoot' | 'splat' | 'charge' | 'drip' | 'clank' | 'bosswake' | 'bosshit' | 'bossdown' | 'bosscast' | 'bossland' | 'beat' | 'won' | 'ouch' | 'poof' | 'back' | 'dead' | 'jet' | 'chain' | 'gast'; x: number; y: number; n?: number; kind?: string };
 
-export interface Snapshot { level: string; lamp: number; sugar: number[]; spoons: number[]; keys: number[]; time: number; hits: number }
-export interface Options { teas?: TeaId[]; easy?: boolean; seed?: number; from?: Snapshot | null; /** Spoons from earlier visits; they are not in the level any more. */ owned?: number[]; /** Dashes in the air, instead of what the teas say. */ dashes?: number; tower?: Tower }
+export interface Snapshot { level: string; lamp: number; sugar: number[]; spoons: number[]; keys: number[]; time: number; hits: number; bonus?: number }
+export interface Options { /** Where a lost guest sleeps. */ guest?: Spot | null; teas?: TeaId[]; easy?: boolean; seed?: number; from?: Snapshot | null; /** Spoons from earlier visits; they are not in the level any more. */ owned?: number[]; /** Dashes in the air, instead of what the teas say. */ dashes?: number; tower?: Tower }
 /** The steam tower: `boil` is how fast the flood rises, `shield` how many hits do nothing. */
 export interface Tower { boil: number; hp: number; maxHp: number; shield: number }
 /** The flood waits a moment, and never falls further behind than this. */
@@ -41,6 +41,9 @@ export class World {
   time = 0; hits = 0; falls = 0;
   lamp = -1;
   gotSugar = new Set<number>(); gotSpoons = new Set<number>();
+  /** Foes popped since the kettle last stood on something, and the sugar that brought. */
+  chain = 0; bonus = 0;
+  gotGuest = false;
   /** Sugar on its way to the hero. */
   pulled = new Map<number, { x: number; y: number; v: number }>();
   foes: Foe[] = []; shots: Shot[] = []; jets: Jet[] = []; puddles: Puddle[] = [];
@@ -66,7 +69,7 @@ export class World {
     const f = o.from;
     o.owned?.forEach((i) => this.gotSpoons.add(i));
     if (f && f.level === def.id) {
-      this.lamp = f.lamp < this.level.lamps.length ? f.lamp : -1; this.time = f.time; this.hits = f.hits;
+      this.lamp = f.lamp < this.level.lamps.length ? f.lamp : -1; this.time = f.time; this.hits = f.hits; this.bonus = f.bonus ?? 0;
       f.sugar.forEach((i) => this.gotSugar.add(i)); f.spoons.forEach((i) => this.gotSpoons.add(i));
       for (const i of f.keys) if (i < this.terrain.keys.length) { this.terrain.keys[i] = true; this.terrain.held++; }
     }
@@ -76,7 +79,8 @@ export class World {
   }
   has(t: TeaId) { return !!this.o.teas?.includes(t); }
 
-  snapshot(): Snapshot { return { level: this.def.id, lamp: this.lamp, sugar: [...this.gotSugar], spoons: [...this.gotSpoons], keys: this.terrain.keys.flatMap((k, i) => (k ? [i] : [])), time: this.time, hits: this.hits }; }
+  snapshot(): Snapshot { return { level: this.def.id, lamp: this.lamp, sugar: [...this.gotSugar], spoons: [...this.gotSpoons], keys: this.terrain.keys.flatMap((k, i) => (k ? [i] : [])), time: this.time, hits: this.hits, bonus: this.bonus }; }
+  get sugar() { return this.gotSugar.size + this.bonus; }
 
   private say(t: Extract<Ev, { n?: number }>['t'], x: number, y: number, n?: number, kind?: string) { this.events.push({ t, x, y, n, kind } as Ev); }
 
@@ -89,6 +93,7 @@ export class World {
     this.home = { ...spot }; this.homeFor = 0;
     this.hp = this.maxHp; this.safe = 0.8; this.phase = 'play'; this.since = 0;
     this.shots = []; this.jets = []; this.puddles = []; this.pulled.clear(); this.gust = 0;
+    this.chain = 0;
     this.foes = this.level.foes.map((f) => ({ kind: f.kind, x: f.x, y: f.y, vx: 0, vy: 0, face: -1, mode: 0, t: (f.x % 7) * 0.2, age: f.x * 0.13, hx: f.x, hy: f.y, up: f.up, gone: false, squash: 0 }));
     this.boss = this.def.boss && this.level.boss ? makeBoss(this.def.boss, this.level.boss.x, this.level.boss.y, { x0: this.level.last * T + 8, x1: this.level.w * T - 8, floor: this.level.boss.y }) : null;
   }
@@ -118,6 +123,7 @@ export class World {
     const near = (x: number) => { for (let y = row - 1; y <= row; y++) { const c = this.level.at(Math.floor(x / T), y); if (c === Cell.Spike || c === Cell.Liquid) return true; } return false; };
     if (h.ground && h.rides < 0 && firm(h.x - 9) && firm(h.x + 9) && !near(h.x - 14) && !near(h.x + 14) && this.terrain.flood === Infinity) { if ((this.homeFor += dt) > 0.06 && !this.level.fans.some((f) => f.hot && Math.abs(f.x - h.x) < 22)) this.home = { x: h.x, y: h.y }; } else this.homeFor = 0;
 
+    if (h.ground) this.chain = 0;
     this.collect(dt);
     this.stepFoes(dt);
     this.stepShots(dt);
@@ -141,6 +147,8 @@ export class World {
       if (Math.abs(s.x - h.x) < reach && Math.abs(s.y - 8 - cy) < reach) { if (reach > 20) this.pulled.set(i, { x: s.x, y: s.y - 8, v: 60 }); else { this.gotSugar.add(i); this.say('sugar', s.x, s.y - 8); } }
     });
     l.spoons.forEach((s, i) => { if (!this.gotSpoons.has(i) && Math.abs(s.x - h.x) < 14 && Math.abs(s.y - 8 - cy) < 16) { this.gotSpoons.add(i); this.say('spoon', s.x, s.y - 8, i); } });
+    const g = this.o.guest;
+    if (g && !this.gotGuest && Math.abs(g.x - h.x) < 15 && Math.abs(g.y - h.y) < 20) { this.gotGuest = true; this.say('gast', g.x, g.y - 12); }
     l.lamps.forEach((s, i) => { if (i > this.lamp && Math.abs(s.x - h.x) < 14 && Math.abs(s.y - h.y) < 26) { this.lamp = i; this.hp = this.maxHp; this.say('lamp', s.x, s.y); } });
   }
 
@@ -169,7 +177,7 @@ export class World {
     this.say('poof', h.x, h.y, 0, kind);
   }
 
-  private pop(f: Foe) { f.gone = true; this.say('pop', f.x, f.y - 8, 0, f.kind); }
+  private pop(f: Foe) { f.gone = true; this.say('pop', f.x, f.y - 8, 0, f.kind); if (++this.chain > 1) { const n = Math.min(5, this.chain); this.bonus += n; this.say('chain', f.x, f.y - 20, n); } }
 
   /** What happens when hero and foe meet. */
   private meet(f: Foe, w: number, tall: number) {

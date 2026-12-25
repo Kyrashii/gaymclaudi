@@ -233,3 +233,7 @@
 - Silbenfischchen: every chapter needs its own trick. The night forest got a question mark that becomes any letter once, the castle quotation marks that copy one. Both are characters in the belly string, so the solver, undo and saves work unchanged.
 - Silbenfischchen: spending an odd tile badly can make a page impossible. That is allowed, because undo is free and the hint says how many steps back the page still worked.
 - Silbenfischchen: a begun page carries a signature of its start. A page that was rewritten since then starts anew instead of resuming a state that cannot be solved.
+- The land behind Pfiffikus' levels is painted by code once per world as two 512 px strips, instead of sprites on flat bands: more detail, fewer draws, and nothing to load.
+- Every Pfiffikus level hides one lost breakfast guest. Finding them counts at once, like a spoon, and they follow only for show, so nobody has to escort them.
+- The long table in Pfiffikus is an ordinary level without foes, so walking, bubbles and the way out need no second set of rules.
+- Foes popped in one go without landing pay growing sugar, at most five a foe, so chains are worth trying but no farm.

@@ -1,5 +1,6 @@
 import type { Save } from '@kit/save';
 import { BY_ID, LEVELS } from './levels';
+import { gastOf } from './levels/gaeste';
 import type { WorldId } from './sim/level';
 import { TEAS, type TeaId } from './sim/teas';
 import type { World } from './sim/world';
@@ -12,8 +13,8 @@ export interface Turm { best: number; day: number; today: number; tries: number;
 /** The feast: all bosses in a row with one set of hearts. `stage` counts the bosses that are done. */
 export interface Feast { stage: number; hp: number; time: number; hits: number }
 export interface Torte { best: number; wins: number; run: Feast | null }
-export interface ProgressData { sugar: number; levels: Record<string, Mark>; teas: TeaId[]; cup: TeaId[]; skin: SkinId; easy: boolean; at: string; told: string[]; steams: SteamId[]; steam: SteamId; turm: Turm; torte: Torte }
-export const FRESH: ProgressData = { sugar: 0, levels: {}, teas: [], cup: [], skin: 'rot', easy: false, at: 'wiese-1', told: [], steams: ['weiss'], steam: 'weiss', turm: { best: 0, day: 0, today: 0, tries: 0, climb: null }, torte: { best: 0, wins: 0, run: null } };
+export interface ProgressData { sugar: number; levels: Record<string, Mark>; teas: TeaId[]; cup: TeaId[]; skin: SkinId; easy: boolean; at: string; told: string[]; steams: SteamId[]; steam: SteamId; turm: Turm; torte: Torte; /** Levels whose lost guest was found. */ guests: string[] }
+export const FRESH: ProgressData = { sugar: 0, levels: {}, teas: [], cup: [], skin: 'rot', easy: false, at: 'wiese-1', told: [], steams: ['weiss'], steam: 'weiss', turm: { best: 0, day: 0, today: 0, tries: 0, climb: null }, torte: { best: 0, wins: 0, run: null }, guests: [] };
 /** The tower is built anew every day. */
 export const today = (d = new Date()) => d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate();
 
@@ -52,8 +53,11 @@ export class Progress {
   after(id: string) { const i = LEVELS.findIndex((l) => l.id === id), list = [...LEVELS.slice(i + 1), ...LEVELS.slice(0, i)]; return list.find((l) => !this.mark(l.id).done && !this.shut(l.id))?.id ?? null; }
 
   spoon(id: string, i: number) { const m = this.edit(id); if (!m.spoons.includes(i)) { m.spoons.push(i); this.write(); } }
+  guest(level: string) { if (!this.data.guests.includes(level)) { this.data.guests.push(level); this.write(); } }
+  /** Everybody at the long table: guests that were found and bosses that lost. */
+  party() { return this.data.guests.length + FEAST.filter((id) => this.mark(id).done).length; }
   /** How much of what a kettle needs is there. */
-  toward(id: SkinId) { const s = SKINS.find((x) => x.id === id)!; return { have: { loeffel: this.spoons(), uhr: this.clocks(), turm: this.data.turm.best, torte: this.data.torte.wins }[s.need as 'loeffel' | 'uhr' | 'turm' | 'torte'], need: s.much }; }
+  toward(id: SkinId) { const s = SKINS.find((x) => x.id === id)!; return { have: { loeffel: this.spoons(), uhr: this.clocks(), turm: this.data.turm.best, torte: this.data.torte.wins, gast: this.party() }[s.need as 'loeffel' | 'uhr' | 'turm' | 'torte' | 'gast'], need: s.much }; }
   skinOpen(id: SkinId) { const t = this.toward(id); return t.have >= t.need; }
   /** Kettles that opened since the last look, once each. */
   private freshSkins() {
@@ -124,6 +128,7 @@ export class Progress {
     if (first && boss && WORLDS[i + 1]) news.push(`Neue Welt: ${WORLDS[i + 1].name}`);
     const bonus = `${world}-6`;
     if (!d.told.includes(bonus) && this.shut(bonus) === null) { d.told.push(bonus); if (id !== bonus) news.push(`Bonuslevel offen: ${BY_ID[bonus].name}`); }
+    if (w.gotGuest) news.push(`${gastOf(id)!.name} kommt zum Frühstück`);
     if (first && id === 'wiese-5') news.push('Neu auf der Karte: der Dampfturm');
     if (first && boss && this.feastOpen()) news.push('Neu beim Turm: das Boss-Büfett');
     news.push(...this.freshSkins());
