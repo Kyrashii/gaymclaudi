@@ -8,6 +8,8 @@ import {
 } from './sim/data';
 import { STICKERS, TROPHIES, makeWishes, wishHave, type Wish } from './sim/album';
 import { FEASTS, FEAST_LEVEL, feastCost, feastShare, medalOf } from './sim/feste';
+import { PUPILS, pocketMoney, type Pupils } from './sim/lehrlinge';
+import type { FunId } from './sim/trubel';
 import { NIGHT_GIFTS, NIGHT_LEVEL, type NightState } from './sim/nacht';
 import { FRESH_HOUSE, NAME_MAX, bakeHouse, ownsPart, partOf, type House, type PartKind } from './sim/haus';
 import { stationOpen, kitchen, type DaySetup, type DayStats } from './sim/day';
@@ -22,7 +24,7 @@ export interface Data {
   /** Counters for the goals of the place the café is at. */
   counts: Record<string, number>; reached: string[];
   tomorrow: { event: EventId; craving: DishId | null; seed: number };
-  seen: string[]; best: { coins: number; streak: number; combo: number }; totals: { served: number; coins: number; perfect: number; tops: number; magic: number; parcels: number; greeted: number; wishes: number; flawless: number }; ended: boolean;
+  seen: string[]; best: { coins: number; streak: number; combo: number }; totals: { served: number; coins: number; perfect: number; tops: number; magic: number; parcels: number; greeted: number; wishes: number; flawless: number; fun: number }; ended: boolean;
   /** What the guests would like to see on the coming day, and the stickers glued into the album. */
   wishes: Wish[]; stickers: string[]; home: boolean;
   house: House; medals: Partial<Record<PlaceId, number>>;
@@ -30,6 +32,8 @@ export interface Data {
   night: { round: number; score: number; plates: number };
   /** Evening stories already told. */
   tales: string[];
+  /** How far the cafés of the young snails are, the surprises met so far, and whether the big reunion was. */
+  pupils: Pupils; met: FunId[]; reunion: boolean;
 }
 export const FRESH: Data = {
   day: 1, coins: 40, rep: 0, place: 'wald', far: 'wald',
@@ -38,16 +42,19 @@ export const FRESH: Data = {
   up: Object.fromEntries(UPGRADE_IDS.map((u) => [u, 0])) as Data['up'], helpers: {}, team: [],
   friends: {}, gifts: [], counts: {}, reached: [],
   tomorrow: { event: 'normal', craving: null, seed: 7 },
-  seen: [], best: { coins: 0, streak: 0, combo: 0 }, totals: { served: 0, coins: 0, perfect: 0, tops: 0, magic: 0, parcels: 0, greeted: 0, wishes: 0, flawless: 0 }, ended: false,
+  seen: [], best: { coins: 0, streak: 0, combo: 0 }, totals: { served: 0, coins: 0, perfect: 0, tops: 0, magic: 0, parcels: 0, greeted: 0, wishes: 0, flawless: 0, fun: 0 }, ended: false,
   wishes: [], stickers: [], home: false,
   house: FRESH_HOUSE, medals: {},
   night: { round: 0, score: 0, plates: 0 }, tales: [],
+  pupils: {}, met: [], reunion: false,
 };
 
 export type Lock = { level: number } | { place: PlaceId } | null;
 export interface DayResult {
   sales: number; tips: number; goods: number; wages: number; net: number; rep: number; levelBefore: number; level: number;
   ranks: DishId[]; hearts: { kind: Kind; heart: number; gift: FurnitureId | null }[]; goals: Goal[]; wishes: { wish: Wish; done: boolean }[]; record: boolean; canTravel: boolean;
+  /** What the young snails sent home. */
+  pocket: number;
   /** Medal of a feast, and what a better one than before brings. */
   feast: { place: PlaceId; share: number; medal: number; best: number; prize: number; gift: FurnitureId | null } | null;
 }
@@ -116,7 +123,7 @@ export class Progress {
   /* midnight */
   get nightLock(): Lock { return this.lock({ level: NIGHT_LEVEL }); }
   /** The team sleeps at midnight, so it is only Nelke and the thumb. */
-  midnight(): DaySetup { return { ...this.setup(), seed: Math.floor(Math.random() * 1e9), event: 'normal', craving: undefined, night: true, team: [] }; }
+  midnight(): DaySetup { return { ...this.setup(), seed: Math.floor(Math.random() * 1e9), event: 'normal', craving: undefined, night: true, team: [], pupils: undefined }; }
   dawn(n: NightState): NightResult {
     const { data } = this, best = { ...data.night }, won = NIGHT_GIFTS.filter((g) => g.round <= n.round && g.round > best.round);
     data.night = { round: Math.max(best.round, n.round), score: Math.max(best.score, n.score), plates: best.plates + n.plates };
@@ -124,6 +131,21 @@ export class Progress {
     this.write(); return { round: n.round, score: n.score, plates: n.plates, best, won };
   }
   medals(place: PlaceId) { return this.data.medals[place] ?? 0; }
+
+  /* the young snails */
+  /** They turn up once the journey has moved on. Only the niece is there from the first day at home. */
+  pupilOpen(id: PlaceId) { return PLACE_ORDER.indexOf(id) < PLACE_ORDER.indexOf(this.data.far) || id === 'blueten' && this.data.far === id; }
+  pupilCost(id: PlaceId): number | null { return PUPILS[id].costs[this.data.pupils[id] ?? 0] ?? null; }
+  get canTeach() { return PLACE_ORDER.some((id) => { const c = this.pupilCost(id); return this.pupilOpen(id) && c !== null && c <= this.data.coins; }); }
+  /** Pays for the next step of a small café. Returns the new stage. */
+  teach(id: PlaceId): number {
+    const cost = this.pupilCost(id), { pupils } = this.data;
+    if (!this.pupilOpen(id) || cost === null || !this.pay(cost)) return 0;
+    pupils[id] = (pupils[id] ?? 0) + 1; this.write(); return pupils[id]!;
+  }
+  get allTaught() { return PLACE_ORDER.every((id) => this.data.pupils[id] === 3); }
+  /** Once, when the sixth café is finished. */
+  reunite(): FurnitureId | null { const { data } = this; if (data.reunion || !this.allTaught) return null; data.reunion = true; data.store.familienbild = (data.store.familienbild ?? 0) + 1; this.write(); return 'familienbild'; }
 
   /* workshop and team */
   nextStep(id: UpgradeId) { return UPGRADES[id].steps[this.data.up[id]] ?? null; }
@@ -206,7 +228,7 @@ export class Progress {
   /* days */
   setup(): DaySetup {
     const d = this.data;
-    return structuredClone({ seed: d.tomorrow.seed + d.day * 7919, day: d.day, level: this.level, place: d.place, event: d.tomorrow.event, craving: d.tomorrow.craving ?? undefined, menu: d.menu, toppings: d.toppings, served: d.served, room: d.room, up: d.up, team: d.team.map((t) => [t, d.helpers[t] ?? 1] as [HelperId, number]), friends: d.friends });
+    return structuredClone({ seed: d.tomorrow.seed + d.day * 7919, day: d.day, level: this.level, place: d.place, event: d.tomorrow.event, craving: d.tomorrow.craving ?? undefined, menu: d.menu, toppings: d.toppings, served: d.served, room: d.room, up: d.up, team: d.team.map((t) => [t, d.helpers[t] ?? 1] as [HelperId, number]), friends: d.friends, pupils: Object.fromEntries(PLACE_ORDER.filter((id) => this.pupilOpen(id)).map((id) => [id, d.pupils[id] ?? 0])), known: d.met });
   }
   plan(rng = new Rng()) {
     const { data } = this, open = (Object.keys(EVENTS) as EventId[]).filter((e) => EVENTS[e].level <= this.level && e !== data.tomorrow.event && !(e === 'hitze' && data.place === 'berg') && !(e === 'regen' && data.place === 'sterne'));
@@ -226,11 +248,12 @@ export class Progress {
   finish(s: DayStats, rng = new Rng(), left: number | null = null): DayResult {
     const { data } = this, levelBefore = this.level, wages = data.team.reduce((n, t) => n + this.wage(t), 0);
     const before = new Set(this.goals().filter((g) => g.done).map((g) => g.goal.key)), couldGo = !!this.next;
-    const takings = s.sales + s.tips, net = takings - s.goods - wages;
+    const takings = s.sales + s.tips, pocket = pocketMoney(data.pupils), net = takings - s.goods - wages + pocket;
     const feast = left === null ? null : this.judge(s, left);
     const wishes = (feast ? [] : data.wishes).map((wish) => ({ wish, done: wishHave(wish, s) >= wish.n })), granted = wishes.filter((w) => w.done);
     data.coins = Math.max(0, data.coins + net) + granted.reduce((n, w) => n + w.wish.pay, 0); data.rep = Math.max(0, data.rep + s.rep + granted.length * 3);
-    const t = data.totals, sums = { served: s.served, coins: Math.max(0, net), perfect: s.perfect, tops: s.tops, magic: s.magic, parcels: s.parcels ?? 0, greeted: s.greeted ?? 0, wishes: granted.length, flawless: Number(!s.angry && s.served > 4) };
+    const t = data.totals, sums = { served: s.served, coins: Math.max(0, net), perfect: s.perfect, tops: s.tops, magic: s.magic, parcels: s.parcels ?? 0, greeted: s.greeted ?? 0, wishes: granted.length, flawless: Number(!s.angry && s.served > 4), fun: s.fun ?? 0 };
+    data.met = [...new Set([...data.met, ...(s.met ?? [])])];
     for (const k of Object.keys(sums) as (keyof typeof sums)[]) t[k] += sums[k];
     const ranks: DishId[] = [];
     for (const [id, n] of Object.entries(s.dishes) as [DishId, number][]) { const was = data.served[id] ?? 0; data.served[id] = was + n; if (rankOf(was + n) > rankOf(was)) ranks.push(id); }
@@ -255,7 +278,7 @@ export class Progress {
     const record = data.day > 1 && takings > data.best.coins;
     data.best.coins = Math.max(data.best.coins, takings); data.best.streak = Math.max(data.best.streak, s.best); data.best.combo = Math.max(data.best.combo, s.combo ?? 0);
     data.day++; this.plan(rng); this.write();
-    return { sales: s.sales, tips: s.tips, goods: s.goods, wages, net, rep: s.rep, wishes, levelBefore, level: this.level, ranks, hearts, goals, record, canTravel: !couldGo && !!this.next, feast };
+    return { sales: s.sales, tips: s.tips, goods: s.goods, wages, pocket, net, rep: s.rep, wishes, levelBefore, level: this.level, ranks, hearts, goals, record, canTravel: !couldGo && !!this.next, feast };
   }
   /** A goal stays reached, even when the plant that made it cosy moves back to the shed. */
   keepGoals() { for (const g of this.goals()) { const id = this.goalId(g.goal); if (g.done && !this.data.reached.includes(id)) this.data.reached.push(id); } }

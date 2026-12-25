@@ -3,6 +3,8 @@ import { PLACE_ORDER, SPECIES, dish, furniture, type DishId, type PlaceId, type 
 import { CUP_LINE, STATION_ORDER, stationOpen, type Day, type DayEvent, type DaySetup, type Guest, type Quality } from '../sim/day';
 import { doorX, type Placed, type Room } from '../sim/room';
 import { FORMS, look } from '../sim/haus';
+import type { Pupils } from '../sim/lehrlinge';
+import { FUN } from '../sim/trubel';
 import { ROOF_H, TILE_H, TILE_W, WALL_H, layout, mid, slotX, type Box, type Layout } from './layout';
 import { air, bunting, heat, notes, rain, type Air } from './air';
 import { TOP } from './tops';
@@ -13,6 +15,8 @@ const C = Object.fromEntries(Object.entries({
 }).map(([k, v]) => [k, rgb(v)])) as Record<string, Rgb>;
 const DRINK: Partial<Record<DishId, Rgb>> = { kaffee: rgb('#7a4a32'), kakao: rgb('#a0623f'), tee: rgb('#eaa93f'), limo: rgb('#ffd84f'), lampion: rgb('#f39a3c'), punsch: rgb('#c22f48'), mondmilch: rgb('#cfd2ff'), nektar: rgb('#ffd35e') };
 const BATTER: Partial<Record<DishId, Rgb>> = { pudding: rgb('#f8dc8c'), shake: rgb('#ee8fb4'), eis: rgb('#fff0d0'), mochi: rgb('#ffd3e0'), schneeeis: rgb('#d8f0ff'), galaxie: rgb('#7a62d8'), regenbogen: rgb('#ffc4dc') };
+
+const RAIL = ['kelle', 'pfanne', 'kraut', 'topf', 'tuch', 'zwiebel', 'heber', 'pfanne', 'kraut'];
 
 interface Mood { sky: [string, string, string]; dusk: [string, string, string]; ground: string; day: Rgb; night: Rgb }
 const MOOD: Record<PlaceId, Mood> = {
@@ -38,6 +42,8 @@ export interface Scene {
   edit?: { item: Placed; ok: boolean; skip: number } | null;
   /** Finger on a dish button or jar. */
   pressed?: string | null; hold?: { plate: number; t: number } | null; hint?: { x: number; y: number } | null;
+  /** Fireworks for the reunion. */
+  party?: boolean;
 }
 
 export class View {
@@ -155,13 +161,39 @@ export class View {
       case 'life': this.shake = 3; this.say('Ein Leben weg', this.l.roomX, this.oy + 20, C.red); break;
       case 'dozed': { const p = this.guestAt(e.guest, day); this.say('Zzz … macht nichts', p.x, p.y - 44, C.cream); break; }
       case 'greet': { const p = this.guestAt(e.guest, day); this.hop.set(e.guest, 1); this.bits.push({ kind: 'sprite', sprite: 'herz', x: p.x + 9, y: p.y - 26, vx: 5, vy: -24, g: 10, t: 0, life: 0.9, size: 0.7 }); break; }
+      case 'fun': if (e.id === 'hickser') this.hick = 1; break;
+      case 'hick': this.hick = 1; this.say('Hicks!', this.peek.x - 26, this.peek.y + 4, C.cream); break;
+      case 'funTap': {
+        if (e.id === 'hickser') { this.stroke(); break; }
+        if (!day.s.fun) break;
+        const p = this.funAt(day, e.bit); this.spark(p.x, p.y - 4, 7, 'funkel', 44); this.bits.push({ kind: 'sprite', sprite: 'herz', x: p.x, y: p.y - 14, vx: 0, vy: -24, g: 10, t: 0, life: 0.8, size: 0.7 }); break;
+      }
+      case 'funDone': {
+        const q = e.id === 'hickser' ? this.peek : this.tile(e.x, e.y), x = clamp(q.x, 34, l.W - 34), y = Math.max(q.y, l.roomTop + 44);
+        this.say(FUN[e.id].done, x, y - 16, C.gold); this.spark(x, y, 16, e.id === 'schnuppe' ? 'stern' : 'funkel', 70);
+        for (let i = 0; i < 5; i++) this.flights.push({ x0: x, y0: y, x1: this.purse.x, y1: this.purse.y, lift: 8 + i * 4, t: 0, dur: 0.5, wait: 0.15 + i * 0.05, draw: (px, py) => this.put('taler', px, py, { sx: 0.8, sy: 0.8 }, 'idle', this.time + i * 0.2), done: i === 4 ? () => this.onCoin(e.pay) : undefined });
+        break;
+      }
+      case 'funMissed': { const q = this.tile(e.x, e.y); if (e.id === 'schnuppe' || e.id === 'falter') this.spark(clamp(q.x, 10, l.W - 10), Math.max(q.y, l.roomTop + 44), 5, 'funkel', 24); break; }
       case 'nope': if (e.tray !== undefined) this.pop(`no-${e.tray}`); if (e.st) this.pop(`no-${e.st}`); break;
       case 'toss': if (e.tray >= 0 && play) { const p = mid(l.plates[e.tray]); for (let i = 0; i < 5; i++) this.puff(p.x, p.y); } break;
     }
   }
   /** Hearts from Zimta when somebody strokes her head. */
-  stroke() { const { x, y } = this.zimta; this.nuzzle = 1; for (let i = 0; i < 4; i++) this.bits.push({ kind: 'sprite', sprite: 'herz', x: x - 10 + i * 7, y: y - 24, vx: (i - 1.5) * 9, vy: -28, g: 14, t: -i * 0.06, life: 1, size: 0.8 }); }
+  stroke() { const { x, y } = this.bend > 0 ? this.peek : this.zimta; this.nuzzle = 1; for (let i = 0; i < 4; i++) this.bits.push({ kind: 'sprite', sprite: 'herz', x: x - 10 + i * 7, y: y - 24, vx: (i - 1.5) * 9, vy: -28, g: 14, t: -i * 0.06, life: 1, size: 0.8 }); }
   poke(i: number, p: { x: number; y: number }) { this.pop(`item-${i}`); this.spark(p.x, p.y, 5, 'funkel', 30); }
+  /** Where the thing with this number is on the screen; never under the clock. */
+  funAt(day: Day, i: number) { const f = day.s.fun!, b = f.bits[i]; if (f.id === 'hickser') return this.peek; const q = this.tile(b.x, b.y); return { x: q.x, y: f.id === 'schnuppe' || f.id === 'ballon' ? Math.max(q.y, this.l.roomTop + 44) : q.y }; }
+  /** The nearest surprise under a thumb, or -1. */
+  funNear(x: number, y: number, day: Day) {
+    let best = -1, d = 27;
+    day.s.fun?.bits.forEach((b, i) => { if (b.got) return; const q = this.funAt(day, i), up = day.s.fun!.id === 'kueken' ? 2 : day.s.fun!.id === 'elster' ? 8 : day.s.fun!.id === 'ballon' ? 12 : 0, n = Math.hypot(q.x - x, q.y - up - y); if (n < d) { d = n; best = i; } });
+    return best;
+  }
+  private hick = 0;
+  /** Her head as far as it is in sight: above a deep room it bends down over the roof. */
+  private get peek() { return { x: this.zimta.x, y: Math.max(this.zimta.y, this.l.roomTop + 94) }; }
+  private bend = 0; private hat: PlaceId = 'wald';
   zimta = { x: 0, y: 0 }; private nuzzle = 0; private post = 0; private hop = new Map<number, number>();
   private hidden = new Map<number, number>();
   private hide(id: number, s: number) { this.hidden.set(id, s); }
@@ -171,16 +203,19 @@ export class View {
   draw(scene: Scene, dt: number) {
     const { r } = this, { day, mode } = scene, room = day.setup.room;
     this.time += dt; this.showKitchen = mode === 'play';
+    this.hick = Math.max(0, this.hick - dt * 2.6); if (scene.party && Math.random() < dt * 2.2) { const x = Math.random() * this.l.W, y = 40 + Math.random() * this.l.H * 0.3; this.spark(x, y, 16, Math.random() < 0.5 ? 'stern' : Math.random() < 0.5 ? 'herz' : 'funkel', 80); }
     this.nuzzle = Math.max(0, this.nuzzle - dt * 0.9); this.post = Math.max(0, this.post - dt);
     for (const m of [this.pops, this.hidden, this.flips, this.hop] as Map<unknown, number>[]) for (const [k, v] of m) { const n = v - dt * (m === this.hidden ? 1 : m === this.flips ? 3.4 : m === this.hop ? 1.6 : 5); if (n <= 0) m.delete(k); else m.set(k, n); }
     this.shake = damp(this.shake, 0, 9, dt); this.joy = Math.max(0, this.joy - dt); this.flashMagic = Math.max(0, this.flashMagic - dt * 1.6);
     const l = this.l, covered = scene.covered ?? 0, floorY = mode === 'play' ? l.floorY : Math.round(Math.min(l.H - covered - 8, l.H - covered - (l.H - covered - l.roomTop - room.d * TILE_H - WALL_H - ROOF_H) * 0.28));
     const cx = mode === 'play' ? l.roomX : l.portrait ? l.W / 2 : l.roomX;
-    this.ox = Math.round(cx - (room.w * TILE_W) / 2 + Math.sin(this.time * 71) * this.shake); this.oy = Math.round(floorY - room.d * TILE_H + Math.cos(this.time * 83) * this.shake);
+    this.ox = Math.round(cx - (room.w * TILE_W) / 2 + Math.sin(this.time * 71) * this.shake); this.oy = Math.round(floorY - room.d * TILE_H + Math.cos(this.time * 83) * this.shake - Math.abs(Math.sin(this.hick * Math.PI)) * 4);
+    this.bend = clamp(this.bend + (mode === 'play' && day.s.fun?.id === 'hickser' && this.oy - WALL_H - 34 < l.roomTop + 46 ? dt : -dt) * 3);
     // Morning is bright, the lamps take over in the evening.
     const late = mode === 'play' && !!day.s.night, p = late ? 0.72 : mode === 'play' ? clamp(day.s.time / day.s.length) : 0.42, dusk = late ? 1 : ease.inOut(clamp((p - 0.6) / 0.4)), mood = MOOD[scene.place];
     r.begin(0, 0);
     this.sky(scene.place, dusk, p, mode === 'world' ? l.H - covered : this.oy - 14, mode === 'world', mode === 'play' ? day.setup.event : 'normal', mode === 'play' && !!day.setup.feast, late);
+    this.pupils(day.setup.pupils ?? {}, scene.place, mode === 'world', mode === 'world' ? l.H - covered : this.oy - 14, scene.party);
     if (mode !== 'world') { this.building(room, scene.place, day, mode === 'play'); this.inside(scene); }
     const lamp = 0.25 + dusk * 0.75;
     if (mode !== 'world') {
@@ -188,7 +223,7 @@ export class View {
       for (const it of room.items) { const { light, w, d } = furniture(it.id); if (light) { const q = this.tile(it.x + w / 2 - 0.5, d ? it.y + d / 2 - 0.5 : -0.6); r.light(q.x, q.y - light[2] - (d ? 0 : 8), light[1] * (0.96 + Math.sin(this.time * 7 + it.x) * 0.03), rgb(light[0]), it.id === 'fenster' ? 0.5 * (1 - dusk) : lamp, 0.5); } }
     }
     if (mode === 'play') r.onTop(() => { this.kitchen(scene); });
-    r.onTop(() => { if (mode !== 'world') this.bubbles(scene); this.flying(dt); this.particles(dt); if (scene.hint) this.hand(scene.hint); });
+    r.onTop(() => { if (mode !== 'world') this.bubbles(scene); if (mode === 'play') this.surprise(day); this.flying(dt); this.particles(dt); if (scene.hint) this.hand(scene.hint); });
     if (day.s.magic > 0 && mode === 'play') r.onTop(() => { const a = 0.05 + Math.sin(this.time * 6) * 0.02; r.rectAt(0, 0, l.W, l.H, C.gold, a); if (Math.random() < 0.4) this.bits.push({ kind: 'sprite', sprite: 'funkel', x: Math.random() * l.W, y: Math.random() * l.kitchen.y, vx: 0, vy: 14, g: 0, t: 0, life: 0.8, size: 0.9 }); }, true);
     if (this.flashMagic > 0) r.onTop(() => r.rectAt(0, 0, l.W, l.H, C.gold, this.flashMagic * 0.6), true);
     const ambient = mix(mood.day, mood.night, mode === 'play' && day.rule?.dark ? 1 : dusk);
@@ -207,15 +242,24 @@ export class View {
     for (let i = 0; i < n; i++) this.put(name, l.W / 2 + (i - (n - 1) / 2) * 270, base + 2, { flip: Math.abs(i - (n - 1) / 2) % 2 === 1 });
     air({ ...this.air(dusk), H: base }, place, event, feast);
   }
+  /** On the title they all crawl past; behind the café only the one who lives here. */
+  private pupils(all: Pupils, place: PlaceId, world: boolean, base: number, party = false) {
+    const list = PLACE_ORDER.filter((id) => all[id] !== undefined && (world || id === place)), { W } = this.l, gap = 58, span = Math.max(W + 80, list.length * gap + 30);
+    list.forEach((id, i) => {
+      const x = ((((this.time * (party ? 9 : 5) - i * gap + W * 0.72) % span) + span) % span) - 40, y = Math.round(base + (party ? 48 + (i % 2) * 5 : world ? (this.l.portrait ? 1 : 16) + (i % 2) * 4 : 22));
+      this.r.disc(x + 1, y, 26, 4, C.shade, 0.16); this.put(`kl-${id}-${all[id]}`, x, y - (party ? Math.abs(Math.sin(this.time * 5 + i)) * 4 : 0), {}, 'idle', this.time + i * 0.3);
+    });
+  }
   private air(dusk: number): Air { return { r: this.r, W: this.l.W, H: this.showKitchen && this.l.portrait ? this.l.kitchen.y : this.l.H, time: this.time, dusk, put: (n, x, y, o) => this.put(n, x, y, o) }; }
 
   private building(room: Room, place: PlaceId, day: Day, open_: boolean) {
     const { r, ox, oy } = this, w = room.w * TILE_W, h = room.d * TILE_H, roof = oy - WALL_H;
     // The café sits in Zimta's shell; her head looks over the roof.
     this.put('haus', ox + w * 0.42, roof + 44, {});
+    this.hat = room.hat ?? place;
     const nod = Math.sin(this.time * 1.4) * 1.5;
     this.zimta = { x: ox + w - 24, y: roof - 34 };
-    this.put(`z-${room.hat ?? place}`, ox + w - 24 + Math.sin(this.nuzzle * 18) * this.nuzzle * 3, roof - 34 + nod + (day.s.magic > 0 ? Math.sin(this.time * 12) * 3 : 0), {});
+    if (!this.bend) this.put(`z-${room.hat ?? place}`, ox + w - 24 + Math.sin(this.nuzzle * 18) * this.nuzzle * 3, roof - 34 + nod - Math.abs(Math.sin(this.hick * Math.PI)) * 9 + (day.s.magic > 0 ? Math.sin(this.time * 12) * 3 : 0), {});
     const { event, team, feast } = day.setup, sky = this.air(0);
     if (team.some(([t]) => t === 'musik')) { this.put('musik', ox + 26, roof + 3, {}, 'work'); notes(sky, ox + 26, roof - 22); }
     r.rectAt(ox - 5, roof, w + 10, h + WALL_H + 4, rgb('#7a4a38')); r.rectAt(ox - 4, roof, 2, h + WALL_H + 3, rgb('#cf9563'));
@@ -249,6 +293,12 @@ export class View {
     for (const p of items) { const f = furniture(p.id); if (f.at !== 'floor') continue; list.push({ y: p.y + f.d - 1, draw: () => { const q = this.tile(p.x + f.w / 2 - 0.5, p.y + f.d - 1); r.disc(q.x, q.y + 6, (f.w * TILE_W) / 2 - 2, 5, C.shade, 0.13); this.item(p, nudge(p)); } }); }
     if (edit && furniture(edit.item.id).at === 'floor') { const f = furniture(edit.item.id), e = edit; list.push({ y: e.item.y + f.d - 0.9, draw: () => { const q = this.tile(e.item.x - 0.5, e.item.y - 0.5); r.rectAt(q.x, q.y, f.w * TILE_W, f.d * TILE_H, e.ok ? C.green : C.red, 0.5); this.item(e.item, e.ok ? {} : { tint: C.red, flash: 0.45 }); } }); }
     for (const g of day.s.guests) list.push({ y: g.y + 0.1, draw: () => this.guest(g, day) });
+    const fun = day.s.fun;
+    // Small visitors stay in front of tables and shelves, or nobody would ever find them.
+    if (fun?.id === 'kueken' || fun?.id === 'elster') for (const [i, b] of fun.bits.entries()) list.push({ y: 50 + b.y, draw: () => {
+      const q = this.tile(b.x, b.y), fade = clamp((b.y + 1.1) * 4), small = fun.id === 'kueken', hop = Math.abs(Math.sin(this.time * (b.got ? 12 : 6) + i)) * (b.got ? 5 : small ? 1 : 2), look = this.f(fun.id, 'walk', this.time + i * 0.2, b.heading);
+      r.disc(q.x, q.y + 6, small ? 5 : 8, 3, C.shade, 0.2 * fade); r.spriteAt(look.frame, q.x, q.y + 7 - hop, { flip: look.flip, alpha: fade }); if (fun.loot) this.put('taler', q.x + (Math.cos(b.heading) >= 0 ? 7 : -7), q.y - 9 - hop, { sx: 0.8, sy: 0.8 });
+    } });
     const w = day.s.waiter;
     if (w) list.push({ y: w.y + 0.12, draw: () => {
       const q = this.tile(w.x, w.y), moving = w.i < w.path.length, look = this.f('kellner', moving ? 'walk' : 'idle', this.time * 1.3, moving || w.job ? w.heading : Math.PI / 2);
@@ -273,12 +323,31 @@ export class View {
     r.spriteAt(look.frame, q.x + (cross ? Math.round(Math.sin(this.time * 30)) : 0) + face, q.y + 2 - (face === 0 ? 2 : 0), { flip: look.flip, tint: cross ? [1, 0.8, 0.78] : undefined });
   }
 
+  /** Surprises in the air, and an arrow over everything that wants a tap. */
+  private surprise(day: Day) {
+    const { r } = this, f = day.s.fun;
+    if (this.bend > 0) { const k = ease.inOut(this.bend); this.put(`z-${this.hat}`, this.zimta.x + Math.sin(this.nuzzle * 18) * this.nuzzle * 3, lerp(this.zimta.y, this.peek.y, k) + Math.sin(this.time * 1.4) * 1.5 - Math.abs(Math.sin(this.hick * Math.PI)) * 9); }
+    if (!f) return;
+    f.bits.forEach((b, i) => {
+      if (b.got) return;
+      const q = this.funAt(day, i), t = this.time; let up = 18;
+      if (f.id === 'falter') { this.put('goldfalter', q.x, q.y); if (Math.random() < 0.25) this.bits.push({ kind: 'sprite', sprite: 'funkel', x: q.x, y: q.y + 4, vx: 0, vy: 8, g: 0, t: 0, life: 0.7, size: 0.5 }); }
+      if (f.id === 'ballon') { this.put('ballon-0', q.x, q.y + 6, { sx: 1.25, sy: 1.25 }); up = 38; }
+      if (f.id === 'schnuppe') { for (let n = 1; n < 16; n++) r.rectAt(Math.round(q.x - n * 3.4), Math.round(q.y - n * 1.1), 3, n < 6 ? 2 : 1, C.gold, (1 - n / 16) * 0.8); r.disc(q.x, q.y, 11, 11, C.gold, 0.28); this.put('stern', q.x, q.y, { sx: 1 + Math.sin(t * 12) * 0.12, sy: 1 }); up = 15; }
+      if (f.id === 'hickser') up = 34; if (f.id === 'elster') up = 28;
+      const y = Math.round(q.y - up - Math.abs(Math.sin(t * 6 + i)) * 3), x = Math.round(q.x);
+      for (const [o, c] of [[1, C.line], [0, C.gold]] as const) { r.rectAt(x - 2 - o, y - 5 - o, 5 + o * 2, 5 + o * 2, c); for (let k = 0; k < 6; k++) r.rectAt(x - 5 + k - o, y + k, 11 - k * 2 + o * 2, 1 + o, c); }
+    });
+  }
+
   private bubbles({ day, mode }: Scene) {
     const { r } = this, ready = new Set<number>();
     if (mode === 'play') for (const [i, g] of day.assignment()) if (same(day.s.tray[i]!.tops, g.tops) && day.readable(g)) ready.add(g.id);
     for (const g of day.s.guests) {
       const q = this.tile(g.x, g.y);
       if (g.phase === 'think') { const n = 1 + (Math.floor(this.time * 5) % 3); this.pad(q.x - 8, q.y - 40, 16, 9, C.paper); for (let i = 0; i < n; i++) r.rectAt(Math.round(q.x) - 5 + i * 4, Math.round(q.y) - 36, 2, 2, C.line); continue; }
+      // Between two bites somebody has something to say.
+      if (g.phase === 'eat') { const k = (this.time + g.id * 1.9) / 2.4, n = Math.floor(k), s = hash2(g.id, n), u = k - n; if (s < 0.34 && u < 0.55) { const z = Math.round(Math.min(1, u * 14) * 3), icon = s < 0.1 ? 'herz' : s < 0.16 ? 'stern' : s < 0.24 ? 'herz' : `m-${g.dish}`, small = icon[0] !== 'm' ? 0.75 : 0.9; this.pad(q.x + 3, q.y - 37 - z, 15, 13, C.paper); r.rectAt(Math.round(q.x) + 5, Math.round(q.y) - 23 - z, 3, 2, C.paper); this.put(icon, q.x + 10.5, q.y - 30 - z + (icon[0] === 'm' ? 4 : 0), { sx: small, sy: small }); } }
       if (g.phase !== 'wait') { if (g.friend && g.phase === 'in') this.put('herz', q.x, q.y - 34, { sx: 0.7, sy: 0.7 }); continue; }
       const on = ready.has(g.id), y = q.y - 45 - (on ? Math.abs(Math.sin(this.time * 6)) * 3 : 0), share = g.left / g.max;
       r.rectAt(Math.round(q.x) - 1, Math.round(y) + 19, 3, 3, C.line); this.pad(q.x - 10, y, 20, 19, on ? rgb('#ffe9a0') : C.paper); r.rectAt(Math.round(q.x) - 1, Math.round(y) + 18, 3, 2, on ? rgb('#ffe9a0') : C.paper);
@@ -300,6 +369,8 @@ export class View {
     this.box({ x: full.x, y: l.tickets.y, w: full.w, h: 4 }, C.woodDark); this.box({ x: full.x, y: l.tickets.y, w: full.w, h: 1 }, C.counterHi);
     const cy = l.tray.y + l.tray.h - 9; this.box({ x: full.x, y: cy, w: full.w, h: l.H - cy }, C.counterLo); this.box({ x: full.x, y: cy, w: full.w, h: 2 }, C.counterHi);
     for (let y = cy + 12; y < l.H; y += 13) this.box({ x: full.x, y, w: full.w, h: 1 }, C.wood, 0.5);
+    // Pans and herbs hang on the rail; the order slips cover them when it gets busy.
+    for (let i = 0; i < RAIL.length && 16 + i * 29 < full.w - 8; i++) { const a = Math.sin(this.time * 0.9 + i * 1.7) * 0.6; this.put(`rg-${RAIL[i]}`, full.x + 16 + i * 29 + a, l.tickets.y + 5); }
     this.slips(scene); this.parcel(scene); this.chef(scene);
     this.trayRow(scene);
     const wanted = new Set<ToppingId>(); for (const [i, g] of day.assignment()) if (day.readable(g)) for (const t of g.tops) if (!s.tray[i]!.tops.includes(t)) wanted.add(t);

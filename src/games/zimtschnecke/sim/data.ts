@@ -218,6 +218,7 @@ export const FURNITURE = {
   tassenbrett: { name: 'Tassenbrett', at: 'wall', w: 2, d: 0, cosy: 4, style: 'wald', cost: 90, level: 4 },
   kuckuck: { name: 'Flinks Kuckucksuhr', at: 'wall', w: 1, d: 0, cosy: 6, style: 'berg', cost: 0, level: 1, gift: true },
   urkunde: { name: 'Fünf-Sterne-Urkunde', at: 'wall', w: 1, d: 0, cosy: 10, cost: 0, level: 1, gift: true },
+  familienbild: { name: 'Bild von allen sieben', at: 'wall', w: 2, d: 0, cosy: 40, cost: 0, level: 1, gift: true },
   rettungsring: { name: 'Rettungsring', at: 'wall', w: 1, d: 0, cosy: 4, style: 'bucht', cost: 120, level: 7, place: 'bucht' },
   fischernetz: { name: 'Fischernetz', at: 'wall', w: 2, d: 0, cosy: 6, style: 'bucht', cost: 200, level: 8, place: 'bucht' },
   lampions: { name: 'Lampions', at: 'wall', w: 2, d: 0, cosy: 7, style: 'stadt', cost: 320, level: 10, place: 'stadt', light: ['#ff8a5c', 80, 0] },

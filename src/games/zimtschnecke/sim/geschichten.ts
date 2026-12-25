@@ -1,7 +1,7 @@
 /** Little scenes after closing time. Two regulars who both like the café get to know each other. */
-import type { Kind } from './data';
+import type { Kind, PlaceId } from './data';
 
-export interface Line { who: 'nelke' | 'zimta' | Kind; text: string }
+export interface Line { who: 'nelke' | 'zimta' | Kind | `kl-${PlaceId}-${number}`; text: string }
 /** `hearts` is how many each of the two needs. */
 export interface Tale { id: string; name: string; who: [Kind, Kind]; hearts: number; lines: Line[] }
 const tale = (id: string, name: string, who: [Kind, Kind], hearts: number, lines: [Line['who'], string][]): Tale => ({ id, name, who, hearts, lines: lines.map(([w, text]) => ({ who: w, text })) });

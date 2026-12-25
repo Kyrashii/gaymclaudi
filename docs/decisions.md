@@ -270,3 +270,6 @@
 - Kullerputt: a stored putt may carry the ticks on which treats were used. Solutions, cup rivals and the slow motion after a hole all replay the same way, no video or positions are kept.
 - Kullerputt: the title menu grows with the first holes played instead of showing eight tiles to a newcomer. Players from before see everything.
 - Kullerputt: the small plans on the hole cards are drawn by `tools/charts.mjs` into `art/plans.png`. Run it after changing a hole.
+- Surprises in Café Zimtschnecke use their own random numbers, so they never change who comes to eat, and missing one costs at most the coins the magpie carries.
+- The young snails in Café Zimtschnecke cost coins only and need no level: they are what late coins are for, and all six together end the story without ending the game.
+- Their help at home does not count at midnight, so night records stay comparable.
