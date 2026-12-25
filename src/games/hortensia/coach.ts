@@ -2,6 +2,7 @@ import { CHESTS } from './sim/data';
 import type { Game } from './sim/game';
 import type { Ui } from './ui/ui';
 import type { Cave } from './view/cave';
+import type { MineView } from './view/mine';
 
 const TIPS: { id: string; text: string; when(g: Game, c: Cave): boolean; seconds: number }[] = [
   { id: 'geroell', text: 'Legst du neben Geröll etwas zusammen, bröckelt es weg. Darunter liegen Sachen!', when: (g) => g.s.stats.wishes >= 2 && g.s.stats.wishes < 8, seconds: 7 },
@@ -9,6 +10,8 @@ const TIPS: { id: string; text: string; when(g: Game, c: Cave): boolean; seconds
   { id: 'ei', text: 'Ein Drachenei! Vier Stufen, dann schlüpft jemand.', when: (g) => !!g.s.seen.ei, seconds: 6 },
   { id: 'funke', text: 'Leg den Glutfunken auf eine Fundsache. Sie wird sofort eine Stufe schöner.', when: (g) => g.board.cells.some((c) => c?.k === 'funke'), seconds: 6 },
   { id: 'schere', text: 'Die Zauberschere macht aus einer Fundsache zwei kleinere.', when: (g) => g.board.cells.some((c) => c?.k === 'schere'), seconds: 6 },
+  { id: 'doppelt', text: 'Zweimal auf dieselbe Sache tippen, und ihr nächster Zwilling kommt von selbst dazu.', when: (g) => g.s.stats.merges > 30, seconds: 7 },
+  { id: 'feuer', text: 'Da will jemand Feuer sehen! Tipp den Gast an, dann steht da, wie es geht.', when: (g) => g.s.wishes.some((w) => w?.glow), seconds: 7 },
   { id: 'ausbau', text: 'Du kannst eine Truhe ausbauen. Dann findest du gleich schönere Sachen.', when: (g) => CHESTS.some((_, i) => g.chestOpen(i) && g.chestCost(i) !== null && g.chestCost(i)! <= g.s.taler), seconds: 6 },
 ];
 let now: { id: string; until: number } | null = null;
@@ -36,4 +39,17 @@ export function coach(g: Game, c: Cave, ui: Ui, said: string[]) {
     if (now) text = TIPS.find((t) => t.id === now!.id)!.text;
   }
   ui.coach(text); ui.glow(glow);
+}
+
+const DEEP: { id: string; text: string; when(m: MineView): boolean; done(m: MineView): boolean }[] = [
+  { id: 'lore', text: 'In der Lore liegen Funde. Zieh sie dahin, wo du sie brauchst!', when: (m) => m.depth === 1, done: (m) => m.dig.s.drawn > 2 },
+  { id: 'graben', text: 'Zusammenlegen bricht das Geröll ringsum. Leg den Schatz mit dem goldenen Rand frei!', when: (m) => m.depth === 1 && m.dig.s.drawn > 2, done: (m) => m.dig.s.drawn > 7 },
+  { id: 'schieben', text: 'Schieben kostet nichts. Such dir die beste Stelle, bevor du zusammenlegst.', when: (m) => m.depth === 2, done: (m) => m.dig.s.drawn > 4 },
+  { id: 'sprengen', text: 'Fels sprengt nur eine Glut mit drei Gliedern. Sie trifft auch schräg.', when: (m) => m.depth === 3, done: (m) => m.dig.s.drawn > 5 },
+];
+/** The first digs explain themselves too. */
+export function coachMine(m: MineView, ui: Ui, said: string[]) {
+  const t = ui.blocked ? undefined : DEEP.find((x) => !said.includes(x.id) && x.when(m));
+  if (t?.done(m)) said.push(t.id);
+  ui.coach(t && !t.done(m) && !m.dig.solved ? t.text : null);
 }

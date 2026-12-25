@@ -55,7 +55,7 @@ export class Cave {
   constructor(private o: CaveHost) {
     this.field = new Field(o.game.board, {
       fx: o.fx, look: (s) => this.look(s), sound: (n, p) => o.sound(n, n === 'legte' ? (p! - 2) * 2 : n === 'glut' ? p! * 3 : 0), haptic: o.haptic,
-      act: (a, b) => this.act(a, b), tap: (i) => this.tap(i), give: (i, x, y) => this.give(i, x, y),
+      quick: true, act: (a, b) => this.act(a, b), tap: (i) => this.tap(i), give: (i, x, y) => this.give(i, x, y),
     });
     this.guests = o.game.s.wishes.map((w) => w && { who: w.who, t: 9, gone: 0, happy: 0 });
   }
@@ -103,6 +103,7 @@ export class Cave {
     const { game } = this.o, l = this.l, slot = l.guests.findIndex((g) => Math.abs(g.x - x) < 26 && y > g.y - 74 && y < g.y + 8);
     if (slot >= 0 && game.s.wishes[slot]) {
       const w = game.s.wishes[slot]!, it = game.board.cells[i]!;
+      if (w.glow) { this.o.toast(`Hier ist Feuer gewünscht: eine Kettenglut mit ${w.glow} Gliedern.`); return false; }
       if (!w.need.some((n) => n.k === it.k && n.l === it.l)) { this.o.toast('Das ist lieb, aber gewünscht war etwas anderes.'); return false; }
       if (!game.ready(slot)) { this.o.toast('Da fehlt noch etwas.'); return false; }
       this.serve(slot); return true;
@@ -297,18 +298,24 @@ export class Cave {
   private wish(r: Renderer, g: Guest, i: number) {
     const { game } = this.o, w = game.s.wishes[i], p = this.l.guests[i];
     if (!w || w.who !== g.who) return;
-    const found = game.match(w), ready = found.every((x) => x !== null), n = w.need.length, bw = n * 20 + 4, pop = ease.back(clamp((g.t - 0.55) / 0.25)), bob = ready ? Math.round(Math.abs(Math.sin(this.time * 4)) * -2) : 0;
+    const found = game.match(w), ready = game.ready(i), n = w.need.length, bw = w.glow ? 38 : n * 20 + 4, pop = ease.back(clamp((g.t - 0.55) / 0.25)), bob = ready ? Math.round(Math.abs(Math.sin(this.time * 4)) * -2) : 0;
     if (pop < 0.3) return;
     const x = this.l.wide ? p.x + 20 + bw / 2 : p.x, y = this.l.wide ? p.y - 8 : p.y - (this.l.tight ? 40 : 43) + bob, edge = this.l.tight && i === 2 ? 14 : 2;
     if (this.l.wide) { box(r, x - bw / 2, y - 23 + bob, bw, 23, ready ? MINT : CREAM); r.rectAt(x - bw / 2 - 3, y - 12 + bob, 3, 3, INK); r.rectAt(x - bw / 2 - 2, y - 12 + bob, 3, 2, ready ? MINT : CREAM); }
     else { const over = Math.max(0, x + bw / 2 + edge - this.l.W); bubble(r, x, y, bw, 23, ready ? MINT : CREAM, -over); }
     const y0 = this.l.wide ? y - 11 + bob : y - 15, shift = this.l.wide ? 0 : -Math.max(0, x + bw / 2 + edge - this.l.W);
+    if (w.glow) {
+      const f = this.look('z-glut'), z = r.atlas.size(f), flick = 1 + 0.06 * Math.sin(this.time * 11 + i);
+      r.spriteAt(f, Math.round(x + shift - 9 + z.ox - z.w / 2), Math.round(y0 + z.oy - z.h / 2), { sy: flick });
+      if (ready) this.tick(r, x + shift + 9, y0); else r.text(`${w.glow}×`, Math.round(x + shift + 9), Math.round(y0), { color: INK, shadow: null, screen: true });
+    }
     w.need.forEach((q, j) => {
       const f = this.look(`m-${q.k}-${q.l}`), z = r.atlas.size(f), cx = x + shift + (j - (n - 1) / 2) * 20;
       r.spriteAt(f, Math.round(cx + z.ox - z.w / 2), Math.round(y0 + z.oy - z.h / 2));
-      if (found[j] !== null) { const cx2 = Math.round(cx + 5), cy = Math.round(y0 + 5); r.disc(cx2, cy, 5, 5, WHITE); r.disc(cx2, cy, 4, 4, LEAF); r.rectAt(cx2 - 2, cy, 1, 1, WHITE); r.rectAt(cx2 - 1, cy + 1, 1, 1, WHITE); r.rectAt(cx2, cy, 1, 1, WHITE); r.rectAt(cx2 + 1, cy - 1, 1, 1, WHITE); }
+      if (found[j] !== null) this.tick(r, cx + 5, y0 + 5);
     });
   }
+  private tick(r: Renderer, x: number, y: number) { x = Math.round(x); y = Math.round(y); r.disc(x, y, 5, 5, WHITE); r.disc(x, y, 4, 4, LEAF); r.rectAt(x - 2, y, 1, 1, WHITE); r.rectAt(x - 1, y + 1, 1, 1, WHITE); r.rectAt(x, y, 1, 1, WHITE); r.rectAt(x + 1, y - 1, 1, 1, WHITE); }
   private chests(r: Renderer) {
     const { game } = this.o;
     CHESTS.forEach((c, i) => {

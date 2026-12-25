@@ -217,7 +217,8 @@ export const DRAGONS: { id: string; name: string; text: string; perk: Perk }[] =
   { id: 'kupfer', name: 'Kupferstich', text: 'Sammelt Schrauben, die übrig bleiben.', perk: 'sammeln' },
   { id: 'glanz', name: 'Perlchen', text: 'Schimmert, wenn man sie lobt.', perk: 'wunsch' },
 ];
-export const HATS = [['', 'Ohne alles', 0], ['schleife', 'Schleife', 3], ['muetze', 'Bommelmütze', 7], ['blumen', 'Blumenkranz', 12], ['zylinder', 'Zylinder', 18], ['krone', 'Krone', 25]] as const;
+/** Hats and the medals they need. The helmet comes from the mine instead. */
+export const HATS = [['', 'Ohne alles', 0], ['schleife', 'Schleife', 3], ['muetze', 'Bommelmütze', 7], ['blumen', 'Blumenkranz', 12], ['zylinder', 'Zylinder', 18], ['krone', 'Krone', 25], ['lampe', 'Grubenhelm', 0]] as const;
 export type HatId = (typeof HATS)[number][0];
 
 /* ------------------------------------------------ Grandmother's mine */

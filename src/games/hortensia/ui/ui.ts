@@ -1,5 +1,7 @@
 import type { Viewport } from '@kit';
-import { CHAIN, CHAINS, CHESTS, DRAGONS, DROPS, EXTRA, EXTRAS, HATS, HEARTS, PERK, PIECES, ROOMS, TOP, VISITORS, chestRest, nameOf, textOf, type Chain, type HatId, type Kind } from '../sim/data';
+import { goalsOf } from '../view/mine';
+import { OIL, type Dig } from '../sim/dig';
+import { CHAIN, CHAINS, CHESTS, DRAGONS, DROPS, EXTRA, EXTRAS, HATS, HEARTS, KEEPSAKES, MINE_FROM, PERK, PIECES, ROOMS, TOP, TREASURES, VISITORS, ZONES, chestRest, nameOf, textOf, zoneAt, type Chain, type HatId, type Kind } from '../sim/data';
 import type { Game } from '../sim/game';
 import { MEDALS } from '../sim/medals';
 import { PACKS } from '../sim/puzzle';
@@ -7,7 +9,7 @@ import puzzles from '../sim/puzzles.json';
 import type { SfxName } from '../sound';
 import { animate, button, fit, fmt, h, pic, plural, price, thing } from './bits';
 
-export type Screen = 'title' | 'cave' | 'room' | 'puzzle';
+export type Screen = 'title' | 'cave' | 'room' | 'puzzle' | 'mine';
 export type PackId = (typeof PACKS)[number]['id'];
 /** Stars needed to open each pack. */
 export const PACK_STARS = [0, 9, 24, 42, 64];
@@ -24,12 +26,15 @@ export interface App {
   puzzle(pack: PackId | 'tag', n: number): void;
   puzzleAct(what: 'undo' | 'reset' | 'hint'): void;
   room: { index(): number; turn(by: number): void; pick(piece: string, style?: number): void; piece(): { id: string; style: number }; buy(): void; paint(): void };
+  mine: { enter(): void; again(): void; light(): void };
   changed(): void;
   today(): string;
   /** Number of the riddle of the day. */
   dayPuzzle(): number;
 }
 const hearts = (n: number) => { const next = HEARTS.find((x) => n < x) ?? HEARTS[3], from = [0, ...HEARTS][HEARTS.filter((x) => n >= x).length] ?? 0; return { part: HEARTS.filter((x) => n >= x).length, k: n >= HEARTS[3] ? 1 : (n - (n >= HEARTS[3] ? 0 : from)) / (next - from || 1), next }; };
+/** What visitors say who want to see fire. */
+const FIRE_HELLO = ['Du bist doch ein Drache? Zeig mal was Feuriges!', 'Mir ist langweilig. Mach mal Funken!', 'Ich habe extra Marshmallows dabei.'];
 const who = (id: string) => VISITORS.find((v) => v.id === id)!;
 const bar = (k: number) => h('span.ho-bar', { '--k': Math.max(0, Math.min(1, k)) }, h('i'));
 
@@ -57,7 +62,7 @@ export class Ui {
   /** Everything that shows numbers. Cheap enough to call after every move. */
   refresh() {
     const { g } = this, { s } = g;
-    this.top.hidden = this.screen === 'title' || this.screen === 'puzzle';
+    this.top.hidden = this.screen === 'title' || this.screen === 'puzzle' || this.screen === 'mine';
     // Buttons are only rebuilt when they change, or a tap that is under way would get lost.
     const head = [this.screen, s.sack.length, s.sack[0]?.k, s.sack[0]?.l, Math.floor(s.basket), g.basketMax > 0].join();
     if (head !== this.headKey) this.top.replaceChildren(this.purse, ...(this.screen === 'cave' && s.sack.length ? [button('ho-chip', [thing(s.sack[0].k, s.sack[0].l, 0.8), h('b', null, s.sack.length)], () => this.o.unpack(), { 'aria-label': `Beutel, ${plural(s.sack.length, 'Sache', 'Sachen')}. Auspacken` })] : []), ...(this.screen === 'room' && g.basketMax ? [button('ho-chip', [pic('z-korb', 0.9), h('b', null, fmt(s.basket))], () => this.basket(), { 'aria-label': 'Korb der Drachenkinder leeren' })] : []));
@@ -128,8 +133,8 @@ export class Ui {
       this.nav.replaceChildren(thing(this.last.k, this.last.l), h('div', null, h('b', null, 'Liegt jetzt im Hort'), h('span', null, `${nameOf(this.last.k, this.last.l)} für ${plural(this.last.n, 'Taler', 'Taler')}`)), button('key quiet small', [pic('z-zurueck', 0.8), 'Zurück'], () => { this.soldT = 0; this.o.bringBack(); this.bottom(); }));
       return;
     }
-    const buy = this.next(), up = CHESTS.some((_, i) => g.chestOpen(i) && g.chestCost(i) !== null && g.chestCost(i)! <= s.taler), riddles = g.count >= PUZZLES_FROM, daily = riddles && !s.daily.includes(this.o.today());
-    const key = [!!buy && buy.price <= s.taler, up, riddles, daily].join();
+    const buy = this.next(), up = CHESTS.some((_, i) => g.chestOpen(i) && g.chestCost(i) !== null && g.chestCost(i)! <= s.taler), riddles = g.count >= PUZZLES_FROM, mine = g.mineOpen, daily = riddles && !s.daily.includes(this.o.today());
+    const key = [!!buy && buy.price <= s.taler, up, riddles, daily, mine].join();
     if (key === this.navKey) return;
     this.navKey = key;
     const glow = this.nav.querySelector<HTMLElement>('.glow')?.dataset.nav, tab = (id: string, icon: string, label: string, dot: boolean, run: () => void, off = false) => { const b = button('ho-tab', [pic(icon, icon.startsWith('truhe') ? 0.72 : 1), h('span', null, label), dot && !off ? h('i.ho-dot') : null], () => { this.o.sound('tap'); run(); }, { 'data-nav': id }); if (off) b.classList.add('off'); if (glow === id) b.classList.add('glow'); return b; };
@@ -137,8 +142,9 @@ export class Ui {
     this.nav.replaceChildren(
       tab('zimmer', 'z-haus', 'Zimmer', !!buy && buy.price <= s.taler, () => this.o.go('room')),
       tab('truhen', 'truhe-truhe', 'Truhen', up, () => this.chests()),
+      tab('stollen', 'z-hacke', 'Stollen', false, () => (mine ? this.mine() : this.toast(`Hinter dem Kamin klopft es hohl. Stell erst ${MINE_FROM} Möbel auf.`)), !mine),
       tab('raetsel', 'z-raetsel', 'Rätsel', daily, () => (riddles ? this.riddles() : this.toast(`Die Rätselkiste taucht auf, wenn ${PUZZLES_FROM} Möbel stehen.`)), !riddles),
-      tab('buch', 'z-buch', 'Hortbuch', false, () => this.book()));
+      tab('buch', 'z-buch', 'Buch', false, () => this.book()));
   }
   private next() { const { g } = this; return PIECES.filter((p, i) => !(p.id in g.s.placed) && g.roomOpen(Math.floor(i / 7))).sort((a, b) => a.price - b.price)[0]; }
 
@@ -147,6 +153,17 @@ export class Ui {
     const w = this.g.s.wishes[i];
     if (!w) return;
     const v = who(w.who), n = this.g.s.hearts[v.id] ?? 0, k = hearts(n), found = this.g.match(w);
+    if (w.glow) {
+      const c = this.g.chains[0], like = Array.from({ length: w.glow }, (_, j) => thing(c, j + 1, 1));
+      this.window(v.name, [
+        h('div.ho-talk', null, pic(`gast-${v.id}`, 1.7, 'idle'), h('p.ho-say', null, FIRE_HELLO[w.say])),
+        h('div.ho-fire', null, pic('z-glut', 1.6), h('b', null, `Kettenglut mit ${w.glow} Gliedern`)),
+        h('div.ho-chain.eq', null, thing(c, 1, 1), h('b', null, '+'), like[0], ...like.slice(1).flatMap((p) => [h('b', null, '+'), p])),
+        h('p.ho-lead', null, 'Leg die nächsten Stufen neben das Ziel. Dann springt die Glut von einer zur anderen. Welche Sorte, ist egal.'),
+        h('p.ho-gain', null, 'Dafür gibt es ', price(w.taler), w.gift ? [' und ', thing(w.gift.k, w.gift.l, 0.8)] : null, ' und zwei Herzen'),
+      ], { feet: [this.key('Später', () => { this.close(); this.o.send(i); }, 'key quiet'), this.key('Pass mal auf!', () => this.close())] });
+      return;
+    }
     this.window(v.name, [
       h('div.ho-talk', null, pic(`gast-${v.id}`, 1.7, 'idle'), h('p.ho-say', null, v.hello[w.say])),
       h('div.ho-wants', null, ...w.need.map((q, j) => h(`div.ho-want${found[j] !== null ? '.ok' : ''}`, null, thing(q.k, q.l, 1.4), h('b', null, nameOf(q.k, q.l)), h('small', null, `${CHAIN[q.k].name}, Stufe ${q.l}`), found[j] !== null ? pic('z-haken', 0.8) : null))),
@@ -202,7 +219,44 @@ export class Ui {
     const d = DRAGONS.find((x) => x.id === id)!;
     this.later(() => { this.o.sound('schlupf'); this.window(first ? `Hallo, ${d.name}!` : `${d.name} hat Besuch`, [h('div.ho-group', null, pic(`kind-${id}`, 3, 'happy')), h('p.ho-say.wide', null, first ? d.text : 'Ein Geschwisterchen! Es zieht zu Oma und lässt dir etwas da.'), first ? h('p.ho-lead', null, PERK[d.perk]) : null], { cls: 'glad', close: false, feet: [this.key(first ? 'Willkommen zu Hause' : 'Gute Reise', () => this.close())] }); });
   }
-  medal(id: string) { const m = MEDALS.find((x) => x.id === id)!; this.toast(`Medaille: ${m.name}`, pic('z-pokal')); this.o.sound('neu'); const hat = HATS.find((x) => x[2] === this.g.s.medals.length); if (hat) this.toast(`Neuer Hut in der Hutschachtel: ${hat[1]}`, pic('z-hut')); }
+  /* ------------------------------------------------ Grandmother's mine */
+  mineFound() {
+    this.later(() => { this.o.sound('neu'); this.window('Hinter dem Kamin klopft es hohl', [h('div.ho-group', null, pic('hort-lampe', 1.8, 'happy'), pic('lore', 1.3)), h('p.ho-say.wide', null, 'Ein alter Stollen! An der Wand steht: »Hier hat Hortulana alles hingeräumt, was sie nicht mehr sehen wollte.« Das war Oma.'), h('p.ho-lead', null, 'Grab dich nach unten und hol Omas Andenken zurück.')], { cls: 'glad', close: false, feet: [this.key('Später', () => { this.close(); this.glow('stollen'); }, 'key quiet'), this.key('Hinab!', () => { this.close(); this.o.mine.enter(); })] }); });
+  }
+  mine() {
+    const { g } = this, { mine: m } = g.s, own = g.keepsakes, zone = ZONES[zoneAt(m.depth)];
+    this.window('Omas Stollen', [
+      h('div.ho-daily.deep', null, pic('hort-lampe', 1.1), h('div', null, h('b', null, `Sohle ${m.depth}`), h('small', null, zone.name + (m.dig?.drawn ? `, noch ${plural(m.dig.left, 'Fund', 'Funde')}` : ''))), this.key(m.dig?.drawn ? 'Weiter' : 'Graben', () => { this.close(); this.o.mine.enter(); }, 'key small')),
+      h('p.ho-lead', null, own < KEEPSAKES.length ? `${own} von ${KEEPSAKES.length} Andenken geborgen. Je tiefer, desto länger ist es her.` : 'Alle Andenken sind wieder da. Unten warten Geoden, Knochen und sehr alte Schnecken.'),
+      h('div.ho-shelf', null, ...KEEPSAKES.map((id, i) => (i < own ? button('ho-cell', fit(`a-${id}`, 36, 38), () => this.keepsake(id), { 'aria-label': TREASURES[id].name }) : h('span.ho-cell.off', null, i === own ? h('i.ho-crop', null, (() => { const p = fit(`a-${id}`, 30, 32); p.classList.add('dark'); return p; })()) : '?')))),
+      own === KEEPSAKES.length ? h('p.ho-say.wide', null, 'Oma sitzt jetzt öfter am Kamin. Auf ihrem Schoß liegt ein altes Schaf und schaut zufrieden.') : null,
+    ]);
+  }
+  private keepsake(id: string) {
+    this.o.sound('tap');
+    this.window(TREASURES[id].name, [h('div.ho-group', null, pic(`a-${id}`, this.near)), h('p.ho-diary', null, `»${TREASURES[id].text}«`), h('p.ho-lead', null, 'Aus Omas Tagebuch')], { cls: 'glad', close: false, feet: [this.key('Zurück', () => this.mine())] });
+  }
+  /** Treasures are shown large where there is room for it. */
+  private get near() { return this.o.layer.classList.contains('wide') ? 1 : 2; }
+  private digKey = '';
+  /** Head and buttons around a dig. */
+  dig(d: Dig) {
+    const goals = goalsOf(d), cost = this.g.oilCost, key = [d.s.depth, goals.map((x) => x.up), d.s.drawn > 0, d.solved, cost, cost <= this.g.s.taler].join();
+    if (key === this.digKey && this.riddle.childElementCount) return;
+    this.digKey = key;
+    this.riddle.replaceChildren(h('header', null, h('h2', null, `Sohle ${d.s.depth}`, h('small', null, ` ${ZONES[zoneAt(d.s.depth)].name}`)), h('div.ho-goals', null, ...goals.map((x) => { const p = fit(`a-${x.id}`, 22, 17); if (!x.up) p.classList.add('dark'); return h(`span${x.up ? '.up' : ''}`, { title: x.name }, p); }))),
+      h('footer.three', null, this.key('Zum Brett', () => { this.o.go('cave'); }, 'key quiet small'), button('key quiet small', 'Neu', () => this.o.mine.again(), { disabled: !d.s.drawn || d.solved }), button('key small', [pic('z-licht', 0.8), `+${OIL}`, price(cost)], () => this.o.mine.light(), { disabled: cost > this.g.s.taler || d.solved, 'aria-label': `${OIL} weitere Funde für ${cost} Taler` })));
+  }
+  digDone(o: { depth: number; id: string; taler: number; gift: { k: Kind; l: number } }) {
+    const t = TREASURES[o.id], last = o.depth === KEEPSAKES.length, story = o.depth <= KEEPSAKES.length;
+    this.later(() => this.window(t.name, [h('div.ho-group', null, last ? pic('gast-oma', this.near * 0.9, 'happy') : null, pic(`a-${o.id}`, this.near)), h(story ? 'p.ho-diary' : 'p.ho-say.wide', null, story ? `»${t.text}«` : t.text), last ? h('p.ho-say.wide', null, 'Oma sagt gar nichts. Sie drückt das Schaf an sich, ganz lange. Dann sagt sie: »Rutsch mal, Kind. Wir zwei bleiben zum Tee.«') : null, h('p.ho-gain', null, 'Dazu ', price(o.taler), ' und für den Beutel ', thing(o.gift.k, o.gift.l, 0.9))], { cls: 'glad', close: false, feet: [this.key('Zum Brett', () => this.o.go('cave'), 'key quiet'), this.key('Tiefer', () => { this.close(); this.o.mine.enter(); })] }));
+  }
+  digOver() {
+    const cost = this.g.oilCost;
+    this.later(() => { this.o.sound('gaehn'); this.window('Das Licht ist aus', [h('div.ho-group', null, pic('hort-lampe', 1.8, 'sleep')), h('p.ho-lead', null, 'Macht nichts. Beim nächsten Versuch liegt alles genauso da, und in der Lore kommt dasselbe in derselben Reihenfolge.'), h('p.ho-lead', null, 'Tipp: Leg so zusammen, dass ringsum möglichst viel Geröll liegt.')], { cls: 'glad', close: false, feet: [this.key('Nochmal', () => { this.close(); this.o.mine.again(); }, 'key quiet'), button('key', [`+${OIL} Funde`, price(cost)], () => { this.close(); this.o.mine.light(); }, { disabled: cost > this.g.s.taler })] }); });
+  }
+
+  medal(id: string) { const m = MEDALS.find((x) => x.id === id)!; this.toast(`Medaille: ${m.name}`, pic('z-pokal')); this.o.sound('neu'); const hat = HATS.find((x) => x[2] && x[2] === this.g.s.medals.length); if (hat) this.toast(`Neuer Hut in der Hutschachtel: ${hat[1]}`, pic('z-hut')); }
 
   /* ------------------------------------------------ the book */
   book() {
@@ -218,7 +272,7 @@ export class Ui {
         return h('div.ho-friend', null, pic(`gast-${v.id}`, 1.1, 'idle'), h('div', null, h('b', null, v.name), h('small', null, 'Mag ', v.likes.map((l) => CHAIN[l].name).join(' und ')), h('div.ho-heart', null, pic('z-herz', 0.7), bar(k.k), h('small', null, k.part >= 4 ? 'Beste Freunde' : `${n} von ${k.next}`)), k.part ? h('details', null, h('summary', null, `Was ${v.name} erzählt hat`), ...v.story.slice(0, k.part).map((t) => h('p', null, `»${t}«`))) : null));
       }),
       nest: () => [h('p.ho-lead', null, Object.keys(s.dragons).length ? `Zusammen finden sie ${fmt(g.pace)} Taler in der Stunde, auch wenn du weg bist.` : 'Leg gleiche Eier zusammen. Aus dem Schlüpfei kommt ein Drachenkind.'), h('div.ho-nest', null, ...DRAGONS.map((d) => (s.dragons[d.id] ? h('div.ho-kid', null, pic(`kind-${d.id}`, 1.5, 'idle'), h('b', null, d.name), h('small', null, d.text), h('small.ho-perk', null, PERK[d.perk])) : h('div.ho-kid.off', null, pic('g-ei-1', 1.3, '', true), h('b', null, '???')))))],
-      pokale: () => [h('div.ho-hats', { role: 'group', 'aria-label': 'Hutschachtel' }, ...HATS.map(([id, name, need]) => { const own = s.medals.length >= need; return button(`ho-hat${s.hat === id ? ' on' : ''}${own ? '' : ' off'}`, [pic(`hort-${id || 'ohne'}`, 1, '', !own), h('small', null, own ? name : `${need} Medaillen`)], () => { if (!own) { this.o.sound('nein'); return; } s.hat = id as HatId; this.o.sound('farbe'); this.o.changed(); this.book(); }, { 'aria-pressed': s.hat === id }); })),
+      pokale: () => [h('div.ho-hats', { role: 'group', 'aria-label': 'Hutschachtel' }, ...HATS.map(([id, name, need]) => { const mine = id === 'lampe', own = mine ? s.mine.depth > 5 : s.medals.length >= need; return button(`ho-hat${s.hat === id ? ' on' : ''}${own ? '' : ' off'}`, [pic(`hort-${id || 'ohne'}`, 1, '', !own), h('small', null, own ? name : mine ? 'ab Sohle 5' : `${need} Medaillen`)], () => { if (!own) { this.o.sound('nein'); return; } s.hat = id as HatId; this.o.sound('farbe'); this.o.changed(); this.book(); }, { 'aria-pressed': s.hat === id }); })),
         ...MEDALS.map((m) => { const own = s.medals.includes(m.id), now = Math.min(m.goal, m.now(s)); return h(`div.ho-medal${own ? '' : '.off'}`, null, pic('z-pokal', 1, '', !own), h('div', null, h('b', null, m.name), h('small', null, m.text), own ? null : h('div.ho-heart', null, bar(now / m.goal), h('small', null, `${fmt(now)} von ${fmt(m.goal)}`)))); })],
     };
     const old = this.open?.querySelector('.ho-body')?.scrollTop ?? 0, was = this.open?.dataset.tab;
@@ -264,6 +318,7 @@ export class Ui {
   }
   /** Head and buttons around a riddle. */
   puzzle(o: { pack: PackId | 'tag'; n: number; moves: number; par: number; canUndo: boolean }) {
+    this.digKey = '';
     const p = PACKS.find((x) => x.id === o.pack), left = o.par - o.moves, stars = o.moves <= o.par ? 3 : o.moves === o.par + 1 ? 2 : 1;
     this.riddle.replaceChildren(h('header', null, h('h2', null, p ? `${p.name} ${o.n + 1}` : 'Rätsel des Tages'), h('div.ho-moves', null, h('span.ho-three', null, ...[1, 2, 3].map((q) => pic(q <= stars ? 'z-stern' : 'z-sternleer', 0.9))), h('small', null, left >= 0 ? `Drei Sterne: noch ${plural(left, 'Zug', 'Züge')}` : `${plural(o.moves, 'Zug', 'Züge')}, möglich sind ${o.par}`))),
       h('footer', null, this.key('Kiste', () => { this.o.go('cave'); this.riddles(); }, 'key quiet small'), button('key quiet small', pic('z-lupe'), () => this.o.puzzleAct('hint'), { 'aria-label': 'Tipp' }), button('key quiet small', 'Neu', () => this.o.puzzleAct('reset'), { disabled: !o.moves }), button('key small', [pic('z-zurueck', 0.8), 'Zurück'], () => this.o.puzzleAct('undo'), { disabled: !o.canUndo })));
