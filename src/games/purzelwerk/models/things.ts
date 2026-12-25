@@ -133,6 +133,25 @@ export function gate(k: Kit, h: number, g: number) {
   const col = k.mat(GROUP[g]), pale = k.mat('#fff4e0'), knob = k.mat(GROUP[g]);
   return k.group([0, 0, 0], k.sdf(S.box(0, 0, 0, 0.18, h / 2, 0.5, 0.08), (_x, y, z) => ((((y + z * 0.4 + 20) % 0.8) + 0.8) % 0.8 < 0.4 ? col : pale), [[-0.3, -h / 2 - 0.1, -0.6], [0.3, h / 2 + 0.1, 0.6]], 0.07), k.ball(0.22, knob, [0, h / 2, 0.15]), k.ball(0.22, knob, [0, -h / 2, 0.15]));
 }
+/** A mill wheel with four paddles and little buckets; `post` holds it. */
+export function wheel(k: Kit) {
+  const paint = wood(k, '#e0a860', '#bd7f45', 3), rim = k.mat('#c98d4f'), tip = k.mat('#ff8fa8'), wheel = k.group(), post = k.group();
+  for (const a of [0, PI / 2]) wheel.add(turnZ(k.group([0, 0, 0], k.sdf(S.box(0, 0, 0, 1.5, 0.12, 0.5, 0.05), paint, [[-1.6, -0.2, -0.6], [1.6, 0.2, 0.6]], 0.07), ...[-1, 1].map((s) => k.box(0.16, 0.3, 1.04, tip, [s * 1.42, 0, 0]))), a));
+  wheel.add(k.geo(new THREE.TorusGeometry(0.92, 0.055, 6, 28), rim, [0, 0, 0.3]), k.geo(new THREE.TorusGeometry(0.92, 0.055, 6, 28), rim, [0, 0, -0.3]), coin(k, 0.4, 0.16, k.mat('#b87541'), [0, 0, 0.5]), coin(k, 0.26, 0.1, k.mat('#ffd84f'), [0, 0, 0.6]));
+  const face = eyes(k, 0.1, 0.03, 0.68, 0.05); wheel.add(face); post.add(k.box(0.3, 0.3, 0.9, k.mat('#8f8aa8'), [0, 0, -0.95]));
+  return { wheel, post };
+}
+/** A cuckoo clock. The bird sits inside and shoots out sideways. */
+export function cuckoo(k: Kit) {
+  const wall = wood(k, '#c98a58', '#a86c40', 5), roof = k.mat('#e8584a'), leaf = k.mat('#7cc25a'), house = k.group(), bird = k.group(), swing = k.group([0, -0.5, 0.2]);
+  house.add(k.sdf(S.box(0, -0.06, 0, 0.44, 0.48, 0.42, 0.06), wall, [[-0.6, -0.7, -0.6], [0.6, 0.6, 0.6]], 0.06), coin(k, 0.29, 0.06, k.mat('#fff3df'), [0, 0, 0.43], 18), k.box(0.05, 0.2, 0.04, k.mat('#3a2546', { flat: true, weight: 3 }), [0, 0.08, 0.5]), k.box(0.15, 0.05, 0.04, k.mat('#3a2546', { flat: true, weight: 3 }), [0.06, 0, 0.5]));
+  for (const s of [-1, 1]) { const r = k.sdf(S.box(0, 0, 0, 0.42, 0.075, 0.52, 0.04), roof, [[-0.5, -0.14, -0.6], [0.5, 0.14, 0.6]], 0.06); r.position.set(s * 0.27, 0.5, 0); r.rotation.z = -s * 0.62; house.add(r, k.ball(0.1, leaf, [s * 0.4, 0.3, 0.46], [1.3, 0.8, 0.5])); }
+  const blue = k.mat('#5fb8f0'), pale = k.mat('#e8f7ff'); bird.add(k.ball(0.3, blue, [0.12, 0, 0], [1.1, 1, 1]), k.ball(0.17, pale, [0.2, -0.09, 0.17]), k.tube(0.09, 0.01, 0.24, k.mat('#ffb03a'), [0, 0, 0], 8), k.ball(0.1, blue, [0.06, 0.3, 0], [0.7, 1.4, 0.7]), k.box(0.5, 0.09, 0.12, k.mat('#8f8aa8'), [-0.36, -0.06, 0]));
+  const beak = bird.children[2]; beak.rotation.z = -PI / 2; beak.position.set(0.4, 0, 0.06); bird.add(k.ball(0.055, k.mat('#2f1b33', { flat: true, weight: 4 }), [0.24, 0.08, 0.27], [0.9, 1.2, 0.5]));
+  swing.add(k.box(0.05, 0.4, 0.05, k.mat('#ffd84f'), [0, -0.2, 0]), k.ball(0.11, k.mat('#ffd84f'), [0, -0.42, 0]));
+  return { house, bird, swing };
+}
+
 export function puddle(k: Kit, w: number) {
   const a = k.mat(['#3a7fc4', '#4f9ddb', '#66b8ec', '#9adcf8', '#e8fbff']), foam = k.mat('#dff7ff', { flat: true }), pad = k.mat('#4fae62'), bloom = k.mat('#ff9ec4'), core = k.mat('#ffe27a');
   const g = k.group([0, 0, 0], k.sdf(S.box(0, -0.06, 0.1, w / 2, 0.13, 1.35, 0.12), (x, _y, z) => (sin(x * 3 + z * 5) * sin(z * 7 - x) > 0.82 ? foam : a), [[-w / 2 - 0.1, -0.3, -1.4], [w / 2 + 0.1, 0.2, 1.6]], 0.09));

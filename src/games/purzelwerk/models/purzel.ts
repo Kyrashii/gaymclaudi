@@ -18,6 +18,9 @@ export function trinket(k: Kit, id: Dress): THREE.Object3D {
     case 'kerze': g.add(k.tube(0.07, 0.07, 0.3, m('#fff0f5'), [0, -0.08, 0]), k.ball(0.075, k.mat('#ffc83d', { flat: true }), [0, 0.31, 0], [0.8, 1.4, 0.8])); break;
     case 'herz': g.add(k.sdf(S.melt(0.06, S.mirror(S.limb([0.1, 0.08, 0], [0, -0.14, 0], 0.13, 0.05))), m('#ff6f91'), [[-0.32, -0.3, -0.2], [0.32, 0.3, 0.2]], 0.04)); break;
     case 'krone': g.add(k.lathe([[0.17, 0], [0.2, 0.2], [0.17, 0.2], [0.14, 0]], m('#ffc83d'))); for (let i = 0; i < 5; i++) g.add(k.ball(0.06, m(i % 2 ? '#ff6f91' : '#ffe27a'), [cos(i * 1.257) * 0.19, 0.24, sin(i * 1.257) * 0.19])); break;
+    case 'laterne': g.add(k.lathe([[0.001, 0.26], [0.13, 0.22], [0.19, 0.08], [0.13, -0.08], [0.001, -0.1]], k.mat('#ffb03a')), k.tube(0.09, 0.09, 0.05, m('#e8584a'), [0, 0.23, 0]), k.tube(0.09, 0.09, 0.05, m('#e8584a'), [0, -0.12, 0]), k.box(0.03, 0.12, 0.03, m('#7a5240'), [0, 0.32, 0])); break;
+    case 'feder': { const b = m('#5fb8f0'), s = k.sdf(S.limb([0, -0.16, 0], [0.1, 0.32, 0], 0.05, 0.13), b, [[-0.25, -0.3, -0.2], [0.3, 0.5, 0.2]], 0.04); s.scale.z = 0.4; g.add(s, k.box(0.03, 0.5, 0.04, m('#ffffff'), [0.04, 0.05, 0.06])); break; }
+    case 'mond': { const p: [number, number][] = []; for (let i = 0; i <= 10; i++) { const a = PI / 2 + (i / 10) * PI; p.push([cos(a) * 0.27, sin(a) * 0.27]); } for (let i = 10; i >= 0; i--) { const a = PI / 2 + (i / 10) * PI; p.push([cos(a) * 0.13, sin(a) * 0.27]); } g.add(k.cookie(p, 0.09, m('#ffe27a')), k.cookie(star(5, 0.1, 0.05), 0.05, m('#ffffff'), [0.12, 0.05, 0.02])); break; }
     case 'schnee': for (let i = 0; i < 3; i++) { const b = k.box(0.5, 0.055, 0.05, m('#dff4ff')); b.rotation.z = (i * PI) / 3; g.add(b); } g.add(k.ball(0.07, m('#ffffff'), [0, 0, 0.03])); break;
   }
   return g;

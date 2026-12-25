@@ -68,12 +68,23 @@
 .pw-gift { display: flex; align-items: center; justify-content: center; gap: 10px; padding: 4px 12px; border-radius: 16px; background: #f4d9a8; text-align: left; } .pw-open-world { font-weight: 600; color: #a83a58; }
 .pw-two { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 9px; }
 
+/* giants */
+.pw-wide { width: 100%; background: linear-gradient(180deg, #a8537a, #8c3f68); box-shadow: 0 4px 0 #56233f; font-size: 1.2rem; } .pw-bottom { gap: 10px; }
+.pw-giant { --c: #ffc83d; position: relative; display: flex; align-items: center; gap: 14px; width: 100%; min-height: 78px; padding: 8px 14px 8px 12px; border: 0; border-radius: 18px; background: var(--deep-2); color: var(--cream); text-align: left; } .pw-giant:active:not(:disabled) { transform: scale(0.98); } .pw-giant:disabled { background: #4a375e; color: #b3a2c6; }
+.pw-giant-name { flex: 1; min-width: 0; display: grid; gap: 2px; } .pw-giant-name strong { font-weight: 600; font-size: 1.25rem; line-height: 1.05; } .pw-giant-name span { color: #dccfe8; font-size: 0.98rem; line-height: 1.1; } .pw-giant:disabled .pw-tower { filter: grayscale(0.7) brightness(0.7); }
+.pw-tower { flex: none; width: 27px; height: 60px; border-radius: 5px; background: linear-gradient(35deg, #0000 44%, #3a2546 44% 54%, #0000 54%) 0 6px / 100% 22px no-repeat, linear-gradient(-30deg, #0000 44%, #3a2546 44% 54%, #0000 54%) 0 26px / 100% 22px no-repeat, linear-gradient(0deg, #3a2546 5px, #0000 5px), var(--c); border: 3px solid #3a2546; box-shadow: 0 0 0 2px var(--c); } .pw-giant.done .pw-tower { box-shadow: 0 0 0 3px #ffc83d; }
+.pw-hud:has(.pw-map) .pw-tip { right: 24px; }
+.pw-map { position: absolute; right: 5px; top: calc(66px + env(safe-area-inset-top)); width: 12px; height: 132px; border-radius: 7px; background: #3b2a4acc; pointer-events: none; } .pw-thumb { position: absolute; left: 1px; right: 1px; border-radius: 6px; background: #fff3dc80; }
+.pw-map b { position: absolute; left: 3px; width: 6px; height: 6px; margin-bottom: -3px; border-radius: 3px; background: #ff5f7f; } .pw-map .start { background: #8fe06a; } .pw-map .nest { background: #ffb03a; }
+.pw-new-boards { width: min(100% - 28px, 460px); margin: 10px 0 14px; } .pw-new-boards .key { font-size: 1.08rem; padding-inline: 6px; }
+
 @media (max-width: 345px) { .pw-piece { width: 58px; height: 62px; } .pw-go { padding: 0 11px; font-size: 1.2rem; } .pw-tabs .pw-tab { flex-direction: column; min-height: 58px; gap: 4px; font-size: 1rem; line-height: 1; } .pw-claim { font-size: 0.95rem; } }
 /* lying down, or on a desk: the drawer moves to the side */
 @media (min-aspect-ratio: 21/20) {
   .pw-tray { left: auto; right: calc(8px + env(safe-area-inset-right)); top: calc(62px + env(safe-area-inset-top)); bottom: calc(10px + env(safe-area-inset-bottom)); width: 220px; min-height: 0; padding: 12px; flex-direction: column; align-items: stretch; border-radius: 18px; border: 5px solid #e9b87a; }
   .pw-wares { flex-wrap: wrap; align-content: start; overflow: hidden auto; touch-action: pan-y; } .pw-tools { flex-wrap: wrap; align-content: start; overflow-y: auto; } .pw-tool { flex-basis: 40%; } .pw-what { flex-basis: 100%; } .pw-toast { bottom: 24px; } .pw-tip { right: auto; left: 12px; width: 210px; flex-direction: column; text-align: center; }
-  .pw-bar { padding-right: 70px; } .pw-name { flex: none; margin-right: auto; } .pw-done, .pw-done.up { justify-content: end; align-content: center; padding-right: 20px; } .pw-bottom { padding-bottom: 14px; } .pw-tabs { grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 0 -100px; } .pw-logo { font-size: clamp(2.4rem, 12vh, 5rem); }
+  .pw-map { right: auto; left: calc(8px + env(safe-area-inset-left)); top: auto; bottom: 14px; }
+  .pw-bar { padding-right: 70px; } .pw-name { flex: none; margin-right: auto; } .pw-done, .pw-done.up { justify-content: end; align-content: center; padding-right: 20px; } .pw-bottom { padding-bottom: 14px; grid-template-columns: 1fr 1fr; } .pw-bottom .pw-tabs { grid-column: 1 / -1; } .pw-tabs { grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 0 -100px; } .pw-logo { font-size: clamp(2.4rem, 12vh, 5rem); }
 }
 @media (min-aspect-ratio: 21/20) and (max-width: 900px) { .pw-tabs .pw-tab { flex-direction: column; gap: 4px; line-height: 1; } }
 @media (min-aspect-ratio: 21/20) and (max-width: 700px) { .pw-tabs { margin: 0; grid-template-columns: repeat(2, minmax(0, 1fr)); } }

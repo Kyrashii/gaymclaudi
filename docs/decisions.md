@@ -212,3 +212,5 @@
 - Silbenfischchen: the word ladder accepts 33,908 words of three to six letters from the CC0 list enz/german-wordlist, without insults. The list is loaded only when a page or ladder opens.
 - Silbenfischchen: hints are free to use but cost the third star. There are no timers and no lost pages.
 - Silbenfischchen: the daily page is rolled from the date, day 0 is 2026-12-24. Changing the word lists or the dice changes every later day.
+- Purzelwerk: giants are 32 units high instead of 16 and scroll. They open early (after 3 and 8 machines of their world), because long chains are the best part of the game.
+- Purzelwerk: dots show Purzel's flight up to the first thing he touches and no further. That takes the guessing out of the first piece and leaves the puzzle alone.

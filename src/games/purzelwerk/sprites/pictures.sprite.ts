@@ -17,6 +17,7 @@ const tilt = (o: THREE.Object3D, a: number) => { o.rotation.z = a; return o; };
 const teile: Record<(typeof TRAY)[number], (k: Kit) => THREE.Object3D> = {
   brett: (k) => tilt(at(M.plank(k, 3), 0.72), -0.3), leiste: (k) => tilt(at(M.plank(k, 1.8), 0.85), -0.3), pilz: (k) => at(M.mushroom(k).root, 1.05, 0, 0.24), kiste: (k) => at(M.crate(k), 1.3), wippe: (k) => { const s = M.seesaw(k); s.board.rotation.z = 0.35; return at(k.group([0, 0, 0], s.board, s.post), 0.56, 0, 0.12); },
   kekse: (k) => { const g = k.group(); [-0.62, 0, 0.62].forEach((x, i) => { const b = M.biscuit(k); b.position.x = x; b.rotation.z = i === 0 ? -0.35 : 0; g.add(b); }); return at(g, 0.95); }, raupe: (k) => at(M.caterpillar(k).root, 0.66), frosch: (k) => at(M.frog(k).root, 1.05, 0, 0.08), blase: (k) => at(M.bubble(k), 1.6), puste: (k) => at(M.puffer(k).root, 1.12), loch: (k) => { const m = M.molehill(k); m.mole.position.y = 0.12; return at(m.root, 0.88, 0, -0.2); }, nuss: (k) => at(M.walnut(k), 1.6),
+  rad: (k) => { const w = M.wheel(k); w.wheel.rotation.z = 0.35; return at(k.group([0, 0, 0], w.wheel), 0.72); }, kuckuck: (k) => { const c = M.cuckoo(k); c.bird.position.set(0.75, 0.08, 0); return at(k.group([0, 0, 0], c.house, c.bird, c.swing), 0.95, -0.25, 0.08); },
   eis: (k) => tilt(at(M.plank(k, 3, 'eis'), 0.72), -0.3), honig: (k) => tilt(at(M.plank(k, 3, 'honig'), 0.72), -0.3), mauer: (k) => at(M.beam(k, 3, 0.5, 0), 0.72), knopf: (k) => at(M.button(k, 0).root, 1.5), tor: (k) => at(M.gate(k, 3, 0), 0.52), pfuetze: (k) => at(M.puddle(k, 2), 0.7), haenger: (k) => at(k.group([0, 0, 0], M.crate(k), k.tube(0.04, 0.04, 0.8, k.mat('#fff6e0'), [0, 0.5, 0])), 0.95, 0, -0.35), schwebe: (k) => { const b = M.balloon(k); b.position.y = 1.25; return at(k.group([0, 0, 0], M.crate(k), b), 0.72, 0, -0.45); },
   start: (k) => { const l = M.ledge(k, 1); return at(l, 0.95, 0, -0.35); }, nest: (k) => at(M.nest(k).root, 0.9, 0, -0.2), beere: (k) => at(M.berry(k), 3),
 };
@@ -44,6 +45,7 @@ const icons: ((k: Kit) => THREE.Object3D)[] = [
   (k) => k.group([0, 0, 0], k.sdf(S.box(0, 0, 0, 0.75, 0.5, 0.2, 0.08), k.mat('#d99a5b'), [[-0.9, -0.7, -0.3], [0.9, 0.7, 0.3]], 0.05), k.sdf(S.box(0, 0, 0.2, 0.55, 0.3, 0.06, 0.05), k.mat('#b87541'), [[-0.7, -0.5, 0], [0.7, 0.5, 0.4]], 0.05), k.ball(0.14, k.mat('#ffd84f'), [0, 0, 0.3])), // lade
   (k) => k.group([0, 0, 0], line(k, flat(k, cream), [[-0.55, 0], [-0.15, -0.42], [0.6, 0.45]], 0.16)), // ok
   (k) => at(k.group([0, 0, 0], curled(k)), 1.35), // purzel
+  (k) => { const w = M.wheel(k); w.wheel.rotation.z = 0.5; return at(k.group([0, 0, 0], w.wheel), 0.62); }, // riese
 ];
 const memo = new WeakMap<Kit, Record<string, ReturnType<Kit['mat']>>>(), kept = (k: Kit, n: string, c: string) => { const m = memo.get(k) ?? {}; memo.set(k, m); return (m[n] ??= k.mat(c)); }, red = (k: Kit) => kept(k, 'r', '#e8584a'), pale = (k: Kit) => kept(k, 'p', '#fff3df');
 
