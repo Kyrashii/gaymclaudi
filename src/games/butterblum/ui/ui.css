@@ -13,12 +13,12 @@
 /* ------------------------------------------------ title */
 .bb-title {
   position: absolute; inset: 0; padding: inherit; display: flex; flex-direction: column; align-items: center; text-align: center;
-  background: linear-gradient(#24443acc, #24443a55 26%, #24443a00 46%, #24443a66 68%, #1c3830f2);
+  background: linear-gradient(#24443acc, #24443a77 24%, #24443a00 36%, #24443a00 68%, #1c3830d9 92%);
 }
 .bb-title > header { width: 100%; padding: 6px 16px; }
 .bb-home { color: #fff3df; text-decoration: none; min-height: 44px; display: inline-flex; align-items: center; float: left; text-shadow: 0 2px 0 #24443a; }
 .bb-home::before { content: '‹'; font-size: 1.5rem; margin-right: 6px; }
-.bb-logo { font-family: var(--display); font-size: clamp(3rem, 15.4vw, 4.8rem); color: #ffe27a; display: flex; margin-top: clamp(0px, 3vh, 34px); }
+.bb-logo { font-family: 'Jersey', var(--display); font-weight: 400; font-size: clamp(3.4rem, 18vw, 5.4rem); line-height: 0.9; color: #ffe27a; display: flex; margin-top: clamp(0px, 3vh, 34px); }
 .bb-logo span { text-shadow: 0 4px 0 #d98a2b, 0 7px 0 #7a4a2a, 0 10px 0 #24443a55; animation: bb-sway 2.6s calc(var(--d) * -0.23s) ease-in-out infinite; }
 @keyframes bb-sway { 50% { transform: translateY(-5px); } }
 .bb-tag { font-size: 1.15rem; text-shadow: 0 2px 0 #24443a, 0 0 12px #24443a; max-width: 20em; text-wrap: balance; }
@@ -180,10 +180,33 @@
 
 @media (orientation: landscape) and (max-height: 520px) {
   .bb-sheet { max-height: 100%; height: 100%; border-radius: 26px 0 0 26px; } .bb-veil { justify-content: flex-end; align-items: stretch; } .bb-card-veil { justify-content: center; align-items: center; }
-  .bb-veil.talk { align-items: flex-end; justify-content: center; } .bb-say p { min-height: 2.6em; } .bb-toasts { top: calc(env(safe-area-inset-top) + 12px); } .bb-logo { margin-top: -14px; } .bb-title-keys { grid-template-columns: 1fr 1fr; width: min(100%, 640px); align-items: end; } .bb-title-keys small, .bb-title-keys > :only-child { grid-column: 1 / -1; } .bb-line { height: 52vh; right: calc(env(safe-area-inset-right) + 134px); bottom: calc(env(safe-area-inset-bottom) + 30px); }
+  .bb-veil.talk { align-items: flex-end; justify-content: center; } .bb-say p { min-height: 2.6em; } .bb-toasts { top: calc(env(safe-area-inset-top) + 12px); } .bb-title { background: linear-gradient(90deg, #1c3830e6, #24443aa6 42%, #24443a00 60%); } .bb-title > :not(header) { width: 47%; } .bb-title { align-items: flex-start; } .bb-logo { justify-content: center; font-size: min(8.6vw, 5rem); margin-top: 2vh; } .bb-title-keys { padding: 0 24px 16px; gap: 10px; } .bb-line { height: 52vh; right: calc(env(safe-area-inset-right) + 134px); bottom: calc(env(safe-area-inset-bottom) + 30px); }
 }
 @media (max-width: 350px) { .bb-talk .bb-face { width: 126px; bottom: calc(100% - 20px); } .bb-talk .bb-name { left: 130px; } .bb-say p { font-size: 1.16rem; } }
 .bb-pin { width: 44px; height: 44px; padding: 0; border: 0; background: none; display: grid; place-items: center; }
 .bb-pin:active { filter: brightness(1.2); }
 .bb-ways { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; } .bb-ways .bb-btn { justify-content: flex-start; background: var(--paper-2); }
 .bb-portrait { display: grid; place-items: center; } .bb-portrait .bb-face { width: 168px; background-color: transparent; animation: bb-nod 2.6s steps(1) infinite; }
+
+/* scenes played in the valley */
+.bb-scene { position: absolute; inset: 0; z-index: 7; pointer-events: auto; animation: bb-in 0.3s; }
+.bb-scene .bar { position: absolute; left: 0; right: 0; top: 0; height: calc(env(safe-area-inset-top) + 52px); background: #1b2433; display: flex; align-items: flex-end; justify-content: flex-end; animation: bb-bar 0.5s; }
+.bb-scene .bar.low { top: auto; bottom: 0; height: calc(env(safe-area-inset-bottom) + 34px); animation-name: bb-bar-low; } @keyframes bb-bar { from { transform: translateY(-100%); } } @keyframes bb-bar-low { from { transform: translateY(100%); } }
+.bb-skip { border: 0; background: none; color: #c9d3e6; min-height: 48px; padding: 0 16px; font-size: 1.05rem; font-weight: 600; }
+.bb-scene > h2 { position: absolute; left: 14px; right: 14px; top: calc(env(safe-area-inset-top) + 76px); text-align: center; text-wrap: balance; color: #fff3df; font-size: 2rem; text-shadow: 0 3px 0 #3a2546, 0 0 14px #3a2546; animation: bb-title-card 3.4s forwards; pointer-events: none; }
+@keyframes bb-title-card { 0% { opacity: 0; transform: translateY(-14px); } 12%, 78% { opacity: 1; transform: none; } 100% { opacity: 0; } }
+.bb-line2 { position: absolute; left: 10px; right: 10px; bottom: calc(env(safe-area-inset-bottom) + 14px); max-width: 540px; margin: 0 auto; background: var(--paper); color: var(--line); border-radius: 22px; box-shadow: inset 0 -5px 0 var(--paper-3), 0 0 0 4px var(--line); padding: 12px 34px 18px 12px; display: flex; gap: 12px; align-items: center; min-height: 122px; animation: bb-pop 0.22s cubic-bezier(0.2, 1.4, 0.5, 1); cursor: pointer; }
+.bb-line2 .bb-face { width: 92px; border-radius: 18px; align-self: flex-start; animation: bb-nod 0.9s steps(1) infinite; } .bb-line2.quiet .bb-face { animation-duration: 3.4s; }
+.bb-line2 > div:last-child { flex: 1; min-width: 0; } .bb-line2 strong { font-size: 1.12rem; font-weight: 600; color: #b5652a; } .bb-line2 p { font-size: 1.24rem; line-height: 1.17; text-wrap: pretty; } .bb-line2 p i { font-style: normal; opacity: 0; }
+.bb-line2.told { background: #2f4a3cf2; color: var(--cream); box-shadow: 0 0 0 4px var(--line); text-align: center; padding-left: 34px; min-height: 96px; }
+.bb-line2.quiet::after { content: ''; position: absolute; right: 14px; bottom: 16px; border: 8px solid transparent; border-top: 11px solid currentColor; border-bottom: 0; animation: bb-sway 0.8s infinite; }
+.bb-line2.ask { padding-right: 12px; cursor: auto; } .bb-options { display: grid; gap: 10px; } .bb-options .bb-btn { min-height: 52px; font-size: 1.14rem; line-height: 1.05; }
+.bb-photo { position: absolute; left: 50%; top: 21%; width: min(66vw, 300px); margin-left: calc(min(66vw, 300px) / -2); background: #fffaf0; padding: 10px 10px 8px; box-shadow: 0 0 0 3px #3a2546, 0 10px 24px #0006; text-align: center; color: #5a3a4a; font-size: 1.2rem; rotate: -4deg; animation: bb-drop 0.6s cubic-bezier(0.2, 1.3, 0.4, 1); transition: opacity 0.6s, transform 0.6s; pointer-events: none; } .bb-photo img { width: 100%; display: block; image-rendering: pixelated; } .bb-photo.gone { opacity: 0; transform: translateY(-30px); }
+.bb-pages { display: grid; gap: 8px; } .bb-pages .bb-photo { position: relative; left: auto; top: auto; margin: 8px auto 12px; width: min(80%, 300px); animation: none; }
+.bb-row small.quote::before { content: '„'; } .bb-row small.quote::after { content: '“'; }
+.bb-card .bb-face { width: 116px; margin: -8px auto -6px; animation: bb-nod 3s steps(1) infinite; } .bb-invite { background: #ffe9ad; border-radius: 16px; padding: 10px 12px 12px; display: grid; grid-template-columns: auto 1fr; gap: 4px 10px; align-items: center; text-align: left; } .bb-card .bb-invite .bb-face { width: 74px; margin: 0; } .bb-invite strong { font-weight: 600; font-size: 1.1rem; } .bb-invite span { font-size: 1.12rem; line-height: 1.16; }
+.bb-goal.call { background: #ffe08a; color: var(--line); box-shadow: 0 0 0 3px var(--line), inset 0 -4px 0 #e0a83e; } .bb-goal.call b { color: #a8432f; }
+.bb-days small { width: 24px; height: 24px; display: grid; place-items: center; } .bb-days .bb-face { width: 30px; border-radius: 8px; margin-top: -2px; background-color: transparent; }
+@media (orientation: landscape) and (max-height: 520px) { .bb-scene .bar { height: 40px; } .bb-scene .bar.low { height: 14px; } .bb-scene > h2 { top: 46px; } .bb-line2 { min-height: 84px; padding-top: 8px; padding-bottom: 12px; bottom: calc(env(safe-area-inset-bottom) + 8px); max-width: 620px; } .bb-line2 .bb-face { width: 66px; } .bb-options { grid-template-columns: 1fr 1fr; } .bb-photo { top: 8%; width: 210px; margin-left: -105px; } .bb-pages .bb-photo { margin: 6px auto; } }
+@media (max-width: 350px) { .bb-line2 .bb-face { width: 70px; } .bb-line2 p { font-size: 1.13rem; } }
+.bb-toasts:has(~ .bb-scene) { visibility: hidden; }

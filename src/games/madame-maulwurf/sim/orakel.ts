@@ -1,0 +1,24 @@
+import { Wuerfel } from './karten.ts';
+
+const ANFANG = ['Heute steht der Mond im Zeichen der Kartoffel.', 'Merkur ist heute sehr weit weg. Er hat nicht gesagt, warum.', 'Die Sterne stehen gut. Einer sitzt.', 'Heute ist ein Tag mit vielen Ecken. Umarme die runden.', 'Etwas Kleines wird heute wichtig. Es ist vermutlich ein Krümel.', 'Der Tag beginnt langsam und bleibt dann dabei.', 'Venus lächelt. Sie hat etwas zwischen den Zähnen.', 'Heute wirst du zweimal gefragt, wie es dir geht. Einmal vom Kühlschrank.', 'Ein Käfer denkt heute an dich.', 'Die Karten sind heute in Plauderlaune.', 'Saturn hat seine Ringe verlegt. Sei nachsichtig mit allen, die etwas suchen.', 'Heute passt fast alles in fast jede Schublade.', 'Ein ganz gewöhnlicher Tag. Davon gibt es viel zu wenige.', 'Heute scheint die Sonne. Falls nicht, dann woanders.', 'Der Große Wagen parkt heute direkt über deinem Dach.', 'Das Glück klingelt heute nicht. Es hat einen Schlüssel.'];
+const MITTE = ['Eine Socke kehrt zurück, die du längst aufgegeben hattest.', 'Jemand wird dir etwas Nettes sagen. Du wirst es erst abends merken.', 'Ein alter Freund denkt an dich. Er kaut dabei.', 'Du wirst eine kluge Entscheidung treffen, und sie wird mit Käse zu tun haben.', 'Hüte dich vor Leuten, die ohne Kekse kommen.', 'Eine Tür, an der „Ziehen“ steht, wird dich heute prüfen.', 'Du findest etwas in einer Jackentasche. Es ist besser, als es aussieht.', 'Ein Geheimnis lüftet sich. Danach bitte das Fenster wieder schließen.', 'Du wirst über etwas lachen, das gar nicht für dich gedacht war.', 'Eine Ente hat Pläne. Du kommst darin vor.', 'Die Suppe wird heiß sein. Das ist keine Vorhersage, das ist ein Rat.', 'Du darfst heute eine Sache auf morgen verschieben. Morgen auch.', 'Etwas, das du verloren hast, liegt genau dort, wo du schon dreimal gesucht hast.', 'Jemand Kleines hält dich für sehr groß.', 'Ein Gespräch über das Wetter nimmt eine überraschende Wendung.', 'Dein Kissen vermisst dich schon jetzt.'];
+const RAT = ['Geh heute einen kleinen Umweg. Die Umwege freuen sich.', 'Trink etwas Warmes und schau dabei aus dem Fenster.', 'Sag heute einmal „Potzblitz“.', 'Lass die letzte Praline liegen. Oder nicht. Die Karten sind sich uneinig.', 'Wink jemandem zu, der nicht damit rechnet.', 'Setz dich kurz hin. Nein, richtig.', 'Leg dich mit niemandem an, der größere Ohren hat als du.', 'Mach heute etwas ganz Kleines ganz gründlich.', 'Schreib jemandem, bei dem du es schon lange vorhast.', 'Iss etwas mit Streuseln. Es ist für die Sterne.', 'Hör heute auf dein Bauchgefühl. Es hat wahrscheinlich Hunger.', 'Zieh die bequemen Schuhe an. Du weißt, welche.', 'Verschenk ein Lob. Du bekommst keins zurück, aber es kommt weit herum.', 'Mach die Augen kurz zu. So sieht Mathilde die Welt, und sie kommt gut zurecht.', 'Glaub nicht alles, was die Uhr behauptet.', 'Sei heute so freundlich zu dir wie zu einem fremden Igel.'];
+const GLUECK = ['ein Knopf', 'eine halbe Nuss', 'der linke Handschuh', 'ein Kastanienmännchen', 'der Teelöffel ganz hinten', 'ein Schneckenhaus', 'eine Büroklammer', 'ein sehr glatter Stein', 'die Rückseite einer Briefmarke', 'ein Flusen', 'eine Feder', 'der Deckel ohne Topf'];
+
+export interface Horoskop { text: string[]; zahl: number; ding: string }
+/** The same day always says the same. */
+export function horoskop(tag: number): Horoskop {
+  const w = new Wuerfel(tag * 131 + 77), aus = (l: string[]) => l[w.int(l.length)];
+  return { text: [aus(ANFANG), aus(MITTE), aus(RAT)], zahl: 1 + w.int(13), ding: aus(GLUECK) };
+}
+/** Postcards from Grandmother Ottilie, one behind every master table. */
+export const POST = [
+  'Mein Mathildchen, auf der Kleewiese habe ich heute drei Stunden ein vierblättriges Kleeblatt gesucht. Dann kam ein Schaf und hat es gegessen. Es sah sehr glücklich aus. So wirkt Glück also.',
+  'Heute bin ich in den Teich gefallen. Vierzehn Frösche haben applaudiert. Wenn dir so etwas passiert: verbeugen. Immer verbeugen.',
+  'Die Burg ist zugig, aber die Leute sind warm. Ich habe allen gesagt, die Schlüssel lägen unter der Fußmatte. Das stimmte gar nicht. Am Abend hat jeder einen dort hingelegt.',
+  'Im Glühwald sieht man nachts die Pfote vor Augen nicht. Endlich sehen alle so gut wie wir beide. Es war mein schönster Abend in diesem Herbst.',
+  'Auf dem Gipfel habe ich ganz laut „Hallo“ gerufen. Es kam „Selber hallo“ zurück. Entweder ist das Echo hier sehr höflich, oder dort drüben wohnt jemand. Finde das bitte heraus.',
+  'Auf dem Jahrmarkt fragte mich ein Mann, ob ich wirklich in die Zukunft sehen kann. Nein, habe ich gesagt. Aber ich höre gut zu. Verrate das keinem.',
+  'In dieser Stadt gibt es alles zweimal. Ich habe trotzdem nur an eine gedacht.',
+  'Von der Sternwarte aus sieht man angeblich bis ans Ende der Welt. Ich habe durchgeschaut. Es war verschwommen, wie immer. Aber ganz hinten stand ein kleiner Wagen, und du hast ihn gefahren. Deine Oma Ottilie',
+];

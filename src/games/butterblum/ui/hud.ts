@@ -4,7 +4,7 @@ import type { Target, World } from '../sim/world';
 import { el, icon, nice, thing } from './dom';
 
 import { COZY, COZY_NAME, cozyLevel, goodOf, type Use } from '../sim/home';
-export interface HudActions { home(): void; down(): void; up(): void; bag(): void; book(): void; seeds(): void }
+export interface HudActions { home(): void; invite(): void; down(): void; up(): void; bag(): void; book(): void; seeds(): void }
 const SEASON_SIGN: Record<Season, string> = { fruehling: 'tulpe', sommer: 'sonnenblume', herbst: 'kastanie', winter: 'schnee' };
 const SITE: Record<string, [string, string]> = {
   haus: ['haus', 'Hinein'], kiste: ['taler', 'Verkaufen'], brett: ['zettel', 'Lesen'], baum: ['butterblume', 'Wünsche'], tafel: ['stern', 'Auftischen'], brunnen: ['taler', 'Wünschen'], muehle: ['mehl', 'Mahlen'], bienenstock: ['honig', 'Honig'],
@@ -16,6 +16,8 @@ function face(w: World, t: Target | null): [string, string, boolean?] {
   if (w.line) return w.line.phase === 'wait' ? ['angel', 'Einholen'] : w.line.phase === 'bite' ? ['angel', 'Jetzt!'] : ['angel', 'Halten'];
   if (!t) return ['hand', ''];
   switch (t.kind) {
+    case 'szene': return ['einladung', 'Mitmachen'];
+    case 'otto': return ['sprechen', 'Reden'];
     case 'beet': return { hacken: ['hacke', 'Lockern'], saeen: [`saat-${w.s.seed}`, 'Säen', true], saatwahl: ['tuete', 'Säen'], giessen: ['kanne', 'Gießen'], ernten: [w.s.plots[t.tile]?.c ?? 'hand', 'Ernten'] }[t.work] as [string, string, boolean?];
     case 'node': return { baum: ['axt', 'Fällen'], fels: ['axt', 'Klopfen'], kristall: ['axt', 'Klopfen'], gras: ['schere', 'Mähen'], ast: ['hand', 'Nehmen'] }[t.node] as [string, string];
     case 'wild': return ['hand', 'Pflücken'];
@@ -51,7 +53,7 @@ export class Hud {
     act.addEventListener('pointerdown', (e) => { e.preventDefault(); act.classList.add('down'); try { act.setPointerCapture(e.pointerId); } catch { /* synthetic */ } on.down(); });
     for (const n of ['pointerup', 'pointercancel', 'lostpointercapture'] as const) act.addEventListener(n, () => { act.classList.remove('down'); on.up(); });
     act.addEventListener('click', (e) => { if (e.detail === 0) { on.down(); on.up(); } });
-    bag.onclick = on.bag; book.onclick = on.book; seed.onclick = () => (this.shown.where === 'haus' ? on.home() : on.seeds()); goalB.onclick = () => (this.shown.where === 'haus' ? on.home() : on.book());
+    bag.onclick = on.bag; book.onclick = on.book; seed.onclick = () => (this.shown.where === 'haus' ? on.home() : on.seeds()); goalB.onclick = () => (this.shown.where === 'haus' ? on.home() : this.shown.call ? on.invite() : on.book());
     this.root.append(el('div', 'bb-plate', el('div', '', this.season, this.day, this.sky, this.clock), el('div', '', icon('puste', 0.85), this.bar, this.money)), goalB, this.line, seed, bag, book, act);
     this.line.hidden = true;
     this.root.append(this.round, this.count); this.round.hidden = true;
@@ -84,8 +86,10 @@ export class Hud {
     this.put('clock', `${h}:${String(m).padStart(2, '0')}`, () => { this.clock.textContent = this.shown.clock; });
     this.put('money', nice(s.money), () => this.money.replaceChildren(icon('taler', 0.75), this.shown.money));
     this.put('breath', ((s.energy / w.maxEnergy) * 100).toFixed(0), () => { this.breath.style.width = `${this.shown.breath}%`; this.bar.classList.toggle('low', s.energy < w.maxEnergy * 0.25); });
-    const g = c0 || home ? null : w.goal(), v = g ? Math.min(g.n, g.read(w)) : 0;
-    this.put('goal', c0 ? `u${c0.layer}${s.deep}` : home ? `h${cozy}` : g && !w.line ? `${g.id}${v}` : '', () => { if (c0) { this.goalB.hidden = false; this.goalB.replaceChildren(icon('stern', 0.85), el('span', '', `${LAYERS[c0.layer]} `, el('b', '', `Rekord ${s.deep}`))); return; } if (home) { this.goalB.hidden = false; this.goalB.replaceChildren(icon('herz', 0.85), el('span', '', `${COZY_NAME[lv]} `, el('b', '', COZY[lv] ? `${cozy}/${COZY[lv]}` : `${cozy}`))); return; } this.goalB.hidden = !g || !!w.line; if (g) this.goalB.replaceChildren(icon('stern', 0.85), el('span', '', `${g.text} `, g.n > 1 && el('b', '', `${nice(v)}/${nice(g.n)}`))); });
+    const call = c0 || home || w.line || w.party ? null : w.meeting;
+    this.put('call', call?.id ?? '', () => { this.goalB.classList.toggle('call', !!call); if (call) { this.goalB.hidden = false; this.goalB.replaceChildren(icon('einladung', 0.95), el('span', '', el('b', '', 'Einladung: '), call.title)); } else this.shown.goal = '-'; });
+    const g = c0 || home || call ? null : w.goal(), v = g ? Math.min(g.n, g.read(w)) : 0;
+    if (!call) this.put('goal', c0 ? `u${c0.layer}${s.deep}` : home ? `h${cozy}` : g && !w.line ? `${g.id}${v}` : '', () => { if (c0) { this.goalB.hidden = false; this.goalB.replaceChildren(icon('stern', 0.85), el('span', '', `${LAYERS[c0.layer]} `, el('b', '', `Rekord ${s.deep}`))); return; } if (home) { this.goalB.hidden = false; this.goalB.replaceChildren(icon('herz', 0.85), el('span', '', `${COZY_NAME[lv]} `, el('b', '', COZY[lv] ? `${cozy}/${COZY[lv]}` : `${cozy}`))); return; } this.goalB.hidden = !g || !!w.line; if (g) this.goalB.replaceChildren(icon('stern', 0.85), el('span', '', `${g.text} `, g.n > 1 && el('b', '', `${nice(v)}/${nice(g.n)}`))); });
     this.put('goalid', g?.id ?? '', () => { this.goalB.classList.remove('new'); void this.goalB.offsetWidth; this.goalB.classList.add('new'); });
     const [i, label] = face(w, target);
     this.put('act', `${i}/${label}`, () => { this.act.replaceChildren(ITEMS[i] ? thing(i, 1.5) : icon(i, 1.5), el('span', '', label || '-')); this.act.ariaLabel = label || 'Nichts zu tun'; this.act.classList.toggle('none', !label); this.act.classList.toggle('alarm', label === 'Jetzt!'); });

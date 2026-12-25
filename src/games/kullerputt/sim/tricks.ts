@@ -48,6 +48,10 @@ export const TRICKS: Trick[] = [
   { name: 'Visier zu', hole: 'schloss/6', mod: 'dark', strokes: 2 },
   { name: 'Spiegelfechter', hole: 'schloss/7', strokes: 2, banks: 4 },
   { name: 'Kronjuwelen', hole: 'schloss/8', strokes: 4, coins: true },
+  { name: 'Blindflug', hole: 'rummel/7', mod: 'dark', strokes: 2 },
+  { name: 'Sprung ins Gold', hole: 'rummel/0', strokes: 2, coins: true },
+  { name: 'Drehwurm', hole: 'rummel/4', strokes: 9, seconds: 9 },
+  { name: 'Autoscooter im Regen', hole: 'rummel/5', mod: 'ice', strokes: 2 },
 ];
 
 export function goalText(t: Trick) {

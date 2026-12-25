@@ -57,10 +57,30 @@ export default async ({ page, check, drag }) => {
   }, [mx, my]);
   check(kept, 'a late touchend lets go of the next finger');
 
+  // Surprises: a thumb on the chicks brings them home, and stroking cures the hiccups.
+  const surprise = (id) => cafe(`(s.tray.fill(null), s.parcel = null, s.fun = null, s.funs = [], s.plan = [{ t: 1e6, kind: 'maus' }], s.coins.fill(0), g.day.begins('${id}'), 0)`);
+  await surprise('hickser');
+  for (let i = 0; i < 3; i++) { await tap('g.view.funAt(g.day, 0)'); await page.waitForTimeout(120); }
+  await wait('s.stats.fun === 1 && !s.fun', 'stroking Zimta does not stop the hiccups');
+  await surprise('kueken');
+  await page.waitForTimeout(900);
+  for (let n = 0; n < 12 && (await cafe('!!s.fun && s.fun.hits < 4')); n++) await tap('g.view.funAt(g.day, Math.max(0, s.fun.bits.findIndex((q) => !q.got)))');
+  await wait('s.stats.fun === 2 && !s.fun', 'the chicks cannot be caught');
+
   // The post: a finger on the box packs a plain plate.
   await cafe("(s.tray.fill(null), s.tray[0] = { id: 900, dish: 'kaffee', tops: [], q: 3 }, s.guests = [], s.plan = [], s.parcel = { items: [{ dish: 'kaffee', q: 0 }], left: 40, max: 40 }, 0)");
   await tap('g.view.parcelBox()');
   await wait('s.stats.parcels === 1', 'tapping the parcel does not pack the plate');
+
+  // The first young snail gets a tent.
+  await cafe("(d.far = d.place = 'bucht', d.coins = 400, g.hub(), 0)");
+  for (let i = 0; i < 6 && (await cafe('g.mode')) === 'talk'; i++) { await page.locator('.cz-talk').tap(); await page.waitForTimeout(120); }
+  await page.locator('.cz-nav', { hasText: 'Reise' }).tap();
+  await page.getByText('Schneckenkinder', { exact: true }).tap();
+  await page.locator('.cz-kid .cz-small').first().tap();
+  await wait('d.pupils.wald === 1 && d.coins === 150', 'the young snail gets no tent');
+  await page.locator('.cz-talk').tap();
+  await page.locator('.cz-kid').first().waitFor();
 
   // Evening again: glue a sticker into the book.
   await cafe('(d.totals.served = 60, g.hub(), 0)');

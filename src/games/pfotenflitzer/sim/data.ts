@@ -19,6 +19,12 @@ export const RACERS: Record<RacerId, Racer> = {
   stups: { name: 'Stups', animal: 'Igel', line: 'Drängelt niemand zweimal.', stats: { tempo: 3, start: 2, lenk: 4, wucht: 4 }, cost: 750, color: '#c0564f' },
   fauch: { name: 'Fauch', animal: 'Drache', line: 'Eigener Antrieb: Schluckauf.', stats: { tempo: 5, start: 3, lenk: 3, wucht: 3 }, cost: 1200, color: '#8a5ad0' },
 };
+/** How they race: `shove` leans on whoever is alongside, `cut` loves side roads, `mess` leaves jam everywhere. 0..1 */
+export const MANNERS: Record<RacerId, { shove: number; cut: number; mess: number }> = {
+  kruemel: { shove: 0.1, cut: 0.4, mess: 0.2 }, pips: { shove: 0, cut: 0.6, mess: 0.2 }, bruno: { shove: 0.8, cut: 0.1, mess: 0.1 }, mochi: { shove: 0.3, cut: 0.7, mess: 0.2 },
+  lotte: { shove: 0, cut: 0.4, mess: 0.4 }, frack: { shove: 0.1, cut: 0, mess: 0.1 }, wanda: { shove: 0.4, cut: 1, mess: 0.8 }, woelkchen: { shove: 0.2, cut: 0.3, mess: 0.9 },
+  quak: { shove: 0.2, cut: 0.6, mess: 0.6 }, hops: { shove: 0, cut: 0.9, mess: 0 }, stups: { shove: 0.9, cut: 0.2, mess: 0.3 }, fauch: { shove: 0.6, cut: 0.5, mess: 0.2 },
+};
 export const RACER_IDS = Object.keys(RACERS) as RacerId[];
 
 export interface Body { name: string; line: string; stats: Stats; cost: number }
@@ -69,9 +75,9 @@ export type ClassId = 'ruhig' | 'flott' | 'rasant' | 'spiegel';
 /** `skill` runs from the slowest to the fastest rival, `wait` is how much they slow down for somebody far behind. */
 export const CLASSES: Record<ClassId, { name: string; line: string; speed: number; skill: [number, number]; pay: number; wait: number; mirror?: boolean }> = {
   ruhig: { name: 'Gemütlich', line: 'Zum Reinkommen', speed: 21, skill: [0.05, 0.5], pay: 1, wait: 0.14 },
-  flott: { name: 'Flott', line: 'Genau richtig', speed: 25, skill: [0.3, 0.8], pay: 1.5, wait: 0.1 },
-  rasant: { name: 'Rasant', line: 'Ohren anlegen', speed: 29, skill: [0.6, 1], pay: 2, wait: 0.075 },
-  spiegel: { name: 'Spiegel', line: 'Rasant, aber links ist rechts', speed: 29, skill: [0.7, 1], pay: 2.5, wait: 0.06, mirror: true },
+  flott: { name: 'Flott', line: 'Genau richtig', speed: 25, skill: [0.15, 0.66], pay: 1.5, wait: 0.12 },
+  rasant: { name: 'Rasant', line: 'Ohren anlegen', speed: 29, skill: [0.38, 0.88], pay: 2, wait: 0.1 },
+  spiegel: { name: 'Spiegel', line: 'Rasant, aber links ist rechts', speed: 29, skill: [0.55, 0.96], pay: 2.5, wait: 0.085, mirror: true },
 };
 export const CLASS_IDS = Object.keys(CLASSES) as ClassId[];
 

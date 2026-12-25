@@ -56,7 +56,7 @@ export class Driver {
 
   glad(seconds = 1.2) { this.gladFor = seconds; }
   far(on: boolean) { if (on === this.isFar) return; this.isFar = on; for (const [m, near, far] of this.plain) m.geometry = on ? far : near; }
-  private face(m: Mood, time: number, seed: number) { if (this.isFar) return; this.head.geometry = this.faces[m === 'calm' && (time + seed * 1.37) % (2.6 + (seed % 3) * 0.7) < 0.13 ? 'blink' : m]; }
+  private face(m: Mood, time: number, seed: number) { const g = this.faces[m === 'calm' && (time + seed * 1.37) % (2.6 + (seed % 3) * 0.7) < 0.13 ? 'blink' : m], swap = this.plain.find((p) => p[0] === this.head); if (swap) swap[1] = g; if (!this.isFar) this.head.geometry = g; }
 
   /** On show in the garage or on the podium. */
   pose(time: number, cheer: number) {
@@ -93,7 +93,7 @@ export class Driver {
     s.visible = up < 14 && !(p.flag(k.s) & 2) && k.y > g - 1; s.position.set(at.x, g + 0.07, at.z); s.rotation.set(-Math.atan(slope * way), at.a + this.away, Math.atan(-bank * way)); s.scale.setScalar(SIZE * this.size * (1 + up * 0.05));
   }
   /** 1 solid, 0 gone. */
-  fade(to: number, dt: number) { const now = damp(this.mats[0].uniforms.uFade.value, to, 9, dt); for (const m of this.mats) m.uniforms.uFade.value = now; }
+  fade(to: number) { for (const m of this.mats) m.uniforms.uFade.value = to; }
   /** Colour of the drift sparks. */
   static spark(k: Kart) { return ['#fff6e0', '#6fd4ff', '#ffb03c', '#ff7fd8'][tierOf(k.charge)]; }
   add(to: { add(...o: (Group | Mesh)[]): unknown }) { to.add(this.root, this.shadow); }

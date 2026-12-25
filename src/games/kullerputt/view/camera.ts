@@ -21,12 +21,14 @@ export class Camera {
   /** Slow drift for the title. */
   idle = false;
   mirror = false;
+  /** Closer than usual, for the slow-motion replay. */
+  close = false;
   /** 0..1, leans in while the ball creeps towards the cup. */
   drama = 0; private lean = 0;
 
   constructor(private stage: Stage) {}
 
-  start(w: World, fly: boolean) { this.tour = fly ? 1 : 0; this.free(); this.overview = false; this.drama = this.lean = 0; const g = this.goal(w); this.x = g.x; this.y = g.y; this.h = g.h; this.zoom = g.zoom; if (fly) { const [cx, cy] = w.c.def.cup; this.x = cx; this.y = cy; } }
+  start(w: World, fly: boolean) { this.tour = fly ? 1 : 0; this.free(); this.overview = this.close = false; this.drama = this.lean = 0; const g = this.goal(w); this.x = g.x; this.y = g.y; this.h = g.h; this.zoom = g.zoom; if (fly) { const [cx, cy] = w.c.def.cup; this.x = cx; this.y = cy; } }
   get flying() { return this.tour > 0; }
   skip() { this.tour = Math.min(this.tour, 0.25); }
   free() { this.px = this.py = 0; this.pinch = 1; this.lead = { x: 0, y: 0 }; }
@@ -34,7 +36,7 @@ export class Camera {
 
   private fit(w: World) { const { w: sw, h: sh } = this.stage.size, b = w.c.box, room = 1 - this.low - this.high; return Math.min((sw * (1 - this.side)) / (b[2] - b[0] + 1.6), (sh * room) / ((b[3] - b[1] + 1.8) * TILT)); }
   private goal(w: World) {
-    const { w: sw, h: sh } = this.stage.size, b = w.c.box, whole = this.fit(w), near = Math.min(sw / 8.2, sh / 9), zoom = this.overview || this.idle ? whole : Math.max(whole, clamp(sw / (b[2] - b[0] + 1.4), Math.min(near, sw / 9.6), Math.min(sw / 6.6, sh / 9))) * this.pinch * (1 + 0.32 * this.lean);
+    const { w: sw, h: sh } = this.stage.size, b = w.c.box, whole = this.fit(w), near = Math.min(sw / 8.2, sh / 9), zoom = this.overview || this.idle ? whole : Math.max(whole, clamp(sw / (b[2] - b[0] + 1.4), Math.min(near, sw / 9.6), Math.min(sw / 6.6, sh / 9))) * this.pinch * (this.close ? 1.3 : 1) * (1 + 0.32 * this.lean);
     const seeW = sw / zoom, seeH = (sh * (1 - this.low - this.high)) / zoom / TILT, [cx, cy] = w.c.def.cup, { ball } = w, dx = cx - ball.x, dy = cy - ball.y, l = Math.hypot(dx, dy) || 1, ahead = Math.min(l * 0.5, seeH * 0.24);
     let x = ball.x + (dx / l) * ahead * 0.6 + this.lead.x + this.px, y = ball.y + (dy / l) * ahead + this.lead.y + this.py;
     const lock = (v: number, lo: number, hi: number, see: number, pad: number) => (hi - lo + 2 * pad <= see ? (lo + hi) / 2 : clamp(v, lo - pad + see / 2, hi + pad - see / 2));

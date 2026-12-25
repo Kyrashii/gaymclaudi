@@ -32,6 +32,7 @@ export class Bot {
 
   private act(day: Day): boolean {
     const { s } = day, late = () => (this.rnd() < this.skill.slip ? 2.5 : 0.1);
+    if (s.fun && s.fun.t > 2 && this.rnd() > this.skill.slip) { const i = s.fun.bits.findIndex((b) => !b.got); if (i >= 0) return day.tapFun(i); }
     if (s.flow >= 1 && s.guests.length > 1) return day.castMagic();
     for (const [i, g] of day.assignment()) { const p = s.tray[i]!; if (p.tops.length === g.tops.length) return day.serve(i); const t = g.tops.find((x) => !p.tops.includes(x)); if (t) return day.top(t); }
     if (s.parcel) for (let i = 0; i < s.tray.length; i++) if (day.packs(i) >= 0 && !day.assignment().has(i)) return day.serve(i);

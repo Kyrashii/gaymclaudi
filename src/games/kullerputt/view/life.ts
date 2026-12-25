@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import type { WorldId } from '../sim/course';
 import { Brush, type V3 } from './brush';
 import { pixelMaterial } from './fx';
-import { rgb3, type Stage } from './gl';
+import { K, rgb3, type Stage } from './gl';
 
 const { sin, cos, PI, abs, floor } = Math;
 interface Drift { n: number; colors: string[]; size: [number, number]; /** Units per second. */ v: V3; sway: number; h: [number, number]; blink?: boolean }
@@ -15,6 +15,7 @@ const DRIFT: Record<WorldId, Drift> = {
   sterne: { n: 26, colors: ['#ffffff', '#7ff0d8', '#ffcf5c'], size: [1, 3], v: [0.05, 0.12, 0.02], sway: 0.3, h: [0.2, 4], blink: true },
   spiel: { n: 26, colors: ['#ffffff', '#c4ecf7', '#ffd6e6'], size: [2, 4], v: [0.12, 0.28, 0.05], sway: 0.35, h: [0, 4], blink: true },
   schloss: { n: 28, colors: ['#ffe27a', '#ffffff', '#ffb8d8'], size: [2, 3], v: [0.1, 0.16, 0.05], sway: 0.6, h: [0, 3.6], blink: true },
+  rummel: { n: 34, colors: ['#ffcf4a', '#ff8fb8', '#6fd8e8', '#ffffff'], size: [2, 3], v: [0.12, -0.3, 0.05], sway: 0.6, h: [0, 4], blink: true },
 };
 
 /** Animals and vehicles that pass by. `flap` parts beat with `beat`, everything heads along +x. */
@@ -28,6 +29,8 @@ const FLYER: Record<WorldId, { n: number; high: number; speed: number; beat: num
   spiel: { n: 3, high: 2.2, speed: 0.85, beat: 0, body(b, i) { const c = ['#ffffff', '#ffe08a', '#a8dcff'][i % 3]; for (const s of [-1, 1]) { b.quad([0.36, 0, 0], [-0.3, 0.05, s * 0.3], [-0.3, 0.02, s * 0.04], [0.36, 0, 0], c, [0, 1, 0]); b.quad([0.36, 0, 0], [-0.3, 0.02, s * 0.04], [-0.3, 0.05, s * 0.3], [0.36, 0, 0], c, [0, 1, 0]); } b.quad([0.36, 0, 0.001], [-0.3, 0.02, 0.03], [-0.3, -0.14, 0], [0.36, 0, 0.001], '#c9b8d6', [0, 0, 1]); } },
   // Baby dragons.
   schloss: { n: 3, high: 2.3, speed: 0.7, beat: 8, body(b, i) { const c = ['#7fd8b4', '#ff9fb8', '#8fb8ff'][i % 3]; b.ball(0.15, c, { size: [1.4, 1, 1] }, 12); b.ball(0.08, '#fff1c9', { at: [0.02, -0.07, 0], size: [1.5, 1, 1] }, 9); b.ball(0.12, c, { at: [0.24, 0.1, 0] }, 11); b.ball(0.065, c, { at: [0.35, 0.06, 0] }, 9); b.hose([[-0.18, 0, 0], [-0.36, 0.02, 0.03], [-0.48, 0.14, 0]], 0.035, c, {}, 7); b.tube(0.05, 0.003, 0.1, '#ffcf4a', { at: [-0.48, 0.12, 0], turn: [0, 0, 0.4] }, 5); for (const s of [-1, 1]) { b.tube(0.025, 0.004, 0.09, '#ffcf4a', { at: [0.2, 0.19, s * 0.06], turn: [0, 0, 0.5] }, 5); b.ball(0.026, '#33213f', { at: [0.31, 0.14, s * 0.075], glow: 0.9 }, 7); } }, wing(b, i) { b.ball(0.18, ['#ffcf4a', '#ffe08a', '#ffd0e0'][i % 3], { at: [-0.02, 0.05, 0.21], size: [0.8, 0.12, 1.15] }, 8); } },
+  // Balloons that somebody let go of.
+  rummel: { n: 4, high: 2.4, speed: 0.28, beat: 0, body(b, i) { const c = ['#ff6f8f', '#ffcf4a', '#6fd8e8', '#a8e088'][i % 4]; b.ball(0.2, c, { size: [0.95, 1.15, 0.95], kind: K.shiny }, 14); b.tube(0.045, 0.01, 0.06, c, { at: [0, -0.27, 0] }, 7); b.hose([[0, -0.27, 0], [0.04, -0.42, 0], [-0.03, -0.58, 0]], 0.01, '#fff0d8', {}, 6); for (const s of [-1, 1]) b.ball(0.024, '#33213f', { at: [s * 0.065, 0.03, 0.185], glow: 0.9 }, 7); } },
 };
 
 /** Things in the air that have nothing to do with the game: petals, snow, butterflies, paper planes. */

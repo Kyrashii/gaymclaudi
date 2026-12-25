@@ -5,6 +5,7 @@ import { Clay, mixHex, rgb, type V3 } from './clay';
 import { COARSE, FENCES, FENCE_LAMPS, MARKS, PLANTS, PROPS } from './props';
 import { clayMaterial, plainMaterial, setColor, world } from './shade';
 import { patches, smooth, Terrain } from './terrain';
+import { buildFan, buildStand, ROWS, seat, SEATS } from './stand';
 import type { Sky } from '../sim/data';
 import { PLACES, themeOf, type Theme } from './themes';
 
@@ -172,7 +173,7 @@ void main() {
   gl_FragColor = vec4(fog(c, vD), 1.0);
 }`);
 
-export interface Moving { mesh: Mesh; kind: 'wheel' | 'spin' | 'bob' | 'beam'; speed: number; y: number; phase: number }
+export interface Moving { mesh: Mesh; kind: 'wheel' | 'spin' | 'bob' | 'beam' | 'hop'; speed: number; y: number; phase: number }
 export interface World { group: Group; theme: Theme; update(time: number, cam: Vector3): void; dispose(): void; terrain: Terrain | null; triangles: number }
 
 export function applyTheme(t: Theme, mirror = false) {
@@ -292,6 +293,26 @@ export function buildWorld(t: Track, light: Sky = 'tag'): World {
   }, [0, p.a, 0]); }
   put(arch.build(), shiny);
 
+  /* grandstands around the start, wherever there is room next to the road */
+  const stands: { x: number; z: number }[] = [];
+  {
+    const wood = new Clay(); wood.detail = 0.8; const fans = [0, 1, 2].map(() => { const c = new Clay(); c.detail = 0.4; return c; }), start = main.place(0, 0);
+    for (const s0 of [14, 26, -12, 38, -24, -36, 50]) for (const sd of [1, -1]) {
+      if (stands.length >= 4) break;
+      const s = main.wrapS(s0), edge = main.sample(main.half, s) + main.sample(main.shoulder, s), p = main.place(s, 0), out = Math.atan2(-cos(p.a) * sd, sin(p.a) * sd), [dx, dz] = [sin(out), cos(out)], front = edge + 1.7;
+      const corner = (along: number, deep: number): [number, number] => [p.x + dx * (front + deep) + cos(out) * along, p.z + dz * (front + deep) - sin(out) * along], spots = [-6, 0, 6].flatMap((u) => [0, 2.8, 5.8].map((v) => corner(u, v))), [cx, cz] = corner(0, 2.7), y = p.y - 0.15;
+      if (spots.some(([x, z]) => inside(x, z, y, null, 1.3) || (terrain && (land(x, z) > y + 0.7 || land(x, z) < max(y - 7, level + 0.2)))) || stands.some((o) => hypot(o.x - cx, o.z - cz) < 11.5) || place.marks.some(([w, a, b, , q]) => hypot(a * m - cx, b - cz) < (MARKS[w].room ?? 0) * q + 7 && !MARKS[w].float)) continue;
+      const low = terrain ? min(...spots.map(([x, z]) => land(x, z))) : y - 0.4;
+      stands.push({ x: cx, z: cz }); const at = corner(0, 0), turn: V3 = [0, out, 0];
+      wood.at([at[0], y, at[1]], () => { buildStand(wood, theme.curb[0], theme.curb[1], theme.plank, max(0.2, y - low + 0.4), !!theme.dark); if (sky) for (let i = 0; i < 5; i++) wood.ball([2.9, 1.3, 2.6], mixHex(theme.clouds, theme.cloudShade, i % 2 ? 0.4 : 0), [(i - 2) * 2.5, -1.1, 2.6 + (i % 2) * 0.8], undefined, 0.7); }, turn);
+      for (let r = 0; r < ROWS; r++) for (let n = 0; n < SEATS; n++) { if (rng.next() < 0.1) continue; const c = fans[floor(rng.next() * 3)]; c.at([at[0] - start.x, y - start.y, at[1] - start.z], () => c.at(seat(r, n), () => buildFan(c, () => rng.next()), [0, rng.range(-0.3, 0.3), 0]), turn); }
+      if (theme.dark) for (const u of [-3, 3]) { const [x, z] = corner(u, 0.4); halo([x, y + 4.3, z], '#ffb860', 4); }
+      shade(cx, cz, 5.5);
+    }
+    if (!wood.empty) put(wood.build(), shiny);
+    fans.forEach((c, i) => { if (!c.empty) moving.push({ mesh: put(c.build(), clay, [start.x, start.y, start.z]), kind: 'hop', speed: 5.4 + i * 1.3, y: start.y, phase: i * 2 }); });
+  }
+
   /* ---------------------------------------------------- land */
   const tiles = new Map<string, Clay>(), tile = (x: number, z: number) => { const k = `${floor(x / TILE)},${floor(z / TILE)}`; let c = tiles.get(k); if (!c) tiles.set(k, (c = new Clay())); return c; };
   if (terrain) {
@@ -332,7 +353,7 @@ export function buildWorld(t: Track, light: Sky = 'tag'): World {
     for (let z = terrain.z0 + 20; z < terrain.z0 + (terrain.nz - 1) * terrain.cell - 20; z += STEPW) for (let x = terrain.x0 + 20; x < terrain.x0 + (terrain.nx - 1) * terrain.cell - 20; x += STEPW) {
       const px = x + (rng.next() - 0.5) * 5, pz = z + (rng.next() - 0.5) * 5, away = terrain.free(px, pz), roll = rng.next(), [what, , room] = rng.weighted(plants, (q) => q[1]), turn = rng.range(0, 6.3), size = rng.range(1.1, 1.6);
       if (away < room * 1.3 + 0.8 || away > 78 || roll > (away < 16 ? 0.7 : away < 40 ? 0.36 : 0.2)) continue;
-      const y = terrain.at(px, pz); if (y < level + 0.55 || terrain.steep(px, pz) > 0.75) continue;
+      const y = terrain.at(px, pz); if (y < level + 0.55 || terrain.steep(px, pz) > 0.75 || stands.some((o) => hypot(o.x - px, o.z - pz) < 7.5 + room)) continue;
       if (place.marks.some(([w, a, b, , s]) => MARKS[w].room && hypot(a * m - px, b - pz) < MARKS[w].room * s + room)) continue;
       const c = tile(px, pz), from = c.size; c.detail = (away < 12 ? 0.6 : away < 34 ? 0.46 : 0.36) * ((COARSE as Record<string, number>)[what] ?? 1);
       const big = away > 40 && room > 2 ? 1.5 : 1.1;
@@ -372,7 +393,7 @@ export function buildWorld(t: Track, light: Sky = 'tag'): World {
       for (const o of scenery) { const { center: c, radius } = o.geometry.boundingSphere as Sphere; o.visible = hypot(c.x - cam.x, c.z - cam.z) - radius < haze; }
       for (const v of moving) {
         const o = v.mesh, a = time * v.speed + v.phase;
-        if (v.kind === 'wheel') { o.rotation.order = 'YXZ'; o.rotation.z = a; } else if (v.kind === 'bob') { o.position.y = v.y + sin(a) * 0.5; o.rotation.z = sin(a * 0.8) * 0.045; } else o.rotation.y = a;
+        if (v.kind === 'wheel') { o.rotation.order = 'YXZ'; o.rotation.z = a; } else if (v.kind === 'hop') o.position.y = v.y + max(0, sin(a)) ** 2 * 0.34; else if (v.kind === 'bob') { o.position.y = v.y + sin(a) * 0.5; o.rotation.z = sin(a * 0.8) * 0.045; } else o.rotation.y = a;
       }
     },
     dispose() { group.traverse((o) => { if (o instanceof Mesh || o instanceof LineSegments) o.geometry.dispose(); }); materials.forEach((x) => x.dispose()); },

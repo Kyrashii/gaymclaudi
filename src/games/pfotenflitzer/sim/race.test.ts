@@ -63,3 +63,9 @@ test('in the knockout the last one flies again and again until one is left', () 
   expect(end).toBe(r.results().findIndex((x) => x.k.id === 0) + 1);
   const b = new Race(r.setup, JSON.parse(JSON.stringify(r.snapshot()))); go(b, 5); expect(b.left).toBe(1);
 });
+test('two players each drive their own kart and both get a place', () => {
+  const r = new Race({ track: 'butterblume', cls: 'ruhig', racer: 'kruemel', body: 'seifenkiste', mode: 'race', second: { racer: 'mochi', body: 'teetasse' }, seed: 5 }), done: number[] = [];
+  expect(r.players.map((k) => k.racer)).toEqual(['kruemel', 'mochi']); expect(new Set(r.karts.map((k) => k.racer)).size).toBe(r.karts.length);
+  while (r.time < 200 && done.length < 2) { r.players.forEach((k, i) => { if (!k.finish) r.inputs[i] = think(r, k, 1 / 60); }); r.step(1 / 60); for (const e of r.events) if (e.t === 'finish' && r.karts[e.k].human) done.push(e.k); r.events.length = 0; }
+  expect([...done].sort()).toEqual([0, 1]); expect(r.players[0].place).not.toBe(r.players[1].place);
+});

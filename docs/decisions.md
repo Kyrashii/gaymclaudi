@@ -31,6 +31,9 @@
 - Kullerputt counts a stroke the moment it is played, and a closed tab puts the ball back where it lay.
 - Butterblum has no indoor maps. A door opens a window, which saves walking and works better with a thumb.
 - Butterblum's house is a real room now. It borrows a corner of the valley's grid like the mine, so walking, tapping and path finding stay the same code.
+- Butterblum's neighbours invite Pip to twelve small scenes. They are plain text scripts played by one stage, so a new scene needs no code, and a test walks every scene through both answers and checks that nobody walks through a wall.
+- Butterblum's scenes stop the farm's clock and bring their own season, hour and sky, so they can be seen again from the notebook at any time. Only the first time gives a present.
+- Butterblum's invitations come one at a time and wait until Pip goes. Only those that belong to a season leave with it and come back a year later.
 - Furniture may stand anywhere as long as the door and every usable piece can still be reached; the game checks this instead of the player finding out later.
 - Cosiness counts each kind of piece once, so variety pays and ten chairs do not. It gives a little breath per level and lets neighbours visit in the afternoon.
 - Butterblum picks the tool itself. One button and a tap always do the obvious thing, holding does a whole row.
@@ -128,6 +131,9 @@
 - Otterglück: a bot plays the whole story on paper (real fishing, sailing as distance over speed). It sets prices and strength and catches dead ends.
 - Plüschmut: Pim's Schwung is one counter that helps every blow and bursts at ten, so both hoarding and overwinding are worth a deck. The numbers live in `SPRING` and the texts read them.
 - Plüschmut: odd dreams (Wunderträume) are data in `sim/wonders.ts`, give a medal per floor reached and never open an Albtraum. The daily dream moved into the same list to keep the title at three buttons.
+- Plüschmut: the second floor is a choice of two doors, kitchen or bathroom, and each door shows its boss. A second floor of equal height adds variety without making a run longer.
+- Plüschmut: `Run.side` marks the other door. Saves without it stand in the kitchen, so old dreams go on.
+- Plüschmut: bosses enter behind a banner that a tap sends away; the short tempo shortens it too.
 - Kullerputt: cup rivals replay rounds recorded offline (`tools/rivals.mjs`) on a course of their own, tick by tick with the player. No thinking on the phone, and a test proves that every round still ends in the cup.
 - Kullerputt: a lost match only repeats that match, not the whole cup.
 - Kullerputt: own holes are a 5 by 8 board with one byte per tile, so a whole hole fits into the hash of a link. No server, nothing to moderate; names are cut to 20 characters and shown as plain text. Append to `PIECES`, never reorder.
@@ -236,6 +242,7 @@
 - Silbenfischchen: every chapter needs its own trick. The night forest got a question mark that becomes any letter once, the castle quotation marks that copy one. Both are characters in the belly string, so the solver, undo and saves work unchanged.
 - Silbenfischchen: spending an odd tile badly can make a page impossible. That is allowed, because undo is free and the hint says how many steps back the page still worked.
 - Silbenfischchen: a begun page carries a signature of its start. A page that was rewritten since then starts anew instead of resuming a state that cannot be solved.
+- Silbenfischchen: the canvas has an empty click listener. Chrome moves a touch up to a thumb's width to the nearest clickable element, so the bottom of the page and its folded corner went to the speech bubble below.
 - Home page: with more than twenty games, shelves follow the mood (`shelf` in `meta.ts`), not the age. A bar of signs at the thumb jumps between them, so nobody scrolls past everything.
 - Home page: a tap opens a preview instead of the game. It costs one tap more, but the pictures are small on a phone and a preview says what kind of game waits. The last played game on top starts from there as before.
 - Home page: "Neu" and the gold star live in the browser only, the dice prefers games that were never opened.
@@ -253,3 +260,20 @@
 - Every Pfiffikus level hides one lost breakfast guest. Finding them counts at once, like a spoon, and they follow only for show, so nobody has to escort them.
 - The long table in Pfiffikus is an ordinary level without foes, so walking, bubbles and the way out need no second set of rules.
 - Foes popped in one go without landing pay growing sugar, at most five a foe, so chains are worth trying but no farm.
+- The canvas listens for clicks without doing anything, because Chrome otherwise gives a touch near a button to that button. The price: a thumb that just misses a button plays the game instead, so buttons have to be big enough by themselves.
+- CSS and keyframes of a game are limited to it by the build, because Astro puts the CSS of all games on every game page. Pfiffikus and Pfotenflitzer had both picked the prefix `pf-` and styled each other.
+- Two players in Pfotenflitzer share one phone: upright they sit opposite each other and the upper half is turned round, sideways they sit next to each other. Everybody may drive everything there, and it leaves cups and records alone.
+- Rivals in Pfotenflitzer hold back after two bad races in a row, and only the loading screen hints at it. Exams, the race of the day and the knockout stay the same for everybody.
+- Madame Maulwurf is a solitaire without luck as an excuse: every table is a searched deal, and `sim/plan.test.ts` proves that three candles are possible without help. Undo is free because the crystal ball already shows the next card.
+- Madame Maulwurf: a hint costs the third candle and nothing else, so nobody gets stuck for good.
+- Madame Maulwurf: the four suits have four colours and faces, because red and black alone are hard to tell apart on a small screen.
+- Madame Maulwurf: the deals of the long night are not stored. A bot tries a few and takes one that suits the hour, so the night starts easy whatever is left in the stock.
+- Madame Maulwurf: spider with four suits is missing, the solver could not prove a single deal.
+- Madame Maulwurf draws at full device resolution with one art pixel over several device pixels, so cards can turn and glide smoothly without losing the pixel look.
+- Kullerputt: treats from paper bags are the one thing to do while the ball rolls: a tap, whichever treat it is, so no new buttons are needed. Bags come back with every putt, so a wasted treat never spoils a hole.
+- Kullerputt: a stored putt may carry the ticks on which treats were used. Solutions, cup rivals and the slow motion after a hole all replay the same way, no video or positions are kept.
+- Kullerputt: the title menu grows with the first holes played instead of showing eight tiles to a newcomer. Players from before see everything.
+- Kullerputt: the small plans on the hole cards are drawn by `tools/charts.mjs` into `art/plans.png`. Run it after changing a hole.
+- Surprises in Café Zimtschnecke use their own random numbers, so they never change who comes to eat, and missing one costs at most the coins the magpie carries.
+- The young snails in Café Zimtschnecke cost coins only and need no level: they are what late coins are for, and all six together end the story without ending the game.
+- Their help at home does not count at midnight, so night records stay comparable.

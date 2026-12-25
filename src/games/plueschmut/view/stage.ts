@@ -1,18 +1,19 @@
 import { damp, ease, rgb, type Renderer, type Rgb } from '@kit';
 import type { Who } from '../sim/types';
 
-export type Room = 'keller' | 'kueche' | 'unterbett' | 'stube';
+export type Room = 'keller' | 'kueche' | 'bad' | 'unterbett' | 'stube';
 interface Lamp { x: number; y: number; r: number; c: Rgb; p: number; h?: number; flicker?: number }
 interface Mood { ambient: Rgb; haze: Rgb; clear: Rgb; lamps: Lamp[]; key: Rgb; dust: Rgb }
 /** Lamps sit where the rooms have them; x and y count from the middle of the floor line. */
 const MOODS: Record<Room, Mood> = {
   keller: { ambient: [0.62, 0.62, 0.84], haze: [0.05, 0.04, 0.02], clear: rgb('#1f1b38'), key: rgb('#ffdca8'), dust: rgb('#ffe9b0'), lamps: [{ x: 0, y: -168, r: 190, c: rgb('#ffd58a'), p: 0.75, h: 0.7, flicker: 0.05 }, { x: 170, y: -90, r: 80, c: rgb('#8fb0ff'), p: 0.3 }] },
   kueche: { ambient: [0.66, 0.6, 0.78], haze: [0.05, 0.03, 0.03], clear: rgb('#2a1a33'), key: rgb('#ffd9b0'), dust: rgb('#ffd0a0'), lamps: [{ x: 88, y: -180, r: 180, c: rgb('#ffd08a'), p: 0.7, h: 0.7 }, { x: 15, y: -60, r: 85, c: rgb('#ff9a4a'), p: 0.55, flicker: 0.12 }, { x: -110, y: -195, r: 90, c: rgb('#9fb8ff'), p: 0.4 }] },
+  bad: { ambient: [0.62, 0.64, 0.82], haze: [0.03, 0.05, 0.06], clear: rgb('#2b2440'), key: rgb('#ffe6c4'), dust: rgb('#dff4ff'), lamps: [{ x: -15, y: -170, r: 150, c: rgb('#ffe0a0'), p: 0.55, h: 0.7 }, { x: 94, y: -170, r: 150, c: rgb('#ffe0a0'), p: 0.55, h: 0.7 }, { x: -170, y: -70, r: 110, c: rgb('#9fd8ff'), p: 0.35 }] },
   unterbett: { ambient: [0.62, 0.56, 0.86], haze: [0.04, 0.03, 0.05], clear: rgb('#1b1430'), key: rgb('#ffd9a0'), dust: rgb('#cdbcff'), lamps: [{ x: 15, y: -100, r: 190, c: rgb('#ffd08a'), p: 0.8, h: 0.6 }, { x: -170, y: -90, r: 80, c: rgb('#8f7dff'), p: 0.35 }] },
   stube: { ambient: [0.72, 0.66, 0.86], haze: [0.05, 0.04, 0.03], clear: rgb('#33284f'), key: rgb('#ffe2b0'), dust: rgb('#ffe9b0'), lamps: [{ x: -212, y: -120, r: 170, c: rgb('#ffc97a'), p: 0.85, h: 0.6, flicker: 0.04 }, { x: -14, y: -180, r: 120, c: rgb('#a9c0ff'), p: 0.4 }, { x: 60, y: -70, r: 160, c: rgb('#ffdca8'), p: 0.35 }] },
 };
 /** Extra light some figures give off. */
-const GLOWS: Record<string, [y: number, r: number, c: Rgb, p: number]> = { toaster: [-34, 60, rgb('#ff9a4a'), 0.6], kerze: [-46, 70, rgb('#ffc86a'), 0.8], buegeleisen: [-20, 70, rgb('#ff8a5a'), 0.4], kessel: [-30, 90, rgb('#ff8a3a'), 0.7], schatten: [-24, 40, rgb('#a98aff'), 0.4], ding: [-50, 90, rgb('#8f7dff'), 0.4], kuehlschrank: [-50, 80, rgb('#a9dcff'), 0.4], sandmann: [-60, 90, rgb('#ffe08a'), 0.5] };
+const GLOWS: Record<string, [y: number, r: number, c: Rgb, p: number]> = { foehn: [-44, 55, rgb('#ff9a4a'), 0.5], mumie: [-62, 60, rgb('#ffe08a'), 0.35], blase: [-36, 45, rgb('#c9e8ff'), 0.35], toaster: [-34, 60, rgb('#ff9a4a'), 0.6], kerze: [-46, 70, rgb('#ffc86a'), 0.8], buegeleisen: [-20, 70, rgb('#ff8a5a'), 0.4], kessel: [-30, 90, rgb('#ff8a3a'), 0.7], schatten: [-24, 40, rgb('#a98aff'), 0.4], ding: [-50, 90, rgb('#8f7dff'), 0.4], kuehlschrank: [-50, 80, rgb('#a9dcff'), 0.4], sandmann: [-60, 90, rgb('#ffe08a'), 0.5] };
 
 export interface Actor {
   who: Who | string; sheet: string; x: number; y: number;

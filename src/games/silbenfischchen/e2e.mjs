@@ -36,9 +36,13 @@ export default async ({ page, check, drag }) => {
   await page.evaluate(() => __game.debug.act('page', '3.6')); if (await page.locator('.sf-skip').count()) await page.locator('.sf-skip').tap(); await until("d.mode === 'page'"); check((await at('d.state.words.join()')) === words, 'the page is lost after a reload');
   await page.locator('[data-t=undo]').tap(); check((await at('d.state.words.join()')) !== words, 'undo does nothing'); await page.locator('[data-t=hint]').tap(); await page.locator('.sf-panel .hinted').first().waitFor({ timeout: 2000 });
 
-  // A wasted question mark: the hint names the way back. Eckbert knows what the corner hides.
+  // A wasted question mark: the hint names the way back. Eckbert knows what the corner hides, also for a thumb right above the speech bubble.
   await open('4.1'); await page.evaluate(() => __game.debug.move({ kind: 'swap', slot: 0, at: 0, letter: '?', as: 'T' })); await page.locator('[data-t=hint]').tap(); check((await page.locator('[data-t=undo].hinted').count()) === 1, 'nobody says that the page cannot be solved any more');
-  const corner = await page.evaluate(() => { const c = document.querySelector('canvas'), r = __game.debug.stage.rect; return [(r.x + r.w - 6) / c.width, (r.y + r.h - 6) / c.height]; }); await drag([corner, corner]); check((await page.locator('.sf-text').textContent()).includes('Käse'), 'the corner tells no riddle');
+  const corner = await page.evaluate(() => { const c = document.querySelector('canvas'), r = __game.debug.stage.rect; return [(r.x + r.w - 6) / c.width, (r.y + r.h - 2) / c.height]; }); await drag([corner, corner]); check((await page.locator('.sf-text').textContent()).includes('Käse'), 'the corner tells no riddle');
+
+  // The tiles on the title lead somewhere: the chapter that is being read, and the new words.
+  await page.evaluate(() => __game.debug.act('home')); await page.locator('.sf-mode', { hasText: 'Kapitel' }).tap(); await page.locator('.sf-chapter').waitFor({ timeout: 5000 });
+  await page.locator('.sf-back').tap(); await page.locator('.sf-mode', { hasText: 'Wörterbuch' }).tap(); await page.getByRole('heading', { name: 'Wörterbuch' }).waitFor({ timeout: 5000 });
 
   // Ladder, loose page, own page.
   await page.evaluate(() => __game.debug.act('climb')); await until("d.mode === 'ladder'"); await page.waitForFunction(() => performance.getEntriesByType('resource').some((r) => r.name.includes('woerter') && r.responseEnd));

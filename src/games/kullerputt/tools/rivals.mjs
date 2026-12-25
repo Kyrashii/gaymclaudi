@@ -9,7 +9,7 @@ import { pathToFileURL } from 'node:url';
 
 const game = resolve(import.meta.dirname, '..'), out = resolve(game, '../../../.tmp/kullerputt-rivals.mjs'), file = resolve(game, 'sim/rivals.json');
 if (process.send) {
-  const { World, Rng, compass, courseOf, parse, putt } = await import(pathToFileURL(out));
+  const { World, Rng, moments, compass, courseOf, parse, putt } = await import(pathToFileURL(out));
   process.on('message', (id) => {
     const rng = new Rng([...id].reduce((h, c) => h * 31 + c.charCodeAt(0), 5) >>> 0), c = courseOf(id), far = compass(c), { par } = parse(id).def, rounds = [];
     // The better the rival, the more putts it weighs up. Best rounds first, never two of the same kind more than twice.
@@ -18,7 +18,9 @@ if (process.send) {
       for (let k = 0; k < 7 && !over; k++) {
         const options = [];
         for (let i = 0; i < looks; i++) {
-          const v = new World(c, structuredClone(w.s)), shot = [Math.round((k ? 45 : 70) + rng.next() * 90), +(rng.next() * Math.PI * 2).toFixed(4), +(0.12 + 0.88 * rng.next() ** 1.3).toFixed(4)], end = putt(v, shot);
+          const v = new World(c, structuredClone(w.s)), shot = [Math.round((k ? 45 : 70) + rng.next() * 90), +(rng.next() * Math.PI * 2).toFixed(4), +(0.12 + 0.88 * rng.next() ** 1.3).toFixed(4)];
+          if (c.def.things?.some((t) => t.kind === 'bag')) { const more = moments(() => new World(c, structuredClone(w.s)), shot, 1, () => rng.next()); if (more.length) shot.push(...more[Math.floor(rng.next() * more.length)].slice(3)); }
+          const end = putt(v, shot);
           options.push({ v, shot, score: end === 'cup' ? -1 : far(v.s) + (end === 'lost' ? 6 : 0) });
         }
         const best = options.reduce((a, b) => (b.score < a.score ? b : a)); w = best.v; shots.push(best.shot); over = w.s.mode === 'cup';

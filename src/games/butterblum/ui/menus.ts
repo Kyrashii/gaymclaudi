@@ -2,6 +2,7 @@ import { ALBUM, ANIMALS, BUILDS, CROPS, CROP_IDS, DECOR, FEASTS, FRUITS, GEAR, L
 import { GOALS } from '../sim/goals';
 import { H, SITES, W, type FieldId } from '../sim/map';
 import { HEARTS, PERSON_IDS, person, type PersonId } from '../sim/people';
+import { BIRTHDAY, STORIES, story, type Story } from '../sim/stories';
 import { PARTIES } from '../sim/party';
 import { GROWN, HOUR, type Report, type World } from '../sim/world';
 import { COZY, COZY_NAME, FLOORS, FURNITURE_IDS, PAPERS, cozyLevel, furniture, furnitureOf, goodOf, type FloorId, type FurnitureId, type PaperId } from '../sim/home';
@@ -24,6 +25,8 @@ export interface Host {
   sample(kind: 'paper' | 'floor', id: string): HTMLCanvasElement;
   restyle(): void;
   travel(id: string): void;
+  /** Plays a scene, or shows it once more. */
+  scene(id: string, replay: boolean): void;
   /** Into the mine, or out of it with 0. */
   /** Starts a feast game. */
   party(kind: Season): void;
@@ -117,7 +120,24 @@ export class Menus {
       r.sold.length > 0 && el('div', 'bb-tally', ...r.sold.sort((a, b) => b[2] - a[2]).map(([id, n, m]) => el('div', '', thing(id), el('span', '', counted(id, n)), el('b', '', nice(m))))),
       r.sold.length > 0 && el('div', 'bb-sum', icon('taler'), `+${nice(r.money)}`),
       (r.built || r.notes.length > 0) && el('ul', 'bb-notes', r.built && el('li', '', `Balduin ist fertig: ${build(r.built).name}. ${build(r.built).text}`), ...r.notes.map((n) => el('li', '', n))),
+      r.invite && this.letterFrom(r.invite),
       this.go('Aufstehen', () => { this.close(true); done(); })), null);
+  }
+  private letterFrom(t: Story) { return el('div', 'bb-invite', face(t.who), el('div', '', el('strong', '', `${person(t.who).name} lädt dich ein`), el('br'), el('span', '', `„${t.note}“`))); }
+  invite() {
+    const t = this.w.meeting; if (!t) return;
+    this.host.sound('page');
+    this.open(() => this.card('', el('h2', '', t.title), this.letterFrom(t), el('p', 'bb-note', 'Die Zeit auf dem Hof bleibt so lange stehen.'), this.go('Hingehen', () => { this.close(true); this.host.scene(t.id, false); }), this.go('Später', () => this.close(true), 'key quiet')));
+  }
+  /** After the scene. */
+  remember(t: Story, done: () => void) {
+    this.host.sound('wish'); this.host.haptic('cheer');
+    this.open(() => this.card('', el('div', 'bb-stars', icon('herz', 2), icon('einladung', 3), icon('herz', 2)), el('h2', '', t.title), el('p', '', t.memory), gifts(t.gift), el('p', 'bb-note', 'Im Notizbuch unter Freunde kannst du es dir noch einmal ansehen.'), this.go('Das war schön', () => { this.close(true); done(); })), null);
+  }
+  otto() {
+    const all = ['Na, Mausekind? Ich zähle Wellen. Bis jetzt sind es alle.', 'Ottilie kommt jeden Morgen und sagt mir, dass ich falsch sitze. Es ist herrlich.', 'Mein Boot ist schnell. Ich bin es nicht. Zusammen sind wir genau richtig.', 'Bruno hat mir heute drei Kuchen gebracht. Ich fürchte, ich muss noch etwas bleiben.', 'Weißt du, was das Beste am Wegfahren ist? Dass man dann irgendwo ankommen kann. Zum Beispiel hier.', 'In Norwegen sagt man zu Regen „flüssiger Nebel“. Kann sein, dass ich das falsch verstanden habe.'];
+    const d = this.w.s.day, text = all[(d + (this.w.hour > 14 ? 3 : 0)) % all.length], z = el('div', 'bb-veil talk', el('section', 'bb-talk quiet', face('otto'), el('div', 'bb-name', el('strong', '', 'Otto'), el('small', '', 'Seebär auf Urlaub')), el('div', 'bb-say', el('p', '', text), el('div', '', el('div', 'bb-choices', this.btn('Ahoi', 'bb-btn wide', () => this.close(true), 'back'))))));
+    this.open(() => z);
   }
   wishDone(id: WishId, last: boolean, done: () => void) {
     const x = wish(id);
@@ -171,13 +191,17 @@ export class Menus {
     return this.row(face(who), `${person(who).name} braucht ${counted(r.item, r.n)}`, [left < 1 ? 'Nur noch heute' : `Noch ${left} ${left === 1 ? 'Tag' : 'Tage'}`, el('div', 'bb-needs', el('span', have ? '' : 'miss', thing(r.item, 0.8), `${Math.min(r.n, w.has(r.item))}/${r.n}`), el('span', '', icon('taler', 0.8), nice(r.pay)), el('span', '', icon('herz', 0.7)))], null, have ? 'hot' : '');
   }
   private pageFriends(): Kid[] {
-    const w = this.w;
-    return PERSON_IDS.map((id) => {
+    const w = this.w, day = (id: PersonId) => `${w.birthday === id ? 'Hat heute Geburtstag!' : `Geburtstag: ${BIRTHDAY[id][1]}. ${SEASON_NAME[BIRTHDAY[id][0]]}`}`, seen = Object.entries(w.s.stories).sort((a, b) => b[1] - a[1]).map(([id]) => story(id));
+    const list = PERSON_IDS.map((id) => {
       const b = w.s.people[id], p = person(id), h = w.hearts(id), known = Object.keys(w.s.stats).filter((k) => k.startsWith(`kennt-${id}-`)).map((k) => k.slice(7 + id.length)).filter((i) => ITEMS[i]), nice2 = known.filter((i) => ['love', 'like'].includes(w.taste(id, i)));
       if (!b.met) { const f = face(id); f.style.filter = 'brightness(0) opacity(0.3)'; return this.row(f, '???', 'Ihr kennt euch noch nicht.', null); }
       const next = HEARTS[h], last = h ? HEARTS[h - 1] : 0;
-      return this.row(face(id), `${p.name}, ${p.role}`, [hearts(h), h < 5 ? bar((b.p - last) / (next - last)) : null, `${b.day === w.s.day ? 'Heute geredet' : 'Heute noch nicht geredet'}, ${w.canGift(id) ? 'Geschenk möglich' : 'schon beschenkt'}`, nice2.length ? el('div', 'bb-needs', ...nice2.sort((a) => (w.taste(id, a) === 'love' ? -1 : 1)).slice(0, 7).map((i) => el('span', '', thing(i, 0.85), w.taste(id, i) === 'love' && icon('herz', 0.5)))) : null], null);
+      return this.row(face(id), `${p.name}, ${p.role}`, [hearts(h), h < 5 ? bar((b.p - last) / (next - last)) : null, `${b.day === w.s.day ? 'Heute geredet' : 'Heute noch nicht geredet'}, ${w.canGift(id) ? 'Geschenk möglich' : 'schon beschenkt'}`, day(id), nice2.length ? el('div', 'bb-needs', ...nice2.sort((a) => (w.taste(id, a) === 'love' ? -1 : 1)).slice(0, 7).map((i) => el('span', '', thing(i, 0.85), w.taste(id, i) === 'love' && icon('herz', 0.5)))) : null], null, w.birthday === id ? 'hot' : '');
     });
+    return [...list, el('h3', '', `Erinnerungen ${seen.length}/${STORIES.length}`), w.meeting ? this.row(icon('einladung', 1.6), w.meeting.title, `${person(w.meeting.who).name} wartet auf dich.`, this.btn('Hin', 'bb-btn', () => { this.close(true); this.invite(); }, 'open'), 'hot') : null,
+      !seen.length && !w.meeting && el('p', 'bb-note', 'Wenn dich die Nachbarn besser kennen, laden sie dich ein. Was ihr zusammen erlebt, steht dann hier.'),
+      w.s.photo && (() => { const i = el('img'); i.src = w.s.photo!; i.alt = 'Das ganze Dorf auf einem Bild'; return el('div', 'bb-pages', el('div', 'bb-photo', i, el('span', '', 'Alle da.'))); })(),
+      ...seen.map((t) => this.row(face(t.who), t.title, t.memory, this.btn('Nochmal', 'bb-btn plain', () => { this.close(true); this.host.scene(t.id, true); }, 'open', w.feastOpen)))];
   }
   private pageAlbum(pick: string | null, set: (id: string | null) => void): Kid[] {
     const w = this.w, all = Object.keys(ITEMS).filter((i) => ALBUM.includes(ITEMS[i].kind)), have = all.filter((i) => w.s.album[i]);
@@ -241,7 +265,7 @@ export class Menus {
   private present(id: PersonId) {
     this.open(() => {
       const w = this.w, bag = Object.fromEntries(this.presents().map((i) => [i, w.s.bag[i]]));
-      return this.sheet(`Für ${person(id).name}`, { back: () => this.close() }, el('p', 'bb-note', 'Was gefällt wohl? Was du schon weißt, steht dabei.'), ...this.groups(bag, BAG_ORDER, (i, n) => { const k = w.s.stats[`kennt-${id}-${i}`] ? w.taste(id, i) : null; return this.tile(i, n, () => { const g = w.gift(id, i); if (!g) return; this.host.sound(g.t === 'love' ? 'heart' : g.t === 'hate' ? 'lost' : 'gift'); this.host.haptic(g.t === 'love' ? 'cheer' : 'bump'); this.say(id, [g.say]); }, { mark: k === 'love' ? 'herz' : k === 'like' ? 'haken' : undefined, off: k === 'hate' }); }));
+      return this.sheet(`Für ${person(id).name}`, { back: () => this.close() }, el('p', 'bb-note', 'Was gefällt wohl? Was du schon weißt, steht dabei.'), ...this.groups(bag, BAG_ORDER, (i, n) => { const k = w.s.stats[`kennt-${id}-${i}`] ? w.taste(id, i) : null; return this.tile(i, n, () => { const g = w.gift(id, i); if (!g) return; this.host.sound(g.t === 'love' ? 'heart' : g.t === 'hate' ? 'lost' : 'gift'); this.host.haptic(g.t === 'love' ? 'cheer' : 'bump'); if (g.party) { this.host.sound('wish'); this.host.haptic('cheer'); } this.say(id, g.say); }, { mark: k === 'love' ? 'herz' : k === 'like' ? 'haken' : undefined, off: k === 'hate' }); }));
     });
   }
 
@@ -411,9 +435,9 @@ export class Menus {
   }
   private board() {
     this.open(() => {
-      const w = this.w, f = FEASTS[w.season], first = w.s.day - w.date + 1;
-      return this.sheet('Zettelbrett', {}, el('h3', '', `${SEASON_NAME[w.season]}, Jahr ${w.year}`), el('div', 'bb-days', ...Array.from({ length: SEASON_DAYS }, (_, i) => el('span', `${i + 1 === w.date ? 'now ' : ''}${i + 1 < w.date ? 'past ' : ''}${i + 1 === FEAST_DAY ? 'fest' : ''}`, i + 1))),
-        this.row(icon('stern', 1.4), `${f.name} am ${FEAST_DAY}.`, f.text, null), this.row(icon(w.s.sky[1], 1.4), `Morgen: ${SKY_NAME[w.s.sky[1]]}`, first + SEASON_DAYS - 1 === w.s.day ? 'Und es beginnt eine neue Jahreszeit.' : w.s.sky[1] === 'regen' ? 'Da musst du nicht gießen.' : w.wished('sterne') ? 'Mehr weiß Eulalia in ihrem Turm.' : '', null),
+      const w = this.w, f = FEASTS[w.season], born = (n: number) => PERSON_IDS.find((p) => BIRTHDAY[p][0] === w.season && BIRTHDAY[p][1] === n && w.s.people[p].met), guests = PERSON_IDS.filter((p) => BIRTHDAY[p][0] === w.season && BIRTHDAY[p][1] >= w.date && w.s.people[p].met).sort((a, b) => BIRTHDAY[a][1] - BIRTHDAY[b][1]), first = w.s.day - w.date + 1;
+      return this.sheet('Zettelbrett', {}, el('h3', '', `${SEASON_NAME[w.season]}, Jahr ${w.year}`), el('div', 'bb-days', ...Array.from({ length: SEASON_DAYS }, (_, i) => el('span', `${i + 1 === w.date ? 'now ' : ''}${i + 1 < w.date ? 'past ' : ''}${i + 1 === FEAST_DAY ? 'fest' : ''}`, i + 1, el('small', '', i + 1 === FEAST_DAY ? icon('stern', 0.8) : born(i + 1) ? face(born(i + 1)!) : null)))),
+        this.row(icon('stern', 1.4), `${f.name} am ${FEAST_DAY}.`, f.text, null), ...guests.map((p) => this.row(face(p), `${person(p).name} hat ${BIRTHDAY[p][1] === w.date ? 'heute' : `am ${BIRTHDAY[p][1]}.`} Geburtstag`, 'Ein Geschenk zählt an diesem Tag dreifach.', null, BIRTHDAY[p][1] === w.date ? 'hot' : '')), this.row(icon(w.s.sky[1], 1.4), `Morgen: ${SKY_NAME[w.s.sky[1]]}`, first + SEASON_DAYS - 1 === w.s.day ? 'Und es beginnt eine neue Jahreszeit.' : w.s.sky[1] === 'regen' ? 'Da musst du nicht gießen.' : w.wished('sterne') ? 'Mehr weiß Eulalia in ihrem Turm.' : '', null),
         ...(w.feastOpen || !w.games().length ? [] : [el('h3', '', 'Festspiele üben'), ...w.games().map((k) => this.game(k))]), el('h3', '', 'Bitten der Nachbarn'), ...w.s.requests.map((r) => this.requestRow(r.who)), !w.s.requests.length && el('p', 'bb-note', 'Gerade hängt hier nichts. Schau morgen wieder vorbei.'));
     });
   }

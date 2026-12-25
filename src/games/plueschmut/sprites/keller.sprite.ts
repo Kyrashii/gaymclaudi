@@ -1,4 +1,4 @@
-import { S, THREE, seeded, type Kit } from '@sprites';
+import { S, THREE, seeded, star, type Kit } from '@sprites';
 import { INK, PI, abs, cos, face, foe, max, rope, sin, squash, type V } from './parts';
 
 /** Loose hairs around a ball of dust. */
@@ -148,4 +148,57 @@ const kessel = foe('kessel', { scale: 40, canvas: [150, 150], centerY: 1.0, yaw:
   return { root: g, pose: ({ a, t, u }) => { g.scale.set(1 + sin(a) * 0.02, 1 - sin(a) * 0.02, 1 + sin(a) * 0.02); hand.rotation.z = -0.4 + sin(a * 2) * 0.4 - u; arms.forEach((m, i) => (m.rotation.x = sin(a + i * PI) * 0.15 - (u > 0.5 ? 1.2 : 0) + (u < 0.5 ? u : 0))); f.scale.y = 1; puffs.forEach(({ m, i }) => { const q = (t + i / 3) % 1; m.position.set(-0.8 - q * 0.3, 1.95 + q * 0.5, -0.1); m.scale.setScalar(0.19 * sin(q * PI) + 0.01); }); } };
 });
 
-export default [wollmaus, socke, klammer, spinne, knolle, seife, schlurf, buegeleisen, falle, schleuder, kessel];
+/** A moth: `big` is the baron with crown and fur collar. */
+const moth = (k: Kit, r: number, body: string, fur: string, wing: string, spot: string) => {
+  const b = k.mat(body), f = k.mat(fur), w = k.mat(wing), w2 = k.mat(spot, { weight: 1.2 }), edge = k.mat(fur);
+  const g = k.group([0, 0, 0], k.sdf(S.melt(0.08 * r, S.egg(0, -0.18 * r, 0, 0.3 * r, 0.42 * r, 0.28 * r), S.ball(0, 0.34 * r, 0.06 * r, 0.34 * r)), (_x, y) => (y < 0.02 * r && Math.floor(y * 8 / r + 20) % 2 ? f : b), [[-0.5 * r, -0.75 * r, -0.45 * r], [0.5 * r, 0.8 * r, 0.55 * r]], 0.04 * r + 0.006));
+  const ruff = k.sdf(S.melt(0.05 * r, ...Array.from({ length: 11 }, (_, i) => { const t = (i / 11) * PI * 2; return S.ball(cos(t) * 0.25 * r, 0.08 * r + (i % 2) * 0.04 * r, sin(t) * 0.22 * r, 0.15 * r); })), f, [[-0.5 * r, -0.2 * r, -0.5 * r], [0.5 * r, 0.35 * r, 0.5 * r]], 0.035 * r + 0.006); g.add(ruff);
+  const wings = [-1, 1].map((s) => {
+    const m = k.group([0.16 * s * r, 0.05 * r, -0.16 * r], k.sdf(S.melt(0.06 * r, S.egg(0.5 * s * r, 0.26 * r, 0, 0.5 * r, 0.4 * r, 0.05 * r), S.egg(0.36 * s * r, -0.28 * r, 0, 0.36 * r, 0.32 * r, 0.05 * r)), (x, y) => { const X = abs(x) / r, Y = y / r, d = Math.hypot(X - 0.6, Y - 0.32), e = Math.hypot(X - 0.42, Y + 0.32); return d < 0.1 || e < 0.07 ? edge : d < 0.2 || e < 0.15 ? w2 : Math.hypot((X - 0.5) / 0.5, (Y - 0.26) / 0.4) > 0.88 && Math.hypot((X - 0.36) / 0.36, (Y + 0.28) / 0.32) > 0.86 ? edge : w; }, [[-1.15 * r, -0.75 * r, -0.2 * r], [1.15 * r, 0.8 * r, 0.2 * r]], 0.04 * r + 0.006)); g.add(m); return m;
+  });
+  const horns = [-1, 1].map((s) => { const m = k.group([0.12 * s * r, 0.6 * r, 0.1 * r], rope(k, [[0, 0, 0], [0.1 * s * r, 0.2 * r, 0.02], [0.28 * s * r, 0.3 * r, 0.04]], 0.03 * r, f, 14)); for (let i = 1; i < 6; i++) { const c = k.box(0.03 * r, 0.13 * r, 0.03 * r, f, [(0.03 + i * 0.045) * s * r, (0.08 + i * 0.045) * r, 0.03]); c.rotation.z = s * 0.5; m.add(c); } g.add(m); return m; });
+  return { g, wings, horns, f, b };
+};
+const motte = foe('motte', { scale: 29, canvas: 110, centerY: 0.8, fps: 11, yaw: -24 }, (k) => {
+  const { g, wings, horns } = moth(k, 0.95, '#c9a9d9', '#fff0dc', '#e8c9a6', '#e07f8f');
+  g.add(face(k, { x: 0.14, y: 0.34, z: 0.36, r: 0.13, kind: 'white', lid: k.mat('#9a78b0'), tilt: 0.2, mouth: 'smile', mouthY: 0.22 }));
+  // A half eaten thread of wool.
+  g.add(rope(k, [[0.05, 0.12, 0.42], [0.12, -0.05, 0.5], [0, -0.25, 0.46], [0.12, -0.45, 0.42]], 0.032, k.mat('#e8566a', { weight: 1.5 }), 16));
+  return { root: g, pose: ({ a, u }) => { g.position.y = 0.85 + sin(a) * 0.1; g.rotation.z = cos(a) * 0.08; g.rotation.x = u * 0.4; wings.forEach((w, i) => (w.rotation.y = (i ? 1 : -1) * (0.25 + sin(a * 2) * 0.5 + u * 0.4))); horns.forEach((m, i) => (m.rotation.z = sin(a + i) * 0.12)); } };
+});
+const baron = foe('baron', { scale: 41, canvas: [190, 170], centerY: 1.1, fps: 8, yaw: -20 }, (k) => {
+  const { g, wings, horns } = moth(k, 1.3, '#8f6fb8', '#fff3e0', '#c98ab0', '#ffd98a'), gold = k.mat('#ffc83d', { weight: 1.3 }), red = k.mat('#e0476a', { weight: 1.3 }), dark = k.mat('#5a4585'), dust = k.mat('#fff0b8', { soft: true });
+  g.add(face(k, { x: 0.2, y: 0.46, z: 0.5, r: 0.155, kind: 'white', lid: dark, tilt: 0.3, mouth: 'fang', mouthY: 0.27, blush: '#ff8fb0' }));
+  const mono = k.torus(0.19, 0.03, gold, [0.2, 0.45, 0.6]); g.add(mono, rope(k, [[0.38, 0.4, 0.58], [0.46, 0.15, 0.5], [0.36, -0.05, 0.5]], 0.018, gold, 12));
+  const crown = k.group([0, 0.86, 0.06], k.tube(0.22, 0.25, 0.12, gold, [0, 0, 0], 20)); for (let i = 0; i < 6; i++) { const t = (i / 6) * PI * 2 + 0.5; crown.add(k.tube(0.07, 0.01, 0.18, gold, [cos(t) * 0.21, 0.13, sin(t) * 0.21], 8), k.ball(0.042, red, [cos(t) * 0.21, 0.24, sin(t) * 0.21])); } g.add(crown);
+  for (const y of [-0.12, -0.3, -0.48]) g.add(k.ball(0.05, gold, [0, y, 0.38 + (y > -0.2 ? 0.04 : 0)]));
+  const arms = [-1, 1].map((s) => { const m = k.group([0.34 * s, 0, 0.18], rope(k, [[0, 0, 0], [0.22 * s, -0.12, 0.12], [0.16 * s, -0.24, 0.34]], 0.05, dark, 14), k.ball(0.095, k.mat('#fff3e0'), [0.16 * s, -0.25, 0.37])); g.add(m); return m; });
+  // He is eating a jumper with a fork.
+  arms[0].add(k.box(0.03, 0.3, 0.03, k.mat('#e2eaf6', { weight: 1.4 }), [-0.16, -0.08, 0.4]), k.box(0.13, 0.1, 0.03, k.mat('#e2eaf6', { weight: 1.4 }), [-0.16, 0.1, 0.4])); arms[1].add(k.sdf(S.melt(0.05, S.box(0, 0, 0, 0.17, 0.17, 0.05, 0.04), S.limb([0.12, 0.1, 0], [0.32, -0.06, 0], 0.07, 0.06)), (_x, y) => (Math.floor(y * 14 + 20) % 2 ? red : k.mat('#ffd9e0')), [[-0.3, -0.3, -0.15], [0.45, 0.3, 0.15]], 0.03, [0.2, -0.42, 0.4]));
+  const bits = Array.from({ length: 7 }, (_, i) => { const m = k.ball(0.045, dust); g.add(m); return { m, i }; });
+  return { root: g, pose: ({ a, t, u }) => { g.position.y = 1.15 + sin(a) * 0.08 + u * 0.1; g.rotation.x = u * 0.35; wings.forEach((w, i) => (w.rotation.y = (i ? 1 : -1) * (0.15 + sin(a) * 0.28 + (u > 0.5 ? -0.3 : u * 1.6)))); horns.forEach((m, i) => (m.rotation.z = sin(a + i) * 0.1)); crown.rotation.z = sin(a) * 0.06; arms.forEach((m, i) => (m.rotation.x = sin(a + i * PI) * 0.12 - u * 0.8)); bits.forEach(({ m, i }) => { const q = (t + i / 7) % 1; m.position.set(cos(i * 2.4) * 1.0, 0.4 - q * 1.4, sin(i * 2.4) * 0.35); m.scale.setScalar(0.055 * sin(q * PI) + 0.004); }); } };
+});
+const stiefel = foe('stiefel', { scale: 32, canvas: 120, centerY: 0.8 }, (k) => {
+  const rub = k.mat('#ffc22e'), sole = k.mat('#e07a2e'), hole = k.mat('#5a3d63', { flat: true }), blue = k.mat('#4f9fd8', { weight: 1.3 }), drop = k.mat(['#4f9fd8', '#7cc3f0', '#a8e0ff', '#e0f7ff', '#ffffff']);
+  const g = k.group([0, 0.06, 0], k.sdf(S.cut(S.melt(0.14, S.limb([0, 0.3, -0.22], [0, 1.25, -0.24], 0.36, 0.38), S.egg(0, 0.24, 0.2, 0.38, 0.3, 0.55)), S.limb([0, 1.3, -0.24], [0, 1.8, -0.24], 0.27, 0.3), 0.04), (_x, y, z) => (y < 0.09 ? sole : y > 1.32 ? sole : z > 0.52 && y < 0.36 ? sole : rub), [[-0.6, -0.1, -0.8], [0.6, 1.8, 0.95]], 0.045));
+  g.add(k.tube(0.28, 0.28, 0.04, hole, [0, 1.4, -0.24], 24)); const loop = k.torus(0.12, 0.035, sole, [0.4, 1.3, -0.24]); loop.rotation.y = PI / 2; g.add(loop);
+  g.add(face(k, { x: 0.17, y: 0.9, z: 0.13, r: 0.13, kind: 'white', lid: k.mat('#e09a1f'), tilt: 0.42, mouth: 'open', mouthY: 0.27, blush: '#ff8f5a' })); g.add(k.cookie(star(5, 0.13, 0.06), 0.05, blue, [0.3, 0.42, 0.42], 0.02));
+  const wet = [0, 1, 2, 3, 4].map((i) => { const m = k.ball(0.075, drop); g.add(m); return { m, i }; });
+  return { root: g, pose: ({ a, t, u }) => { squash(g, 1 + sin(a) * 0.04 - (u > 0.5 ? 0.14 : 0)); g.position.y = 0.06 + max(0, sin(a)) * 0.05 + (u && u < 0.5 ? 0.45 : 0); g.rotation.z = cos(a) * 0.05; wet.forEach(({ m, i }) => { const q = (t + i / 5) % 1, d = i * 1.35 - 0.4; m.position.set(cos(d) * (0.35 + q * 0.45), 0.05 + sin(q * PI) * (0.2 + u * 0.4), sin(d) * 0.4 + 0.3); m.scale.setScalar(0.03 + (1 - q) * 0.045 + u * 0.03); }); } };
+});
+const werkzeugkiste = foe('werkzeugkiste', { scale: 38, canvas: [160, 140], centerY: 0.9, yaw: -30 }, (k) => {
+  const red = k.mat('#e0525a'), deep = k.mat('#a83a50'), steel = k.mat('#c3cce0'), dark = k.mat('#4a3b58', { flat: true }), wood = k.mat('#d9a05a'), yel = k.mat('#ffc83d', { weight: 1.3 }), w = k.mat('#fff8ee', { weight: 1.6 });
+  const g = k.group([0, 0.1, 0], k.sdf(S.box(0, 0.38, 0, 0.88, 0.38, 0.48, 0.1), (x, y) => (abs(x) > 0.74 ? deep : y > 0.66 ? steel : red), [[-1.05, -0.15, -0.65], [1.05, 0.95, 0.65]], 0.05), k.box(1.55, 0.06, 0.8, dark, [0, 0.77, 0]));
+  const lid = k.group([0, 0.8, -0.45], k.sdf(S.melt(0.05, S.box(0, 0.14, 0.45, 0.88, 0.14, 0.48, 0.1), S.box(0, 0.26, 0.45, 0.7, 0.08, 0.32, 0.08)), (x) => (abs(x) > 0.74 ? deep : red), [[-1.05, -0.15, -0.2], [1.05, 0.5, 1.1]], 0.05)); g.add(lid); const grip = rope(k, [[-0.38, 0.3, 0.45], [-0.34, 0.5, 0.45], [0.34, 0.5, 0.45], [0.38, 0.3, 0.45]], 0.055, steel, 24); lid.add(grip);
+  lid.add(face(k, { x: 0.3, y: 0.18, z: 0.93, r: 0.14, kind: 'white', lid: deep, tilt: 0.5, blush: null }));
+  for (let i = 0; i < 8; i++) { const x = -0.62 + i * 0.177, t = k.tube(0.065, 0.01, 0.17, w, [x, 0.0, 0.88], 8); t.rotation.x = PI; lid.add(t); }
+  for (const x of [-0.5, 0.5]) g.add(k.box(0.16, 0.22, 0.06, yel, [x, 0.58, 0.5]));
+  g.add(k.ball(0.11, k.mat('#ff9aa8', { weight: 1.4 }), [-0.56, 0.32, 0.47], [1.2, 0.7, 0.4]), k.ball(0.11, k.mat('#ff9aa8', { weight: 1.4 }), [0.56, 0.32, 0.47], [1.2, 0.7, 0.4]));
+  const hammer = k.group([-0.86, 0.5, 0.1], rope(k, [[0, 0, 0], [-0.2, 0.02, 0.05], [-0.3, 0.2, 0.12]], 0.06, deep, 12), k.box(0.09, 0.72, 0.09, wood, [-0.32, 0.42, 0.14]), k.box(0.42, 0.2, 0.2, steel, [-0.32, 0.8, 0.14]), k.ball(0.12, yel, [-0.31, 0.22, 0.14])); g.add(hammer);
+  const tongs = k.group([0.86, 0.5, 0.1], rope(k, [[0, 0, 0], [0.2, 0.02, 0.05], [0.28, 0.18, 0.15]], 0.06, deep, 12), k.ball(0.12, yel, [0.28, 0.2, 0.16])); const jaws = [-1, 1].map((s) => { const j = k.group([0.28, 0.24, 0.16], rope(k, [[0, 0, 0], [0.13 * s, 0.2, 0], [0.12 * s, 0.38, 0], [0.02 * s, 0.5, 0]], 0.05, steel, 14)); tongs.add(j); return j; }); g.add(tongs);
+  const nails = [0, 1, 2].map((i) => { const m = k.group([0, 0, 0], k.tube(0.03, 0.01, 0.24, steel, [0, 0, 0], 8), k.tube(0.07, 0.07, 0.03, steel, [0, 0.12, 0], 10)); g.add(m); return { m, i }; });
+  for (const s of [-1, 1]) g.add(k.ball(0.15, deep, [0.55 * s, 0, 0.3], [1.1, 0.6, 1.2]));
+  return { root: g, pose: ({ a, u }) => { lid.rotation.x = -0.24 - max(0, sin(a)) * 0.14 - (u > 0.5 ? 0.05 : u * 1.5); g.position.x = sin(a * 3) * 0.012; g.rotation.z = cos(a) * 0.025; hammer.rotation.set(u > 0.5 ? 1.2 : -u * 1.2, 0, sin(a) * 0.1); tongs.rotation.x = -u * 0.6; jaws.forEach((j, i) => (j.rotation.z = (i ? -1 : 1) * (0.12 + sin(a * 2) * 0.12 + u * 0.3))); nails.forEach(({ m, i }) => { m.visible = u > 0.2; m.position.set((i - 1) * 0.4, 0.95 + u * 0.3, 0.7 + u * 0.4); m.rotation.set(1.3, 0, (i - 1) * 0.4); }); } };
+});
+
+export default [wollmaus, socke, klammer, spinne, knolle, seife, schlurf, buegeleisen, falle, schleuder, kessel, motte, stiefel, werkzeugkiste, baron];

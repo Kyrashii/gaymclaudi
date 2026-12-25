@@ -8,18 +8,18 @@ const mod = (a: number, n: number) => ((a % n) + n) % n;
 
 /* ------------------------------------------------ Zimta */
 /** The shell is a giant cinnamon roll with icing on top. */
-export function shell(k: Kit, r: number, depth: number, at: V3) {
-  const dough = k.mat('#e8a863'), line = k.mat('#a3532f', { soft: true }), ice = k.mat('#fff4e2');
+export function shell(k: Kit, r: number, depth: number, at: V3, colors = ['#e8a863', '#a3532f', '#fff4e2']) {
+  const dough = k.mat(colors[0]), line = k.mat(colors[1], { soft: true }), ice = k.mat(colors[2]);
   const drip = (x: number, y: number) => { const a = atan2(y, x); return hypot(x, y) > r * (0.7 + 0.13 * sin(a * 7) + 0.05 * sin(a * 3 + 1)) && y > r * (0.12 + sin(x * 5) * 0.12); };
   return k.sdf(
     (x, y, z) => { const d = hypot(x, y), q = atan2(y, x) / (PI * 2), ring = abs(mod((d / r) * 2.7 - q, 1) - 0.5), dome = depth * Math.sqrt(Math.max(0, 1 - (d / r) ** 2 * 0.72)); return Math.max(d - r, (abs(z) - dome + (ring < 0.12 ? 0.07 * r : 0) - (drip(x, y) ? 0.035 : 0)) * 0.8); },
     (x, y) => { const d = hypot(x, y), q = atan2(y, x) / (PI * 2); return drip(x, y) ? ice : abs(mod((d / r) * 2.7 - q, 1) - 0.5) < 0.13 ? line : dough; },
     [[-r - 0.15, -r - 0.15, -depth - 0.15], [r + 0.15, r + 0.15, depth + 0.15]], 0.05, at);
 }
-type Hat = 'kranz' | 'blume' | 'sonne' | 'laterne' | 'muetze' | 'stern';
+export type Hat = 'kranz' | 'blume' | 'sonne' | 'laterne' | 'muetze' | 'stern';
 /** Head and neck, looking to the right and a little towards the viewer. */
-export function zimtaHead(k: Kit, hat: Hat | null) {
-  const skin = k.mat('#f7d9ae'), belly = k.mat('#fff0d6'), eye = k.mat('#3a2030', { flat: true, weight: 3, soft: true }), shine = k.mat('#ffffff', { flat: true, weight: 9, soft: true }), pink = k.mat('#f58f98', { weight: 1.4, soft: true });
+export function zimtaHead(k: Kit, hat: Hat | null, fur = '#f7d9ae') {
+  const skin = k.mat(fur), belly = k.mat('#fff0d6'), eye = k.mat('#3a2030', { flat: true, weight: 3, soft: true }), shine = k.mat('#ffffff', { flat: true, weight: 9, soft: true }), pink = k.mat('#f58f98', { weight: 1.4, soft: true });
   const g = k.group([0, 0, 0]);
   g.add(k.sdf(S.melt(0.3, S.egg(0, 0.1, 0.05, 0.66, 0.54, 0.58), S.egg(0.05, -0.12, 0.34, 0.42, 0.28, 0.36)), (_x, y, z) => (y < -0.12 && z > 0.1 ? belly : skin), [[-0.9, -0.8, -0.8], [0.9, 0.9, 0.95]], 0.05));
   const stalks = [-1, 1].map((s) => { const e = k.group([0.27 * s, 0.5, 0.1], k.sdf(S.limb([0, -0.05, 0], [0.1 * s, 0.52, 0], 0.09, 0.075), skin, [[-0.4, -0.3, -0.3], [0.4, 0.8, 0.3]], 0.04), k.ball(0.15, skin, [0.11 * s, 0.6, 0])); g.add(e); return e; });
@@ -57,7 +57,7 @@ export function zimta(k: Kit, hat: Hat | null, house: boolean) {
   root.add(back);
   return { root, body, back, head: h, pose: (a: number, frame: number, blinkAt: number) => { body.scale.set(1 + sin(a) * 0.035, 1 - sin(a) * 0.05, 1); back.position.y = sin(a + 0.6) * 0.05; back.rotation.z = sin(a) * 0.02; h.g.position.set(2.1 + sin(a) * 0.1, 1.75 + sin(a + 1.2) * 0.07, 0.2); h.g.rotation.z = sin(a) * 0.04; h.pose(a, frame, blinkAt); } };
 }
-const HATS: Record<PlaceId, Hat> = { wald: 'blume', bucht: 'sonne', stadt: 'laterne', berg: 'muetze', sterne: 'stern', blueten: 'kranz' };
+export const HATS: Record<PlaceId, Hat> = { wald: 'blume', bucht: 'sonne', stadt: 'laterne', berg: 'muetze', sterne: 'stern', blueten: 'kranz' };
 export const PLACES = Object.keys(HATS) as PlaceId[];
 const heads = PLACES.map((p) => sheet({ name: `z-${p}`, scale: 27, canvas: [72, 96], pitch: 10, centerY: 0.3, clips: { idle: { frames: 6, fps: 5 } }, build(k) {
   const h = zimtaHead(k, HATS[p]), skin = k.mat('#f7d9ae'); h.g.rotation.y = -0.4;

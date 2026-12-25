@@ -43,7 +43,7 @@ export class HoleView {
       const m = new THREE.Mesh(b.geometry(), stage.toy); m.position.set(x, h + 0.06, -y); this.coins.push(m); this.root.add(m);
     });
     if (plain) return;
-    const glow = T.lamp ? rgb3(T.lamp).multiplyScalar(world === 'spuk' ? 0.62 : 0.4) : new THREE.Vector3();
+    const glow = T.lamp ? rgb3(T.lamp).multiplyScalar(world === 'spuk' || world === 'rummel' ? 0.62 : 0.4) : new THREE.Vector3();
     for (let i = 0; i < 6; i++) { const p = this.lamps[i]; if (p && T.lamp) stage.lamp(i, p[0], p[1], p[2], 2.7, glow); else stage.lamp(i, 0, -99, 0, 1); }
   }
 
@@ -106,6 +106,7 @@ export class HoleView {
             if (!this.course.decks.some((e) => e !== d && !e.def.on && e.shape.d(mx, my) < 0.05 && abs(e.h(mx, my) - hp) < 0.13)) face(-0.09, 0.012, 0, 0.012, T.curb[0], [0, 1, 0]);
           }
           b.quad(v(q, w, hq + y0), v(p, w, hp + y0), v(p, w, low === null ? ground : hp + low), v(q, w, low === null ? ground : hq + low), odd ? T.skirt : mix(T.skirt, '#2b1d33', 0.08), out);
+          if (T.coaster && curb && odd) { const v0 = v(mk((t0 + t1) / 2), 0.11, (hp + hq) / 2 + CURB + 0.02); b.ball(0.05, ['#ffe27a', '#ffb0cc', '#a8ecf5'][Math.floor((s + t0) / STRIPE / 2) % 3], { at: v0, glow: 1 }, 5); }
           t0 = t1;
         }
         s += len;
@@ -268,7 +269,7 @@ export class HoleView {
   update(w: World, dt: number, alpha: number) {
     const t = (w.s.tick + alpha) / 60;
     this.life.update(dt);
-    for (const m of this.models) m?.update?.(t, dt, w.s.flags ?? 0);
+    for (const m of this.models) m?.update?.(t, dt, w.s.flags ?? 0, w.s.bags ?? 0);
     for (const { group, deck, mat } of this.decks) {
       const [px, py] = deck.def.pivot ?? [0, 0], m = deck.def.move?.(t);
       group.position.set(px + (m?.x ?? 0), m?.h ?? 0, -py - (m?.y ?? 0)); group.rotation.y = m?.turn ?? 0;

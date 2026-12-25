@@ -6,7 +6,7 @@ import type { HeroId } from '../sim/types';
 /** Order of the pictures in `art/symbole.png`; the sprite pipeline reads the same list. */
 export const MARKS = [
   ...Object.keys(RELICS), ...Object.keys(CANDY),
-  'hieb', 'kissen', 'watte', 'puste', 'knopf', 'mumm', 'flausch', 'naht', 'muede', 'knautsch', 'kitzel', 'schlapp', 'nadeln', 'polster', 'schwung', 'impraegniert', 'getarnt', 'schlaf', 'frage', 'staerker', 'fies',
+  'hieb', 'kissen', 'watte', 'puste', 'knopf', 'mumm', 'flausch', 'naht', 'muede', 'knautsch', 'kitzel', 'schlapp', 'nadeln', 'polster', 'schwung', 'kalk', 'impraegniert', 'getarnt', 'schlaf', 'frage', 'staerker', 'fies',
   'karten', 'traum', 'kniff', 'plunder', 'schaf', 'raufbold', 'boss', 'laden', 'kuscheln', 'kiste', 'raus', 'naehen', 'uhr', 'pokal', 'album', 'stern', 'burg', 'tuer', 'bronze', 'silber', 'gold',
 ];
 export const MARK_SIZE = 26;

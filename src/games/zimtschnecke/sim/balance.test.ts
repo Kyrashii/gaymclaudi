@@ -33,6 +33,7 @@ function shop(p: Progress) {
   const seats = p.data.room.items.reduce((n, i) => n + (furniture(i.id).seats?.length ?? 0), 0), want = Math.min(12, 3 + p.level * 0.7);
   if (seats < want && freeSpot(p.data.room, 'tisch_wald') && can(45) && p.buy('tisch_wald')) put('tisch_wald');
   for (const id of [...FURNITURE_IDS].reverse()) { const f = furniture(id); if (!f.seats && !f.gift && can(f.cost * 1.6) && !p.data.room.items.some((i) => i.id === id) && freeSpot(p.data.room, id) && p.buy(id)) put(id); }
+  for (const id of PLACE_ORDER) { const c = p.pupilCost(id); if (c !== null && can(c * 1.5)) p.teach(id); }
   p.keepGoals();
 }
 function campaign(skill: Skill, days: number, seed = 1) {
@@ -46,7 +47,10 @@ function campaign(skill: Skill, days: number, seed = 1) {
   return { p, log };
 }
 
-describe('a whole career', () => {
+/** Each of these plays weeks of café days, which takes long next to a row of busy browsers. */
+const LONG = { timeout: 60000 };
+
+describe('a whole career', LONG, () => {
   it('lets a relaxed player see every place, but not in one evening', () => {
     const { p, log } = campaign(SKILLS.casual, 75);
     if (process.env.LOG) console.table(log);
@@ -56,6 +60,13 @@ describe('a whole career', () => {
     expect(reach('bucht')).toBeLessThan(13);
     expect(reach('sterne')).toBeGreaterThan(25);
     expect(PLACE_ORDER.every((pl) => pl === 'wald' || reach(pl) > 0)).toBe(true);
+  });
+  it('keeps coins worth earning until all six young snails carry a café', () => {
+    const { p, log } = campaign(SKILLS.casual, 105), rich = log.findIndex((l) => l.coins > 60000);
+    if (process.env.LOG) console.log('Schneckenkinder', p.data.pupils, 'reich ab Tag', rich + 1, 'Überraschungen', p.data.totals.fun, p.data.met);
+    expect(p.allTaught).toBe(true);
+    expect(log.slice(0, 75).every((l) => l.coins < 60000)).toBe(true);
+    expect(p.reunite()).toBe('familienbild'); expect(p.reunite()).toBeNull();
   });
   it('never strands a beginner without money or guests', () => {
     const { log } = campaign(SKILLS.child, 16, 3);
@@ -83,11 +94,11 @@ describe('a whole career', () => {
   });
 });
 
-describe('the midnight café', () => {
+describe('the midnight café', LONG, () => {
   it('lasts longer in better hands, and ends for everybody', () => {
     const rows: string[] = [], nights = (days: number, skill: Skill) => {
       const { p } = campaign(SKILLS.casual, days, 2);
-      return [1, 2, 3, 4, 5].map((seed) => {
+      return Array.from({ length: 10 }, (_, i) => i + 1).map((seed) => {
         const day = new Day({ ...p.midnight(), seed }), rng = new Rng(seed), bot = new Bot(skill, () => rng.next());
         for (let k = 0; k < 60 * 3600 && !day.s.over; k++) { const { offer } = day.s.night!; if (offer) day.pick(rng.pick(offer)); bot.step(day, 1 / 60); day.step(1 / 60); day.events = []; }
         expect(day.s.over).toBe(true);
@@ -101,5 +112,5 @@ describe('the midnight café', () => {
       expect(r(child)).toBeGreaterThan(1.5); expect(r(casual)).toBeGreaterThan(r(child)); expect(r(pro)).toBeGreaterThan(r(casual) + 1);
     }
     if (process.env.LOG) console.log(rows.join('\n'));
-  }, 20000);
+  });
 });
