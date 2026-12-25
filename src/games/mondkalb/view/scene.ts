@@ -1,5 +1,5 @@
 import { TAU, clamp, ease, hash2, lerp, rgb, type Rgb } from '@kit';
-import { land, look, next, T, type Field, type Level, type Move, type State } from '../sim/rules';
+import { land, look, move, next, T, type Field, type Level, type Move, type State } from '../sim/rules';
 import { CH, CW, HIGH, PAD, RES, type Draw, type Stage } from './gl';
 import type { Hat } from '../hats';
 import { MARGIN, paint } from './ground';
@@ -32,7 +32,7 @@ export class Scene {
   /** Shows where the workshop could still put ground. */
   grid = false;
   private wings: Flutter[] = []; private beams = new Float32Array(1); private born = 9; private warp: { to: number; at: number } | null = null;
-  private hero!: Mover; private crates: (Mover & { high: number; wet: number })[] = []; private cats: Mover[] = []; private clouds: Mover[] = [];
+  private hero!: Mover; private pal: Mover | null = null; private palClip = 'idle'; private palAt = 0; private place = 0; private crates: (Mover & { high: number; wet: number })[] = []; private cats: Mover[] = []; private clouds: Mover[] = [];
   private beans: number[] = []; private raise = new Float32Array(1); private open = 0; private reach = 1;
   /** Where the sun is drawn, in quarter turns. `sunTo` is where the rules have it, `nudge` what a finger adds. */
   sunAt = 0; sunTo = 0; nudge = 0;
@@ -42,13 +42,15 @@ export class Scene {
   /** Seconds until every movement has settled. */
   busy = 0;
   patch: number[] = [];
+  /** Lower edge of the texts above the board. */
+  ceiling = 0;
 
   constructor(readonly stage: Stage) {}
 
   /** `rise` lets everything grow out of the ground first. */
   load(l: Level, s: State, world: number, seed: number, rise = true) {
     this.props = []; this.mama = null; this.perch = 0; this.home = false; this.grid = false;
-    this.level = l; this.look = LOOKS[world]; this.born = rise && !calm.matches ? 0 : 9;
+    this.level = l; this.place = world; this.look = LOOKS[world]; this.born = rise && !calm.matches ? 0 : 9;
     this.stage.setBoard(paint(l, this.look, seed), [l.w, l.h], MARGIN);
     this.rw = (l.w + PAD * 2) * RES; this.rh = (l.h + PAD * 2) * RES; this.relief = new Uint8Array(this.rw * this.rh * 3);
     this.raise = new Float32Array(l.w * l.h); this.bits = []; this.rings = []; this.sunAt = this.sunTo = s.sun; this.nudge = 0; this.reach = s.low ? 2 : 1; this.beams = new Float32Array(l.w * l.h);
@@ -68,16 +70,19 @@ export class Scene {
   show(s: State) {
     const l = this.level, dir = this.hero?.dir ?? 2;
     this.state = s; this.field = look(l, s);
-    this.hero = this.still(s.hero, dir); this.cats = s.cats.map((c) => this.still(c, 2)); this.clouds = s.clouds.map((c) => this.still(c));
+    this.hero = this.still(s.hero, dir); this.pal = s.pal === undefined ? null : this.still(s.pal, this.pal?.dir ?? 2); this.palMood('idle'); this.cats = s.cats.map((c) => this.still(c, 2)); this.clouds = s.clouds.map((c) => this.still(c));
     this.crates = [...s.crates.map((c) => ({ ...this.still(c >> 2), high: c & 3, wet: 0 })), ...s.filled.map((c) => ({ ...this.still(c >> 2), high: c & 3, wet: 1 }))];
     this.turnTo(s); this.warp = null; this.heroClip = 'idle'; this.clipAt = this.time; this.splash = 0; this.fear = 0; this.busy = 0; this.starGone = s.star ? Math.max(this.starGone, 0.99) : 0; this.reachable();
   }
   private turnTo(s: State) { let d = (s.sun - this.sunTo) % 4; if (d > 2) d -= 4; if (d < -2) d += 4; if (d === -3) d = 1; if (d === 3) d = -1; this.sunTo += d; }
   private reachable() {
-    const { level: l, field: f } = this, seen = new Set([this.state.hero]);
+    const { level: l, field: f } = this;
+    if (this.state.pal !== undefined && !this.home) { const all = new Map([[`${this.state.hero},${this.state.pal}`, this.state]]); for (const s of all.values()) for (const dir of [0, 1, 2, 3] as const) { const to = next(l, s.hero, dir); if (to < 0 || f.block[to]) continue; const q = move(l, s, { t: 'step', dir }, f); if (typeof q !== 'string') { const k = `${q.hero},${q.pal}`; if (!all.has(k)) all.set(k, q); } } this.patch = [...new Set([...all.values()].map((s) => s.hero))]; return; }
+    const seen = new Set([this.state.hero]);
     for (const c of seen) for (let d = 0; d < 4; d++) { const n = land(l, f, c, d); if (n >= 0) seen.add(n); }
     this.patch = [...seen];
   }
+  palMood(name: string) { if (this.palClip !== name) { this.palClip = name; this.palAt = this.time; } }
   private clip(name: string) { if (this.heroClip !== name) { this.heroClip = name; this.clipAt = this.time; } }
 
   /** Animates a move the rules have accepted. */
@@ -97,6 +102,12 @@ export class Scene {
       if (l.twin[into] >= 0 && s.hero === l.twin[into]) { this.warp = { to: s.hero, at: this.time + time }; this.busy = time + WARP; }
       this.go(this.hero, into, time); this.hero.dir = m.dir; this.clip(push ? 'push' : 'walk');
       if (s.star && !old.star) { const [x, y] = this.at(...this.xy(s.hero)); this.rings.push({ x, y: y - 10, age: 0, life: 0.5, r: 26, color: C.mint }); for (let i = 0; i < 22; i++) this.bit(x, y - 12, { vx: Math.cos(i) * (30 + Math.random() * 50), vy: Math.sin(i) * 50 - 20, g: 60, color: i % 3 ? C.mint : C.gold, size: 2, life: 0.8 }); }
+      if (this.pal && s.pal !== undefined) {
+        this.pal.x = this.pal.tx; this.pal.y = this.pal.ty;
+        if (s.pal !== old.pal) { this.go(this.pal, s.pal, time * 1.15); this.palMood('walk'); }
+        // She would have liked to come along: a frightened look at the light, or a shrug at a wall.
+        else { const to = next(l, s.pal, m.dir); this.pal.dir = m.dir; if (to >= 0 && !this.field.block[to] && !this.field.shade[to]) { this.palMood('scared'); this.palFear = 0.45; } }
+      }
     } else { this.turnTo(s); this.busy = Math.max(this.busy, 0.34); this.clip('idle'); }
     s.cats.forEach((c, i) => { const [x, y] = this.xy(c), k = this.cats[i]; this.go(k, c, Math.max(0.2, (Math.abs(x - k.x) + Math.abs(y - k.y)) * 0.17)); });
     s.clouds.forEach((c, i) => this.go(this.clouds[i], c, 0.5, false));
@@ -106,7 +117,7 @@ export class Scene {
   }
 
   /** A quiet walk to the next cell, without any rules. */
-  stroll(c: number) { this.state = { ...this.state, hero: c }; this.hero.x = this.hero.tx; this.hero.y = this.hero.ty; this.go(this.hero, c, 0.26); this.clip('walk'); }
+  stroll(c: number) { const from = this.state.hero; this.state = { ...this.state, hero: c, ...(this.pal && { pal: from }) }; if (this.pal) { this.pal.x = this.pal.tx; this.pal.y = this.pal.ty; this.go(this.pal, from, 0.3); this.palMood('walk'); } this.hero.x = this.hero.tx; this.hero.y = this.hero.ty; this.go(this.hero, c, 0.26); this.clip('walk'); }
   get strolling() { return this.hero.t < 1; }
   /** Lets the calf do something: sleep, joy or idle, facing a side. */
   mood(clip: 'sleep' | 'joy' | 'idle', dir = 2) { this.hero.dir = dir; this.clip(clip); }
@@ -120,7 +131,8 @@ export class Scene {
     if (why === 'bright') { this.fear = 0.6; this.clip('scared'); }
     if (by) this.sunAt += by * 0.02;
   }
-  dive() { this.clip('dive'); this.busy = 0.6; const [x, y] = this.at(...this.xy(this.state.hero)); this.rings.push({ x, y, age: -0.35, life: 0.7, r: 34, color: C.blue }, { x, y, age: -0.5, life: 0.7, r: 24, color: C.cream }); this.splash = 0.38; }
+  private palFear = 0;
+  dive() { this.clip('dive'); if (this.pal) { this.palMood('dive'); const [px, py] = this.at(this.pal.x, this.pal.y); this.rings.push({ x: px, y: py, age: -0.4, life: 0.7, r: 28, color: C.pink }); } this.busy = 0.6; const [x, y] = this.at(...this.xy(this.state.hero)); this.rings.push({ x, y, age: -0.35, life: 0.7, r: 34, color: C.blue }, { x, y, age: -0.5, life: 0.7, r: 24, color: C.cream }); this.splash = 0.38; }
   private splash = 0;
   /** The calf has jumped in or is about to. */
   get gone() { return this.heroClip === 'dive'; }
@@ -148,7 +160,7 @@ export class Scene {
     this.born += dt;
     this.busy = Math.max(0, this.busy - dt);
     const slide = (m: Mover, e = ease.inOut) => { if (m.t < 1) { m.t = Math.min(1, m.t + dt / m.time); const k = e(m.t); m.x = lerp(m.fx, m.tx, k); m.y = lerp(m.fy, m.ty, k); } };
-    slide(this.hero, (q) => q); this.crates.forEach((c) => { slide(c, (q) => q); if (c.wet > 0 && c.t >= 1) c.wet = Math.min(1, c.wet + dt * 4); }); this.cats.forEach((c) => slide(c, (q) => q)); this.clouds.forEach((c) => slide(c));
+    slide(this.hero, (q) => q); if (this.pal) slide(this.pal, (q) => q); this.crates.forEach((c) => { slide(c, (q) => q); if (c.wet > 0 && c.t >= 1) c.wet = Math.min(1, c.wet + dt * 4); }); this.cats.forEach((c) => slide(c, (q) => q)); this.clouds.forEach((c) => slide(c));
     const soft = (rate: number) => 1 - Math.exp(-rate * dt);
     this.sunAt += (this.sunTo + this.nudge - this.sunAt) * soft(11); if (Math.abs(this.sunTo + this.nudge - this.sunAt) < 0.002) this.sunAt = this.sunTo + this.nudge;
     this.reach += ((s.low ? 2 : 1) - this.reach) * soft(9); this.open += ((f.open ? 1 : 0) - this.open) * soft(12);
@@ -183,14 +195,15 @@ export class Scene {
       const k = (t % 7) / 0.7, n = Math.floor(t / 7); if (k < 1) for (let i = 0; i < 9; i++) st.rect(Math.round(st.width * (0.2 + hash2(n, 1, 4) * 0.7) - (k * 90 - i * 3)), Math.round(st.height * hash2(n, 2, 4) * 0.4 + k * 45 - i * 1.5), i < 2 ? 2 : 1, i < 2 ? 2 : 1, C.cream, (1 - k) * (1 - i / 9));
     }
     for (let i = 0; i < 6; i++) { const W = st.width + 160, big = i % 2 === 0, x = ((((hash2(i, 1, 7) * W + t * (2.5 + i * 0.7)) % W) + W) % W) - 80; st.sprite(at.look(big ? 'fern-a' : 'fern-b', 'idle', 0).frame, x, 40 + ((i + 0.5) / 6) * (st.height - 60), { alpha: 0.62, flip: i % 3 === 0 }); }
+    this.afar(t, sky(1));
     st.floor();
 
     /* flat things */
     const flat = (sheet: string, clip: string, c: number, o: Draw = {}) => { const [bx, by] = this.xy(c), [x, y] = this.at(bx, by); st.sprite(at.look(sheet, clip, t + c * 0.13).frame, x, y, { at: [bx, by], flat: true, ...o }); };
-    let goal = -1;
+    const goals: number[] = [];
     for (let c = 0; c < l.w * l.h; c++) {
       const k = l.terrain[c];
-      if (k === T.Goal) { goal = c; const on = f.shade[c] === 1, [x, y] = this.at(...this.xy(c)); flat('pfuetze', on ? 'awake' : 'asleep', c); if (on) st.glow(x, y, 26 + Math.sin(t * 2.5) * 2, 22, C.blue, 0.42); }
+      if (k === T.Goal) { goals.push(c); const on = f.shade[c] === 1, [x, y] = this.at(...this.xy(c)); flat('pfuetze', on ? 'awake' : 'asleep', c); if (on) st.glow(x, y, 26 + Math.sin(t * 2.5) * 2, 22, C.blue, 0.42); }
       else if (k === T.Hole) { const on = f.shade[c] === 1 && f.shade[l.twin[c]] === 1, pair = l.twin.findIndex((q) => q >= 0) === Math.min(c, l.twin[c]) ? 1 : 2, [x, y] = this.at(...this.xy(c)); flat(`loch-${pair}`, on ? 'open' : 'shut', c); if (on) st.glow(x, y, 20, 17, pair === 1 ? C.blue : C.pink, 0.3 + 0.08 * Math.sin(t * 3)); }
       else if (k === T.MoonRune || k === T.SunRune) flat(k === T.MoonRune ? 'mondrune' : 'sonnenrune', (f.shade[c] === 1) === (k === T.MoonRune) ? 'on' : 'off', c);
     }
@@ -201,7 +214,7 @@ export class Scene {
 
     /* everything that stands, sorted by its feet */
     const list: { y: number; d: () => void }[] = [], put = (y: number, d: () => void) => list.push({ y, d });
-    const seen: [number, number][] = [[this.hero.x, this.hero.y], ...this.cats.map((c): [number, number] => [c.x, c.y])]; if (goal >= 0) seen.push(this.xy(goal)); if (!s.star && l.star >= 0) seen.push(this.xy(l.star)); for (const c of l.runes) seen.push(this.xy(c)); l.twin.forEach((q, c) => { if (q >= 0) seen.push(this.xy(c)); });
+    const seen: [number, number][] = [[this.hero.x, this.hero.y], ...this.cats.map((c): [number, number] => [c.x, c.y])]; if (this.pal) seen.push([this.pal.x, this.pal.y]); for (const c of goals) seen.push(this.xy(c)); if (!s.star && l.star >= 0) seen.push(this.xy(l.star)); for (const c of l.runes) seen.push(this.xy(c)); l.twin.forEach((q, c) => { if (q >= 0) seen.push(this.xy(c)); });
     // Tall things turn see-through when they would hide something that matters.
     const hides = (x: number, y: number, h: number, [a, b]: [number, number]) => Math.abs(a - x) < 0.7 && y - b > 0.4 && y - b < (h * HIGH + 12) / CH;
     const veil = (x: number, y: number, h: number) => (h < 1.4 ? 1 : hides(x, y, h, seen[0]) ? 0.42 : seen.some((p) => hides(x, y, h, p)) ? 0.66 : 1);
@@ -252,13 +265,32 @@ export class Scene {
       if (this.heroClip === 'sleep' && Math.sin(t * 1.7) > 0.97) this.bit(x + 8, y - 24, { vy: -11, vx: 4, life: 1.5, color: C.cream });
       put(hy + 0.12, () => { st.glow(x, y - 8, 30, 27, C.blue, 0.34); st.disc(x, y + 1, 9, 5, C.ink, 0.3); const o: Draw = { flip: k.flip, at: [hx, hy + 0.12], own: 0.62, sx: size, sy: size }, px = x + this.bump.x * b, py = y + 3 - this.perch - hop + this.bump.y * b; st.sprite(k.frame, px, py, o); if (hat) st.sprite(hat.frame, px, py, o); });
     }
+    if (this.pal) this.sister(dt, t, put);
     if (this.splash > 0 && (this.splash -= dt) <= 0) { const [x, y] = this.at(hx, hy); for (let i = 0; i < 26; i++) { const a = (i / 26) * TAU; this.bit(x, y, { vx: Math.cos(a) * (24 + Math.random() * 40), vy: -46 - Math.random() * 60, g: 190, color: i % 3 ? C.blue : C.cream, size: 2, life: 0.8, glow: true }); } }
     this.flutter(dt, t, put);
     list.sort((a, b) => a.y - b.y); for (const e of list) e.d();
+    if (marks.hint) this.arrow(marks.hint, t);
     for (const c of this.clouds) { const [x, y] = this.at(c.x, c.y), hidden = Math.abs(c.x - hx) < 0.8 && c.y - hy > 0.2 && c.y - hy < 2.2; st.sprite(at.look('wolke', c.t < 1 ? 'puff' : 'idle', t + c.fx).frame, x, y - 25 + Math.sin(t * 1.6 + c.x) * 1.5, { alpha: hidden ? 0.62 : 0.92, tint: mix(lit, C.white, 0.6) }); }
 
     this.effects(dt, t);
     st.end({ sun: [sx, sy], sunView: [v[0] / len, v[1] / len, v[2] / len], reach: this.reach, lit, shade: mix(shade, C.white, 0.06), skyA: sky(0), skyB: sky(1), star: C.blue, glare: [cx + sx * R, cy + sy * R], time: t });
+  }
+  /** Flocke does the same as the calf in everything that is drawn, too. */
+  private sister(dt: number, t: number, put: (y: number, d: () => void) => void) {
+    const { stage: st } = this, p = this.pal!, home = this.level.terrain[this.state.pal!] === T.Goal && !this.home;
+    if (this.palFear > 0 && (this.palFear -= dt) <= 0) this.palMood('idle');
+    if (p.t >= 1 && this.palClip === 'walk') this.palMood(home && !this.gone ? 'joy' : 'idle');
+    if (this.palClip === 'joy' && t - this.palAt > 1) this.palMood('idle');
+    if (this.palClip === 'dive' && t - this.palAt > 0.52) return;
+    const clip = this.nudged() && this.palClip === 'idle' ? 'scared' : this.palClip, dir = clip === 'joy' || (clip === 'idle' && t - this.palAt > 2.5) ? 2 : p.dir, k = st.atlas.look('flocke', clip, clip === 'walk' ? t : t - this.palAt, HEADING[dir]), [x, y] = this.at(p.x, p.y), hop = clip === 'walk' ? Math.abs(Math.sin(p.t * Math.PI * 2)) * 3 : 0;
+    put(p.y + 0.11, () => { st.glow(x, y - 7, 26, 23, C.pink, 0.3); st.disc(x, y + 1, 8, 4, C.ink, 0.3); st.sprite(k.frame, x, y + 3 - hop, { flip: k.flip, at: [p.x, p.y + 0.11], own: 0.62 }); });
+  }
+  /** The neighbouring worlds float by in the distance, washed out by the sky. */
+  private afar(t: number, air: Rgb) {
+    const { stage: st } = this, n = LOOKS.length, top = st.origin[1], wide = st.width > st.height;
+    // Where the board leaves no room they peek out from behind it, never from behind the texts.
+    const spots: [number, number, number, number][] = wide ? [[1, 0.07, 0.5, 0.34], [n - 1, 0.64, 0.4, 0.5]] : [[1, 0.84, Math.max(top - 26, this.ceiling + 38) / st.height, 0.34], [n - 1, 0.17, Math.max(top - 46, this.ceiling + 27) / st.height, 0.52]];
+    spots.forEach(([by, x, y, haze], i) => { const c = st.atlas.look('insel', 'idle', ((this.place + by) % n) + 0.5).frame, s = i ? 0.66 : 1; st.sprite(c, Math.round(st.width * x + Math.sin(t * 0.07 + i * 2) * 5), Math.round(st.height * y + Math.sin(t * 0.55 + i * 2.4) * 2), { flash: haze, tint: air, sx: s, sy: s }); });
   }
   private burst(bx: number, by: number) { const [x, y] = this.at(bx, by); this.rings.push({ x, y, age: 0, life: 0.45, r: 22, color: C.blue }); for (let i = 0; i < 12; i++) this.bit(x, y - 4, { vx: Math.cos(i) * 45, vy: Math.sin(i) * 34 - 20, g: 60, color: i % 2 ? C.blue : C.pink, life: 0.5, glow: true }); }
 
@@ -303,6 +335,10 @@ export class Scene {
   private hint(h: { at: number; dir: number | null }, t: number) {
     const st = this.stage, [x, y] = this.at(...this.xy(h.at)), p = 1 + Math.sin(t * 5) * 0.1;
     st.ring(x, y, 11 * p, 9 * p, C.gold, 0.95, 2);
+  }
+  /** Above everything, because calf and scenery often stand in its way. */
+  private arrow(h: { at: number; dir: number | null }, t: number) {
+    const st = this.stage, [x, y] = this.at(...this.xy(h.at));
     if (h.dir !== null) { const dx = [0, 1, 0, -1][h.dir], dy = [-1, 0, 1, 0][h.dir], o = 17 + Math.sin(t * 6) * 2; for (let i = 0; i < 5; i++) st.rect(x + dx * (o + 5 - i * 2) , y + dy * (o + 5 - i * 2), dx ? 2 : 2 + i * 3, dx ? 2 + i * 3 : 2, C.gold); }
   }
 

@@ -1,6 +1,6 @@
 import { S, THREE, sheet, star, type Kit, type Rig } from '@sprites';
 import { HATS } from '../hats';
-import { CALF_CLIPS, calf, cat, moonShape } from './calf';
+import { CALF_CLIPS, calf, cat, flocke, moonShape } from './calf';
 import { ITEMS } from '../garden';
 import { WEAR } from './hats';
 import { FURNITURE, mama } from './moebel';
@@ -154,7 +154,8 @@ const mother = sheet({ name: 'mama', scale: 27, canvas: 96, pitch: 34, centerY: 
 export default [
   ...furniture, mother,
   crystal('kristall-1', PI / 4), crystal('kristall-2', -PI / 4), hole('loch-1', ['#7fd0ff', '#ffffff'], '#4f7fc9'), hole('loch-2', ['#ff9fd0', '#fff2c0'], '#c0588f'), butterfly, ...hats,
-  sheet({ name: 'kalb', scale: 27, canvas: 64, pitch: 34, centerY: 0.5, dirs: [0, 62, 180], clips: CALF_CLIPS, ...SOFT, build: calf }),
+  sheet({ name: 'kalb', scale: 27, canvas: 64, pitch: 34, centerY: 0.5, dirs: [0, 62, 180], clips: CALF_CLIPS, ...SOFT, build: (k) => calf(k) }),
+  sheet({ name: 'flocke', scale: 27, canvas: 60, pitch: 34, centerY: 0.42, dirs: [0, 62, 180], clips: CALF_CLIPS, ...SOFT, build: flocke }),
   sheet({ name: 'katze', scale: 28, canvas: 52, pitch: 30, centerY: 0.35, dirs: [0, 62, 180], clips: { nap: { frames: 6, fps: 4 }, sit: { frames: 6, fps: 5 }, walk: { frames: 6, fps: 13 } }, ...SOFT, build: cat }),
   sunflower, bean, crate, churn, gate, rune('mondrune', true), rune('sonnenrune', false), puddle, clover, cloud, far('fern-a', 1.1, 1), far('fern-b', 0.8, 4),
 ];
