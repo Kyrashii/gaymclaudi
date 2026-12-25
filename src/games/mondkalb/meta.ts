@@ -3,6 +3,7 @@ import type { GameMeta } from '@kit/game';
 export default {
   title: 'Mondkalb',
   tagline: 'Dreh die Sonne, bleib im Schatten',
+  shelf: 'knobeln', genre: 'Schattenrätsel',
   about: 'Ein kleines Kalb ist vom Mond gefallen und verträgt kein Sonnenlicht. Dreh die Sonne, lass die Schatten wandern und bring es über Schattenbrücken nach Hause. Kisten, Sonnenblumen, Katzen und Wolken helfen mit. Mit deinen Sternen richtest du dem Kalb einen Garten auf dem Mond ein, und in der Werkstatt baust du eigene Rätsel für Freunde.',
   added: '2026-12-23',
   colors: { night: '#2b2a5e', glow: '#ffd566' },

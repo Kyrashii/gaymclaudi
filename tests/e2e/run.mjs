@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Browser checks on the built site: npm run build && npm run e2e [-- <game>]
+// Browser checks on the built site: npm run build && npm run e2e [-- <game>|home]
 // Every game gets the shared checks. A game can add its own in src/games/<slug>/e2e.mjs:
 //   export default async ({ page, check, drag }) => { ... }
 import { existsSync, readdirSync } from 'node:fs';
@@ -9,7 +9,7 @@ import { chromium, devices } from 'playwright';
 
 const root = resolve(import.meta.dirname, '../..');
 const only = process.argv[2];
-const slugs = readdirSync(resolve(root, 'src/games')).filter((s) => existsSync(resolve(root, 'src/games', s, 'meta.ts')) && (!only || s === only));
+const all = readdirSync(resolve(root, 'src/games')).filter((s) => existsSync(resolve(root, 'src/games', s, 'meta.ts'))), slugs = all.filter((s) => !only || s === only);
 const server = await preview({ root, logLevel: 'error', server: { port: 4399 } });
 const base = `http://localhost:${server.port}`;
 const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
@@ -40,11 +40,27 @@ async function run(name, device, body) {
 }
 
 const jobs = [];
-if (!only) for (const device of ['iPhone SE', 'Pixel 7']) jobs.push(() => run(`home on ${device}`, device, async ({ page, check }) => {
+if (!only || only === 'home') for (const device of ['iPhone SE', 'Pixel 7']) jobs.push(() => run(`home on ${device}`, device, async ({ page, check }) => {
   await page.goto(base);
   check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'the page scrolls sideways');
-  check((await page.locator('a.game').count()) === slugs.length, 'not every game has a compartment');
-  await page.locator('a.game').first().tap();
+  check((await page.locator('a[data-slug]').count()) === all.length, 'not every game has a compartment');
+  await page.locator('.jump a').last().tap();
+  await page.waitForFunction(() => document.querySelector('.jump a:last-child').hasAttribute('aria-current'));
+  await page.locator('a[data-slug]').last().tap();
+  const key = page.locator('.peek a.key'), slug = (await key.getAttribute('href')).split('/').pop(), box = await key.boundingBox();
+  check(box.y + box.height <= page.viewportSize().height, 'the play button of the preview is off the screen');
+  await page.locator('.peek [data-turn="1"]').tap();
+  check((await key.getAttribute('href')) !== `/spiele/${slug}`, 'the preview does not turn the page');
+  await page.locator('.peek [data-turn="-1"]').tap();
+  await key.tap();
+  await page.waitForSelector('[data-ready]', { timeout: 20000 });
+  await page.goto(base);
+  check((await page.locator('.big').getAttribute('href')) === `/spiele/${slug}`, 'the game played last is not on top');
+  await page.locator('[data-dice]').tap();
+  await page.waitForSelector('.peek[open]');
+  check((await key.getAttribute('href')) !== `/spiele/${slug}`, 'the dice pick the game that was just played');
+  await page.locator('.peek [data-close]').tap();
+  await page.locator('.big').tap();
   await page.waitForSelector('[data-ready]', { timeout: 20000 });
 }));
 for (const slug of slugs) {

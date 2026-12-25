@@ -14,3 +14,13 @@ export const games: Entry[] = Object.entries(metas)
     return { slug, ...m.default, coverUrl: cover.default.src };
   })
   .sort((a, b) => b.added.localeCompare(a.added) || a.title.localeCompare(b.title, 'de'));
+
+/** The shelves of the home page, from top to bottom. The icons are frames of src/shelf/art/zeichen.png in this order. */
+export const SHELVES = [
+  { id: 'abenteuer', name: 'Abenteuer', line: 'Auf große Reise gehen' },
+  { id: 'knobeln', name: 'Knobeln', line: 'Köpfchen an, Zeit ist egal' },
+  { id: 'gemuetlich', name: 'Gemütlich', line: 'Werkeln, sammeln, einrichten' },
+  { id: 'flink', name: 'Flink', line: 'Für schnelle Daumen' },
+  { id: 'taktik', name: 'Taktik', line: 'Pläne schmieden' },
+  { id: 'neu', name: 'Neu', line: 'Frisch ausgepackt' },
+].map((s, sign) => ({ ...s, sign, games: games.filter((g) => (g.shelf ?? 'neu') === s.id) })).filter((s) => s.games.length);
