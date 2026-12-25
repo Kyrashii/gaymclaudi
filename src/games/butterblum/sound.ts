@@ -130,6 +130,12 @@ export const SFX = s({
   built: { wave: 'triangle', from: 262, time: 0.7, gain: 0.26, arp: [0, 0, 7, 0, 7, 12], echo: 0.3 },
   sleep: { wave: 'sine', from: 523, time: 1.6, gain: 0.24, arp: [0, -3, -5, -8, -12], echo: 0.7 },
   morning: { wave: 'triangle', from: 392, time: 0.9, gain: 0.2, arp: [0, 5, 9, 12, 9, 12], echo: 0.6 },
+  summ: { wave: 'sawtooth', from: 190, to: 240, time: 0.9, gain: 0.06, soft: 900, vibrato: 0.12, attack: 0.1, vary: 2 },
+  piep: { wave: 'square', from: 1568, time: 0.4, gain: 0.05, arp: [0, 5, 0, 5], soft: 3600, vary: 2, echo: 0.2 },
+  quietsch: { wave: 'sawtooth', from: 700, to: 1250, time: 0.34, gain: 0.09, soft: 2600, vibrato: 0.06, attack: 0.04, echo: 0.2 },
+  platsch: { wave: 'noise', from: 900, to: 220, time: 0.55, gain: 0.34, and: { wave: 'sine', from: 260, to: 70, time: 0.3, gain: 0.3 } },
+  klick: { wave: 'noise', from: 5200, to: 1800, time: 0.05, gain: 0.3, and: { wave: 'triangle', from: 1760, time: 0.5, gain: 0.12, arp: [0, 12], echo: 0.6 } },
+  schnee: { wave: 'noise', from: 2400, to: 500, time: 0.14, gain: 0.26, vary: 3, and: { wave: 'triangle', from: 300, to: 160, time: 0.09, gain: 0.2 } },
   bird: { wave: 'sine', from: 2300, time: 0.3, gain: 0.035, arp: [0, 4, 2, 5], vary: 5, echo: 0.6 },
   cricket: { wave: 'square', from: 4100, time: 0.24, gain: 0.006, arp: [0, -12, 0, -12, 0, -12], soft: 6000 },
   rain: { wave: 'noise', from: 3600, to: 2600, time: 0.16, gain: 0.022, attack: 0.05, vary: 5, gap: 0.03 },
@@ -145,8 +151,10 @@ const CALLS: Record<AnimalId, Sfx> = {
 };
 export const call = (audio: Audio, kind: AnimalId, young: boolean) => audio.sfx(CALLS[kind], young ? 9 : 0);
 
-const VOICE: Record<PersonId, Sfx> = {
+export type Voice = PersonId | 'otto' | 'kruemel';
+const VOICE: Record<Voice, Sfx> = {
+  otto: { wave: 'triangle', from: 210, to: 260, time: 0.07, gain: 0.22, vary: 4, gap: 0.06 }, kruemel: { wave: 'triangle', from: 700, to: 900, time: 0.08, gain: 0.08, vary: 4, gap: 0.12 },
   wilma: { wave: 'triangle', from: 520, to: 470, time: 0.06, gain: 0.13, vary: 2.5, gap: 0.06 }, bruno: { wave: 'triangle', from: 170, to: 150, time: 0.08, gain: 0.26, vary: 2, gap: 0.07 }, balduin: { wave: 'square', from: 230, to: 210, time: 0.05, gain: 0.07, soft: 1200, vary: 2, gap: 0.06 },
   grabo: { wave: 'triangle', from: 250, to: 200, time: 0.08, gain: 0.2, vary: 3, gap: 0.075 }, gerlinde: { wave: 'square', from: 440, to: 390, time: 0.05, gain: 0.06, soft: 1700, vary: 2, gap: 0.055 }, ottilie: { wave: 'triangle', from: 600, to: 720, time: 0.05, gain: 0.13, vary: 4, gap: 0.05 }, eulalia: { wave: 'sine', from: 390, to: 440, time: 0.09, gain: 0.2, vary: 2, gap: 0.08 },
 };
-export const speak = (audio: Audio, id: PersonId) => audio.sfx(VOICE[id]);
+export const speak = (audio: Audio, id: Voice) => audio.sfx(VOICE[id]);

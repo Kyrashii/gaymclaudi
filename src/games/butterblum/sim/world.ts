@@ -9,13 +9,15 @@ import { FIELDS, H, PASTURE, SEA_BRIDGE, SITES, SITE_TILES, SPOTS, START, W, at,
 import { PARTIES, PARTY_PAY, Party } from './party';
 import { route } from './path';
 import { HEARTS, PEOPLE, PERSON_IDS, person, type PersonId } from './people';
+import { Stage } from './stage';
+import { BIRTHDAY, BIRTHDAY_THANKS, STORIES, story, type Story } from './stories';
 
 /* ------------------------------------------------ what is saved */
 export interface Plot { wet?: 1; c?: CropId; g?: number; f?: 1 }
 export interface Pet { id: number; kind: AnimalId; name: string; love: number; age: number; petted?: 1; ready: number; due: number; fed?: 1 }
 export interface Bond { p: number; met?: 1; day?: number; gift?: number; seen: number; last: number[] }
 export interface Request { who: PersonId; item: string; n: number; pay: number; until: number; text: number }
-export interface Report { day: number; sold: [string, number, number][]; money: number; notes: string[]; season?: Season; built?: BuildId; tired?: boolean }
+export interface Report { day: number; sold: [string, number, number][]; money: number; notes: string[]; season?: Season; built?: BuildId; tired?: boolean; invite?: Story }
 export interface State {
   day: number; minute: number; money: number; energy: number; x: number; y: number; rng: number;
   bag: Record<string, number>; bin: Record<string, number>; seed: CropId | null;
@@ -31,6 +33,10 @@ export interface State {
   giants: Record<string, CropId>; cat: { love: number; petted?: 1; met?: 1 } | null;
   /** Deepest floor of the mine, and what Grabo has made for Pip. */
   deep: number; gear: Partial<Record<GearId, 1>>;
+  /** Scenes seen, with the day, the one that waits, and the first day the next may come. */
+  stories: Record<string, number>; invite: string | null; nextInvite: number;
+  /** The picture Eulalia took, as a small data URL. */
+  photo?: string;
 }
 
 export const HOUR = 60, DAWN = 6 * HOUR, DUSK = 25 * HOUR;
@@ -45,6 +51,7 @@ export type Target =
   | { kind: 'riese'; tile: number; x: number; y: number } | { kind: 'baumobst'; tile: number; x: number; y: number } | { kind: 'katze'; x: number; y: number }
   | { kind: 'stollen'; what: 'fels' | 'pilz' | 'truhe' | 'hoch' | 'runter' | 'feuer'; tile: number; x: number; y: number } | { kind: 'tier'; who: Critter; x: number; y: number }
   | { kind: 'moebel'; use: Use; id: FurnitureId; tile: number; x: number; y: number }
+  | { kind: 'szene' | 'otto'; x: number; y: number }
   | { kind: 'water'; x: number; y: number } | { kind: 'gehen'; x: number; y: number };
 export type Clip = 'hoe' | 'water' | 'sow' | 'chop' | 'pick' | 'cast' | 'pet';
 export type Ev =
@@ -52,7 +59,7 @@ export type Ev =
   | { t: 'gain'; id: string; n: number; x: number; y: number } | { t: 'chop'; node: NodeKind; x: number; y: number; down: boolean } | { t: 'pet'; id: number; x: number; y: number; kind: AnimalId }
   | { t: 'riese'; x: number; y: number; id: CropId; down: boolean } | { t: 'miau' | 'schnurr'; x: number; y: number } | { t: 'idee'; id: MealId }
   | { t: 'klopf'; x: number; y: number; id: string; down: boolean } | { t: 'leiter' | 'kitzel' | 'aua' | 'kracks' | 'truhe' | 'feuer'; x: number; y: number } | { t: 'cozy'; n: number; name: string } | { t: 'rast' | 'warm' | 'klavier' | 'musik' | 'uhr' | 'malen'; x: number; y: number } | { t: 'etage' | 'zaehl'; n: number } | { t: 'fang'; x: number; y: number; n: number; chain: number; gold: boolean; game: Season } | { t: 'gerettet' }
-  | { t: 'open'; what: 'site' | 'person' | 'seeds' | 'katze' | 'aufzug' | 'party' | 'moebel' | 'hinaus'; id: string } | { t: 'level'; skill: SkillId; n: number } | { t: 'say'; text: string } | { t: 'heart'; id: PersonId; n: number } | { t: 'step' };
+  | { t: 'open'; what: 'site' | 'person' | 'seeds' | 'katze' | 'aufzug' | 'party' | 'moebel' | 'hinaus' | 'szene' | 'otto'; id: string } | { t: 'level'; skill: SkillId; n: number } | { t: 'say'; text: string } | { t: 'heart'; id: PersonId; n: number } | { t: 'step' };
 
 export interface Walker { id: PersonId; x: number; y: number; face: number; moving: boolean; home: boolean; spot: string; way: [number, number][]; t: number }
 export interface Roamer { id: number; x: number; y: number; face: number; moving: boolean; aim: [number, number] | null; wait: number; t: number }
@@ -66,6 +73,7 @@ function fresh(seed: number): State {
     people: Object.fromEntries(PERSON_IDS.map((p) => [p, { p: 0, seen: 0, last: [] }])) as unknown as State['people'], requests: [], recipes: ['radieschenbrot', 'kartoffelsuppe'],
     wishes: {}, feasts: {}, party: {}, album: {}, stats: {}, goals: {}, sky: ['sonne', 'sonne', 'regen', 'sonne', 'sonne', 'wind', 'sonne', 'regen'], daily: {},
     home: freshHome(), trees: {}, potted: {}, giants: {}, cat: null, deep: 0, gear: {},
+    stories: {}, invite: null, nextInvite: 0,
   };
 }
 export const seasonOf = (day: number): Season => SEASONS[Math.floor(day / SEASON_DAYS) % 4];
@@ -107,14 +115,15 @@ export class World {
   get inside() { return !!this.cave || !!this.stube; }
 
   /* -------------------------------------------- small questions */
-  get season() { return seasonOf(this.s.day); }
+  /** A scene on stage brings its own season, sky and hour, so it can be seen again at any time. */
+  get season() { return this.stage?.season ?? seasonOf(this.s.day); }
   get year() { return Math.floor(this.s.day / (SEASON_DAYS * 4)) + 1; }
   /** Day of the season, 1-based. */
   get date() { return (this.s.day % SEASON_DAYS) + 1; }
-  get hour() { return this.s.minute / HOUR; }
-  get weather() { return this.s.sky[0]; }
+  get hour() { const h = this.s.minute / HOUR; return this.stage ? this.stage.hour ?? clamp(h, 9, 17) : h; }
+  get weather() { return this.stage?.weather ?? this.s.sky[0]; }
   get feast() { return this.date === FEAST_DAY; }
-  get feastOpen() { return this.feast && this.hour >= 10 && this.hour < 21; }
+  get feastOpen() { return !this.stage && this.feast && this.hour >= 10 && this.hour < 21; }
   get maxEnergy() { return 100 + (this.s.built.haus2 ? 40 : 0) + (this.s.gear.schal ? 30 : 0) + this.wishes() * 5 + cozyLevel(this.cozy) * 6; }
   has(id: string) { return this.s.bag[id] ?? 0; }
   wished(id: WishId) { return !!this.s.wishes[id]?.done; }
@@ -188,6 +197,7 @@ export class World {
   /* -------------------------------------------- each step */
   step(dt: number, mx: number, my: number, hold = false) {
     const s = this.s;
+    if (this.stage) { this.stage.step(dt); return; }
     if (this.party) { this.compete(dt, mx, my); return; }
     s.minute += PACE * dt;
     if (s.minute >= DUSK) { s.minute = DUSK; this.emit({ t: 'sleepy' }); }
@@ -316,6 +326,8 @@ export class World {
       for (const p of this.stube.s.put) offer(this.pieceTarget(p[1]));
     } else {
     for (const p of this.people) if (!p.home) offer({ kind: 'person', id: p.id, x: p.x, y: p.y }, -0.5);
+    if (this.meeting) offer({ kind: 'szene', x: this.meeting.at[0], y: this.meeting.at[1] }, -1);
+    if (this.otto) offer({ kind: 'otto', x: OTTO[0], y: OTTO[1] }, -0.5);
     for (const a of this.herd) { const pet = this.pet(a.id)!; if (!pet.petted || pet.ready) offer({ kind: 'animal', id: a.id, x: a.x, y: a.y }, -0.4); }
     for (const b of SITES) if (this.siteThere(b)) offer({ kind: 'site', site: b, x: b.x, y: b.y }, b.id === 'kiste' ? -0.2 : 0.1);
     if (this.cat && (this.cat.mood === 'buddelt' || !s.cat!.petted)) { const job = this.catJob(); offer(job, job.kind === 'stollen' || this.cat.mood === 'buddelt' ? -1.2 : 0.9); }
@@ -366,6 +378,8 @@ export class World {
     if (this.cave) for (const c of this.cave.critters) { const l = Math.hypot(c.x - x, c.y - 0.3 - y); if (l < d && c.mood !== 'froh') { d = l; best = { kind: 'tier', who: c, x: c.x, y: c.y }; } }
     if (!this.cave) for (const p of this.people) if (this.stube ? p.id === this.guest : !p.home) { const l = Math.hypot(p.x - x, p.y - 0.7 - y); if (l < d) { d = l; best = { kind: 'person', id: p.id, x: p.x, y: p.y }; } }
     if (!this.inside) for (const a of this.herd) { const l = Math.hypot(a.x - x, a.y - 0.4 - y); if (l < d) { d = l; best = { kind: 'animal', id: a.id, x: a.x, y: a.y }; } }
+    if (!this.inside && this.meeting && Math.hypot(this.meeting.at[0] - x, this.meeting.at[1] - 1 - y) < Math.min(d, 1)) best = { kind: 'szene', x: this.meeting.at[0], y: this.meeting.at[1] };
+    if (!this.inside && this.otto && Math.hypot(OTTO[0] - x, OTTO[1] - 0.7 - y) < Math.min(d, 1)) best = { kind: 'otto', x: OTTO[0], y: OTTO[1] };
     if (this.cat && Math.hypot(this.cat.x - x, this.cat.y - 0.4 - y) < Math.min(d, 0.8)) best = this.catJob();
     if (best) return best;
     const t = at(x, y), direct = this.tileTarget(t);
@@ -394,6 +408,7 @@ export class World {
     if (p && j.kind !== 'gehen') { const dx = p[0] - s.x, dy = p[1] - s.y; if (Math.hypot(dx, dy) > 0.25) this.face = j.kind === 'site' ? -Math.PI / 2 : Math.atan2(dy, dx); }
     switch (j.kind) {
       case 'gehen': return false;
+      case 'szene': case 'otto': this.emit({ t: 'open', what: j.kind, id: this.s.invite ?? '' }); return false;
       case 'site': this.emit({ t: 'open', what: 'site', id: j.site.id }); return false;
       case 'person': { const w = this.people.find((q) => q.id === j.id)!; w.face = Math.atan2(s.y - w.y, s.x - w.x); w.moving = false; this.emit({ t: 'open', what: 'person', id: j.id }); return false; }
       case 'animal': this.do('pet', 0.55, 0.35, () => this.stroke_(j.id)); return false;
@@ -570,6 +585,33 @@ export class World {
   /** The shepherd's bell: every animal gets its cuddle at once. */
   ring() { if (!this.s.gear.glocke || this.s.daily.glocke || !this.s.animals.length) return false; this.s.daily.glocke = 1; for (const a of this.s.animals) { const h = this.herd.find((q) => q.id === a.id); this.cuddle(a.id, h?.x, h?.y); } return true; }
 
+  /* -------------------------------------------- invitations */
+  stage: Stage | null = null;
+  /** The scene that waits somewhere in the valley. During a feast nobody has time for it. */
+  get meeting(): Story | null { return this.s.invite && !this.feastOpen ? story(this.s.invite) : null; }
+  /** Ottilie's brother stays at the beach once he has come. */
+  get otto() { return this.s.stories.otto !== undefined && this.hour >= 8 && this.hour < 20; }
+  get birthday(): PersonId | null { return PERSON_IDS.find((p) => BIRTHDAY[p][0] === this.season && BIRTHDAY[p][1] === this.date) ?? null; }
+  private ready(t: Story) {
+    const s = this.s, all = PERSON_IDS.reduce((n, p) => n + this.hearts(p), 0);
+    return s.stories[t.id] === undefined && s.day >= (t.day ?? 0) && PERSON_IDS.filter((p) => s.people[p].met).length >= (t.met ?? 0) && Object.entries(t.hearts ?? {}).every(([p, n]) => this.hearts(p as PersonId) >= n) && (!t.season || t.season === this.season) && (!t.wish || this.wished(t.wish)) && all >= (t.sum ?? 0) && (!t.cat || !!s.cat?.met);
+  }
+  /** Lets the next neighbour invite Pip, one at a time. Returns a new invitation. */
+  invites(): Story | null {
+    const s = this.s; if (s.invite && story(s.invite).season && story(s.invite).season !== this.season) s.invite = null;
+    if (s.invite || s.day < s.nextInvite || this.feast) return null;
+    // What belongs to a season comes first, because it cannot wait.
+    const t = STORIES.filter((q) => this.ready(q)).sort((a, b) => Number(!!b.season) - Number(!!a.season))[0];
+    if (t) s.invite = t.id; return t ?? null;
+  }
+  play(id: string, replay = false) { this.surface(); this.halt(); this.stage = new Stage(id, replay); }
+  /** The curtain falls. The first time everybody who was there likes Pip a little more. */
+  finish() {
+    const g = this.stage!, t = g.story, s = this.s, first = !g.replay; this.stage = null;
+    if (first) { s.stories[t.id] = s.day; if (s.invite === t.id) s.invite = null; s.nextInvite = s.day + 2; this.count('scenes'); for (const p of g.cast) { s.people[p].met = 1; this.befriend(p, p === t.who ? 40 : 14); } this.give(t.gift); const [x, y] = t.at; if (!this.block[at(x, y)]) { s.x = x; s.y = y; } this.face = Math.PI / 2; this.settle(); }
+    return { story: t, first };
+  }
+
   /* -------------------------------------------- the house */
   stube: Home | null = null;
   get cozy() { return cozyOf(this.s.home); }
@@ -722,8 +764,9 @@ export class World {
     const t = this.taste(id, item);
     this.s.people[id].gift = this.s.day; this.count('gifts');
     this.s.stats[`kennt-${id}-${item}`] = 1;
-    this.befriend(id, { love: 34, like: 18, meh: 7, hate: -4 }[t]);
-    return { t, say: person(id)[t] };
+    const party = this.birthday === id; if (party) this.count('birthdays');
+    this.befriend(id, { love: 34, like: 18, meh: 7, hate: party ? 2 : -4 }[t] * (party ? 3 : 1));
+    return { t, party, say: party ? [BIRTHDAY_THANKS[id], person(id)[t]] : [person(id)[t]] };
   }
   requestOf(id: PersonId) { return this.s.requests.find((r) => r.who === id); }
   deliver(id: PersonId) {
@@ -940,6 +983,10 @@ export class World {
     if (this.date === SEASON_DAYS) rep.notes.push(`Letzter Tag im ${this.seasonWord}. Ernte noch, was reif ist!`);
     if (this.date === FEAST_DAY - 1) rep.notes.push(`Morgen ist ${FEASTS[this.season].name}. Heb drei schöne Sachen auf.`);
     if (this.feast) rep.notes.push(`Heute ist ${FEASTS[this.season].name}! Ab 10 Uhr auf dem Dorfplatz.`);
+    const born = this.birthday, soon = PERSON_IDS.find((p) => BIRTHDAY[p][0] === this.season && BIRTHDAY[p][1] === this.date + 1);
+    if (born && s.people[born].met) rep.notes.push(`Heute hat ${person(born).name} Geburtstag! Ein Geschenk zählt heute dreifach.`);
+    if (soon && s.people[soon].met) rep.notes.push(`Morgen hat ${person(soon).name} Geburtstag.`);
+    rep.invite = this.invites() ?? undefined;
     this.count('days');
     return (this.report = rep);
   }
@@ -947,6 +994,8 @@ export class World {
   takeHoney() { if (!this.s.daily.honig) return false; delete this.s.daily.honig; this.gain('honig', 2); return true; }
 }
 
+/** Where Otto and his boat stay. */
+export const OTTO: [number, number] = [53.4, 56];
 const HOME_X = HOME.x, HOME_Y = HOME.y;
 /** In front of the mine. */
 const GATE: [number, number] = [58.5, 18.6];

@@ -6,9 +6,11 @@ import { HOME, furniture, furnitureOf, goodOf } from './sim/home';
 import { ITEMS, LAYERS, SEASON_NAME, SKILLS, WISH_IDS, type DecorId, type Season, type WishId } from './sim/data';
 import { T, W, at, isYard, terrain } from './sim/map';
 import { PERSON_IDS, person } from './sim/people';
+import { Cat } from './sim/cat';
 import { DAWN, World, type Ev, type State, type Target, type Work } from './sim/world';
 import { SONGS, call, play, speak, type Sound } from './sound';
 import { Hud } from './ui/hud';
+import { Scene } from './ui/scene';
 import { Menus } from './ui/menus';
 import { Ui } from './ui/ui';
 import { sample } from './view/home';
@@ -19,7 +21,7 @@ const create: CreateGame = async (ctx) => {
   const [atlas, font] = await Promise.all([Atlas.load(atlasJson as AtlasJson, colorUrl, normalUrl), pixelFont('Jersey', 13)]);
   const view = new View(new Renderer(ctx.canvas, atlas, font)), save = ctx.save<{ farm: State | null }>('hof', { farm: null });
 
-  let mode: 'title' | 'play' | 'menu' | 'night' | 'place' = 'title', world = new World(null, 7), clock = 0, saveIn = 10, seen = -1;
+  let mode: 'title' | 'play' | 'menu' | 'night' | 'place' | 'scene' = 'title', world = new World(null, 7), clock = 0, saveIn = 10, seen = -1;
   let held = false, heldWork: string | null = null, ghost: { id: string | null; tile: number } | null = null, target: Target | null = null;
   /** A finger that rests on a bed and then strokes over others. */
   let brush: { touch: Touch; work: Work | 'node'; last: [number, number] } | null = null, finger: Touch | null = null;
@@ -33,6 +35,7 @@ const create: CreateGame = async (ctx) => {
     closed() { if (mode === 'menu') mode = 'play'; input.release(); goals(); },
     sleep: () => sleep(false), toast: (t, s) => ui.toast(t, s),
     travel(id) { mode = 'play'; const deep = world.inside, go = () => { world.travel(id); view.prepare(world); view.jump(); tune(); }; if (deep) dive(go); else go(); sound('open'); },
+    scene: play_,
     mine(n) { mode = 'play'; sound('leiter'); dive(() => (n ? world.descend(n) : world.surface())); },
     party,
     enter() { mode = 'play'; const first = !world.s.stats.daheim; dive(() => { world.enter(); if (first) ui.toast('Tante Butterblum hat dir ein paar Möbel dagelassen. Tipp unten auf den Sessel!', 'm-sessel', 6); }); },
@@ -41,6 +44,7 @@ const create: CreateGame = async (ctx) => {
     wished(id) { const last = world.wishes() === WISH_IDS.length; view.prepare(world); store(); mode = 'menu'; view.sparkle(55, 28, 26); menus.wishDone(id, last, () => { if (last && !world.s.seenEnd) { world.s.seenEnd = 1; menus.ending(store); } }); },
   });
   const hud = new Hud({
+    invite() { if (mode === 'play') menus.invite(); },
     home() { if (mode === 'play') { sound('page'); menus.decorate(); } },
     down() { if (mode !== 'play') return; held = true; heldWork = null; if (world.line) { world.hook(); return; } const t = world.look(); heldWork = kindOf(t); world.press(); if (!t) sound('nope'); },
     up() { if (held && heldWork && heldWork !== 'natur') world.jobs = []; held = false; heldWork = null; },
@@ -67,17 +71,52 @@ const create: CreateGame = async (ctx) => {
     bar();
   }
 
+  /* ------------------------------------------------ scenes */
+  const scene = new Scene(ctx.ui, { speak: (id) => speak(audio, id), tap: () => { sound('tap'); haptic('tick'); }, skip: () => { if (world.stage) world.stage.done = true; } });
+  let snap = false;
+  function play_(id: string, replay: boolean) {
+    if (dip) return; mode = 'scene'; hud.root.hidden = true; sound('open');
+    dive(() => { world.play(id, replay); view.look = world.stage!.cam; scene.show(world.stage!); });
+  }
+  function act(dt: number) {
+    const g = world.stage!; world.step(dt, 0, 0); view.look = g.cam;
+    for (const c of g.cues.splice(0)) {
+      if (c.t === 'step') sound(terrain[at(c.x, c.y)] === T.Steg ? 'plank' : world.season === 'winter' ? 'snow' : 'step');
+      else if (c.t === 'fx') { view.fx(c.kind, c.x, c.y); if (c.kind === 'splash') haptic('bump'); } else if (c.t === 'sfx') sound(c.name as Sound); else if (c.t === 'song') audio.play(SONGS[c.name as keyof typeof SONGS]); else snap = true;
+    }
+    scene.tick();
+    if (g.done) dive(() => {
+      const { story, first } = world.finish(); scene.hide(); view.look = null; hud.root.hidden = false; mode = 'play'; world.events = world.events.filter((e) => e.t !== 'gain');
+      if (first) { store(); menus.remember(story, () => {}); } else menus.book('freunde');
+    });
+  }
+  /** Eulalia's camera: the middle of the picture as it has just been drawn. */
+  function photograph() {
+    snap = false; const g = view.toScreen(50.4, 28.6), k = ctx.canvas.width / view.w, c = document.createElement('canvas'); c.width = 184; c.height = 138;
+    c.getContext('2d')!.drawImage(ctx.canvas, g[0] * k, g[1] * k, 184 * k, 138 * k, 0, 0, 184, 138); const url = c.toDataURL('image/png'); world.s.photo = url; scene.photo(url); return url;
+  }
+
   /* ------------------------------------------------ days */
   function title() {
-    mode = 'title'; ctx.pausable(false); hud.root.remove(); menus.close(true); mode = 'title';
-    const farm = save.data.farm; world = new World(farm, 7); world.s.minute = 9 * 60; if (!farm) world.s.sky[0] = 'sonne'; world.settle(); world.events = [];
+    mode = 'title'; ctx.pausable(false); hud.root.remove(); scene.hide(); dip = null; view.curtain = 0; menus.close(true); mode = 'title';
+    const farm = save.data.farm; world = new World(farm, 7); world.s.minute = 19 * 60; world.s.sky[0] = world.season === 'winter' ? 'schnee' : 'sonne'; world.s.daily = {}; world.s.cat = { love: 0, met: 1, petted: 1 }; world.cat ??= new Cat(world); world.s.wishes.laternen = { given: {}, done: 1 }; world.events = []; round(0);
     view.prepare(world); view.jump();
     ui.title(farm ? `${SEASON_NAME[world.season]}, Tag ${world.date}${world.year > 1 ? `, Jahr ${world.year}` : ''}` : null, () => begin(farm), () => begin(null));
     audio.play(SONGS.titel);
   }
+  /** The whole village dances around the great tree. */
+  function round(dt: number) {
+    const all = [...PERSON_IDS, 'pip', 'katze'], turn = clock * 0.26;
+    all.forEach((id, i) => {
+      const a = turn + (i / all.length) * Math.PI * 2, x = 55 + Math.cos(a) * 3.9, y = 31.5 + Math.sin(a) * 2.75, face = Math.atan2(Math.cos(a) * 2.75, -Math.sin(a) * 3.9);
+      if (id === 'pip') { world.s.x = x; world.s.y = y; world.face = face; world.moving = true; world.walked += dt * 3.2; } else { const p = id === 'katze' ? world.cat! : world.people.find((q) => q.id === id)!; Object.assign(p, { x, y, face, moving: true, home: false, up: 0 }); p.t += dt; }
+    });
+    if (Math.random() < dt * 0.9) { const p = world.people[Math.floor(Math.random() * 7)]; view.fx(Math.random() < 0.6 ? 'note' : 'sparkle', p.x, p.y - 1.9); }
+  }
   function begin(farm: State | null) {
     world = new World(farm); view.look = null; view.prepare(world); view.jump(); ui.show(null); ctx.ui.prepend(hud.root); ctx.pausable(true); hud.root.hidden = false;
     mode = 'play'; seen = news(); hud.tick(world, world.look(), false); store(); tune();
+    world.invites();
     if (!farm) menus.letter(() => ui.toast('Zieh irgendwo, um zu laufen. Oder tipp einfach hin.', 'hand', 5));
   }
   function store() { if (mode === 'title') return; save.data.farm = world.snapshot(); save.write(); saveIn = 10; }
@@ -128,7 +167,7 @@ const create: CreateGame = async (ctx) => {
       case 'malen': sound('page'); ui.toast(['Ein Bild vom Tal. Die Sonne ist etwas zu groß. Genau richtig.', 'Eine rosa Blume. Morgen malt Pip wieder etwas Neues.', 'Der große Stern. Eulalia hätte ihn gern über dem Bett.', 'Das ist wohl Pip selbst. Mit Absicht so rund.'][world.s.day % 4], 'm-staffelei'); break;
       case 'klavier': { const tunes = [[0, 4, 7, 12, 7, 4, 9, 7], [7, 7, 9, 7, 12, 11, 7, 4], [0, 2, 4, 7, 4, 2, 0, -5], [12, 9, 5, 9, 12, 14, 12, 7]], q = tunes[Math.floor(Math.random() * tunes.length)]; q.forEach((n, i) => setTimeout(() => { if (world.stube) sound('taste', n); }, i * 210)); haptic('bump'); break; }
       case 'musik': { const all = ['titel', 'fruehling', 'sommer', 'herbst', 'winter', 'fest', 'nacht'], n = all[(all.indexOf(view.record ?? '') + 1) % (all.length + 1)] ?? null; view.record = n; sound('tap', 5); tune(); ui.toast(n ? `Es läuft: ${{ titel: 'Tante Butterblums Lied', fruehling: 'Frühlingswalzer', sommer: 'Sonnenhut', herbst: 'Laubgeflüster', winter: 'Schneeflockenschritt', fest: 'Tanz am großen Baum', nacht: 'Gute Nacht, Tal' }[n]}` : 'Die Platte ist zu Ende.', 'm-grammofon'); break; }
-      case 'open': if (e.what === 'hinaus') { sound('door'); dive(() => world.surface()); } else if (e.what === 'moebel') { if (e.id === 'herd') { sound('open'); menus.kitchen(); } else if (e.id === 'fische') { sound('splash'); menus.tank(); } else { sound('sofa'); menus.bed(); } } else if (e.what === 'site') menus.site(e.id); else if (e.what === 'person') { sound('open'); menus.talk(e.id as never); } else if (e.what === 'katze') menus.kruemel(); else if (e.what === 'party') { mode = 'menu'; input.release(); const r = world.prize(); tune(); store(); menus.partyOver(r, () => party(r.kind)); if (r.rank) view.on({ t: 'goal' }, world); } else if (e.what === 'aufzug') { if (e.id) { sound('leiter'); dive(() => world.descend(world.cave!.floor + 1)); } else menus.leave(); } else { sound('page'); menus.seeds(Number(e.id) as never, () => { const t = world.look(); if (t?.kind === 'beet' && t.work === 'saeen') world.press(); }); } break;
+      case 'open': if (e.what === 'hinaus') { sound('door'); dive(() => world.surface()); } else if (e.what === 'moebel') { if (e.id === 'herd') { sound('open'); menus.kitchen(); } else if (e.id === 'fische') { sound('splash'); menus.tank(); } else { sound('sofa'); menus.bed(); } } else if (e.what === 'site') menus.site(e.id); else if (e.what === 'person') { sound('open'); menus.talk(e.id as never); } else if (e.what === 'katze') menus.kruemel(); else if (e.what === 'szene') menus.invite(); else if (e.what === 'otto') { sound('open'); speak(audio, 'otto'); menus.otto(); } else if (e.what === 'party') { mode = 'menu'; input.release(); const r = world.prize(); tune(); store(); menus.partyOver(r, () => party(r.kind)); if (r.rank) view.on({ t: 'goal' }, world); } else if (e.what === 'aufzug') { if (e.id) { sound('leiter'); dive(() => world.descend(world.cave!.floor + 1)); } else menus.leave(); } else { sound('page'); menus.seeds(Number(e.id) as never, () => { const t = world.look(); if (t?.kind === 'beet' && t.work === 'saeen') world.press(); }); } break;
     }
   }
   function drain(loud: boolean) {
@@ -160,6 +199,7 @@ const create: CreateGame = async (ctx) => {
       const got = world.tap(x, y); if (!got && !world.line) sound('nope'); else if (got && got.kind !== 'gehen') { sound('tap'); haptic('tick'); }
     }),
     input.on('key', (k) => {
+      if (mode === 'scene') { if (k === 'Space' || k === 'KeyE' || k === 'Enter') scene.next(); return; }
       if (menus.isOpen) { if (k === 'Backspace') menus.onBack?.(); return; }
       if (mode !== 'play' || world.party) return;
       if (k === 'Space' || k === 'KeyE' || k === 'Enter') { const t = world.look(); heldWork = kindOf(t); if (world.line) world.hook(); else world.press(); }
@@ -191,11 +231,10 @@ const create: CreateGame = async (ctx) => {
         return;
       }
       if (mode === 'title') {
-        // A slow flight over the valley while the neighbours go about their day.
-        const a = clock * 0.075 + 2.6; view.look = [32 + Math.cos(a) * 23, 31 + Math.sin(a * 2) * 5];
-        world.step(dt, 0, 0); world.events = []; if (world.hour > 19) { world.s.minute = 8 * 60; world.settle(); }
+        const wide = view.w > view.h * 1.2; view.look = [55 + Math.sin(clock * 0.2) * 0.4 - (wide ? view.w * 0.0115 : 0), wide ? 30.8 : 31.2]; round(dt);
         return;
       }
+      if (mode === 'scene') { if (world.stage) act(dt); return; }
       if (mode === 'menu') { drain(false); hud.tick(world, target, false); return; }
       if (mode === 'night') return;
       if (mode === 'place') { const m = stick.read(), before = world.s.minute; world.step(dt, m.x, m.y); world.s.minute = before; world.events = world.events.filter((e) => e.t !== 'open'); drain(true); return; }
@@ -218,12 +257,13 @@ const create: CreateGame = async (ctx) => {
     },
     render(_alpha, dt) {
       const f = ghost?.id && world.stube ? furnitureOf(ghost.id) : null, place = mode === 'place' && ghost?.id ? { tile: ghost.tile, ok: f ? world.canPut(f, ghost.tile) : world.canPlace(ghost.id as DecorId, ghost.tile) } : null;
-      view.draw(world, Math.min(dt, 0.05), { target: mode === 'play' && !world.line ? target : null, jobs: world.jobs, stick: brush || world.line || mode === 'title' || mode === 'menu' ? null : stick, placing: place, title: mode === 'title', ghost: ghost?.id ?? null });
+      view.draw(world, Math.min(dt, 0.05), { target: mode === 'play' && !world.line ? target : null, jobs: world.jobs, stick: brush || world.line || mode === 'title' || mode === 'menu' || mode === 'scene' ? null : stick, placing: place, title: mode === 'title', ghost: ghost?.id ?? null });
+      if (snap) photograph();
     },
     pause: store,
     destroy() { store(); offs.forEach((f) => f()); stick.destroy(); view.r.destroy(); },
   };
-  if (ctx.debug) Object.assign(game, { debug: { get world() { return world; }, get mode() { return mode; }, view, menus, ui, begin, sleep, store, PERSON_IDS, DAWN } });
+  if (ctx.debug) Object.assign(game, { debug: { get world() { return world; }, get mode() { return mode; }, view, menus, ui, begin, sleep, store, play: play_, PERSON_IDS, DAWN } });
   return game;
 };
 export default create;

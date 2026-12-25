@@ -195,7 +195,7 @@ export type Kind = 'ernte' | 'obst' | 'saat' | 'fisch' | 'wild' | 'hof' | 'glas'
 export interface Item { name: string; kind: Kind; sell: number; energy?: number; /** Second icon drawn small on top. */ of?: string; icon: string; text?: string }
 const items: Record<string, Item> = {};
 for (const [id, c] of Object.entries(CROPS) as [CropId, Crop][]) items[id] = { name: c.name, kind: 'ernte', sell: c.sell, energy: BLOSSOMS.includes(id) ? undefined : Math.round(6 + c.sell / 12), icon: id };
-for (const [id, c] of Object.entries(CROPS) as [CropId, Crop][]) items[`saat-${id}`] = { name: id === 'rotebete' ? 'Rote-Bete-Samen' : `${c.name}${c.name.endsWith('e') ? 'n' : ''}samen`, kind: 'saat', sell: Math.floor(c.seed / 3), icon: 'tuete', of: id };
+for (const [id, c] of Object.entries(CROPS) as [CropId, Crop][]) items[`saat-${id}`] = { name: id === 'rotebete' ? 'Rote-Bete-Samen' : c.name.endsWith('beere') ? `${c.name.slice(0, -1)}samen` : `${c.name}${c.name.endsWith('e') ? 'n' : ''}samen`, kind: 'saat', sell: Math.floor(c.seed / 3), icon: 'tuete', of: id };
 for (const [id, f] of Object.entries(FRUITS) as [FruitId, Fruit][]) { items[id] = { name: f.name, kind: 'obst', sell: f.sell, energy: 12, icon: id }; items[`glas-${id}`] = { name: f.jam, kind: 'glas', sell: Math.round(f.sell * 1.9 + 45), energy: 25, icon: 'glas', of: id }; }
 for (const [id, f] of Object.entries(FISH)) items[id] = { name: f.name, kind: 'fisch', sell: f.sell, icon: id };
 for (const [id, o] of Object.entries(ORES)) items[id] = { name: o.name, kind: 'berg', sell: o.sell, icon: id };

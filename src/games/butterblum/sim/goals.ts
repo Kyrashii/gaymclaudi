@@ -41,5 +41,7 @@ export const GOALS: Goal[] = [
   { id: 'gast', text: 'Hab 5-mal Besuch', how: 'In ein behagliches Haus kommen die Nachbarn nachmittags gern. Jeder hat ein Lieblingsmöbel.', n: 5, read: (w) => w.s.stats.guests ?? 0, gift: { 'm-wimpel': 1, honig: 3 } },
   { id: 'kuschelig', text: 'Das schönste Zuhause im Tal', how: 'Jedes neue Möbelstück macht das Haus gemütlicher. Tapete und Boden zählen auch.', n: COZY[4], read: (w) => w.cozy, gift: { mondstein: 2, kristall: 3 }, money: 1000 },
   { id: 'dorf', text: 'Beste Freunde mit allen', how: 'Fünf Herzen bei jedem Nachbarn.', n: 7, read: (w) => hearts(w).filter((h) => h >= 5).length, gift: { kristall: 7 }, money: 2000 },
+  { id: 'erlebt', text: 'Erlebe 3 Geschichten', how: 'Wer dich besser kennt, lädt dich ein. Die Einladung liegt morgens auf dem Tisch und leuchtet im Tal.', n: 3, read: (w) => Object.keys(w.s.stories).length, gift: { bluetenbogen: 1 }, money: 200 },
   { id: 'reich', text: 'Verdiene 50.000 Taler', how: 'Käse, Stoff und Eingemachtes bringen am meisten.', n: 50000, read: (w) => w.s.stats.earned ?? 0, gift: { regner: 6 } },
+  { id: 'album12', text: 'Sammle alle 12 Erinnerungen', how: 'Manche gibt es nur im Sommer oder im Schnee, und eine kommt über das Meer.', n: 12, read: (w) => Object.keys(w.s.stories).length, gift: { mondstein: 5 }, money: 1500 },
 ];
