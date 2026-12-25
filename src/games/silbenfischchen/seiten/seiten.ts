@@ -4,6 +4,7 @@ import { GROUPS } from '../sim/texts';
 /**
  * Two lines per page: title | remark by Silbe, then
  * words | belly | wishes | par | secret word | nails (place:letters) | second wave / its par.
+ * In the belly, ? becomes any letter once and * copies one, see ANY and QUOTE.
  * '#name' is a wish that several things grant, see GROUPS. seiten.test.ts proves every par.
  */
 const RAW = [
@@ -74,26 +75,26 @@ Sturm im Wasserglas|Es stürmt! Und alle wollen gleichzeitig etwas.
 BEIL HAHN BAND MOLCH KREBS|RZ|KAHN REIS HELM|10|KREIS||BAD BEIN ZAHN/9
 `,
   `
-Wolf und Rolle|Pssst. Hier ist es so dunkel, dass man die Wörter kaum sieht.
-BAUCH EICHEL WOLKE GOLF|R|ROLLE WOLF|4|LAUCH
-Die Eule fährt Rampe|
-MEISE ZEH RAUPE WALD|ENP|RAMPE EULE|5|RAD
-Mund zu, es zieht|
-MOND WAL HAUBE WOLLE BUSCH|E|AAL MUND #kleidung|6|NASE
+Immer der Nase nach|Fragolin hat mir ein Fragezeichen geliehen! Zieh das ? auf ein Wort, dann wird es, was du willst. Aber nur einmal.
+BUCH HASE MUND|?|NASE HUND|2|MAUS
+Golf im Wald|Hier ist es so dunkel, dass man die Wörter kaum sieht.
+GOLD AST LAUBE WAND|?E|WALD GOLF|4|DOSE
+Wolle, Wabe, Mond|
+RABE MOND WOLKE BEULE|?R|WABE WOLLE MOND|5|RIND
 Fuchs, du hast den Stier|
 WOLF LUCHS DACHS TIGER NASE|LSW|FUCHS STIER GOLD|6|TEIG
-Diebische Sau|
-HUND BAUM SIEB DACH WOLLE|N|BACH DIEB SAU|6|DACHS
-Nachtisch für Mutige|
-RAUPE GOLD BIENE MAST|TZ|MATTE #essen GELD|7|RATTE
+Der Dieb und der Kelch|
+FUCHS ELCH SIEB ROLLE LAUBE|?K|LUCHS KELCH DIEB|6|WOLKE
+Meisen mögen keine Kohle|
+HASE AMEISE HUND KEULE|?D|SAND MEISE KOHLE|6|HAI
 Stein auf Ast auf Buch|
 HAUBE WACHS ZELT WICHT STERN|S|STEIN AST BUCH|8|BUSCH
-Kind mit Beule sucht Lauch|
-PILZ BUSCH KEULE WALD|EN|BEULE #mensch LAUCH|8|LUCHS
-Licht aus, Lampe an|
-RAUPE WABE LACHS MUND|BF|#fliegt WAND LAMPE|8|RAD
+Trauben für den Wolf|Spar dir das Fragezeichen auf. Es ist immer dann weg, wenn man es braucht.
+PILZ TAUBE LAUB STERN GOLF|?E|TRAUBE WOLF LAUS|7|WAL
+Lachs auf der Rampe|Zwei Fragezeichen? Darf ich beide? Darf ich wirklich beide?
+TRAUBE GEIST LUCHS TAUBE RAUPE|??|LACHS RAMPE LAUBE|8|BAUCH
 Wer knabbert da?|Hört ihr das auch? Dieses Knuspern?
-ROLLE REH MAST NASE TIGER|H|ROST TEE GRILLE|11|HOSE||AST GRILL HORN/6
+MOND EICHEL SIEB WOLLE BIENE|??K|SIEB BIRNE HUND|9|MEISE||BIENE EICHE MUND/7
 `,
   `
 Einmal kräftig schütteln|NAGEL und ANGEL haben dieselben Buchstaben. Zieh sie im Wort hin und her, bis es klickt!
@@ -118,26 +119,26 @@ Die große Schau|Meine Damen und Herren! Halten Sie Ihre Buchstaben fest!
 GELD MAUS KATER EBER GASSE|HI|EULE HEMD GAST|11|KASSE||AST HELM REBE/11
 `,
   `
-Zeh an Ratte|Hallo? Ist hier ein Burgfräulein? Oder wenigstens eine Ratte?
-HERZ MATTE KELCH HERD|KN|ZEH RATTE|5|HEMD
-Schlüssel zum Turm|
-SCHÜSSEL LAUTE KRAN STURM GEIST|KT|SAU TURM SCHLÜSSEL|6|SEIL
-Socke auf Rädern|
-LOCKE SARG DOLCH MAUER DIEB|MM|#faehrt LAGER SOCKE|7|BAD
+Flocke im Gras|Gerda leiht uns ihre Gänsefüßchen! Zieh sie auf einen Buchstaben, dann zitiert sie ihn, und ich hab ihn doppelt.
+SARG HAFEN LOCKE RABE|*|FLOCKE GRAS|3|NASE
+Ein Stern hinterm Gitter|
+HAFEN MATTE GEIST RITTER|*L|GITTER STERN|5|GAST
+Ratte am Herd|Festgenagelt, nachgemacht, alles egal. Hauptsache, die Ratte kocht nicht.
+SARG HELD BURG DIEB MATTE|*R|HERD RATTE BERG|6|GITTER
 Fahne im Wind, Reiter im Regen|
 HAFER KANONE RITTER KREIS|BEP|REITER KARTE FAHNE|7|TONNE
-Ziege, frisch vom Feld|
-SPIEGEL HEMD HAFEN HERZ|ADE|FELD ZIEGE #essen|8|PREIS
-Kessel Buntes|
-GEIST SESSEL SEGEL KANONE|NO|KESSEL SEIL TANNE|8|KISTE
+Die Fee reitet heim|
+HARFE SEE STURM LEITER|*|FEE REITER HAUS|7|EI
+Die goldene Hacke|Zwei Zitate an einem Tag. Gerda ist ganz heiser.
+HELD KANNE TEE FAHNE GLOCKE|**|HACKE FEE GOLD|8|AAL
 Wiege mit Rohr|
 ZIEGE TIGER SPIEGEL OHR|DUW|LISTE ROHR WIEGE|9|GREIS
-Reh im Bad|
-REBE SARG RATTE HELD|GO|ROSE BAD REH|10|RAD
-Futter für die Burg|
-SIEGEL REBE DOLCH HARFE KETTE|TU|KEGEL #fell FUTTER|10|GRAS
+Ritter, Gitter, Klette|
+LAUTE RATTE KETTE HERZ GITTER|*R|RITTER GITTER KLETTE|9|REGAL
+Sahne für die Fee|
+KANONE HARFE KREIS SEE KESSEL|**|SESSEL SAHNE FEE|8|HAFEN
 Das Hohe Gericht|Ruhe im Saal! Eckbert sieht aus, als hätte er geweint.
-RITTER GEIST FLOCKE SEE|EG|GLOCKE GITTER|13|GREIS||LEITER TEE TEIG/12
+LOCKE GOLD KESSEL ELCH MAUER|**S|HERD LAUS GLOCKE|10|ROSE||HELM KELCH LOCKE/8
 `,
   `
 Zusammen klebt man besser|Zieh ein Ding auf ein anderes, und sie kleben zusammen. EIS und BERG zum Beispiel!
@@ -166,44 +167,44 @@ Schafe zählen, Wolle ernten|Bin ich wach? Wenn ich wach wäre, wäre der Boden 
 BAUM ROLLE WRACK HAI WEIN HARFE|MU|BAUM+WOLLE MAUER FRACK|6|BAUER
 Die Bahn fährt durch die Burg|
 PILZ ZAHN OMA BERG TAUBE|BL|BAHN BURG BEIL|8|AAL
-Der Geist geht nach der Uhr|
-SEIL UHR WURM SPIEGEL STEIN EICHE|KST|TURM+UHR GEIST #mensch|9|EICHEL
+Die Haube auf der Sohle|Im Traum liegt alles durcheinander. Sogar Fragezeichen und Gänsefüßchen.
+FEE BERG HOSE EULE KELCH|*?H|SOHLE HAUBE ELCH|9|RÜBE
 Pinsel, Reh und Amsel|
 LINSE STEIN RAMPE HELD SOHLE|UW|AMSEL PINSEL REH|10|LAMPE
-Lager hinter der Hecke|
-ZIEGE LOCKE HAND WURM ROSE|GRS|RING HECKE LAGER|11|REGAL
+Seestern mit Beule|
+BAD SEE STEIN EULE BAHN|*?B|HAND SEE+STERN BEULE|9|LAUBE
 Die Kanne im Wal|
 BAHN HAI SEE WURM KATER KAMEL|INZ|WAL #wohnen KANNE|12|TEE
-Drei Karten für den Sessel|
-BAUER TASCHE GOLD KOHLE KESSEL|EFG|KARTE DACH SESSEL|12|TAUBE
+Opa auf dem Feld|
+GOLD GOLF OMA SCHÜSSEL LÖWE|**?E|FELD OPA HELM|9|HEMD
 Es zeltet im Bach|
 SIEB DACH HERZ WELT KUGEL HASE|KKP|ZELT HERD BACH|13|GRAS
-Hase, Schnee und Beule|
-BLUME KAHN SCHNEE SEIL HEBEL|EHO|BEIL BEULE SCHNEE+HASE|14|HAUS
+Ein Hund im Rock|
+REH ZEH WURM RING BOCK|*??|HUND ROCK BREI|9|ZAUN
 Das letzte Eselsohr|Da liegt das kleine Bett. Und wer liegt darin? Ich?
 OHR BERG WAND HAUS NACHT EI|BJ|WAND+UHR EIS+BERG|15|BAHN||BAD BURG WIESE/12
 `,
   `
 Fußnote für Fortgeschrittene|
 ZOPF BAHN ROSE FRACK NELKE BROT|IPUZ|HORN ZAUN TROPF|11|TOPF
-Wand im Sturm|
-NELKE HAND WURM OHR POST|GR|STURM WAND KORN|12|GRAS
+Schnee-Eule im Nebel|
+RING HEBEL EULE RATTE SCHNEE|*?K|NEBEL SCHNEE+EULE GITTER|9|KUTTER
 Grillfest am See|
 BROT WURM BRILLE FISCH SEE|FFGT|GRILL SEE+ROSE WICHT|12|ROST
 Der Hebel der Hummel|
 PUPPE HAMMER BIRNE GRILLE MANTEL|BHL|HUMMEL HEBEL MAPPE|13|HUMMER
 Fell, Feld und Preis|
 WELT EI HAI KOPF SAND|LRT|#wasser FELD PREIS|14|WALD
-Segeln mit Kran|
-WOLKE LAMM ANGEL SALBE SEE|FLR|KRAN #fell SEGEL|14|KABEL
+Brot in der Socke|
+POST BOOT HAI FISCH FLOCKE|*?O|BROT SOCKE TISCH|10|TUCH
 Socke mit Aal|
 TASCHE LÖWE WURM FLOCKE BAUM|GK|AAL BUCH SOCKE|15|STURM
 Geist trinkt Tee|
 STERN GOLD RIND STIER ZIEGE|BW|#essen GEIST TEE|15|DINO
 Eule auf dem Dach|
 NADEL RAUCH BIENE SCHNEE TUCH|BIR|DACH BAUCH SCHNEE+EULE|16|EBER
-Teekanne mit Katze|
-KANNE EBER TATZE SCHÜSSEL KRÜCKE LAUBE|BEIL|KATZE TEE+KANNE BEULE|16|KARTE
+Sand in der Teekanne|
+KINO MATTE EICHE SEE WANNE|*?E|SAND EICHE TEE+KANNE|10|WAND
 Vase aus Blei|
 BERG SALBE TEE KIRSCHE RAD|IVV|VASE AST BLEI|17|SEIL
 Viel Wind um ein Rad|
